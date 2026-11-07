@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using notes.Features.Helpers;
+using notes.Features.Permissions;
 
 namespace notes.Features.Auth;
 
@@ -27,6 +28,10 @@ public sealed class AccessTree(Config config, IPathService path, IEntryAccess ac
 
     public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath)
         => access.GetAccess(user, physicalPath);
+
+    /// <summary>For an entry the caller has just listed, so it knows whether it is a directory (see <see cref="IEntryAccess.GetAccess(ClaimsPrincipal, string, bool)"/>).</summary>
+    public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+        => access.GetAccess(user, physicalPath, isDirectory);
 
     /// <summary>Whether the user may see and change the permissions themselves (the configuration of each folder and file).</summary>
     public bool CanManagePermissions(ClaimsPrincipal user)
@@ -102,7 +107,7 @@ public sealed class AccessTree(Config config, IPathService path, IEntryAccess ac
             if (!seesConfigs && entry is FileInfo && string.Equals(entry.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            WalkedEntry walked = new(entry, access.GetAccess(user, entry.FullName));
+            WalkedEntry walked = new(entry, access.GetAccess(user, entry.FullName, entry is DirectoryInfo));
             if (!walked.Access.CanRead && !seesUnreadable)
                 continue;
             yield return walked;
@@ -119,6 +124,8 @@ public sealed class AccessTree(Config config, IPathService path, IEntryAccess ac
     /// </summary>
     public TreeAccess Inspect(ClaimsPrincipal user, string physicalPath)
     {
+        // Every entry inside asks about the same folders: read their configuration once
+        using IDisposable scope = ConfigReadScope.Begin();
         if (!access.GetAccess(user, physicalPath).CanDelete)
             return new TreeAccess(NotRemovable(physicalPath));
         if (!Directory.Exists(physicalPath))

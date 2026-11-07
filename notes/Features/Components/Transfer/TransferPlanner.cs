@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using notes.Features.Auth;
 using notes.Features.Helpers;
+using notes.Features.Permissions;
 
 namespace notes.Features.Components.Transfer;
 
@@ -15,6 +16,8 @@ public sealed class TransferPlanner(Config config, IPathService path, AccessTree
 {
     public TransferPlan Plan(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
     {
+        // Everything inside the selected directories asks about the same folders: read their configuration once
+        using IDisposable scope = ConfigReadScope.Begin();
         if (kind != TransferKind.Delete)
             CheckTarget(user, physicalTarget);
 
@@ -43,6 +46,7 @@ public sealed class TransferPlanner(Config config, IPathService path, AccessTree
     /// </summary>
     public void CheckRename(ClaimsPrincipal user, string source, string destination)
     {
+        using IDisposable scope = ConfigReadScope.Begin();
         bool leftOutUnreadable = false;
         _ = CheckTree(user, TransferKind.Move, "rename", new TransferItem(source, Path.GetFileName(destination), Directory.Exists(source)), destination, ref leftOutUnreadable);
     }
