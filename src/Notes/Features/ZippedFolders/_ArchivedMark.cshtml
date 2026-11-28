@@ -1,4 +1,3 @@
-@using System.Globalization
 @model _ArchivedMark
 @inject UnzipTexts Texts
 
@@ -16,10 +15,8 @@ else if (Model.State == ArchiveState.Zipping && Model.Address is not null)
     int percent = (int)Math.Round(Model.Progress * 100);
     <span class="archived-zipping" data-archived-mark="zipping" data-zipping-address="@Model.Address"
         data-encrypted="@(Model.Encrypted ? "true" : "false")" title="@Texts.ZippingNow"><i
-        class="@Model.IconClasses(zipped: false)"></i><span class="progress archived-zipping-progress ms-2"
-        role="progressbar" aria-label="@Texts.ZippingNow" aria-valuemin="0" aria-valuemax="100"
-        aria-valuenow="@percent.ToString(CultureInfo.InvariantCulture)"><span class="progress-bar @(Model.Encrypted ? "bg-warning" : "")"
-        style="width: @percent.ToString(CultureInfo.InvariantCulture)%"></span></span><span
+        class="@Model.IconClasses(zipped: false)"></i><progress-bar inline class="archived-zipping-progress ms-2" label="@Texts.ZippingNow"
+        percent="percent" bar-class="@(Model.Encrypted ? "bg-warning" : null)"/><span
         class="archived-zipping-detail small text-secondary ms-2" aria-live="polite"></span></span>
 }
 else

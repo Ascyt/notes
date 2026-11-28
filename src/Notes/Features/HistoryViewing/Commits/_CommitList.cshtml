@@ -16,14 +16,12 @@
 </nav>
 <div class="d-flex align-items-center justify-content-between gap-2 border-top px-3 py-2">
     <button type="button" id="commit-newer" class="btn btn-sm btn-outline-secondary" data-page="@(Model.Page - 1)"
-            data-label="@Texts.NewerChanges" data-disabled-reason="@newestReason" aria-disabled="@(newestReason is not null ? "true" : "false")">
-        <span class="btn-icon"><i class="fa-solid fa-chevron-left"></i> @Texts.Newer</span><span
-            class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+            action-label="@Texts.NewerChanges" disabled-reason="@newestReason">
+        <button-icon small><i class="fa-solid fa-chevron-left"></i> @Texts.Newer</button-icon>
     </button>
     <span class="small text-secondary">@Texts.Page(Model.Page)</span>
     <button type="button" id="commit-older" class="btn btn-sm btn-outline-secondary" data-page="@(Model.Page + 1)"
-            data-label="@Texts.OlderChanges" data-disabled-reason="@oldestReason" aria-disabled="@(oldestReason is not null ? "true" : "false")">
-        <span class="btn-icon">@Texts.Older <i class="fa-solid fa-chevron-right"></i></span><span
-            class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+            action-label="@Texts.OlderChanges" disabled-reason="@oldestReason">
+        <button-icon small>@Texts.Older <i class="fa-solid fa-chevron-right"></i></button-icon>
     </button>
 </div>

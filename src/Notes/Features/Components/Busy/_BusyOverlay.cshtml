@@ -12,10 +12,7 @@
                 <span id="busy-overlay-message"></span>
             </div>
             @* Only for what tells how far it got (setProgress of whileBusy), in place of the spinner *@
-            <div id="busy-overlay-progress" class="progress busy-overlay-progress mt-3" role="progressbar" aria-label="@Texts.Working"
-                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-                <div class="progress-bar"></div>
-            </div>
+            <progress-bar id="busy-overlay-progress" class="busy-overlay-progress mt-3" label="@Texts.Working" percent="0" hidden/>
             @* What it is doing, in words (setProgress's second argument, see describeProgress) *@
             <div id="busy-overlay-detail" class="small text-secondary mt-2" aria-live="polite" hidden></div>
         </div>

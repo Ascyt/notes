@@ -93,6 +93,21 @@ Linking them:
 
 All of that is in `Features/Components/Assets` (`ComponentAssets`, `ComponentAssetTagHelpers`, `ScriptTextsTagHelper`).
 
+## Tag helpers and partials for what the components share
+
+Markup that several components have the same is written once. What is a few attributes around a fixed structure is a tag helper (in a folder of `Features/Components`, found by `@addTagHelper *, Notes` of the `_ViewImports`); a block of markup with a model of its own is a partial, like every component. A tag helper holds no text: the view gives it the texts from its component's texts class, so a site's wording still reaches it.
+
+| Tag | What it makes |
+|---|---|
+| `<modal id title close-label>` and `<modal-footer cancel-label>` | A dialog: its frame and header (the title, the X where there is a `close-label`), and the footer with the button that cancels. Inside is the body, written by the view as `<div class="modal-body">` (or a `<form class="modal-body">`). `scrollable`, `large`, `static-backdrop` (left by its buttons only) and `above-busy-overlay` are Bootstrap's and the page's options for it; `form-id` makes the whole dialog a form, and `form-page` one that posts to a page (with the antiforgery token). Other attributes (`data-…`) go on the dialog. Its title is labelled by `{id}-title`. |
+| `<button-icon icon small>` | The icon of a button and the spinner that takes its place while it works (`setButtonBusy`, `site.ts`). Without `icon`, what is inside is what the spinner replaces. |
+| `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. |
+| `<progress-bar label percent striped inline>` | A progress bar. The script moves it; `percent` is where it starts. `inline` makes it of spans, to stand in a line of text. |
+| `<password-field id toggle-id label show-label>` | A password field with the button that shows it. |
+| `_UploadProgress` (a partial) | The spinner, status line and bar of a dialog that sends files: the upload's and that of the media of a note. |
+
+A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
+
 ## Adding a component
 
 1. A folder `Features/Components/Name/` (a part of a page of one feature can live in that feature's folder, as `Pages/Browse/EntryTable`).

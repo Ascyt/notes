@@ -9,7 +9,7 @@
 {
     <button type="button" id="commit-show-newer" class="btn btn-link link-secondary fst-italic small px-3 py-1"
         data-newer-after="@Model.NewerAfter" data-label="@Texts.ShowNewerChanges">
-        <span class="btn-icon">@Texts.ShowNewer</span><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+        <button-icon small>@Texts.ShowNewer</button-icon>
     </button>
 }
 @foreach (CommitSummary commit in Model.Commits)

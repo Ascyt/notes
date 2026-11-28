@@ -14,22 +14,19 @@
             ToolbarTone.Warning => "text-warning",
             _ => "text-body"
         };
-        bool disabled = button.DisabledReason is not null;
-        @* data-label and data-disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
+        @* action-label and disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
         if (button.Href is not null)
         {
             <a id="@button.Id" href="@button.Href" download="@(button.IsDownload ? "" : null)" class="toolbar-button @tone" key="@button.Key"
-                aria-label="@button.Label" data-label="@button.Label" data-disabled-reason="@button.DisabledReason"
-                aria-disabled="@(disabled ? "true" : "false")" hidden="@button.IsHidden">
-                <i class="@button.Icon btn-icon"></i><span class="spinner-border btn-spinner d-none" aria-hidden="true"></span>
+                action-label="@button.Label" disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
+                <button-icon icon="@button.Icon"/>
             </a>
         }
         else
         {
-            <button id="@button.Id" type="button" class="toolbar-button @tone" key="@button.Key" aria-label="@button.Label"
-                data-label="@button.Label" data-disabled-reason="@button.DisabledReason" aria-disabled="@(disabled ? "true" : "false")"
-                hidden="@button.IsHidden">
-                <i class="@button.Icon btn-icon"></i><span class="spinner-border btn-spinner d-none" aria-hidden="true"></span>
+            <button id="@button.Id" type="button" class="toolbar-button @tone" key="@button.Key" action-label="@button.Label"
+                disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
+                <button-icon icon="@button.Icon"/>
             </button>
         }
     }

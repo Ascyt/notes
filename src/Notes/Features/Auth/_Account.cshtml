@@ -17,7 +17,7 @@
     <li class="nav-item" data-zip-item hidden="@(Model.HasUnlocked || !Model.HasZippable)">
         <button type="button" id="zip-button" class="btn btn-sm btn-primary" title="@UnzipTexts.ZipAll" aria-label="@UnzipTexts.ZipAll"
             data-label="@UnzipTexts.ZipAll" key="!L">
-            <i class="fa-solid fa-file-zipper btn-icon"></i><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+            <button-icon icon="fa-solid fa-file-zipper" small/>
         </button>
     </li>
     @if (Model.IsAuthenticated)

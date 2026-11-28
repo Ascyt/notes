@@ -1,5 +1,4 @@
 @using Notes.Features.Components.Breadcrumb
-@using System.Globalization
 @model _Unzipping
 @inject BreadcrumbStarts BreadcrumbStarts
 @inject UnzipTexts Texts
@@ -24,10 +23,7 @@
     <p class="text-secondary mb-0">
         <i class="fa-solid fa-file-zipper"></i> @unzipping
     </p>
-    <div id="unzipping-progress" class="progress unzipping-progress" role="progressbar" aria-label="@unzipping" aria-valuemin="0"
-         aria-valuemax="100" aria-valuenow="@percent.ToString(CultureInfo.InvariantCulture)">
-        <div class="progress-bar"></div>
-    </div>
+    <progress-bar id="unzipping-progress" class="unzipping-progress" label="@unzipping" percent="percent"/>
     @* What it is doing, in words (describeProgress) *@
     <p id="unzipping-detail" class="small text-secondary mb-0" aria-live="polite"></p>
 </div>

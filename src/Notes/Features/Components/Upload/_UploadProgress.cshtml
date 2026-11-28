@@ -1,0 +1,16 @@
+@model _UploadProgress
+@inject UploadTexts Texts
+
+@* Shared by the upload dialog and the dialog that puts a file into a note (the scripts find the parts by the ids that the prefix makes).
+   Hidden until the script shows it. *@
+<div id="@Model.IdPrefix-progress" class="@Model.CssClass" hidden>
+    <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
+        <span id="@Model.IdPrefix-status" class="small text-break"></span>
+    </div>
+    <progress-bar label="@Texts.Progress" bar-id="@(Model.IdPrefix + "-bar")"/>
+    @if (Model.ShowsDetail)
+    {
+        <div id="@Model.IdPrefix-detail" class="small text-secondary mt-1" aria-live="polite"></div>
+    }
+</div>

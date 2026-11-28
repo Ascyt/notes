@@ -21,19 +21,19 @@
                password locks some, Unlock is all that can be done (it asks for each password in turn); otherwise zipped archived folders
                can be unzipped, and what is unzipped or unlocked zipped or locked again. Labels for one or for all are the script's. *@
             <button type="button" id="selection-unlock" class="btn btn-sm btn-warning d-none" data-label="@Texts.UnlockOne">
-                <i class="fa-solid fa-key btn-icon"></i><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+                <button-icon icon="fa-solid fa-key" small/>
                 <span class="selection-label">@Texts.UnlockOne</span>
             </button>
             <button type="button" id="selection-unzip" class="btn btn-sm btn-primary d-none" data-label="@Texts.UnzipOne" title="@Texts.UnzipHint">
-                <i class="fa-regular fa-file-zipper btn-icon"></i><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+                <button-icon icon="fa-regular fa-file-zipper" small/>
                 <span class="selection-label">@Texts.UnzipOne</span>
             </button>
             <button type="button" id="selection-zip" class="btn btn-sm btn-primary d-none" data-label="@Texts.ZipOne" title="@Texts.ZipHint">
-                <i class="fa-solid fa-file-zipper btn-icon"></i><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+                <button-icon icon="fa-solid fa-file-zipper" small/>
                 <span class="selection-label">@Texts.ZipOne</span>
             </button>
             <button type="button" id="selection-lock" class="btn btn-sm btn-warning d-none" data-label="@Texts.LockOne" title="@Texts.LockHint">
-                <i class="fa-solid fa-lock btn-icon"></i><span class="spinner-border spinner-border-sm btn-spinner d-none" aria-hidden="true"></span>
+                <button-icon icon="fa-solid fa-lock" small/>
                 <span class="selection-label">@Texts.LockOne</span>
             </button>
             @* Either Copy and Move (selection from elsewhere) or Delete (selection in this very directory), never both. Which ones there are
@@ -58,33 +58,21 @@
         </div>
         <span id="selection-spinner" class="spinner-border spinner-border-sm text-secondary d-none" role="status" aria-label="@Texts.Working"></span>
         @* While a copy, move or delete runs: how much of it is done (striped and moving, so it shows it is working even while it is at 0) *@
-        <div id="selection-progress" class="progress d-none" role="progressbar" aria-label="@Texts.Progress"
-            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div class="progress-bar progress-bar-striped progress-bar-animated bg-secondary" style="width: 0%;"></div>
-        </div>
+        <progress-bar id="selection-progress" class="d-none" label="@Texts.Progress" percent="0" striped bar-class="bg-secondary"/>
         <button type="button" id="selection-clear" class="btn-close" aria-label="@Texts.ClearSelection" title="@Texts.ClearSelection" data-key="Escape"></button>
     </div>
 </div>
 
-<div class="modal" id="selection-delete-modal" tabindex="-1" aria-labelledby="selection-delete-title" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="selection-delete-title">@Texts.ConfirmDeletion</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@Texts.Close"></button>
-            </div>
-            <div class="modal-body">
-                @aroundWhat[0]<strong id="selection-delete-count"></strong><span id="selection-delete-inside"></span>@(aroundWhat.Length > 1 ? aroundWhat[1] : "")
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" key="Escape">@Texts.Cancel</button>
-                <button type="button" id="selection-delete-confirm" class="btn btn-danger" key="Enter">
-                    <i class="fa-regular fa-trash-can"></i> @Texts.DeleteSelected
-                </button>
-            </div>
-        </div>
+<modal id="selection-delete-modal" title="@Texts.ConfirmDeletion" close-label="@Texts.Close">
+    <div class="modal-body">
+        @aroundWhat[0]<strong id="selection-delete-count"></strong><span id="selection-delete-inside"></span>@(aroundWhat.Length > 1 ? aroundWhat[1] : "")
     </div>
-</div>
+    <modal-footer cancel-label="@Texts.Cancel">
+        <button type="button" id="selection-delete-confirm" class="btn btn-danger" key="Enter">
+            <i class="fa-regular fa-trash-can"></i> @Texts.DeleteSelected
+        </button>
+    </modal-footer>
+</modal>
 
 @* What the selection is when the page is made, for the script *@
 <script type="application/json" id="selection-state">@Json.Serialize(SelectionView.Of(Model.Selection, Model.Status))</script>
