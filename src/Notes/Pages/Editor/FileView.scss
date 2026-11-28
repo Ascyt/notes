@@ -12,3 +12,9 @@
   resize: none;
   font-size: 1rem;
 }
+
+// The field of Ctrl+G, at the top of the code editor (editor-go-to-line.ts)
+.editor-go-to-line {
+  width: min(24rem, 80vw);
+  margin-top: 0.25rem;
+}

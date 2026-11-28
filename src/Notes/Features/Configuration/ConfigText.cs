@@ -11,7 +11,7 @@ namespace Notes.Features.Configuration;
 /// with the files of the folder as they are added, renamed and removed (see <see cref="FolderConfigStore"/>), and the editor of a single file
 /// shows and replaces one entry. Every method returns null if the text can't be edited: it is not valid JSON, or has no <c>files</c> array.
 /// </summary>
-public static class ConfigText
+public static partial class ConfigText
 {
     private static readonly JsonReaderOptions ReaderOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = false,
         MaxDepth = 16 };
@@ -45,9 +45,11 @@ public static class ConfigText
                         // only be allowed to read and to see the history).
                         // Admins may always do everything (but open what a password protects without it).
                         // Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),
-                        // historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states).
+                        // historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states),
+                        // {{ListedComment}}
                         "perms": {
-                            "inherit": true
+                            "inherit": true,
+                            {{DefaultListed}}
                         },
                         // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
                         // A subfolder with a configuration of its own decides for itself.
@@ -58,8 +60,8 @@ public static class ConfigText
                         // {{ArchiveComment[0]}}
                         // {{ArchiveComment[1]}}
                         {{DisabledArchive}},
-                        // The files of this folder, which the app keeps up to date. A file with "inherit": true and no lists has the permissions
-                        // of the folder.
+                        // The files of this folder, which the app keeps up to date. A file with "inherit": true and no other lists has the
+                        // permissions of the folder; each is listed by its own listedAllow.
                         "files": [
                     """);
 
@@ -73,7 +75,8 @@ public static class ConfigText
 
     /// <summary>The text of a single file's configuration (the editor of a file shows this) that was never written.</summary>
     public static string DefaultFileBody()
-        => "{\n    \"perms\": {\n        \"inherit\": true\n    },\n    // " + PasswordComment("this file") + "\n    \"password\": null\n}\n";
+        => "{\n    \"perms\": {\n        \"inherit\": true,\n        " + DefaultListed + "\n    },\n    // " + PasswordComment("this file")
+           + "\n    \"password\": null\n}\n";
 
     /// <summary>What the comment above <c>"password": null</c> says, so that it is clear from the file alone how one is set.</summary>
     private static string PasswordComment(string protects)
@@ -83,7 +86,7 @@ public static class ConfigText
     private const string FilesHavePasswordsToo = "The entry of a file can have a \"password\" too.";
 
     private static string NewEntry(string name)
-        => $"{{ \"name\": {Quote(name)}, \"perms\": {{ \"inherit\": true }} }}";
+        => $"{{ \"name\": {Quote(name)}, \"perms\": {{ \"inherit\": true, {DefaultListed} }} }}";
 
     private static string Quote(string text)
         => JsonSerializer.Serialize(text, StringOptions);

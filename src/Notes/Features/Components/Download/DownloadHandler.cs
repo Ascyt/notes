@@ -29,8 +29,10 @@ public sealed class DownloadHandler(Config config, EntryLocations locations, IZi
                 EnableRangeProcessing = true
             };
 
-        // Inside a directory the user may open, they may open whatever they may read, and the zip doesn't go into anything else
-        ZipFolderEntry folder = ZipService.FolderOnDisk(locations, physicalPath, entry =>tree.GetAccess(user, entry.FullName).CanRead);
+        // Inside a directory the user may open, they may open whatever they may read, and the zip doesn't go into anything else; what isn't
+        // listed for them stays out too, as the zip would tell them its name
+        ZipFolderEntry folder = ZipService.FolderOnDisk(locations, physicalPath,
+            entry => tree.GoesIntoCopies(user, tree.GetAccess(user, entry.FullName)));
         return ZipDownload(folder, virtualPath);
     }
 

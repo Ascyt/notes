@@ -70,6 +70,38 @@ public sealed class MediaUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     }
 
     [Fact]
+    public async Task A_click_on_a_picture_selects_it_and_only_its_name_opens_it()
+    {
+        AddPictures();
+        await OpenAsync("/docs/pics");
+
+        await Page.Locator(".media-tile .media-picture").Nth(0).ClickAsync();
+        await Eventually(() => ServerSelection.SequenceEqual(["docs/pics/c.png"]), "the click selected it");
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/docs/pics$"));
+
+        await Page.Locator(".media-tile .media-name-link").Nth(0).ClickAsync();
+        await WaitForMediaPageAsync("c.png");
+    }
+
+    [Fact]
+    public async Task Dragging_over_the_pictures_selects_from_the_first_to_the_last()
+    {
+        AddPictures();
+        await OpenAsync("/docs/pics");
+        ILocator pictures = Page.Locator(".media-tile .media-picture");
+        LocatorBoundingBoxResult first = (await pictures.Nth(0).BoundingBoxAsync())!;
+        LocatorBoundingBoxResult third = (await pictures.Nth(2).BoundingBoxAsync())!;
+
+        await Page.Mouse.MoveAsync(first.X + first.Width / 2, first.Y + first.Height / 2);
+        await Page.Mouse.DownAsync();
+        await Page.Mouse.MoveAsync(third.X + third.Width / 2, third.Y + third.Height / 2, new MouseMoveOptions { Steps = 5 });
+        await Page.Mouse.UpAsync();
+
+        await Eventually(() => ServerSelection.Count == 3, "the drag selected all three");
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/docs/pics$"));
+    }
+
+    [Fact]
     public async Task Media_are_selected_with_their_boxes_alt_shift_and_a_number_and_alt_a_for_all()
     {
         AddPictures();

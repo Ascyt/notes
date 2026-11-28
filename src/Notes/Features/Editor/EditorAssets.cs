@@ -17,4 +17,10 @@ public static class EditorAssets
 
     /// <summary>Lists in Markdown carried on with Enter.</summary>
     public const string MarkdownLists = "Features/Editor/markdown-lists.js";
+
+    /// <summary>Back and forward through the places the cursor of the code editor was at (Alt+Left/Right, the mouse's side buttons).</summary>
+    public const string CursorHistory = "Features/Editor/editor-cursor-history.js";
+
+    /// <summary>Ctrl+G of the code editor, which also goes a number of lines up or down.</summary>
+    public const string GoToLine = "Features/Editor/editor-go-to-line.js";
 }

@@ -52,6 +52,16 @@ public class ToolbarTexts
     public virtual string ShowStateOfCommit => "Show the state of this commit";
     public virtual string ResetConfiguration => "Reset to the default configuration (Save keeps it)";
 
+    public virtual string ShowUnlisted(bool shown) => shown ? "Hide the entries that aren't listed" : "Show the entries that aren't listed";
+
+    /// <summary>The box of an open file in the toolbar (selection-toggle.ts changes it to the other one).</summary>
+    public virtual string SelectFile => "Select this file";
+
+    public virtual string UnselectFile => "Unselect this file";
+
+    /// <summary>Where the server couldn't be asked, or said nothing about why.</summary>
+    public virtual string SelectionNotChanged => "The selection couldn't be changed.";
+
     public virtual string BackToEntry(bool isFile)
         => isFile ? "Back to this file" : "Back to this directory";
 }

@@ -143,6 +143,13 @@ public sealed class EarlierStatePermissions(Config config, IEntryAccess access, 
         return ranges;
     }
 
+    /// <summary>
+    /// Whether the entry is listed for the user now and at each of the states that is there (as <see cref="ListDirectoryAsItWas"/> lists it).
+    /// </summary>
+    public bool IsListedNowAndThen(ClaimsPrincipal user, string physicalPath, params EarlierState?[] states)
+        => access.GetAccess(user, physicalPath).Listed
+           && states.All(state => state is null || access.GetAccess(user, physicalPath, state).Listed);
+
     private EarlierListingKind HowEntryOfDirectoryIsListed(ClaimsPrincipal user, EarlierEntry entry, string physicalPath, bool existsNow,
         EarlierState state)
     {
@@ -153,6 +160,9 @@ public sealed class EarlierStatePermissions(Config config, IEntryAccess access, 
         // (The directories above may be read, now and then: the directory is listed as it was)
         EntryAccessInfo accessNow = access.GetAccess(user, physicalPath);
         EntryAccessInfo accessThen = access.GetAccess(user, physicalPath, state);
+        // What isn't listed now or then isn't listed as it was either, whether it may be opened by its address or not
+        if (!accessNow.Listed || !accessThen.Listed)
+            return EarlierListingKind.NotListed;
         // Read always comes first
         if (!accessNow.CanRead || !accessThen.CanRead)
             return EarlierListingKind.Locked;

@@ -24,7 +24,7 @@ The rest of this document is about the second layer.
 
 ## Permissions
 
-`GetAccess` returns an `EntryAccessInfo` with three independent levels. Each level includes the ones before it.
+`GetAccess` returns an `EntryAccessInfo` with three independent levels, each of which includes the ones before it, and whether the entry is [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory).
 
 ### Read: the contents of the entry
 
@@ -54,6 +54,16 @@ The name of an entry is not covered by its own Read permission. Every logged-in 
 
 Seeing an entry as it was needs `Read` and `History` on it, now and at that time, and `Read` on the directories above it, now and then; `EntryAccessInfo.CanViewHistory` is true only with `Read`. What exactly may be seen of which state is in the [history specification](history-specification.md#who-may-see-a-state); `GetAccess` answers for now, and the history view asks the same of the configuration of each state.
 
+### Listed: whether the entry is in the listing of its directory
+
+`EntryAccessInfo.Listed` (`listedAllow`, `listedDeny`) says whether the entry is shown in the listing of its directory. It is decided like the levels above, layer by layer; where no layer says anything, the entry is listed. Every block a new configuration has (the folder's and each file's) says `"listedAllow": ["l"]`, so that a folder's lists decide about the folder itself, not about what is in it.
+
+- **Not listed, but readable:** left out of the listing (and the media grid, the neighbours of a media file, the listings of the history and of a commit's changes), but its address works as for any entry it may read. What is inside it is listed as its own lists say. Its page marks it, and every unlisted directory above it, in the breadcrumb. Once the user has selected it (which needs its address), it is listed for them, marked, while it stays selected.
+- **Not listed, and not readable:** hidden, as if it weren't there: its address answers 404 (see [Known, openable, hidden](#known-openable-hidden)).
+- **Nothing done with a directory tells of it.** A walk (`AccessTree.Walk`) returns it as hidden and doesn't go into it, whether it may be read or not; a zip or an archive of the directory leaves it out (`AccessTree.GoesIntoCopies`, and the dialog of the archive doesn't list an archived folder in or below it), and so does a copy. A move leaves it where it is, with the configurations of the directories it is in (from which the entries of the files that went are removed). A delete takes it along. None of them says that anything was left out or taken. A download or copy of the unlisted entry itself, by its address or selected, has what is in it, as that is listed. A rename takes it along, as the directory itself is renamed (its address changes with it). Admins get everything, as they see everything.
+- **Known by its name only.** Whoever may create in the directory can find out that a name they try is taken (see "Name collisions"), as trying its address would tell them; never the names they don't try. To keep even that from them, it goes into a directory they can't read.
+- **Admins** may do everything with it, but listings leave it out for them too, by the lists as they apply to their own principals. `?showUnlisted` (admins only: 403 for everyone else, whatever the path) shows those entries too, each marked; the toolbar has the button for it where the directory has such entries.
+
 ### How they combine
 
 - **Read and Create are separate.** `Create` without `ReadAndWrite` is meaningful: the user can add new files (for example by uploading) but can't change existing ones.
@@ -76,9 +86,9 @@ Seeing an entry as it was needs `Read` and `History` on it, now and at that time
 
 These terms are defined by `AccessTree` (`Features/Auth/AccessTree.cs`), not by `IEntryAccess` alone:
 
-- **Known:** the user may read every directory above the entry, up to the root. They may see its name. For anonymous users the entry must also be readable itself (`AccessTree.SeesUnreadableNames`), so for them known and openable are the same. The root is always known.
+- **Known:** the user may read every directory above the entry, up to the root. They may see its name. If they may not read the entry itself, it must also be listed for them, and they must be logged in (`AccessTree.SeesUnreadableNames`): for anonymous users known and openable are the same. The root is always known.
 - **Openable:** known, and the user may read the entry itself.
-- **Hidden:** not known, meaning the entry is somewhere inside a directory the user may not read (or, for anonymous users, may not be read itself), or not [exposed](#exposed-folders). That holds whatever `GetAccess` says about the entry itself. Walks over the notes (`AccessTree.Walk`) never go into unreadable directories, and for anonymous users leave unreadable entries out.
+- **Hidden:** not known, meaning the entry is somewhere inside a directory the user may not read (or, for anonymous users, may not be read itself; or may neither be read nor is listed), or not [exposed](#exposed-folders). That holds whatever `GetAccess` says about the entry itself. Walks over the notes (`AccessTree.Walk`) never go into unreadable directories, and leave unreadable entries out for anonymous users and where they aren't listed.
 
 ## What a user may learn
 
@@ -153,7 +163,8 @@ A directory can be kept in an archive (`"archive": { "enabled": true }`, see [Ar
 | Operation | Request | Required | Unreadable entries inside |
 |---|---|---|---|
 | Open the root page | `GET /` | Nothing. Without `Read` on the root, it shows only the login link (or, for someone logged in, that they have no access). | — |
-| View a directory listing | `GET /dir` | Directory openable (otherwise 403; 404 if not known) | Listed by name, with a lock and a tooltip. They can't be opened or selected. Not listed at all for anonymous users. |
+| View a directory listing | `GET /dir` | Directory openable (otherwise 403; 404 if not known) | Listed by name, with a lock and a tooltip. They can't be opened or selected. Not listed at all for anonymous users. What isn't [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory) for the user is left out, readable or not. |
+| View a directory listing with what isn't listed | `GET /dir?showUnlisted` (any path) | Admin (403 otherwise, whatever the path, before anything else is looked at) | As above, with the entries that aren't listed for the admin, each marked |
 | View a file (preview, editor, media) | `GET /file` | File openable. A `.md` file is shown rendered. Any other text file is shown in the editor, which is read-only without `Write`, and Save is disabled. | — |
 | Edit a markdown file | `GET /file.md?edit` | As viewing it. Without `Write`, `?edit` shows its source in the editor, read-only, like any other text file; the ways into the editor (the toolbar's and the one next to each part of the text) are then ways to view the source (`#view-source-button`, `#view-source-here-button`) instead of to edit it. | — |
 | Raw bytes of a media file | `GET /file?raw` | File openable, and a media file (image, video, audio, PDF; never SVG, which can carry scripts). An image the browser can't show is converted first; it is only ever read as the format its extension names, never as what its contents claim to be. Any other file answers 403 with the reason (HTML or SVG sent as what it is would run as a page of the site); a directory 404. | — |

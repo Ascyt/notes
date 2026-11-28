@@ -1,0 +1,6 @@
+@using Notes.Features.Permissions
+@inject PermissionTexts Texts
+
+@* After the name of an entry that the listing of its directory doesn't show to the viewer (listedDeny): gray, as it changes nothing about
+   what can be done with it *@
+<i class="fa-solid fa-link-slash fa-xs ms-1 text-secondary" title="@Texts.UnlistedMark" aria-label="@Texts.UnlistedMark" data-unlisted-mark></i>

@@ -105,6 +105,7 @@ public static class NotesHosting
         _ = services.AddSingleton<KillSwitchService>();
         services.TryAddSingleton<KillSwitchTexts>();
         services.TryAddSingleton<AuthTexts>();
+        services.TryAddSingleton<Features.Permissions.PermissionTexts>();
         // The texts of the layout and of the pages of the app, the site's to replace (see LayoutTexts)
         services.TryAddSingleton<LayoutTexts>();
         services.TryAddSingleton<AppPageTexts>();

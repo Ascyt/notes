@@ -28,6 +28,7 @@
     let savedValue = normalize(options.contents); // what the file is, as far as this page knows (line breaks as \n, as in the text field)
     let isDirty = false;
     let isSaving = false;
+    let restoresMonacoScroll = false; // the page opens with the code editor, and the address leads to no place in it
 
     simpleElement.value = options.contents;
     simpleElement.readOnly = !canWrite;
@@ -143,6 +144,14 @@
                 monacoEditor = editor;
                 window.editor = editor;
                 editor.onDidChangeModelContent(updateDirty);
+                editorCursorHistory.bind(editor);
+                editorGoToLine.bind(editor, { goToLine: texts.goToLine, goToLineHint: texts.goToLineHint });
+                // Where it was scrolled to when the file was left, if the page opened with it (file-scroll-memory.ts)
+                fileScrollMemory.track('editor', {
+                    read: () => editor.getScrollTop(),
+                    write: top => editor.setScrollTop(top),
+                    onScroll: listener => editor.onDidScrollChange(listener)
+                }, restoresMonacoScroll);
                 if (continuesLists)
                     markdownLists.bindToMonaco(editor);
                 return editor;
@@ -185,6 +194,9 @@
             return;
         if (outdent)
             textAreaIndent.outdent(simpleElement);
+        // A list item goes a level deeper as a whole, as Tab does with it (markdown-lists.ts)
+        else if (continuesLists && markdownLists.isInList(simpleElement))
+            textAreaIndent.indentLines(simpleElement);
         else
             textAreaIndent.indent(simpleElement);
     };
@@ -292,6 +304,14 @@
 
     // Last, as it needs everything above. Monaco is made once it has loaded.
     const startPosition = editorStartPosition.read();
+    // Each view goes back to where it was scrolled to when the file was left (file-scroll-memory.ts), unless the address leads to a place.
+    // Only the view it opens with: the other one is started where it is shown.
+    fileScrollMemory.track('simple-editor', {
+        read: () => simpleElement.scrollTop,
+        write: top => simpleElement.scrollTop = top,
+        onScroll: listener => simpleElement.addEventListener('scroll', listener, { passive: true })
+    }, useSimple && !startPosition);
+    restoresMonacoScroll = !useSimple && !startPosition;
     updateViewButton();
     if (useSimple) {
         showSimple();

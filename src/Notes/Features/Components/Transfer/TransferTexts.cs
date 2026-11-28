@@ -49,6 +49,14 @@ public class TransferTexts
         => "The deletion failed and could not be fully undone. Entries that could not be put back are kept on the server (an admin finds "
             + "where in its log).";
 
+    /// <summary>
+    /// A move that is done, but of which something couldn't be put where it belongs afterwards. (What that is, the user may not know of: an
+    /// entry that isn't listed for them, which stays where it was.)
+    /// </summary>
+    public virtual string MoveNotTidiedUp
+        => "The move is done, but not everything could be put in its place afterwards. What couldn't is kept on the server (an admin finds "
+            + "where in its log).";
+
     public virtual string MoveNotUndone
         => "The move failed and could not be fully undone. Nothing was lost: copies of everything are in this directory, and originals that "
             + "could not be put back are kept on the server (an admin finds where in its log).";

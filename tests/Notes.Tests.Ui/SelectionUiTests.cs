@@ -112,6 +112,21 @@ public sealed class SelectionUiTests(UiFixture fixture) : UiTest(fixture), IClas
     }
 
     [Fact]
+    public async Task The_box_of_an_open_file_in_the_toolbar_selects_and_unselects_it()
+    {
+        await OpenAsync("/docs/a.md");
+        ILocator box = Page.Locator("#select-entry-button");
+
+        await box.ClickAsync();
+        await Eventually(() => ServerSelection.SequenceEqual(["docs/a.md"]), "the server has the file");
+        await Expect(box).ToHaveClassAsync(new Regex("text-primary"));
+
+        await Page.Keyboard.PressAsync("x");
+        await Eventually(() => ServerSelection.Count == 0, "the server has none");
+        await Expect(box).Not.ToHaveClassAsync(new Regex("text-primary"));
+    }
+
+    [Fact]
     public async Task Dragging_over_rows_selects_them()
     {
         await OpenAsync("/mixed");

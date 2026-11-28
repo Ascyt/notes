@@ -136,14 +136,22 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         if (!item.IsDirectory)
             return item with { Source = source };
 
+        static bool IsAtOrInside(string relativePath, string outer)
+            => outer == "" || string.Equals(relativePath, outer, StringComparison.OrdinalIgnoreCase)
+               || relativePath.StartsWith(outer + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+        // (One the user doesn't know of stays behind in a move, archive and all, like anything else they don't know of)
         List<string> archived = [.. archives.ArchivedAtOrBelow([source])
-            .Select(folder => Path.GetRelativePath(source, folder)).Select(relative => relative == "." ? "" : relative)];
+            .Select(folder => Path.GetRelativePath(source, folder)).Select(relative => relative == "." ? "" : relative)
+            .Where(relative => !item.StaysBehind.Any(hidden => IsAtOrInside(relative, hidden)))];
         if (archived.Count == 0)
             return item with { Source = source };
 
         bool IsInsideArchived(InsideEntry entry)
             => archived.Any(relative => relative == "" || entry.RelativePath.StartsWith(relative + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         List<InsideEntry> contents = [.. item.Contents.Where(entry => !IsInsideArchived(entry))];
+        // What the user doesn't know of inside an archived folder that goes as its archive goes with it: it is in the archive
+        List<string> staysBehind = [.. item.StaysBehind.Where(hidden => !archived.Any(relative => IsAtOrInside(hidden, relative)))];
         foreach (string relative in archived)
         {
             string folder = Path.Combine(source, relative);
@@ -151,7 +159,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is { } archive)
                 contents.Add(new InsideEntry(archive, Path.Combine(relative, Path.GetFileName(archive)), false));
         }
-        return item with { Source = source, Contents = contents };
+        return item with { Source = source, Contents = contents, StaysBehind = staysBehind };
     }
 
     private TransferResult Run(ClaimsPrincipal user, TransferKind kind, string physicalTarget, TransferPlan plan, Action<double> reportProgress,
@@ -292,5 +300,16 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             if (kind != TransferKind.Delete)
                 configs.FileAdded(physicalTarget, item.Name);
         }
+
+        // A move that left something behind left the configurations of its directories too, with the entries of the files that went
+        if (kind != TransferKind.Move)
+            return;
+        foreach (TransferItem item in items.Where(item => item.StaysBehind.Count > 0))
+            foreach (InsideEntry moved in item.Contents.Where(entry => !entry.IsDirectory))
+            {
+                string left = Path.Combine(item.Source, moved.RelativePath);
+                if (Directory.Exists(Path.GetDirectoryName(left)))
+                    configs.FileRemoved(Path.GetDirectoryName(left)!, Path.GetFileName(left));
+            }
     }
 }

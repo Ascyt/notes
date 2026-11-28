@@ -28,9 +28,12 @@ Files and directories are deleted through the selection (see below): selected in
 
 The boxes in front of the entries select them, also several at once:
 
-- clicking a row anywhere but on its link, or dragging over several rows,
+- clicking a row anywhere but on its link, or dragging over several rows: everything from where it started to where it is gets selected (or unselected, if the first one was selected). Of media, the picture is the row: clicking it selects, and only the name below it opens the file. On a phone, a tap on a picture selects it, and holding a finger on a tile for a moment starts dragging. Near the top or bottom of the window the page scrolls by itself while dragging,
 - Ctrl and the number of an entry (Ctrl+Shift for files),
-- the box above the directories (`a`) or above the files (Shift+A) for all of them. If some of them are selected already (the box shows a dash), it unselects them instead.
+- the box above the directories (`a`) or above the files (Shift+A) for all of them. If some of them are selected already (the box shows a dash), it unselects them instead,
+- on the page of a file (an image or video too), the box at the right of the toolbar (`x`), which is in the color of the links while the file is selected, as the boxes of the listing.
+
+A file that isn't listed in its directory (see [Permissions](../administration/permissions.md#what-they-mean)), selected on its page, is listed for whoever selected it, with the crossed-out link after its name, as long as it stays selected.
 
 A card at the bottom says how many entries are selected. The selection is kept while going to other directories (for half an hour); a directory with something selected inside it (at any depth) shows a dash in its box. As with the box above a group, using a box with a dash (or pressing on its row) unselects everything inside the directory; using it again then selects the directory. In another directory, the card offers to copy (`v`) or move (Shift+V) the selected entries there; in their own directory, it offers to delete them. Everywhere it offers to download them (Alt+Shift+PageDown): one selected file as it is, anything else as an archive, which a dialog asks how to make (see [Downloading](viewing-and-editing.md#downloading)). While a copy, move or delete runs, the card shows how far it is and the page is covered and can't be left. Escape clears the selection.
 

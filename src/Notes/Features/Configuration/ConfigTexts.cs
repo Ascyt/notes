@@ -235,9 +235,13 @@ public class ConfigTexts
         "historyExistingOnly" => "May see earlier states (read-only) of what exists now, not of what was deleted, moved or renamed since. Needs "
             + "read access (rw) and this, now and at that time.",
         "historyDeny" => "May not see earlier states, whatever was given at that time. Beats historyAllow and historyExistingOnly.",
+        "listedAllow" => "Sees this entry in the listing of its folder. Its address works for whoever may read it, listed or not.",
+        "listedDeny" => "Doesn't see this entry in the listing of its folder; it still opens by its address for whoever may read it (for "
+            + "anyone else it is answered like a missing path). Beats listedAllow.",
         _ => ""
     };
 
     /// <summary>After each of <see cref="SchemaList"/>.</summary>
-    public virtual string SchemaOneListOfEach => "Each principal may be in one of the rw lists, one of the cd lists and one of the history lists.";
+    public virtual string SchemaOneListOfEach
+        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists and one of the listed lists.";
 }

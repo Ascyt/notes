@@ -17,31 +17,32 @@
 }
 
 @* Like a row of the other groups: an .entry-row (which the selection script picks up) only for what can be opened, and for what can't the data
-   attribute that says why (see _UnopenableEntry). Pressing on the tile around the link selects it. *@
+   attribute that says why (see _UnopenableEntry). Pressing on the picture selects it (and dragging over more selects them too), as pressing on
+   a row does; only the name below it is the link that opens it. *@
 @if (Model.Entry.CanOpen)
 {
-    <div class="media-tile entry-row @(Model.IsSelected ? "table-active" : "")" data-group="media" data-path="@Model.VirtualPath">
-        <a class="media-link text-decoration-none" href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index" title="@Model.Name">
-            @* The icon of its kind is under the picture: it shows while the picture loads, where it can't be loaded, and for audio, which has none *@
-            <span class="media-picture">
-                <i class="@Model.Icon media-placeholder"></i>
-                @if (isVideo)
-                {
-                    @* Its first frame, which preload="metadata" is enough for; the video itself is never played here *@
-                    <video src="@Model.PictureSource" preload="metadata" muted playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"
-                        data-hidden-on-error></video>
-                    <i class="fa-solid fa-play media-video-mark" aria-label="@Texts.Video"></i>
-                }
-                else if (Model.PictureSource is not null)
-                {
-                    <img src="@Model.PictureSource" alt="" loading="lazy" data-hidden-on-error/>
-                }
-            </span>
-            <span class="media-caption"><span class="entry-index">@Model.Number</span><span
-                class="media-name @(Model.Entry.Mark == ChangeMark.Deleted ? "text-decoration-line-through" : "")">@Model.Name</span>@if (Model.Entry.IsUnlocked)
-                {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (Model.Entry.Mark is { } mark)
-                {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}</span>
-        </a>
+    <div class="media-tile media-selectable entry-row @(Model.IsSelected ? "table-active" : "")" data-group="media" data-path="@Model.VirtualPath">
+        @* The icon of its kind is under the picture: it shows while the picture loads, where it can't be loaded, and for audio, which has none *@
+        <span class="media-picture">
+            <i class="@Model.Icon media-placeholder"></i>
+            @if (isVideo)
+            {
+                @* Its first frame, which preload="metadata" is enough for; the video itself is never played here *@
+                <video src="@Model.PictureSource" preload="metadata" muted playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"
+                    data-hidden-on-error></video>
+                <i class="fa-solid fa-play media-video-mark" aria-label="@Texts.Video"></i>
+            }
+            else if (Model.PictureSource is not null)
+            {
+                <img src="@Model.PictureSource" alt="" loading="lazy" data-hidden-on-error/>
+            }
+        </span>
+        <span class="media-caption"><span class="entry-index">@Model.Number</span><a
+            class="media-name media-name-link @(Model.Entry.Mark == ChangeMark.Deleted ? "text-decoration-line-through" : "text-decoration-none")"
+            href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index" title="@Model.Name">@Model.Name</a>@if (Model.Entry.IsUnlisted)
+            {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (Model.Entry.IsUnlocked)
+            {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (Model.Entry.Mark is { } mark)
+            {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}</span>
         @if (Model.ShowsCheckbox)
         {
             <input type="checkbox" class="form-check-input entry-select media-select" key="@Model.SelectKey" aria-label="@Texts.Select(Model.Name)"

@@ -77,4 +77,5 @@
 @* What the selection is when the page is made, for the script *@
 <script type="application/json" id="selection-state">@Json.Serialize(SelectionView.Of(Model.Selection, Model.Status))</script>
 <script-texts id="selection-texts" texts="@Texts"/>
+<script component-asset="@_SelectionBar.DragScript"></script>
 <script component-asset="@_SelectionBar.Script"></script>

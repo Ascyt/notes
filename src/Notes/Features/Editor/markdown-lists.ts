@@ -5,7 +5,8 @@
 //   "- [x] done|"   →  "- [ ] |"                  a task list gets a task that isn't done yet
 //   "  - |"         →  "|"                        Enter on an empty item ends the list instead
 //
-// Shift+Enter is a plain line break. For both editors of a file:
+// Shift+Enter is a plain line break. Tab on a list item indents the whole item (one level deeper), wherever in it the cursor is, and
+// Shift+Tab takes it a level back; elsewhere Tab stays what it is (in the simple view, it moves the focus on). For both editors of a file:
 //   markdownLists.bindToTextArea(field)   the simple view
 //   markdownLists.bindToMonaco(editor)    the code editor
 (function () {
@@ -26,10 +27,30 @@
         return { text: '\n' + indent + next + spaces + (task ? '[ ] ' : '') };
     }
 
+    // Whether the line of the start of the field's selection is an item of a list
+    function isInList(field: HTMLTextAreaElement): boolean {
+        const text = field.value;
+        const lineStart = text.lastIndexOf('\n', field.selectionStart - 1) + 1;
+        const nextBreak = text.indexOf('\n', lineStart);
+        return LIST_ITEM.test(text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak));
+    }
+
     window.markdownLists = {
         onEnter,
+        isInList,
 
         bindToTextArea(field) {
+            // Tab and Shift+Tab on a list item: a level deeper or back (anywhere else they move the focus, as in any field)
+            field.addEventListener('keydown', function (e) {
+                if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || field.readOnly || !isInList(field))
+                    return;
+                e.preventDefault();
+                if (e.shiftKey)
+                    textAreaIndent.outdent(field);
+                else
+                    textAreaIndent.indentLines(field);
+            });
+
             // Which Enter it was isn't part of the input event, so the key is remembered
             let withShift = false;
             field.addEventListener('keydown', function (e) {
@@ -67,6 +88,14 @@
         },
 
         bindToMonaco(editor) {
+            // Tab on a list item indents its line, as Shift+Tab (Monaco's own) outdents it; anywhere else it is what Tab is in Monaco
+            editor.addCommand(monaco.KeyCode.Tab, function () {
+                const selection = editor.getSelection()!;
+                const onListItem = editor.getSelections()!.length === 1 && selection.startLineNumber === selection.endLineNumber
+                    && LIST_ITEM.test(editor.getModel()!.getLineContent(selection.startLineNumber));
+                editor.trigger('keyboard', onListItem ? 'editor.action.indentLines' : 'tab', null);
+            }, 'editorTextFocus && !editorReadonly && !suggestWidgetVisible && !inSnippetMode && !editorHasMultipleSelections && !editorTabMovesFocus');
+
             // Not while a suggestion is shown, which Enter takes; with several cursors, Enter stays as it is
             editor.addCommand(monaco.KeyCode.Enter, function () {
                 const selection = editor.getSelection()!;

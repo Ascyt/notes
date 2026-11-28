@@ -77,5 +77,6 @@ The migrations there are:
 | 1.4.0 | A directory without a password gets `"password": null` before `files`, with the comment a new configuration has there, so that every file says how a password is set. This migration works on the text: comments and layout stay. (A file's entry doesn't get one; the comment says that it can.) |
 | 1.5.0 | `archive` comes in. Every directory gets it, not enabled, with every setting at its default and a comment, before `files` (on the text, so comments stay). |
 | 1.6.0 | `unzipPending` and `unzipError` come in, in the entries of files. They are optional, so files only get the new version. |
+| 1.7.0 | `listedAllow` and `listedDeny` come in (see [Permissions](permissions.md)). Every `perms` block, the directory's and each file's, gets `"listedAllow": ["l"]` (on the text, so comments stay): everything stays listed as it was. |
 
 How a migration is added is in [Migrations of the configuration files](../development/config-migrations.md).

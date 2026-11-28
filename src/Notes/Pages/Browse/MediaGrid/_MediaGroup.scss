@@ -58,7 +58,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    pointer-events: none; // the click is the link's
+    pointer-events: none; // pressing on it is pressing on the tile (or, where the tile can't be selected, on the link around it)
   }
 }
 
@@ -89,6 +89,22 @@
 .media-name {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+// A tile that can be selected: pressing on it selects it, and only its name opens it. Holding a finger on it starts dragging the selection
+// over the tiles (selection-drag.ts), not the browser's menu or text highlighting.
+.media-selectable {
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+// Underlined while pointed at, as it is the one part of the tile that opens it (not a deleted one, which stays struck through)
+.media-name-link.text-decoration-none {
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline !important; // over text-decoration-none
+  }
 }
 
 // Over the corner of the picture, where it doesn't cover what it shows

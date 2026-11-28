@@ -8,6 +8,9 @@ public class _SelectionBar : PageModel
     public const string Styles = "Features/Components/Selection/_SelectionBar.css";
     public const string Script = "Features/Components/Selection/_SelectionBar.js";
 
+    /// <summary>Dragging over the rows to select them (selection-drag.ts), which <see cref="Script"/> uses.</summary>
+    public const string DragScript = "Features/Components/Selection/selection-drag.js";
+
     /// <summary>Path of the directory being viewed, as the listing names it ("" for the root). Copying or moving puts things into it.</summary>
     public string DirectoryPath { get; init; } = "";
 

@@ -1,4 +1,5 @@
 using Notes.Features.Bridges;
+using Notes.Features.Helpers;
 
 namespace Notes.Features.Components.Transfer;
 
@@ -106,6 +107,48 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 throw new TransferException(StatusCodes.Status409Conflict,
                     texts.CreatedInTheMeantime(items[placed.Count].Name));
             throw;
+        }
+
+        // The move is done; what the user doesn't know of goes back where it was
+        if (kind == TransferKind.Move)
+            PutBackWhatStaysBehind(items, trashOf);
+    }
+
+    /// <summary>
+    /// After a move, puts what stays behind (<see cref="TransferItem.StaysBehind"/>) back from the trash where it was, in the directories
+    /// it was in, made again, each with the configuration it had (which holds what it says about the entries in it, being listed among
+    /// that). If that fails, the trash is kept, so that nothing is lost.
+    /// </summary>
+    private void PutBackWhatStaysBehind(List<TransferItem> items, string[] trashOf)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            foreach (string hidden in items[i].StaysBehind)
+            {
+                try
+                {
+                    // The directories on the way, outermost first (the moved directory itself among them), with their configurations
+                    string[] names = hidden.Split(Path.DirectorySeparatorChar);
+                    for (int depth = 0; depth < names.Length; depth++)
+                    {
+                        string relative = Path.Combine(names[..depth]);
+                        string directory = Path.Combine(items[i].Source, relative);
+                        _ = Directory.CreateDirectory(directory);
+                        string trashedConfig = Path.Combine(trashOf[i], relative, PathService.ConfigFileName);
+                        string config = Path.Combine(directory, PathService.ConfigFileName);
+                        if (File.Exists(trashedConfig) && !File.Exists(config))
+                            File.Move(trashedConfig, config);
+                    }
+
+                    string from = Path.Combine(trashOf[i], hidden);
+                    MoveEntry(from, Path.Combine(items[i].Source, hidden), Directory.Exists(from));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogCritical(e, "Could not put {hidden} back from {trash} into {source} after a move", hidden, trashOf[i], items[i].Source);
+                    throw new TransferException(StatusCodes.Status500InternalServerError, texts.MoveNotTidiedUp, keepsStaging: true);
+                }
+            }
         }
     }
 

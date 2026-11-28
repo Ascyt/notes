@@ -133,7 +133,8 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
     /// <summary>
     /// Checks the (known) entry and everything inside it. Stops at the first thing that may not be done. The entry itself must be readable.
     /// For a copy, entries inside it that the user may not read are left out (and <paramref name="leftOutUnreadable"/> says so); for
-    /// anything else they make it fail, as they would be moved or deleted with the rest, unseen.
+    /// anything else they make it fail, as they would be moved or deleted with the rest, unseen. Entries the user doesn't know of at all
+    /// (<see cref="WalkedEntry.IsHidden"/>) are left out of a copy, stay behind in a move and go with a delete, without a word.
     /// </summary>
     /// <param name="what">What is done, for the messages.</param>
     /// <param name="destination">Physical path the entry will have afterwards; null if it goes away (delete).</param>
@@ -163,10 +164,20 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         string? destination, ref bool leftOutUnreadable)
     {
         List<InsideEntry> contents = [];
+        List<string> hidden = [];
         try
         {
             foreach (WalkedEntry walked in tree.Walk(user, (DirectoryInfo)root))
             {
+                // What the user doesn't know of: not copied, left where it is by a move, and deleted with the rest, all without a word (a
+                // message would tell them it is there). A rename takes it along, as the directory itself is renamed.
+                if (walked.IsHidden)
+                {
+                    if (kind == TransferKind.Move)
+                        hidden.Add(walked.RelativePath);
+                    continue;
+                }
+
                 // Its name is no secret (it is listed in a directory the user may read), but what is in it is
                 if (!walked.Access.CanRead)
                 {
@@ -189,7 +200,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
                 texts.ServerCantRead(tree.Display(item.Source), what));
         }
 
-        return item with { Contents = contents };
+        return item with { Contents = contents, StaysBehind = hidden };
     }
 
     private void CheckEntry(ClaimsPrincipal user, TransferKind kind, WhatIsDone what, FileSystemInfo entry, EntryAccessInfo access, string? destination)

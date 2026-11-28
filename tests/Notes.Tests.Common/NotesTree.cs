@@ -83,7 +83,8 @@ public static class Cfg
 
     /// <summary>A <c>perms</c> block.</summary>
     public static JsonObject Perms(bool inherit = true, string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,
-        string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null)
+        string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null,
+        string[]? listedAllow = null, string[]? listedDeny = null)
     {
         JsonObject perms = new() { ["inherit"] = inherit };
         void Add(string key, string[]? list)
@@ -101,6 +102,8 @@ public static class Cfg
         Add("historyAllow", historyAllow);
         Add("historyExistingOnly", historyExistingOnly);
         Add("historyDeny", historyDeny);
+        Add("listedAllow", listedAllow);
+        Add("listedDeny", listedDeny);
         return perms;
     }
 

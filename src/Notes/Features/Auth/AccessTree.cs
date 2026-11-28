@@ -11,13 +11,19 @@ namespace Notes.Features.Auth;
 /// Where it is in the directory that is walked, by the names of the entries (with the system's separator): across a bridge, its physical
 /// path doesn't say that.
 /// </param>
-public readonly record struct WalkedEntry(FileSystemInfo Entry, EntryAccessInfo Access, string RelativePath);
+/// <param name="IsHidden">
+/// Whether the user doesn't know of it, inside what they walk: it isn't listed for them (and they don't manage the configuration). Such an
+/// entry is not entered, never goes into a copy, stays behind when what it is in is moved, and goes with it when that is deleted (see
+/// <see cref="AccessTree.GoesIntoCopies"/>).
+/// </param>
+public readonly record struct WalkedEntry(FileSystemInfo Entry, EntryAccessInfo Access, string RelativePath, bool IsHidden = false);
 
 /// <summary>
 /// Applies <see cref="IEntryAccess"/> to the tree of the entries. The name of an entry is shown to every logged-in user who may read the
 /// directory it is in, whatever the entry's own permissions; its contents (what is in the file, what is in the directory) only to those who
 /// may read the entry itself. So what is inside a directory the user may not read is hidden from them, and nothing else is.
-/// Anonymous users are the exception: for them, what they may not read is hidden as well (see <see cref="SeesUnreadableNames"/>).
+/// Anonymous users are the exception: for them, what they may not read is hidden as well (see <see cref="SeesUnreadableNames"/>). So is,
+/// for everyone, what they may not read and that isn't listed for them (<see cref="EntryAccessInfo.Listed"/>).
 /// All walks over the entries that depend on the user go through here.
 /// </summary>
 public sealed class AccessTree(EntryLocations locations, IPathService path, IEntryAccess access, ExposedFolders exposed, AuthTexts texts)
@@ -55,19 +61,26 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
         => user.Identity?.IsAuthenticated == true;
 
     /// <summary>
-    /// Whether the user may know that the entry exists (see its name): they may read every directory above it, up to the root, and, if they
-    /// don't <see cref="SeesUnreadableNames">see the names of unreadable entries</see>, the entry itself. Anything else is hidden and must be
-    /// answered like something that doesn't exist. The root itself is always known.
+    /// Whether the user may know that the entry exists (see its name): they may read every directory above it, up to the root, and either
+    /// read the entry itself or <see cref="SeesUnreadableNames">see the names of unreadable entries</see> and have it listed
+    /// (<see cref="EntryAccessInfo.Listed"/>). Anything else is hidden and must be answered like something that doesn't exist. The root itself is
+    /// always known.
     /// </summary>
     public bool IsKnown(ClaimsPrincipal user, string physicalPath)
-        => CheckAncestors(user, physicalPath, includingSelf: !IsRoot(physicalPath) && !SeesUnreadableNames(user), existing: null);
+        => CheckAncestors(user, physicalPath, includingSelf: false, existing: null)
+           && (IsRoot(physicalPath) || IsKnownItself(user, access.GetAccess(user, physicalPath)));
 
     /// <summary>
     /// <see cref="IsKnown(ClaimsPrincipal, string)"/> for an entry that was just found on disk (e.g. by <see cref="IPathService.FindEntries"/>):
     /// everything above it is a directory, so the permissions needn't look at the disk for any of them.
     /// </summary>
     public bool IsKnown(ClaimsPrincipal user, FileSystemInfo existing)
-        => CheckAncestors(user, existing.FullName, includingSelf: !IsRoot(existing.FullName) && !SeesUnreadableNames(user), existing);
+        => CheckAncestors(user, existing.FullName, includingSelf: false, existing)
+           && (IsRoot(existing.FullName) || IsKnownItself(user, access.GetAccess(user, existing.FullName, existing is DirectoryInfo)));
+
+    /// <summary>Whether what the user may do with an entry (in a directory they may read) lets them know of it.</summary>
+    private bool IsKnownItself(ClaimsPrincipal user, EntryAccessInfo info)
+        => info.CanRead || (info.Listed && SeesUnreadableNames(user));
 
     private bool IsRoot(string physicalPath)
         => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath)), locations.Root.PhysicalPath,
@@ -126,8 +139,10 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     /// <summary>
     /// Everything inside the directory, depth first, each directory before what is in it. Entries the user may not read are returned (their
     /// names are no secret) but not entered, unless the user doesn't <see cref="SeesUnreadableNames">see such names</see>: then they are left
-    /// out. Links are not entered either (they could lead out of the root or in circles). The bridges mounted in a directory are part of it,
-    /// and what they hide is not. The configuration files (<see cref="PathService.ConfigFileName"/>) are only there for those who may manage
+    /// out. What isn't listed for the user is returned as <see cref="WalkedEntry.IsHidden"/> and not entered, whether they may read it or not
+    /// (unless they manage the configuration, who see everything): its name is only known to who knows it already, and the directory
+    /// that is walked is no way to learn it. Links are not entered either (they could lead out of the root or in circles). The bridges mounted
+    /// in a directory are part of it, and what they hide is not. The configuration files (<see cref="PathService.ConfigFileName"/>) are only there for those who may manage
     /// permissions: for everyone else they don't exist, so a copy or a download leaves them out.
     /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if a directory can't be read.
     /// </summary>
@@ -147,8 +162,15 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
             if (!IsExposed(entry.FullName))
                 continue;
 
-            WalkedEntry walked = new(entry, access.GetAccess(user, entry.FullName, entry is DirectoryInfo), Path.Combine(relativePath, name));
-            if (!walked.Access.CanRead && !seesUnreadable)
+            EntryAccessInfo entryAccess = access.GetAccess(user, entry.FullName, entry is DirectoryInfo);
+            WalkedEntry walked = new(entry, entryAccess, Path.Combine(relativePath, name));
+            // What isn't listed is hidden in a walk, readable or not, and nothing in it is looked at
+            if (!seesConfigs && !entryAccess.Listed)
+            {
+                yield return walked with { IsHidden = true };
+                continue;
+            }
+            if (!entryAccess.CanRead && !seesUnreadable)
                 continue;
             yield return walked;
 
@@ -156,6 +178,37 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
                 foreach (WalkedEntry inner in Walk(user, subdirectory, walked.RelativePath, seesConfigs, seesUnreadable))
                     yield return inner;
         }
+    }
+
+    /// <summary>
+    /// Whether an entry inside what the user copies or downloads goes in: they may read it, and it is listed for them (or they manage the
+    /// configuration). What isn't listed only goes in where it is what is copied or downloaded itself, opened by its address.
+    /// </summary>
+    public bool GoesIntoCopies(ClaimsPrincipal user, EntryAccessInfo entryAccess)
+        => entryAccess.CanRead && (entryAccess.Listed || access.CanManageConfiguration(user));
+
+    /// <summary>
+    /// Whether a copy or download of <paramref name="physicalTop"/> reaches the entry inside it, as far as being listed decides it: it and
+    /// every directory between them is listed for the user (or they manage the configuration). False if it isn't inside.
+    /// </summary>
+    public bool IsReachedFrom(ClaimsPrincipal user, string physicalPath, string physicalTop)
+    {
+        if (!locations.IsSameOrInside(physicalPath, physicalTop))
+            return false;
+        if (access.CanManageConfiguration(user))
+            return true;
+
+        // Up from the entry to the top, which itself counts as reached (it is what is copied or downloaded)
+        string top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalTop));
+        for (string? current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
+             current is not null && !string.Equals(current, top, StringComparison.OrdinalIgnoreCase);
+             current = locations.ParentOf(current))
+        {
+            if (!access.GetAccess(user, current).Listed)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

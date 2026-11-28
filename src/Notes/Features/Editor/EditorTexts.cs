@@ -41,6 +41,11 @@ public class EditorTexts
     public virtual string SwitchToCodeEditor => "Switch to the code editor";
     public virtual string SwitchToSimpleEditor => "Switch to the simple editor (for phones)";
 
+    /// <summary>The field of Ctrl+G in the code editor (editor-go-to-line.ts), read out, and what it shows while it is empty.</summary>
+    public virtual string GoToLine => "Go to line";
+
+    public virtual string GoToLineHint => "Line, line:column, +lines or -lines";
+
     /// <summary>Why the fullscreen button of a file that isn't text is disabled.</summary>
     public virtual string CantBeShown => "The file can't be shown.";
 

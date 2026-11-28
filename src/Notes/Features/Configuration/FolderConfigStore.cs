@@ -438,7 +438,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         if (!EnsureExists(physicalDirectory))
             return false;
         // (Its permissions don't travel: the entry it got where it went changes nothing, and so does this one, but for the password)
-        string body = "{ \"perms\": { \"inherit\": true }, \"" + ConfigParser.PasswordHashKey + "\": "
+        string body = "{ \"perms\": { \"inherit\": true, " + ConfigText.DefaultListed + " }, \"" + ConfigParser.PasswordHashKey + "\": "
             + System.Text.Json.JsonSerializer.Serialize(hash) + " }";
         Update(physicalDirectory, "carry the password of a file into", text => ConfigText.SetFileBody(text, name, body));
         return Get(physicalDirectory).Config?.FindFile(name)?.PasswordHash == hash;

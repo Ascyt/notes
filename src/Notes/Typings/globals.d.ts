@@ -152,11 +152,13 @@ interface CreateDiffEditorOptions {
 
 interface TextAreaIndent {
     indent(field: HTMLTextAreaElement): void;
+    indentLines(field: HTMLTextAreaElement): void;
     outdent(field: HTMLTextAreaElement): void;
 }
 
 interface MarkdownLists {
     onEnter(before: string, after: string): EnterAction | null;
+    isInList(field: HTMLTextAreaElement): boolean;
     bindToTextArea(field: HTMLTextAreaElement): void;
     bindToMonaco(editor: MonacoCodeEditor): void;
 }
@@ -197,6 +199,52 @@ declare var notifyAfterNavigation: (message: string, kind?: string) => void;
 declare var editorZoom: EditorZoom;
 declare var createEditor: (element: HTMLElement, options: CreateEditorOptions) => Promise<MonacoCodeEditor>;
 declare var createDiffEditor: (element: HTMLElement, options: CreateDiffEditorOptions) => Promise<MonacoDiffEditor>;
+/** What the selection (_SelectionBar.ts) gives the dragging over its rows (selection-drag.ts). */
+interface SelectionDragOptions {
+    rows: HTMLElement[];
+    isBusy(): boolean;
+    isChecked(row: HTMLElement): boolean;
+    /** Not selected, but something inside it is. */
+    isDashed(row: HTMLElement): boolean;
+    unselectInside(row: HTMLElement): void;
+    setRowChecked(row: HTMLElement, checked: boolean): void;
+    renderHeaders(): void;
+    /** Sends the change of the selection. */
+    change(paths: string[], select: boolean): void;
+}
+
+interface SelectionDrag {
+    bind(options: SelectionDragOptions): void;
+}
+
+declare var selectionDrag: SelectionDrag;
+
+/** How far something is scrolled, for file-scroll-memory.ts. */
+interface Scroller {
+    read(): number;
+    write(top: number): void;
+    onScroll(listener: () => void): void;
+}
+
+interface FileScrollMemory {
+    /** Whether it went to where the view was left. */
+    track(view: 'preview' | 'editor' | 'simple-editor', scroller: Scroller, restore: boolean): boolean;
+}
+
+declare var fileScrollMemory: FileScrollMemory;
+
+/** Back and forward through the places of the cursor of a code editor (editor-cursor-history.ts). */
+interface EditorCursorHistory {
+    bind(editor: MonacoCodeEditor): void;
+}
+
+/** Ctrl+G of a code editor, with lines counted from the cursor (editor-go-to-line.ts). */
+interface EditorGoToLine {
+    bind(editor: MonacoCodeEditor, texts: { goToLine: string; goToLineHint: string }): void;
+}
+
+declare var editorCursorHistory: EditorCursorHistory;
+declare var editorGoToLine: EditorGoToLine;
 declare var textAreaIndent: TextAreaIndent;
 declare var markdownLists: MarkdownLists;
 declare var editorStartPosition: EditorStartPosition;

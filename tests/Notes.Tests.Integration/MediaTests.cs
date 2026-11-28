@@ -140,7 +140,7 @@ public sealed class MediaTests(NotesAppFactory app) : IntegrationTest(app)
     {
         _ = Tree.File("docs/photo.png", Png(10, 10));
         string body = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
-        Assert.Matches(@"<a class=""media-link[^""]*"" href=""/docs/photo.png"" key=""!1""", body);
+        Assert.Matches(@"<a\s+class=""media-name[^""]*""\s+href=""/docs/photo.png""\s+key=""!1""", body);
         Assert.Matches(@"class=""form-check-input entry-select media-select"" key=""!(\+|&#x2B;)1""", body); // Razor may write the + as an entity
     }
 

@@ -14,7 +14,7 @@ namespace Notes.Features.Configuration.Migrations;
 /// </remarks>
 public interface IConfigMigration
 {
-    /// <summary>The version of the configuration after this migration. Unique, and not newer than <c>Config:Version</c> in appsettings.</summary>
+    /// <summary>The version of the configuration after this migration. Unique, and not newer than <see cref="ConfigVersions.Current"/>.</summary>
     SemVersion Version { get; }
 
     /// <summary>What the migration does, in a sentence. Logged when it is applied.</summary>
@@ -45,5 +45,6 @@ public interface ITextConfigMigration : IConfigMigration
 /// </summary>
 public static class ConfigMigrations
 {
-    public static IReadOnlyList<IConfigMigration> All { get; } = [new AddGitignore(), new AddNoPassword(), new AddDisabledArchive()];
+    public static IReadOnlyList<IConfigMigration> All { get; } = [new AddGitignore(), new AddNoPassword(), new AddDisabledArchive(),
+        new AddDefaultListed()];
 }

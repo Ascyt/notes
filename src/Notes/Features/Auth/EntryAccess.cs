@@ -62,7 +62,11 @@ public enum HistoryAccess
 /// <summary>
 /// Everything a user may do with one path. More may be added here; it is all found out by a single <see cref="IEntryAccess.GetAccess"/>.
 /// </summary>
-public sealed record EntryAccessInfo(ReadAccess Read, CreateAccess Create, HistoryAccess History = HistoryAccess.None)
+/// <param name="Listed">
+/// Whether the entry is shown in the listing of its directory. An entry that isn't is still opened by its address if it may be read; one that
+/// may neither be read nor is listed is hidden, and answered like a missing path (see <see cref="AccessTree.IsKnown(ClaimsPrincipal, string)"/>).
+/// </param>
+public sealed record EntryAccessInfo(ReadAccess Read, CreateAccess Create, HistoryAccess History = HistoryAccess.None, bool Listed = true)
 {
     public static EntryAccessInfo None { get; } = new(ReadAccess.None, CreateAccess.None);
 
@@ -151,8 +155,8 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
         // (Looked at once: it may be the disk)
         bool directory = isDirectory(path);
-        if (passwordLocks.IsLocked(path, configOf, directory))
-            return EntryAccessInfo.None;
+        // A path a password locks gets nothing, but is listed as the permissions say: the lock is no reason to show it
+        bool locked = passwordLocks.IsLocked(path, configOf, directory);
 
         // The archive of an archived folder is no entry, for admins neither: what is in it is (once it is unzipped), with the permissions and
         // passwords of its own. Otherwise a download of the directory around it would hand it out whole. Its name is reserved (no user's file
@@ -160,16 +164,21 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         if (ArchivedFolder.IsArchiveFileName(Path.GetFileName(path)) && !directory)
             return EntryAccessInfo.None;
 
-        if (CanManageConfiguration(user))
-            return Everything;
-
-        // The configuration files themselves are for admins only, and what isn't part of the entries (also what a bridge hides) is for nobody else
-        if (string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
-            || !locations.Contains(path))
-            return EntryAccessInfo.None;
-
+        bool isEntry = !string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
+                       && locations.Contains(path);
         PrincipalSet principals = PrincipalSet.Of(user);
-        if (FindLayers(path, configOf, directory) is not { } layers)
+        List<PermsBlock>? layers = isEntry ? FindLayers(path, configOf, directory) : null;
+
+        // Admins may do everything, but are shown in listings what the lists say for their principals (unless they ask for all, ?showUnlisted)
+        if (CanManageConfiguration(user))
+        {
+            bool listedForAdmin = layers is null || DecideListed(layers, principals);
+            return (locked ? EntryAccessInfo.None : Everything) with { Listed = listedForAdmin };
+        }
+
+        // The configuration files themselves are for admins only, and what isn't part of the entries (also what a bridge hides) is for nobody
+        // else; neither is anything under an invalid configuration
+        if (layers is null)
             return EntryAccessInfo.None;
 
         // Each level is decided by the first layer that says anything about the user
@@ -178,8 +187,16 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
             ?? CreateAccess.None;
         HistoryAccess history = layers.Select(perms => perms.DecideHistory(principals)).FirstOrDefault(decision => decision is not null)
             ?? HistoryAccess.None;
-        return new EntryAccessInfo(read, create, history);
+        bool listed = DecideListed(layers, principals);
+        return locked ? EntryAccessInfo.None with { Listed = listed } : new EntryAccessInfo(read, create, history, listed);
     }
+
+    /// <summary>
+    /// Whether the entry is listed for the user, by the first layer that says anything about it. Listed if none does: shown as it was before
+    /// there were any listed lists (see <see cref="Configuration.Migrations.AddDefaultListed"/>).
+    /// </summary>
+    private static bool DecideListed(List<PermsBlock> layers, PrincipalSet principals)
+        => layers.Select(perms => perms.DecideListed(principals)).FirstOrDefault(decision => decision is not null) ?? true;
 
     /// <summary>
     /// The permissions that apply to the path, the most specific first: the entry of the file (a directory has none, its own folder is

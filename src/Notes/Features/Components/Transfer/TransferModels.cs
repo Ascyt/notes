@@ -37,6 +37,13 @@ public sealed record TransferItem(string Source, string Name, bool IsDirectory)
     /// not part of it (nor what is in them), and neither is anything that appeared after the permissions were checked.
     /// </summary>
     public IReadOnlyList<InsideEntry> Contents { get; init; } = [];
+
+    /// <summary>
+    /// For a move of a directory: what inside it the user doesn't know of (it isn't listed for them), by relative path (see
+    /// <see cref="InsideEntry.RelativePath"/>). It stays where it is, with the configurations of the directories it is in, which stay
+    /// behind for it.
+    /// </summary>
+    public IReadOnlyList<string> StaysBehind { get; init; } = [];
 }
 
 /// <summary>An entry inside a directory that is copied.</summary>

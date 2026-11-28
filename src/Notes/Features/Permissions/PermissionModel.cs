@@ -108,7 +108,7 @@ public sealed class PrincipalSet
 }
 
 /// <summary>
-/// The permissions one configuration block gives: nine lists of principals, and whether what the block says nothing about is decided by the
+/// The permissions one configuration block gives: eleven lists of principals, and whether what the block says nothing about is decided by the
 /// block above it. The lists are the spellings of <see cref="Principal.Normalize"/>.
 /// </summary>
 /// <param name="Inherit">Whether, for a principal none of the lists mention, the permissions of the folder (for a folder: the one above it)
@@ -123,12 +123,25 @@ public sealed record PermsBlock(
     IReadOnlySet<string> CdDeny,
     IReadOnlySet<string> HistoryAllow,
     IReadOnlySet<string> HistoryExistingOnly,
-    IReadOnlySet<string> HistoryDeny)
+    IReadOnlySet<string> HistoryDeny,
+    IReadOnlySet<string> ListedAllow,
+    IReadOnlySet<string> ListedDeny)
 {
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
 
     /// <summary>What a block without any list says: nothing, and the block above decides.</summary>
-    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None);
+    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None, None, None);
+
+    /// <summary>
+    /// What the block says about the entry being shown in the listing of its directory for the user, or null if it says nothing about it. A
+    /// deny beats an allow.
+    /// </summary>
+    public bool? DecideListed(PrincipalSet user)
+    {
+        if (user.IsAnyOf(ListedDeny))
+            return false;
+        return user.IsAnyOf(ListedAllow) ? true : null;
+    }
 
     /// <summary>
     /// What the block says about seeing the history for the user, or null if it says nothing about it. Decided like <see cref="DecideRead"/>.

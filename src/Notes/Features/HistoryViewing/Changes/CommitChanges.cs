@@ -88,6 +88,9 @@ public sealed class CommitChanges(EarlierStatePermissions permissions)
             EarlierEntry? before = previous?.FindEntry(childPath);
             EarlierEntry entry = (after ?? before)!;
             string physicalPath = state.ToPhysicalPath(entry.GitPath);
+            // A listing of changes is a listing: what isn't listed (now, or on either side) isn't in it, though its changes may be opened
+            if (!permissions.IsListedNowAndThen(user, physicalPath, state, previous))
+                continue;
 
             ChangeSide beforeSide = SideOf(user, physicalPath, entry.GitPath, previous);
             ChangeSide afterSide = SideOf(user, physicalPath, entry.GitPath, state);

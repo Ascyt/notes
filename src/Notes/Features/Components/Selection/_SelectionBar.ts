@@ -23,14 +23,6 @@
         status?: SelectionStatus;
     }
 
-    // Where a drag over the rows is, and how the rows were before it
-    interface Drag {
-        start: number;
-        current: number;
-        select: boolean;
-        initial: boolean[];
-    }
-
     type TransferKind = 'copy' | 'move' | 'delete';
 
     const bar = document.getElementById('selection-bar')!;
@@ -381,56 +373,17 @@
         });
     }
 
-    // Pressing on the background of a row selects it (or unselects it if it was selected), and dragging over more rows does
-    // the same to them. Rows the pointer leaves again go back to how they were. The change is sent when the button is released.
-    let drag: Drag | null = null;
-
-    function applyDrag(dragged: Drag): void {
-        const [from, to] = [Math.min(dragged.start, dragged.current), Math.max(dragged.start, dragged.current)];
-        rows.forEach(function (row, i) {
-            setRowChecked(row, i >= from && i <= to ? dragged.select : dragged.initial[i]);
-        });
-        renderHeaders();
-    }
-
-    document.addEventListener('mousedown', function (e) {
-        if (e.button !== 0 || isBusy())
-            return;
-        const row = e.target instanceof Element ? e.target.closest<HTMLElement>('.entry-row') : null;
-        // Links, boxes and the like do their own thing
-        if (!row || (e.target as Element).closest('a, input, button, label'))
-            return;
-
-        e.preventDefault(); // no text highlighting while dragging
-        // Pressing on a row with a dash does what its box does, and drags nothing
-        if (isDashed(row)) {
-            unselectInside(row);
-            return;
-        }
-        const start = rows.indexOf(row);
-        drag = { start, current: start, select: !isChecked(row), initial: rows.map(isChecked) };
-        applyDrag(drag);
-    });
-
-    document.addEventListener('mousemove', function (e) {
-        if (drag === null)
-            return;
-        const element = document.elementFromPoint(e.clientX, e.clientY);
-        const hovered = element ? element.closest<HTMLElement>('.entry-row') : null;
-        const index = hovered ? rows.indexOf(hovered) : -1;
-        if (index >= 0 && index !== drag.current) {
-            drag.current = index;
-            applyDrag(drag);
-        }
-    });
-
-    document.addEventListener('mouseup', function () {
-        if (drag === null)
-            return;
-        const { select, initial } = drag;
-        const changed = rows.filter((row, i) => isChecked(row) !== initial[i]).map(row => row.dataset.path!);
-        drag = null;
-        void change(changed, select);
+    // Pressing on a row selects it (or unselects it if it was selected), and dragging over more rows does the same to them
+    // (selection-drag.ts). Pressing on a row with a dash does what its box does, and drags nothing.
+    selectionDrag.bind({
+        rows,
+        isBusy,
+        isChecked,
+        isDashed,
+        unselectInside,
+        setRowChecked,
+        renderHeaders,
+        change: (paths, select) => void change(paths, select)
     });
 
     clearButton.addEventListener('click', function () {

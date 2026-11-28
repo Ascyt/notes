@@ -1,0 +1,7 @@
+@model _SelectionToggle
+@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
+
+@* For the box of an open file in the toolbar: which file it is, and what the button says either way *@
+<script type="application/json" id="selection-toggle-state">@Json.Serialize(new { path = Model.VirtualPath.Trim('/') })</script>
+<script-texts id="selection-toggle-texts" texts="@ToolbarTexts"/>
+<script component-asset="@_SelectionToggle.Script"></script>

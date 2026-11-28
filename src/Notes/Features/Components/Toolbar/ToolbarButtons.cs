@@ -158,6 +158,25 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "zip-entry-button", Icon: encrypted ? "fa-solid fa-shield" : "fa-solid fa-file-zipper", Label: texts.ZipEntry(encrypted),
             Tone: encrypted ? ToolbarTone.Warning : ToolbarTone.Primary);
 
+    /// <summary>
+    /// Shows the entries of the directory that aren't listed for the user too, marked, or hides them again (<c>?showUnlisted</c>). Only for
+    /// admins, and only where there are such entries: green while they are shown.
+    /// </summary>
+    /// <param name="shown">Whether they are shown now, so that it leads to the listing without them.</param>
+    public ToolbarButton ShowUnlisted(bool shown)
+        => new(Id: "show-unlisted-button", Icon: "fa-solid fa-link-slash", Label: texts.ShowUnlisted(shown), Key: "!+U",
+            Href: shown ? "?" : "?showUnlisted", Tone: shown ? ToolbarTone.Success : ToolbarTone.Secondary);
+
+    /// <summary>
+    /// The box of an open file, rightmost: selects it or unselects it, as its box in the listing does (selection-toggle.ts, which also changes
+    /// the icon, label and color: the link color while selected, as the boxes of the listing). Only for those who may select, and not in an
+    /// earlier state.
+    /// </summary>
+    /// <param name="selected">Whether the file is selected now.</param>
+    public ToolbarButton SelectEntry(bool selected)
+        => new(Id: "select-entry-button", Icon: selected ? "fa-solid fa-square-check" : "fa-regular fa-square",
+            Label: selected ? texts.UnselectFile : texts.SelectFile, Key: "x", Tone: selected ? ToolbarTone.Primary : ToolbarTone.Normal);
+
     /// <summary>Puts the default configuration into the editor of the configuration page (it is only saved by Save).</summary>
     public ToolbarButton ResetConfig()
         => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetConfiguration, Key: "^!r");

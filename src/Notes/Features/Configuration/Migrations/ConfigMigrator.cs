@@ -39,11 +39,12 @@ public sealed class ConfigMigrator
     private readonly ILogger<ConfigMigrator> _logger;
     private readonly ConfigTexts _texts;
 
-    /// <param name="current">The version of the app, which is the version the files are written with.</param>
+    /// <param name="current">The version of the format, which is the version the files are written with (<see cref="ConfigVersions.Current"/>).</param>
     /// <param name="migrations">The steps, in any order.</param>
     /// <exception cref="InvalidOperationException">
-    /// If the steps don't fit the current version: two lead to the same version, or one to a version after the current one (so that the version
-    /// in appsettings was not raised, or raised too little). The app doesn't start then, rather than read configurations it can't bring up to date.
+    /// If the steps don't fit the current version: two lead to the same version, or one to a version after the current one (so that
+    /// <see cref="ConfigVersions.Current"/> was not raised, or raised too little). The app doesn't start then, rather than read configurations it
+    /// can't bring up to date.
     /// </exception>
     /// <param name="texts">How what is wrong is worded (the site's, as it is shown on the configuration page); the app's own without.</param>
     public ConfigMigrator(SemVersion current, IEnumerable<IConfigMigration> migrations, ILogger<ConfigMigrator> logger, ConfigTexts? texts = null)
@@ -60,7 +61,7 @@ public sealed class ConfigMigrator
             if (migration.Version.ComparePrecedenceTo(ConfigVersions.Zero) <= 0)
                 throw new InvalidOperationException($"The configuration migration '{migration.Description}' leads to version {migration.Version}, but versions start after {ConfigVersions.Zero}.");
             if (migration.Version.ComparePrecedenceTo(current) > 0)
-                throw new InvalidOperationException($"The configuration migration '{migration.Description}' leads to version {migration.Version}, which is after the current version {current}. Raise Config:Version in appsettings.");
+                throw new InvalidOperationException($"The configuration migration '{migration.Description}' leads to version {migration.Version}, which is after the current version {current}. Raise ConfigVersions.Current.");
         }
 
         for (int i = 1; i < _migrations.Count; i++)

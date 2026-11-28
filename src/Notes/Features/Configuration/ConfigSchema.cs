@@ -42,7 +42,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
                 ["type"] = "string",
                 ["pattern"] = @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
                 ["description"] = texts.SchemaVersion,
-                ["examples"] = new[] { "1.6.0" }
+                ["examples"] = new[] { "1.7.0" }
             };
             properties["gitignore"] = new Dictionary<string, object>
             {
@@ -157,8 +157,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
             }
         };
 
-        string[] lists = ["rwAllow", "rwReadOnly", "rwDeny", "cdAllow", "cdCreateOnly", "cdDeny", "historyAllow", "historyExistingOnly", "historyDeny"];
-        foreach (string key in lists)
+        foreach (string key in ConfigParser.PermsListKeys)
         {
             string definition = key is "rwAllow" or "cdAllow" or "cdCreateOnly" ? "changingPrincipals" : "principals";
             properties[key] = new Dictionary<string, object>

@@ -119,7 +119,12 @@ public sealed class ArchiveContents
     /// <summary>Asked by the writer for each entry inside a directory as it gets to it.</summary>
     private bool Include(FileSystemInfo entry)
     {
-        if (!_tree.GetAccess(_user, entry.FullName).CanRead)
+        EntryAccessInfo access = _tree.GetAccess(_user, entry.FullName);
+        // What isn't listed for the user stays out without a word, readable or not: being told that something was left out would tell them
+        // it is there
+        if (!access.Listed && !_tree.CanManageConfiguration(_user))
+            return false;
+        if (!access.CanRead)
         {
             // A configuration is no entry (only admins read it, and get it in their archives): leaving it out leaves out nothing
             if (entry is not FileInfo || !string.Equals(entry.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))

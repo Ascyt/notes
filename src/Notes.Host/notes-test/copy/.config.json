@@ -1,6 +1,6 @@
 {
     // The version of this file's format. The app keeps it up to date: don't change it.
-    "version": "1.6.0",
+    "version": "1.7.0",
     // Who may do what in this folder. Subfolders and files start from these permissions.
     // "inherit": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.
     // Principals: "u:<user name>", "g:<group>", "r:<role>", "l" for all who are logged in, or "a" for all users (who may only be allowed to read and to see the history).
@@ -8,7 +8,8 @@
     // Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),
     // historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states).
     "perms": {
-        "inherit": true
+        "inherit": true,
+        "listedAllow": ["l"]
     },
     // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
     // A subfolder with a configuration of its own decides for itself.
@@ -18,8 +19,8 @@
     "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 0, "encrypted": false, "onLowestLevel": false },
     // The files of this folder, which the app keeps up to date. A file with "inherit": true and no lists has the permissions of the folder.
     "files": [
-        { "name": "2026-11-11_13-50.md", "perms": { "inherit": true } },
-        { "name": "2026-11-11_13-54.md", "perms": { "inherit": true } },
-        { "name": "2026-11-24_18-03.md", "perms": { "inherit": true } }
+        { "name": "2026-11-11_13-50.md", "perms": { "inherit": true, "listedAllow": ["l"] } },
+        { "name": "2026-11-11_13-54.md", "perms": { "inherit": true, "listedAllow": ["l"] } },
+        { "name": "2026-11-24_18-03.md", "perms": { "inherit": true, "listedAllow": ["l"] } }
     ]
 }

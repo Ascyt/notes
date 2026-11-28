@@ -1,7 +1,7 @@
 // Keeps the breadcrumb (_Breadcrumb.cshtml) to one line. The name at its end (the rename input) has the room it needs for the whole name
 // first; the parents make room for it, outermost first: each becomes a dot (with the name as tooltip), then the outer ones go into one "…",
 // which leads to the innermost of them. The innermost parent always stays, as its dot leads up. Only when even that isn't enough does the
-// name get less room than it needs.
+// name get less room than it needs, but never less than the minimum width of the field (_Breadcrumb.scss).
 (function () {
     const row = (document.currentScript as HTMLScriptElement).closest<HTMLElement>('.breadcrumb-row')!;
     const parents = [...row.querySelectorAll<HTMLElement>('.breadcrumb-parent')];
@@ -16,15 +16,19 @@
         part.querySelector<HTMLElement>('.breadcrumb-dot')!.hidden = !asDot;
     }
 
-    // How wide the input has to be for the whole name, at most as wide as it may be
+    // How wide the input has to be for the whole name, at most as wide as it may be, and at least as wide as it always is (a short name
+    // still gets room to type in)
     function wantedNameWidth(): number {
         const style = getComputedStyle(input);
         measuring.font = style.font;
         const frame = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth)
             + parseFloat(style.borderRightWidth);
         const wanted = Math.ceil(measuring.measureText(input.value).width + frame) + 2; // a little more, so that the end isn't cut off
-        const maximum = parseFloat(getComputedStyle(rename).maxWidth);
-        return Number.isNaN(maximum) ? wanted : Math.min(wanted, maximum);
+        const renameStyle = getComputedStyle(rename);
+        const maximum = parseFloat(renameStyle.maxWidth);
+        const minimum = parseFloat(renameStyle.minWidth);
+        const atMost = Number.isNaN(maximum) ? wanted : Math.min(wanted, maximum);
+        return Number.isNaN(minimum) ? atMost : Math.max(atMost, minimum);
     }
 
     // Nothing in the row shrinks while measuring, so whatever doesn't fit makes it wider than it is

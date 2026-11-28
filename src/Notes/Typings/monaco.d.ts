@@ -18,6 +18,7 @@ interface MonacoSelection extends MonacoRange {
 
 interface MonacoModel {
     getLineContent(lineNumber: number): string;
+    getLineCount(): number;
     getAlternativeVersionId(): number;
     getFullModelRange(): MonacoRange;
 }
@@ -34,6 +35,14 @@ interface MonacoEditorOptions {
     quickSuggestions?: boolean;
     useInlineViewWhenSpaceIsLimited?: boolean;
     originalEditable?: boolean;
+    lineNumbers?: 'on' | 'off' | ((lineNumber: number) => string);
+}
+
+/** Something shown over the editor, at one of its edges (Monaco's IOverlayWidget). */
+interface MonacoOverlayWidget {
+    getId(): string;
+    getDomNode(): HTMLElement;
+    getPosition(): { preference: number } | null;
 }
 
 /** What an editor is made with: its options, and the text it starts with (or a model that has it). */
@@ -70,6 +79,14 @@ interface MonacoCodeEditor {
     pushUndoStop(): boolean;
     executeEdits(source: string, edits: MonacoEdit[], endCursorState?: MonacoSelection[]): boolean;
     onDidChangeModelContent(listener: () => void): unknown;
+    getScrollTop(): number;
+    setScrollTop(top: number): void;
+    onDidScrollChange(listener: () => void): unknown;
+    onDidChangeCursorPosition(listener: (e: { position: MonacoPosition }) => void): unknown;
+    revealLineInCenter(lineNumber: number): void;
+    getDomNode(): HTMLElement | null;
+    addOverlayWidget(widget: MonacoOverlayWidget): void;
+    removeOverlayWidget(widget: MonacoOverlayWidget): void;
     getTargetAtClientPoint(clientX: number, clientY: number): { position: MonacoPosition | null } | null;
 }
 
@@ -81,13 +98,14 @@ interface MonacoDiffEditor {
 }
 
 interface MonacoApi {
-    KeyCode: { Escape: number; Enter: number; KeyZ: number };
-    KeyMod: { Alt: number };
+    KeyCode: { Escape: number; Enter: number; KeyZ: number; Tab: number; KeyG: number; LeftArrow: number; RightArrow: number };
+    KeyMod: { Alt: number; CtrlCmd: number };
     Range: new (startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) => MonacoRange;
     Selection: new (startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) => MonacoSelection;
     Uri: { parse(value: string): unknown };
     editor: {
         EditorOption: { wordWrap: number };
+        OverlayWidgetPositionPreference: { TOP_CENTER: number };
         setTheme(theme: string): void;
         create(element: HTMLElement, options: MonacoConstructionOptions): MonacoCodeEditor;
         createDiffEditor(element: HTMLElement, options: MonacoEditorOptions): MonacoDiffEditor;

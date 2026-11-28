@@ -31,6 +31,9 @@ public class FileView : PageModel
     public const string BinaryStyles = "Pages/Editor/BinaryView.css";
     public const string BinaryScript = "Pages/Editor/BinaryView.js";
 
+    /// <summary>Where each view of the file was scrolled to, so that it opens there again (file-scroll-memory.ts).</summary>
+    public const string ScrollMemoryScript = "Pages/Editor/file-scroll-memory.js";
+
     public string VirtualPath { get; init; } = "";
     public string PhysicalPath { get; init; } = "";
 
@@ -45,7 +48,11 @@ public class FileView : PageModel
     /// <summary>Whether the file has a password of its own that is unlocked now: the toolbar has the button that locks it again.</summary>
     public bool OwnPasswordUnlocked { get; init; }
 
-    /// <summary>Why the contents can't be changed, which the editor says when typed into.</summary>
+    /// <summary>
+    /// Whether the file is selected now, which the box at the right of the toolbar shows and changes; null where it can't be selected (for
+    /// someone not logged in, and in an earlier state), which has no box.
+    /// </summary>
+    public bool? IsSelected { get; init; }
 
     /// <summary>The query of the raw bytes of the file (of the state that is shown).</summary>
     public string RawBytesQuery => ShowsEarlierState ? "raw&" + Earlier!.Shown.QueryPart : "raw";

@@ -10,7 +10,11 @@ public enum ToolbarTone
     /// <summary>Blue: the one thing that is worth doing now (while it can be done).</summary>
     Primary,
     /// <summary>Yellow: what has to do with a password (locking it again).</summary>
-    Warning
+    Warning,
+    /// <summary>Gray: a toggle that is off.</summary>
+    Secondary,
+    /// <summary>Green: a toggle that is on.</summary>
+    Success
 }
 
 /// <summary>

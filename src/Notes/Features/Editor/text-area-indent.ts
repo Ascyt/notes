@@ -2,6 +2,8 @@
 //
 //   textAreaIndent.indent(field)   a selection over several lines: indents each of them. Otherwise puts an indent in place of the
 //                                  selection (or at the cursor), up to the next tab stop.
+//   textAreaIndent.indentLines(field)  an indent before each line of the selection, or before the cursor's line, wherever in it the cursor is
+//                                  (a list item, see markdown-lists.ts)
 //   textAreaIndent.outdent(field)  takes one indent away from the start of each line of the selection, or of the cursor's line
 //
 // An indent is a tab if the text is indented with tabs, otherwise spaces up to the next multiple of TAB_SIZE (as Monaco does by
@@ -46,28 +48,35 @@
         return spaces === 0 ? 0 : ((spaces - 1) % TAB_SIZE) + 1;
     }
 
+    // An indent before each line the selection touches (but not before empty ones), which the selection keeps covering
+    function indentLines(field: HTMLTextAreaElement): void {
+        const text = field.value;
+        const start = field.selectionStart, end = field.selectionEnd;
+        const lines = touchedLines(text, start, end);
+        const indent = usesTabs(text) ? '\t' : ' '.repeat(TAB_SIZE);
+        const changed = text.slice(lines.from, lines.to).split('\n').map(line => line === '' ? line : indent + line);
+        const firstAdded = text.slice(lines.from, lines.to).split('\n')[0] === '' ? 0 : indent.length;
+        const newText = changed.join('\n');
+        replace(field, lines.from, lines.to, newText, start + firstAdded, end + newText.length - (lines.to - lines.from));
+    }
+
     window.textAreaIndent = {
         indent(field) {
             const text = field.value;
             const start = field.selectionStart, end = field.selectionEnd;
-            const tabs = usesTabs(text);
 
             // Within one line: an indent in place of the selection
             if (!text.slice(start, end).includes('\n')) {
                 const column = start - (text.lastIndexOf('\n', start - 1) + 1);
-                const indent = tabs ? '\t' : ' '.repeat(TAB_SIZE - (column % TAB_SIZE));
+                const indent = usesTabs(text) ? '\t' : ' '.repeat(TAB_SIZE - (column % TAB_SIZE));
                 replace(field, start, end, indent, start + indent.length, start + indent.length);
                 return;
             }
 
-            // Over several lines: an indent before each of them (but not before empty ones), which the selection keeps covering
-            const lines = touchedLines(text, start, end);
-            const indent = tabs ? '\t' : ' '.repeat(TAB_SIZE);
-            const changed = text.slice(lines.from, lines.to).split('\n').map(line => line === '' ? line : indent + line);
-            const firstAdded = text.slice(lines.from, lines.to).split('\n')[0] === '' ? 0 : indent.length;
-            const newText = changed.join('\n');
-            replace(field, lines.from, lines.to, newText, start + firstAdded, end + newText.length - (lines.to - lines.from));
+            indentLines(field);
         },
+
+        indentLines,
 
         outdent(field) {
             const text = field.value;

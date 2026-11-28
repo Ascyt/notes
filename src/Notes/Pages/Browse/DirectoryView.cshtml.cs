@@ -77,6 +77,12 @@ public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = 
     /// <summary>Why unzipping the uploaded archive failed, which a red mark after its name shows; otherwise null.</summary>
     public string? UnzipError { get; init; }
 
+    /// <summary>
+    /// Whether the permissions don't list it for the user, which a crossed-out link after its name shows. Only an admin sees such an entry in
+    /// a listing, having asked for them (<see cref="DirectoryView.ShowsUnlisted"/>).
+    /// </summary>
+    public bool IsUnlisted { get; init; }
+
     public bool CanOpen => Kind == ListedKind.Open;
 }
 
@@ -171,6 +177,20 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>Whether the user may manage permissions, so the page has the way to the permissions of the directory.</summary>
     public bool CanConfigure { get; init; }
 
+    /// <summary>
+    /// The parameter with which an admin asks to see also the entries that aren't listed for them, marked (everyone else is refused it).
+    /// </summary>
+    public const string ShowUnlistedParameter = "showUnlisted";
+
+    /// <summary>Whether the listing shows the entries that aren't listed for the user too (<see cref="ShowUnlistedParameter"/>).</summary>
+    public bool ShowsUnlisted { get; init; }
+
+    /// <summary>
+    /// Whether the directory has entries the user knows of that aren't listed for them, shown or not. For an admin the toolbar then has the
+    /// button that shows them (or hides them again).
+    /// </summary>
+    public bool HasUnlisted { get; private set; }
+
     /// <summary>Whether the page has the way to the earlier states of the directory.</summary>
     public HistoryButtonState HistoryButton { get; init; } = HistoryButtonState.Hidden;
 
@@ -263,30 +283,38 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
                 IsUnlocked = kind == ListedKind.Open && Passwords?.HasOwnPassword(entry, isDirectory) == true,
                 Archived = archived,
                 ArchiveEncrypted = archived is not null && Archives?.IsEncrypted(entry) == true,
-                ZipProgress = archived == Features.ZippedFolders.ArchiveState.Zipping ? Archives?.ZipProgressOf(entry) ?? 0 : 0
+                ZipProgress = archived == Features.ZippedFolders.ArchiveState.Zipping ? Archives?.ZipProgressOf(entry) ?? 0 : 0,
+                IsUnlisted = !tree.GetAccess(Viewer, entry, isDirectory).Listed
             };
             return !isDirectory && kind == ListedKind.Open ? WithUnzipping(listed) : listed;
         };
         // Anonymous users don't see the names of what they may not read at all (see AccessTree.SeesUnreadableNames), but are asked for the
-        // password of what they could read with it
+        // password of what they could read with it. What the permissions don't list for the viewer isn't shown either, whether they may open
+        // it (by its address) or not, unless an admin asks for it, or the viewer selected it (they found it by its address, and see it marked
+        // where it is, as long as it is selected).
         bool seesUnreadable = tree.SeesUnreadableNames(Viewer);
+        bool showsUnlisted = ShowsUnlisted && CanConfigure;
+        bool IsShown(ListedEntry entry) => (entry.Kind != ListedKind.Locked || seesUnreadable)
+                                           && (!entry.IsUnlisted || showsUnlisted || IsSelected(path.ToVirtualPath(entry.Path)));
+        // (Only what would be shown but for not being listed counts, so the button never says more than the user may know)
+        bool HasHidden(ListedEntry entry) => entry.IsUnlisted && (entry.Kind != ListedKind.Locked || seesUnreadable);
 
         // With the bridges mounted here, which are directories like any other, and without what they hide or what the site doesn't show
         // (inside a shown directory that is only a name at the root that an address of the app takes)
         ChildEntry[] children = [.. locations.ListDirectory(new DirectoryInfo(PhysicalPath), ListOptions).Where(child
             => tree.IsExposed(child.Entry.FullName))];
-        Directories = [..children.Where(child => child.Entry is DirectoryInfo && child.Name != PathService.ReservedName)
+        ListedEntry[] directories = [..children.Where(child => child.Entry is DirectoryInfo && child.Name != PathService.ReservedName)
             .OrderByDescending(child => child.Name, StringComparer.OrdinalIgnoreCase)
             .Select(child => child.Entry.FullName)
-            .Select(ToListed(isDirectory: true))
-            .Where(entry => entry.Kind != ListedKind.Locked || seesUnreadable)];
+            .Select(ToListed(isDirectory: true))];
         // The configuration file is not an entry: it is changed through the configuration page, and never listed
         ListedEntry[] files = [..MediaEntries.InListingOrder(children.Where(child => child.Entry is FileInfo && !string.Equals(child.Name,
             PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)), child => child.Name)
             .Select(child => child.Entry.FullName)
-            .Select(ToListed(isDirectory: false))
-            .Where(entry => entry.Kind != ListedKind.Locked || seesUnreadable)];
-        SplitOffMedia(files);
+            .Select(ToListed(isDirectory: false))];
+        HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);
+        Directories = [.. directories.Where(IsShown)];
+        SplitOffMedia([.. files.Where(IsShown)]);
         // Markdown files are shown by their titles, which only those who may read them see; the order stays that of the file names
         Files = [.. Files.Select(file => file.CanOpen && MarkdownTitles.IsMarkdown(file.Path)
             ? file with { DisplayName = MarkdownTitles.OfFile(file.Path) }

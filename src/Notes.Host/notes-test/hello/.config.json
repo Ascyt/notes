@@ -1,7 +1,8 @@
 {
-    "version": "1.6.0",
+    "version": "1.7.0",
     "perms": {
-        "inherit": true
+        "inherit": true,
+        "listedAllow": ["l"]
     },
     "gitignore": false,
     // A password protects this folder and everything in it, admins included. null for none; saving replaces a password with its hash (passwordHash).
@@ -14,7 +15,8 @@
         {
             "name": "markdown-cheat-sheet.md",
             "perms": {
-                "inherit": true
+                "inherit": true,
+                "listedAllow": ["l"]
             }
         }
     ]

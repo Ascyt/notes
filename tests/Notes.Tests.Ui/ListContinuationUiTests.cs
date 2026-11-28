@@ -1,6 +1,6 @@
 namespace Notes.Tests.Ui;
 
-/// <summary>Enter goes on with a list of a Markdown file (markdown-lists.ts), in both editors.</summary>
+/// <summary>Enter goes on with a list of a Markdown file, and Tab indents its items (markdown-lists.ts), in both editors.</summary>
 public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     // The simple view (which the browser keeps once chosen), with the cursor at the end of the text
@@ -79,5 +79,59 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
         // Monaco's line breaks are those of the system
         Assert.Equal("  - item\n  - next\n", (await Page.EvaluateAsync<string>("() => window.editor.getValue()")).ReplaceLineEndings("\n"));
+    }
+
+    // The cursor in the middle of the text of the second line
+    private async Task PutCursorInSecondLineAsync()
+        => _ = await Page.EvaluateAsync("() => { const field = document.getElementById('simple-editor'); const at = field.value.indexOf('\\n') + 5; field.setSelectionRange(at, at); }");
+
+    [Fact]
+    public async Task Tab_on_a_list_item_indents_the_whole_item_and_shift_tab_takes_it_back()
+    {
+        await OpenSimpleViewAsync("docs/list.md", "- one\n- two");
+        await PutCursorInSecondLineAsync();
+
+        await Page.Keyboard.PressAsync("Tab");
+        Assert.Equal("- one\n    - two", await SimpleValueAsync());
+        await Expect(Page.Locator("#simple-editor")).ToBeFocusedAsync();
+
+        await Page.Keyboard.PressAsync("Shift+Tab");
+        Assert.Equal("- one\n- two", await SimpleValueAsync());
+    }
+
+    [Fact]
+    public async Task The_indent_button_indents_a_list_item_as_a_whole_too()
+    {
+        await OpenSimpleViewAsync("docs/list.md", "- one\n- two");
+        await PutCursorInSecondLineAsync();
+
+        await Page.Locator("#indent-button").ClickAsync();
+
+        Assert.Equal("- one\n    - two", await SimpleValueAsync());
+    }
+
+    [Fact]
+    public async Task Tab_outside_a_list_moves_the_focus_on_in_the_simple_editor()
+    {
+        await OpenSimpleViewAsync("docs/text.md", "plain\ntext");
+        await PutCursorInSecondLineAsync();
+
+        await Page.Keyboard.PressAsync("Tab");
+
+        Assert.Equal("plain\ntext", await SimpleValueAsync());
+        await Expect(Page.Locator("#simple-editor")).Not.ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task Tab_on_a_list_item_indents_it_in_the_code_editor()
+    {
+        _ = Tree.File("docs/list.md", "- one\n- two");
+        await OpenAsync("/docs/list.md?edit");
+        await WaitForEditorAsync();
+        _ = await Page.EvaluateAsync("() => { window.editor.focus(); window.editor.setPosition({ lineNumber: 2, column: 4 }); }");
+
+        await Page.Keyboard.PressAsync("Tab");
+
+        Assert.Equal("- one\n    - two", (await Page.EvaluateAsync<string>("() => window.editor.getValue()")).ReplaceLineEndings("\n"));
     }
 }

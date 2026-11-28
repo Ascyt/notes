@@ -34,7 +34,8 @@
 
   #rename {
     flex: 1 1 auto;
-    min-width: 0;
+    // Room to read and type a name, also on a phone: the parents make room for at least this much (_Breadcrumb.ts)
+    min-width: min(9rem, 45vw);
     flex-wrap: nowrap; // the buttons stay next to the name
   }
 }

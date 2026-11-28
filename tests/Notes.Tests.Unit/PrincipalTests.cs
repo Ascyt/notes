@@ -98,9 +98,10 @@ public sealed class PrincipalTests
     // ---- One block
 
     private static PermsBlock Block(string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,
-        string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null)
+        string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null,
+        string[]? listedAllow = null, string[]? listedDeny = null)
         => new(true, Set(rwAllow ?? []), Set(rwReadOnly ?? []), Set(rwDeny ?? []), Set(cdAllow ?? []), Set(cdCreateOnly ?? []), Set(cdDeny ?? []),
-            Set(historyAllow ?? []), Set(historyExistingOnly ?? []), Set(historyDeny ?? []));
+            Set(historyAllow ?? []), Set(historyExistingOnly ?? []), Set(historyDeny ?? []), Set(listedAllow ?? []), Set(listedDeny ?? []));
 
     private static readonly PrincipalSet Alice = PrincipalSet.Of(Principals.User("alice", groups: ["a", "b"]));
 
@@ -123,6 +124,11 @@ public sealed class PrincipalTests
         Assert.Equal(HistoryAccess.ExistingAndDeleted, Block(historyAllow: ["u:alice"]).DecideHistory(Alice));
         Assert.Equal(HistoryAccess.Existing, Block(historyExistingOnly: ["g:b"]).DecideHistory(Alice));
         Assert.Null(Block(historyAllow: ["g:c"], rwAllow: ["g:a"]).DecideHistory(Alice));
+
+        Assert.False(Block(listedAllow: ["g:a"], listedDeny: ["g:b"]).DecideListed(Alice));
+        Assert.True(Block(listedAllow: ["l"]).DecideListed(Alice));
+        Assert.Null(Block(listedAllow: ["g:c"], rwAllow: ["g:a"]).DecideListed(Alice));
+        Assert.Null(Block(listedAllow: ["l"]).DecideListed(PrincipalSet.Of(new ClaimsPrincipal())));
     }
 
     [Fact]

@@ -65,6 +65,14 @@ public static class ConfigParser
     private static readonly string[] RwKeys = ["rwAllow", "rwReadOnly", "rwDeny"];
     private static readonly string[] CdKeys = ["cdAllow", "cdCreateOnly", "cdDeny"];
     private static readonly string[] HistoryKeys = ["historyAllow", "historyExistingOnly", "historyDeny"];
+    private static readonly string[] ListedKeys = [ListedAllowKey, ListedDenyKey];
+
+    /// <summary>The list that every new <c>perms</c> block has, with <c>l</c> in it (see <see cref="Permissions.PermsBlock.DecideListed"/>).</summary>
+    public const string ListedAllowKey = "listedAllow";
+    public const string ListedDenyKey = "listedDeny";
+
+    /// <summary>The perms lists there are, in the order a configuration has them.</summary>
+    public static readonly string[] PermsListKeys = [.. RwKeys, .. CdKeys, .. HistoryKeys, .. ListedKeys];
 
     /// <summary>
     /// The lists that give the right to change something (write, create, delete), which "everyone" (including those not logged in) can't be in.
@@ -400,7 +408,7 @@ public static class ConfigParser
     /// <summary>Reads a <c>perms</c> block. Everything but <c>inherit</c> is optional, and a list that is missing is an empty one.</summary>
     private static PermsBlock? ParsePerms(JsonElement element, string path, Problems errors)
     {
-        string[] keys = [InheritKey, .. RwKeys, .. CdKeys, .. HistoryKeys];
+        string[] keys = [InheritKey, .. PermsListKeys];
         Dictionary<string, JsonElement>? properties = ReadObject(element, path, keys, required: [InheritKey], errors);
         if (properties is null)
             return null;
@@ -416,7 +424,7 @@ public static class ConfigParser
         }
 
         // A principal can be in one list of each kind, not in several: what is allowed and denied can't both be meant.
-        // (It may be in an rw, a cd and a history list: they are about different things.)
+        // (It may be in an rw, a cd, a history and a listed list: they are about different things.)
         Dictionary<string, HashSet<string>> lists = [];
         foreach (string key in keys.Skip(1))
         {
@@ -428,6 +436,7 @@ public static class ConfigParser
         valid &= CheckExclusive(lists, RwKeys, path, errors);
         valid &= CheckExclusive(lists, CdKeys, path, errors);
         valid &= CheckExclusive(lists, HistoryKeys, path, errors);
+        valid &= CheckExclusive(lists, ListedKeys, path, errors);
 
         // Someone who is not logged in must never be able to change the entries: they may be allowed to read, or denied, and that is all
         foreach (string key in NoAnonymousKeys.Where(key => lists[key].Contains(Principal.Everyone)))
@@ -438,7 +447,8 @@ public static class ConfigParser
 
         return valid
             ? new PermsBlock(inherit, lists["rwAllow"], lists["rwReadOnly"], lists["rwDeny"], lists["cdAllow"], lists["cdCreateOnly"],
-                lists["cdDeny"], lists["historyAllow"], lists["historyExistingOnly"], lists["historyDeny"])
+                lists["cdDeny"], lists["historyAllow"], lists["historyExistingOnly"], lists["historyDeny"],
+                lists[ListedAllowKey], lists[ListedDenyKey])
             : null;
     }
 

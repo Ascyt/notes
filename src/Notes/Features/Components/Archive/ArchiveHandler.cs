@@ -158,6 +158,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         try
         {
             await archivedFolders.UnzipAllAtOrBelowAsync(topLevel!, folder => !IsKeptAsIs(folder) && tree.CanOpen(request.User, folder)
+                                                                              && topLevel!.Any(top => tree.IsReachedFrom(request.User, folder, top))
                                                                               && passwordLocks.FirstLocked(folder) is null);
         }
         catch (IOException e)
@@ -201,7 +202,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         foreach (string folder in archivedFolders.ArchivedAtOrBelow(topLevel).Order(StringComparer.OrdinalIgnoreCase))
         {
             string where = archivedFolders.MountedAt(folder)?.PhysicalPath ?? folder;
-            if (!tree.CanOpen(request.User, where))
+            // (Not one the download leaves out as it isn't listed: its name would be told)
+            if (!tree.CanOpen(request.User, where) || !topLevel.Any(top => tree.IsReachedFrom(request.User, where, top)))
                 continue;
             string virtualPath = path.ToVirtualPath(where) is var found && found == "." ? "" : found.Replace('\\', '/');
             string label = from == "" ? virtualPath : virtualPath.Length > from.Length ? virtualPath[(from.Length + 1)..] : locations.NameOf(where);

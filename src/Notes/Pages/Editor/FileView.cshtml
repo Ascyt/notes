@@ -71,6 +71,9 @@
     if (Model.ShowsPreview)
         toolbarButtons.Add(Buttons.SaveAsPdf());
     toolbarButtons.Add(Buttons.Download(isFile: true));
+    // Its box, rightmost, as the box of an entry in the listing
+    if (Model.IsSelected is { } isSelected)
+        toolbarButtons.Add(Buttons.SelectEntry(isSelected));
     // Locking its password again, leftmost (as it is now only)
     if (Model.OwnPasswordUnlocked && !Model.ShowsEarlierState)
         toolbarButtons.Insert(0, Buttons.LockEntry(isFile: true));
@@ -85,6 +88,11 @@
     ParentsWithoutHistory = Model.ParentsWithoutHistory
 }"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
+@if (Model.IsSelected is not null)
+{
+    <partial name="/Features/Components/Selection/_SelectionToggle.cshtml"
+        model="new Notes.Features.Components.Selection._SelectionToggle { VirtualPath = Model.VirtualPath }"/>
+}
 @if (Model.HistoryButton.CanBeUsed)
 {
     <partial name="/Features/HistoryViewing/Views/_HistoryModal.cshtml" model='new _HistoryModal { Kind = "file" }'/>
@@ -150,6 +158,7 @@
     <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
     <script component-asset="@MarkdownAssets.Print"></script>
     <script component-asset="@MarkdownAssets.EditHere"></script>
+    <script component-asset="@FileView.ScrollMemoryScript"></script>
     <script component-asset="@MarkdownAssets.StartPosition"></script>
     return;
 }
@@ -173,6 +182,9 @@
 <script component-asset="@EditorAssets.StartPosition"></script>
 <script component-asset="@EditorAssets.TextAreaIndent"></script>
 <script component-asset="@EditorAssets.MarkdownLists"></script>
+<script component-asset="@EditorAssets.CursorHistory"></script>
+<script component-asset="@EditorAssets.GoToLine"></script>
+<script component-asset="@FileView.ScrollMemoryScript"></script>
 <script component-asset="@FileView.Script"></script>
 @if (Model.IsMarkdown && Model.CanWrite)
 {

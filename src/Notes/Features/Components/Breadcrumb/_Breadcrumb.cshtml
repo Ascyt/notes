@@ -4,12 +4,16 @@
 @inject Notes.Features.Passwords.PasswordLocks Passwords
 @inject IPathService Paths
 @inject Notes.Features.ZippedFolders.ArchivedFolders Archives
+@inject Notes.Features.Auth.AccessTree Tree
 
 @{
     // An open lock goes after each entry along the way whose password is unlocked: the outermost entry of that password, as what is in it
     // has the same one. The zipper goes after each archived folder.
     HashSet<string> unlocked = Model.UnlockedPaths(Passwords, Paths);
     Dictionary<string, Notes.Features.ZippedFolders._ArchivedMark> archived = Model.ArchivedPaths(Archives, Paths);
+    // A crossed-out link goes after each entry along the way that its directory's listing doesn't show
+    HashSet<string> unlisted = Model.UnlistedPaths(Tree, User, Paths);
+    Func<object?, object> unlistedMark = @<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>;
     Func<object?, object> unlockedMark = @<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>;
     Func<Notes.Features.ZippedFolders._ArchivedMark, object> archivedMark = @<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml"
         model="item"/>;
@@ -71,7 +75,8 @@
                 {
                     @* (The open lock is part of the name, so it goes with it where a dot takes its place) *@
                     <a class="text-decoration-none" href="@address" key="@key"><span class="breadcrumb-name">@name@if (unlocked.Contains(virtualPath))
-                        {@unlockedMark(null)}@if (archived.TryGetValue(virtualPath, out var parentState)) {@archivedMark(parentState)}</span>@dot(null)</a>
+                        {@unlockedMark(null)}@if (archived.TryGetValue(virtualPath, out var parentState)) {@archivedMark(parentState)}@if (unlisted.Contains(virtualPath))
+                        {@unlistedMark(null)}</span>@dot(null)</a>
                 }
                 else
                 {
@@ -95,6 +100,10 @@
         <i class="fa-s @Model.Icon"></i>
         <partial name="/Features/Components/Rename/_RenameInput.cshtml"
             model="new _RenameInput { Name = Model.Name, IsFile = Model.IsFile, DisabledReason = Model.RenameDisabledReason }"/>
+        @if (unlisted.Contains(Model.VirtualPath.Trim('/')))
+        {
+            @unlistedMark(null)
+        }
         @if (Model.IsUnlocked(unlocked))
         {
             @unlockedMark(null)

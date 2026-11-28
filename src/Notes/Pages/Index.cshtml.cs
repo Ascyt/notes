@@ -83,6 +83,9 @@ public sealed class IndexModel(Config config,
         // Not a path the site shows (or one an address of the app takes). No body, so the error page is shown instead.
         if (!exposed.IsExposed(VirtualPath))
             return NotFound();
+        // Showing what isn't listed is for admins only. Refused whatever the path, so the answer tells nothing about it.
+        if (Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter) && !tree.CanManageConfiguration(User))
+            return StatusCode(StatusCodes.Status403Forbidden);
 
         // An archived folder on the way is unzipped first (and those that are stay so until this is answered)
         // (A page is what no action answers, also of an earlier state, but for what the history answers a script with)
@@ -187,6 +190,7 @@ public sealed class IndexModel(Config config,
                 Unzipper = unzipper,
                 Configs = configs,
                 CanConfigure = tree.CanManageConfiguration(User),
+                ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
                 Selection = selection,
                 SelectionStatus = selectionStatus.Of(selection.Paths),
@@ -214,7 +218,11 @@ public sealed class IndexModel(Config config,
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),
                 RenameDeniedReason = tree.RenameDeniedReason(User, PhysicalPath, deleteDeniedReason),
-                OwnPasswordUnlocked = ownPasswordUnlocked
+                OwnPasswordUnlocked = ownPasswordUnlocked,
+                // (Selections are kept under the user's id, so only someone logged in has the box)
+                IsSelected = SelectionHandler.UserIdOf(User) is { } selectingUser
+                    ? (bool?)selectionService.Get(selectingUser).Paths.Contains(VirtualPath.Trim('/'), StringComparer.OrdinalIgnoreCase)
+                    : null
             };
             await File.InitAsync();
         }

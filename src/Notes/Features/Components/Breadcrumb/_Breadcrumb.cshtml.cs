@@ -106,6 +106,19 @@ public class _Breadcrumb : PageModel
         return archived;
     }
 
+    /// <summary>
+    /// The entries along the way (the parents and the entry itself) that the listing of their directory doesn't show the user, by virtual path:
+    /// each gets a crossed-out link after its name. Of the entries as they are now.
+    /// </summary>
+    public HashSet<string> UnlistedPaths(Auth.AccessTree tree, System.Security.Claims.ClaimsPrincipal user, IPathService paths)
+    {
+        HashSet<string> unlisted = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string virtualPath in Parents.Select(parent => parent.Path).Append(VirtualPath.Trim('/')).Where(along => along != ""))
+            if (paths.ToPhysicalPath(virtualPath) is { } physical && !tree.GetAccess(user, physical).Listed)
+                _ = unlisted.Add(virtualPath);
+        return unlisted;
+    }
+
     /// <summary>The virtual path of the names below the start.</summary>
     private string Below(string[] names)
         => RootVirtualPath == "" ? string.Join('/', names) : string.Join('/', [RootVirtualPath, .. names]);

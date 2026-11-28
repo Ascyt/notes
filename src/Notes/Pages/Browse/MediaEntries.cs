@@ -51,7 +51,8 @@ public static class MediaEntries
     }
 
     /// <summary>
-    /// The neighbours of a media file as its directory is now, among those the user may open (as the grid of the directory has them).
+    /// The neighbours of a media file as its directory is now, among those the user may open and that are listed for them (as the grid of the
+    /// directory has them). One that isn't listed has none.
     /// </summary>
     public static MediaNeighbours NeighboursNow(ClaimsPrincipal user, string physicalPath, EntryLocations locations, AccessTree tree,
         IPathService path)
@@ -61,7 +62,8 @@ public static class MediaEntries
             return MediaNeighbours.None;
 
         IEnumerable<(string, string)> openable = locations.ListDirectory(new DirectoryInfo(directory), ListOptions)
-            .Where(child => child.Entry is FileInfo && IsMedia(child.Name) && tree.GetAccess(user, child.Entry.FullName, isDirectory: false).CanRead)
+            .Where(child => child.Entry is FileInfo && IsMedia(child.Name)
+                && tree.GetAccess(user, child.Entry.FullName, isDirectory: false) is { CanRead: true, Listed: true })
             .Select(child => (child.Name, VirtualPaths.ToAddress(path.ToVirtualPath(child.Entry.FullName))));
         return NeighboursOf(name, openable);
     }
