@@ -21,6 +21,7 @@ using Notes.Features.History;
 using Notes.Features.HistoryViewing;
 using Notes.Features.ImageConversion;
 using Notes.Features.KillSwitch;
+using Notes.Features.Live;
 using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
@@ -122,6 +123,7 @@ public static class NotesHosting
         _ = services.AddHistory();
         _ = services.AddHistoryViewing();
         _ = services.AddArchivedFolders(config.Archives);
+        _ = services.AddLive();
         // (Does again what the start does, across the features above)
         _ = services.AddScoped<Features.Maintenance.SoftRestartJob>();
 
@@ -167,12 +169,14 @@ public static class NotesHosting
     }
 
     /// <summary>
-    /// The pages of the app (every address of the entries, and the app's own under /_/), and Hangfire's dashboard if the setup has it. The
+    /// The pages of the app (every address of the entries, and the app's own under /_/), the live connection of the pages, and Hangfire's
+    /// dashboard if the setup has it. The
     /// scripts and styles are among the site's static assets (<c>app.MapStaticAssets()</c>, which the site maps itself).
     /// </summary>
     public static WebApplication MapNotes(this WebApplication app)
     {
         _ = app.MapRazorPages().WithStaticAssets();
+        _ = app.MapLive();
 
         // Admins only. Going through the app's own policy (instead of Hangfire's filter) answers everyone else with the usual 404.
         if (app.Services.GetRequiredService<NotesSetup>().HangfireDashboard)

@@ -14,3 +14,10 @@
 @* Also in the head, so that the theme is set before anything is painted *@
 <script component-asset="@LayoutAssets.Theme"></script>
 <script component-asset="@LayoutAssets.Script"></script>
+@* The live connection, for logged-in users only (live.ts connects where there is an address); live.on is there on every page *@
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <meta name="live-address" content="@AppAddresses.Of(Notes.Features.Live.LiveHub.AddressName)"/>
+    <script src="~/_content/Notes/lib/signalr/dist/browser/signalr.min.js"></script>
+}
+<script component-asset="@Notes.Features.Live.LiveAssets.Script"></script>

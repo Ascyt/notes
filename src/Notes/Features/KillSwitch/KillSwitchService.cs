@@ -45,6 +45,9 @@ public sealed class KillSwitchService
 
     public bool IsEngaged => _isEngaged;
 
+    /// <summary>The kill switch was pulled: what stays open beyond a request (the live connections of the pages) is closed.</summary>
+    public event Action? Engaged;
+
     /// <summary>
     /// Shuts the site down. Never fails: whatever can't be done is only logged (nothing of it reaches the browser), and the site is shut down
     /// regardless.
@@ -53,6 +56,14 @@ public sealed class KillSwitchService
     {
         _isEngaged = true;
         _logger.LogWarning("The kill switch was pulled by {admin}", adminName);
+        try
+        {
+            Engaged?.Invoke();
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Could not close what stays open beyond a request");
+        }
 
         try
         {

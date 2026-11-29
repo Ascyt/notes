@@ -1,0 +1,23 @@
+@using Notes.Features.Components.Breadcrumb
+@model _ZippedNeedsLogin
+@inject BreadcrumbStarts BreadcrumbStarts
+@inject UnzipTexts Texts
+
+@* The page of an entry in a zipped archived folder, for someone who isn't logged in (see ArchiveGate) *@
+@{
+    // The text around the link to the login
+    string[] around = Texts.NeedsLogin.Replace("{entry}", Model.Display).Split("{login}");
+}
+
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
+{
+    Start = BreadcrumbStarts.Of(Model.Display),
+    IsFile = false,
+    VirtualPath = Model.Display,
+    RenameDisabledReason = Texts.NeedsLoginShort
+}"/>
+
+<p id="zipped-needs-login" class="text-secondary mt-3">
+    <i class="fa-solid fa-file-zipper"></i>
+    @around[0]<a class="link" asp-page="/App/Login" asp-route-returnUrl="@Model.ReturnUrl">@Texts.LoginLink</a>@(around.Length > 1 ? around[1] : "")
+</p>

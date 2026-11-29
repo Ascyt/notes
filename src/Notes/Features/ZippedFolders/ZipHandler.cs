@@ -27,11 +27,13 @@ public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, Passwo
 
     /// <summary>
     /// The unzipped folders that the user may zip with the button: those they could have unzipped (see <see cref="ArchiveGate"/>). Asked of
-    /// the unzipped copy, which is what is at the folder's place now (the folder itself is hidden by it).
+    /// the unzipped copy, which is what is at the folder's place now (the folder itself is hidden by it). None for someone who isn't logged
+    /// in: zipping is work, which they don't start.
     /// </summary>
     public static List<string> ZippableFor(ClaimsPrincipal user, ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks)
-        => [.. archives.UnzippedFolders().Where(folder => archives.MountedAt(folder) is { } copy
-            && tree.CanOpen(user, copy.PhysicalPath) && passwordLocks.FirstLocked(copy.PhysicalPath) is null)];
+        => user.Identity?.IsAuthenticated != true ? []
+            : [.. archives.UnzippedFolders().Where(folder => archives.MountedAt(folder) is { } copy
+                && tree.CanOpen(user, copy.PhysicalPath) && passwordLocks.FirstLocked(copy.PhysicalPath) is null)];
 
     /// <summary><c>POST /folder?zip=entry</c> (the zip button of the toolbar): only that archived folder, and those unzipped inside it.</summary>
     public const string EntryValue = "entry";
@@ -40,6 +42,8 @@ public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, Passwo
     {
         if (request.Value is not ("" or EntryValue))
             return Task.FromResult<IActionResult>(new BadRequestResult());
+        if (request.User.Identity?.IsAuthenticated != true)
+            return Task.FromResult<IActionResult>(new ObjectResult(texts.ZipLoginRequired) { StatusCode = StatusCodes.Status401Unauthorized });
 
         List<string> folders = ZippableFor(request.User, archives, tree, passwordLocks);
         if (request.Value == EntryValue)

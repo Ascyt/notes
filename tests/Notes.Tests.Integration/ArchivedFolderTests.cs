@@ -107,6 +107,29 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     [Fact]
+    public async Task Anonymous_users_see_it_but_get_nothing_unzipped_or_zipped_for_them()
+    {
+        await ArchiveVaultAsync();
+        Assert.True(await Archives.ZipAsync(Outer));
+
+        // Listed, and its page tells them to log in, instead of unzipping it
+        Assert.Contains("vault", await BodyOf(await Client.GetAsync(Users.Anonymous, "/docs")));
+        HttpResponseMessage page = await Client.GetAsync(Users.Anonymous, "/docs/vault/note.md");
+        await AssertStatus(HttpStatusCode.Unauthorized, page);
+        Assert.Contains("zipped-needs-login", await BodyOf(page));
+        await AssertStatus(HttpStatusCode.Unauthorized, await Client.GetAsync(Users.Anonymous, "/docs/vault/note.md?download"));
+        await AssertStatus(HttpStatusCode.Unauthorized, await Client.GetAsync(Users.Anonymous, "/docs/vault?unzip"));
+        Assert.True(Archives.IsZipped(Outer));
+
+        // Unzipped by someone logged in, they may read it, but not zip it
+        Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
+        Assert.Equal("inside", await ContentsOf(Users.Anonymous, "/docs/vault/note.md"));
+        await AssertStatus(HttpStatusCode.Unauthorized, await Client.PostAsync(Users.Anonymous, "/docs/vault?zip=entry", ""));
+        await AssertStatus(HttpStatusCode.Unauthorized, await Client.PostAsync(Users.Anonymous, "/docs?zip", ""));
+        Assert.NotNull(Archives.MountedAt(Outer));
+    }
+
+    [Fact]
     public async Task What_was_saved_while_unzipped_is_in_the_archive_after_zipping()
     {
         await ArchiveVaultAsync();

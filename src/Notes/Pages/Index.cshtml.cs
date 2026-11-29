@@ -54,6 +54,9 @@ public sealed class IndexModel(Config config,
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
 
+    /// <summary>What tells someone who isn't logged in that an archived folder on the way to the entry is zipped, instead of the entry.</summary>
+    public _ZippedNeedsLogin? ZippedNeedsLogin { get; private set; }
+
     public string VirtualPath { get; private set; } = "";
     public string PhysicalPath { get; private set; } = "";
     public DirectoryView? Directory { get; private set; }
@@ -98,6 +101,12 @@ public sealed class IndexModel(Config config,
         {
             Unzipping = unzipping;
             Response.StatusCode = StatusCodes.Status202Accepted;
+            return Page();
+        }
+        if (unzip.LoginNeeded is { } loginNeeded)
+        {
+            ZippedNeedsLogin = loginNeeded;
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Page();
         }
 

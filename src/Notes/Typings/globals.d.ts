@@ -186,6 +186,18 @@ declare var showPending: (bar: HTMLElement, status: WorkStatus | null | undefine
 declare var formatSize: (bytes: number) => string;
 declare var describeProgress: (status: WorkStatus | null | undefined, fraction?: number | null) => string;
 
+// live.ts: what the server tells the page as it happens
+interface Live {
+    /** The random id of the page, the same for all its connections. */
+    pageId: string;
+    /** The header that names the page, for a request of work that is kept while the page is open. */
+    pageHeaders(): Record<string, string>;
+    /** Runs the handler for each message of that name; the server sends what is current right after the page (re)connects. */
+    on(message: string, handler: (data: unknown) => void): void;
+}
+
+declare var live: Live;
+
 // theme.ts
 declare var getTheme: () => Theme;
 declare var showTheme: (theme: Theme) => void;
@@ -297,6 +309,25 @@ declare var bootstrap: {
 declare var katex: {
     render(source: string, element: HTMLElement, options?: { displayMode?: boolean; throwOnError?: boolean }): void;
 } | undefined;
+
+/** SignalR's client, loaded only by the pages of logged-in users (for live.ts). */
+declare var signalR: {
+    HubConnectionBuilder: new () => SignalRConnectionBuilder;
+    LogLevel: { Warning: number };
+} | undefined;
+
+interface SignalRConnectionBuilder {
+    withUrl(url: string): SignalRConnectionBuilder;
+    withAutomaticReconnect(policy: { nextRetryDelayInMilliseconds(context: { previousRetryCount: number }): number | null }): SignalRConnectionBuilder;
+    configureLogging(level: number): SignalRConnectionBuilder;
+    build(): SignalRConnection;
+}
+
+interface SignalRConnection {
+    start(): Promise<void>;
+    on(message: string, handler: (data: unknown) => void): void;
+    onclose(callback: (error?: Error) => void): void;
+}
 
 /** Mermaid, loaded only by a page that has diagrams. */
 declare var mermaid: {

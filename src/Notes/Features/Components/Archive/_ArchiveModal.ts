@@ -4,7 +4,9 @@
 //   archiveDownload.open({ kind: 'selection', version: 1234 })        the selection, as the page showed it (its version)
 //
 // The archive is made by the server first (POST ?archive=…, with the password in the body, never in an address) while the page is covered,
-// and then downloaded (GET ?archive=<id>). The format and compression chosen last are kept in the browser; the password never is.
+// and then downloaded (GET ?archive=<id>). How far it got the server tells (the live message 'archives'), and it keeps making it while this
+// page is open (the request names the page: live.pageHeaders()). The format and compression chosen last are kept in the browser; the
+// password never is.
 //
 // The archived folders in what is downloaded are asked for when it opens (GET ?archive=folders or ?archive=selection-folders). For an admin,
 // each has a box, not ticked at first: not ticked, it goes in as it is kept (its configuration and its archive, sent as "asIs"); ticked, it is
@@ -37,6 +39,18 @@
     // How the making of the archive ended: the id of the archive, or why it failed
     type ArchiveAnswer = { message: string; id?: undefined; leftOutUnreadable?: undefined }
         | { id: string; leftOutUnreadable: boolean; message?: undefined };
+
+    // An archive being made for the user (or made lately), as the server tells it
+    interface ArchiveJobState {
+        id: string;
+        done: boolean;
+        progress: number;
+        status?: WorkStatus;
+        leftOutUnreadable: boolean;
+        /** Why it ended without an archive (null if it didn't). */
+        failure: string | null;
+        failureStatus: number | null;
+    }
 
     const modal = document.getElementById('archive-modal')!;
     const form = document.getElementById('archive-form')!;
@@ -231,7 +245,8 @@
                 // Answered at once; the archive is made meanwhile, and asked about until it is done
                 const response = await fetch(window.location.pathname + '?archive=' + kind, {
                     method: 'POST',
-                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', 'Prefer': 'respond-async' },
+                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', 'Prefer': 'respond-async',
+                        ...live.pageHeaders() },
                     body: JSON.stringify(body)
                 });
                 if (!response.ok)
@@ -253,36 +268,37 @@
         download(answer.id);
     }
 
-    const POLL_EVERY_MS = 700;
-    const TRIES_WITHOUT_CONNECTION = 5;
-
     async function messageOf(response: Response): Promise<string> {
         return (await response.text()) || fillIn(texts.failed, { status: response.status });
     }
 
-    // Asks how far the archive got until it is done: { id, leftOutUnreadable }, or { message } if it failed. A few answers lost on the way
-    // (a connection that comes back) are tried again.
-    async function waitUntilMade(id: string, setProgress: SetProgress): Promise<ArchiveAnswer> {
-        const address = window.location.pathname + '?archive=' + encodeURIComponent(id) + '&progress';
-        let lost = 0;
-        for (;;) {
-            await new Promise(resolve => setTimeout(resolve, POLL_EVERY_MS));
-            let response: Response;
-            try {
-                response = await fetch(address, { headers: { 'Accept': 'application/json' } });
-            } catch {
-                if (++lost >= TRIES_WITHOUT_CONNECTION)
-                    return { message: texts.connectionLost };
-                continue;
-            }
-            lost = 0;
-            if (!response.ok)
-                return { message: await messageOf(response) };
-            const state = await response.json();
-            setProgress(state.progress, state.status);
-            if (state.done)
-                return { id, leftOutUnreadable: state.leftOutUnreadable };
-        }
+    // What the server told last, and who waits for it to change
+    let jobs: ArchiveJobState[] = [];
+    const waiting = new Set<() => void>();
+    live.on('archives', function (data) {
+        jobs = data as ArchiveJobState[];
+        waiting.forEach(check => check());
+    });
+
+    // Until the server tells that the archive is done: { id, leftOutUnreadable }, or { message } if it failed. (One that isn't told of yet is
+    // told once it began; a connection that is lost meanwhile is made again, and told what is current.)
+    function waitUntilMade(id: string, setProgress: SetProgress): Promise<ArchiveAnswer> {
+        return new Promise(function (resolve) {
+            const check = function (): void {
+                const job = jobs.find(job => job.id === id);
+                if (!job)
+                    return;
+                setProgress(job.progress, job.status);
+                if (!job.done)
+                    return;
+                waiting.delete(check);
+                resolve(job.failure !== null
+                    ? { message: job.failure || fillIn(texts.failed, { status: job.failureStatus ?? 0 }) }
+                    : { id, leftOutUnreadable: job.leftOutUnreadable });
+            };
+            waiting.add(check);
+            check();
+        });
     }
 
     form.addEventListener('change', function (e) {

@@ -29,7 +29,7 @@ public enum OperationKind
 }
 
 /// <summary>
-/// Work on the storage that is running now (for the list of <see cref="OperationsHandler"/>): what it is, where (a physical path, whose readers
+/// Work on the storage that is running now (for the list of <see cref="OperationsLiveUpdates"/>): what it is, where (a physical path, whose readers
 /// may see it), who started it (null: the app itself), how far it got and what it is doing, and how to stop it.
 /// </summary>
 public sealed class StorageOperation
@@ -37,10 +37,11 @@ public sealed class StorageOperation
     private readonly Func<double> _progress;
     private readonly Func<WorkStatus?> _status;
     private readonly Action _cancel;
+    private readonly Action _changed;
     private int _cancelled;
 
     internal StorageOperation(OperationKind kind, string physicalPath, string virtualPath, ClaimsPrincipal? user, DateTimeOffset started,
-        Func<double> progress, Func<WorkStatus?> status, Action cancel, bool adminsOnly)
+        Func<double> progress, Func<WorkStatus?> status, Action cancel, bool adminsOnly, Action changed)
     {
         Kind = kind;
         AdminsOnly = adminsOnly;
@@ -53,6 +54,7 @@ public sealed class StorageOperation
         _progress = progress;
         _status = status;
         _cancel = cancel;
+        _changed = changed;
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -88,8 +90,10 @@ public sealed class StorageOperation
 
     public void Cancel()
     {
-        if (Interlocked.Exchange(ref _cancelled, 1) == 0)
-            _cancel();
+        if (Interlocked.Exchange(ref _cancelled, 1) != 0)
+            return;
+        _cancel();
+        _changed();
     }
 }
 
@@ -100,6 +104,9 @@ public sealed class StorageOperation
 public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvider time, IPathService path, OperationTexts texts)
 {
     private readonly ConcurrentDictionary<Guid, StorageOperation> _running = new();
+
+    /// <summary>One began, ended or was told to stop (how far one got changes all the time, and says nothing here).</summary>
+    public event Action? Changed;
 
     /// <summary>
     /// Registers work that runs from now until the result is disposed. <paramref name="user"/> is who started it; by default the user of the
@@ -114,9 +121,15 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
         if (user is { Identity.IsAuthenticated: false })
             user = null;
         string virtualPath = path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
-        StorageOperation operation = new(kind, physicalPath, virtualPath, user, time.GetUtcNow(), progress, status, cancel, adminsOnly);
+        StorageOperation operation = new(kind, physicalPath, virtualPath, user, time.GetUtcNow(), progress, status, cancel, adminsOnly,
+            () => Changed?.Invoke());
         _running[operation.Id] = operation;
-        return new Ending(() => _running.TryRemove(operation.Id, out _));
+        Changed?.Invoke();
+        return new Ending(() =>
+        {
+            if (_running.TryRemove(operation.Id, out _))
+                Changed?.Invoke();
+        });
     }
 
     /// <summary>All that run now, the most recent first.</summary>

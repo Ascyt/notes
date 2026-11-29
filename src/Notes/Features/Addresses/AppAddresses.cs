@@ -10,8 +10,11 @@ namespace Notes.Features.Addresses;
 /// </summary>
 public sealed partial class AppAddresses
 {
-    /// <summary>The pages of the app (Pages/App), each at <see cref="Of"/> its name.</summary>
-    public static IReadOnlyList<string> PageNames { get; } = ["About", "Error", "Login", "Logout", "Shutdown", "Hangfire"];
+    /// <summary>
+    /// The pages of the app (Pages/App) and its other endpoints (Hangfire's dashboard, the live connection of the pages), each at
+    /// <see cref="Of"/> its name.
+    /// </summary>
+    public static IReadOnlyList<string> PageNames { get; } = ["About", "Error", "Login", "Logout", "Shutdown", "Hangfire", Live.LiveHub.AddressName];
 
     /// <summary>Where the library's static assets are served, whatever the address of the pages.</summary>
     public const string StaticAssetsName = "_content";

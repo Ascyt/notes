@@ -1,6 +1,6 @@
 // The storage operations that run now (_Operations.cshtml): the button in the navbar (#operations-button) is there while any that the user
-// may see runs, which is asked every few seconds while the page is in view (GET /?operations), and more often while the dialog shows them.
-// Cancel (POST /?operations=cancel) asks the server to stop one; it goes from the list once it ended.
+// may see runs, and the dialog lists them. The server tells the list whenever it changes (the live message 'operations', see
+// OperationsLiveUpdates). Cancel (POST /?operations=cancel) asks the server to stop one; it goes from the list once it ended.
 (function () {
     // A running operation, as the server lists it
     interface RunningOperation {
@@ -18,22 +18,11 @@
     const list = document.getElementById('operations-list')!;
     const nothing = document.getElementById('operations-nothing')!;
     const texts = textsOf('operations-texts');
-    const CHECK_EVERY_MS = 5000;
-    const WHILE_OPEN_EVERY_MS = 1000;
     let open = false;
-    let timer: number | undefined;
+    let operations: RunningOperation[] = [];
 
     const button = () => document.getElementById('operations-button');
     const token = () => document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')?.value || '';
-
-    async function fetchOperations(): Promise<RunningOperation[] | null> {
-        try {
-            const response = await fetch('/?operations', { headers: { 'Accept': 'application/json' } });
-            return response.ok ? await response.json() : null;
-        } catch {
-            return null;
-        }
-    }
 
     function rowOf(operation: RunningOperation): HTMLElement {
         const row = document.createElement('li');
@@ -105,13 +94,11 @@
         } catch {
             notify(fillIn(texts.cancelFailed, { status: 0 }), 'danger');
         }
-        void refresh();
+        // (What the server says next has it as cancelling; one it refused is shown as it was)
+        show();
     }
 
-    async function refresh(): Promise<void> {
-        const operations = await fetchOperations();
-        if (operations === null)
-            return;
+    function show(): void {
         const operationsButton = button();
         if (operationsButton)
             operationsButton.closest<HTMLElement>('[data-operations-item]')!.hidden = operations.length === 0;
@@ -121,32 +108,18 @@
         }
     }
 
-    function schedule(): void {
-        clearTimeout(timer);
-        if (document.visibilityState !== 'visible')
-            return;
-        timer = window.setTimeout(async () => {
-            await refresh();
-            schedule();
-        }, open ? WHILE_OPEN_EVERY_MS : CHECK_EVERY_MS);
-    }
-
+    live.on('operations', function (data) {
+        operations = data as RunningOperation[];
+        show();
+    });
     onClickOf('operations-button', function () {
         bootstrap.Modal.getOrCreateInstance(modal).show();
     });
     modal.addEventListener('show.bs.modal', function () {
         open = true;
-        void refresh();
-        schedule();
+        show();
     });
     modal.addEventListener('hidden.bs.modal', function () {
         open = false;
-        schedule();
-    });
-    document.addEventListener('visibilitychange', schedule);
-    // (Layouts without the navbar's account part have no button: there is nothing to keep up to date then, unless the dialog is opened)
-    document.addEventListener('DOMContentLoaded', function () {
-        if (button())
-            schedule();
     });
 })();

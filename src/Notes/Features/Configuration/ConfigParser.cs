@@ -125,7 +125,7 @@ public static class ConfigParser
 
         PermsBlock? perms = ParsePerms(root[PermsKey], PermsKey, errors);
         string? passwordHash = ParsePassword(root, "", allowsPlainPasswords, errors);
-        // Optional, so that a file without it (written by hand) is still valid; every file the app writes has it (principle 19). Null (or none)
+        // Optional, so that a file without it (written by hand) is still valid; every file the app writes has it (principle 20). Null (or none)
         // is not set: an "onLowestLevel" folder above may archive this one (ArchiveSettingsResolver)
         bool archiveIsSet = root.TryGetValue(ArchiveKey, out JsonElement archiveElement) && archiveElement.ValueKind != JsonValueKind.Null;
         ArchiveSettings? archive = archiveIsSet ? ParseArchive(archiveElement, errors) : ArchiveSettings.Disabled;

@@ -19,7 +19,7 @@ namespace Notes.Features.Configuration;
 /// it was sent, with its comments, plus the entries that the files of the folder need (and with the hash of a password in its place).
 /// </summary>
 /// <remarks>
-/// Only the POST is an action: the GET is another view of the entry (principle 15), which the page of the entry shows (<see cref="CreateView"/>).
+/// Only the POST is an action: the GET is another view of the entry (principle 16), which the page of the entry shows (<see cref="CreateView"/>).
 /// </remarks>
 /// <remarks>
 /// A <c>password</c> in what is sent is saved as its hash (<c>passwordHash</c>), and the editor then shows that. A password that is there may

@@ -1,0 +1,78 @@
+// The live connection of the page (LiveHub, docs/development/live-connection.md): the server tells the page what happens as it happens, so
+// that no script has to ask again and again. A script listens to a message by its name:
+//
+//   live.on('operations', list => …);
+//
+// Right after the page connected (also again, after its connection was lost) the server sends what is current, so a handler needs no
+// first request of its own. Only the pages of logged-in users connect (the head has the address then, _Head.cshtml); elsewhere live.on
+// does nothing.
+//
+// The page connects once it is loaded and stays connected while it is open. A lost connection is made again, waiting longer each time (up to half a
+// minute, a little more or less so that not every page of a restarted server comes back at once), and it never gives up: the server also
+// closes it on purpose now and then, to check the session again (LiveHub).
+//
+// The page names itself with a random id (live.pageId), the same for all its connections: a request for work that is kept while the page is
+// open (an archive being made) sends it along in the header X-Notes-Page (live.pageHeaders()).
+(function () {
+    const LONGEST_WAIT_MS = 30000;
+    const PAGE_HEADER = 'X-Notes-Page';
+    const handlers: Array<[string, (data: unknown) => void]> = [];
+    let connection: SignalRConnection | null = null;
+
+    function waitBefore(attempt: number): number {
+        const wait = Math.min(LONGEST_WAIT_MS, 1000 * 2 ** attempt);
+        return wait * (0.75 + Math.random() * 0.5);
+    }
+
+    // (randomUUID only exists on https and localhost: a site reached over plain http gets one made of random bytes)
+    function newPageId(): string {
+        if (typeof crypto.randomUUID === 'function')
+            return crypto.randomUUID();
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+
+    const pageId = newPageId();
+
+    // (What a handler returns is dropped: SignalR would take it for the answer to a call of the server's, and fail)
+    const listen = (on: SignalRConnection, message: string, handler: (data: unknown) => void) => on.on(message, data => { handler(data); });
+
+    window.live = {
+        pageId,
+        pageHeaders: () => ({ [PAGE_HEADER]: pageId }),
+        on(message, handler) {
+            handlers.push([message, handler]);
+            if (connection)
+                listen(connection, message, handler);
+        }
+    };
+
+    // Until it is connected: a start that fails is tried again (once connected, SignalR makes a lost connection again itself)
+    async function connect(attempt: number): Promise<void> {
+        try {
+            await connection!.start();
+        } catch {
+            setTimeout(() => void connect(attempt + 1), waitBefore(attempt));
+        }
+    }
+
+    const address = document.querySelector<HTMLMetaElement>('meta[name="live-address"]')?.content;
+    if (!address || typeof signalR === 'undefined')
+        return;
+    connection = new signalR.HubConnectionBuilder()
+        // (A WebSocket where it can be had; otherwise SignalR falls back to server-sent events, then long polling)
+        .withUrl(address + '?page=' + pageId)
+        .withAutomaticReconnect({ nextRetryDelayInMilliseconds: context => waitBefore(context.previousRetryCount) })
+        .configureLogging(signalR.LogLevel.Warning)
+        .build();
+    for (const [message, handler] of handlers)
+        listen(connection, message, handler);
+    // Closed for good (what SignalR does once it can't connect again, or the server ends it): it starts over
+    connection.onclose(() => setTimeout(() => void connect(0), waitBefore(0)));
+    // Once the scripts of the page are there, so that what the server sends first finds their handlers
+    if (document.readyState === 'loading')
+        document.addEventListener('DOMContentLoaded', () => void connect(0));
+    else
+        void connect(0);
+})();

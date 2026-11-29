@@ -42,7 +42,19 @@ public sealed record TransferBegin(TransferBeginOutcome Outcome, IReadOnlyList<s
 /// </summary>
 public interface ISelectionService
 {
+    /// <summary>
+    /// After the selection of a user changed (or a transfer of it began or ended), not for how far a transfer got: for the pages that show it
+    /// (<see cref="SelectionLiveUpdates"/>).
+    /// </summary>
+    event Action? Changed;
+
+    /// <summary>Whether a transfer of anyone's selection runs now (whose progress the pages show).</summary>
+    bool AnyTransferring { get; }
+
     SelectionSnapshot Get(string userId);
+
+    /// <summary>As <see cref="Get"/>, but without keeping it longer or making a new one: null if the user has none now.</summary>
+    SelectionSnapshot? Peek(string userId);
 
     /// <summary>Selects the entries. Returns null (and changes nothing) while a transfer is running.</summary>
     SelectionSnapshot? Add(string userId, IEnumerable<SelectionEntry> entries);
@@ -77,10 +89,22 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
     /// </summary>
     private readonly ConcurrentDictionary<string, State> _transferring = new();
 
+    public event Action? Changed;
+
+    public bool AnyTransferring => !_transferring.IsEmpty;
+
     public SelectionSnapshot Get(string userId)
     {
         State state = GetState(userId);
         lock (state)
+            return state.Snapshot();
+    }
+
+    public SelectionSnapshot? Peek(string userId)
+    {
+        if (!_transferring.TryGetValue(userId, out State? state) && !cache.TryGetValue(CacheKey(userId), out state))
+            return null;
+        lock (state!)
             return state.Snapshot();
     }
 
@@ -94,38 +118,51 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
     private SelectionSnapshot? Change(string userId, Func<State, int> change)
     {
         State state = GetState(userId);
+        SelectionSnapshot snapshot;
+        bool changed;
         lock (state)
         {
             if (state.Busy)
                 return null;
 
-            if (change(state) > 0)
+            changed = change(state) > 0;
+            if (changed)
                 state.Version++;
 
-            return state.Snapshot();
+            snapshot = state.Snapshot();
         }
+        if (changed)
+            RaiseChanged();
+        return snapshot;
     }
 
     public SelectionSnapshot? Clear(string userId)
     {
         State state = GetState(userId);
+        SelectionSnapshot snapshot;
+        bool changed;
         lock (state)
         {
             if (state.Busy)
                 return null;
 
-            if (state.Paths.Count > 0)
+            changed = state.Paths.Count > 0;
+            if (changed)
             {
                 state.Paths.Clear();
                 state.Version++;
             }
 
-            return state.Snapshot();
+            snapshot = state.Snapshot();
         }
+        if (changed)
+            RaiseChanged();
+        return snapshot;
     }
 
     public TransferBegin TryBeginTransfer(string userId, long version)
     {
+        TransferBegin begin;
         State state = GetState(userId);
         lock (state)
         {
@@ -140,8 +177,10 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
             state.Progress = 0;
             state.Version++; // pages showing the selection as it was before are outdated now
             _transferring[userId] = state;
-            return new TransferBegin(TransferBeginOutcome.Started, state.Snapshot().Paths);
+            begin = new TransferBegin(TransferBeginOutcome.Started, state.Snapshot().Paths);
         }
+        RaiseChanged();
+        return begin;
     }
 
     public void ReportProgress(string userId, double progress)
@@ -169,7 +208,11 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         // Back into the cache (with a fresh lifetime) before it is let go of here, so that it is found in one of the two all the time
         _ = cache.Set(CacheKey(userId), state, new MemoryCacheEntryOptions { SlidingExpiration = Lifetime });
         _ = _transferring.TryRemove(userId, out _);
+        RaiseChanged();
     }
+
+    /// <summary>Outside the lock of the state: a listener may look at it.</summary>
+    private void RaiseChanged() => Changed?.Invoke();
 
     private static string CacheKey(string userId) => "selection:" + userId;
 

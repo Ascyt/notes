@@ -27,6 +27,21 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
     }
 
     /// <summary>
+    /// Moves the app's clock on a second at a time until the element has the attribute's value: how far work got is told to the pages every
+    /// second by that clock (<see cref="Notes.Features.Live.LiveUpdates.ProgressEvery"/>).
+    /// </summary>
+    private async Task MoveClockUntilAsync(ILocator element, string attribute, string value)
+    {
+        for (DateTime giveUp = DateTime.UtcNow.AddSeconds(10); await element.GetAttributeAsync(attribute) != value; await Task.Delay(100))
+        {
+            if (DateTime.UtcNow > giveUp)
+                break;
+            App.Time.Advance(Notes.Features.Live.LiveUpdates.ProgressEvery);
+        }
+        await Expect(element).ToHaveAttributeAsync(attribute, value);
+    }
+
+    /// <summary>
     /// The page only takes an answer about the selection that is newer than what it shows. A selection that was forgotten (or one from before
     /// the server restarted) must therefore look older than the new one, or the page would show the old selection until it is reloaded.
     /// </summary>
@@ -59,13 +74,13 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
             await Expect(Page.Locator("#selection-progress")).ToBeVisibleAsync();
             await Eventually(() => App.Services.GetRequiredService<ISelectionService>().Get(Users.Alice.Sub!).Busy, "the transfer has started");
 
-            // Both tabs show how far it is
+            // Both tabs show how far it is (told every second by the app's clock, which only the test moves)
             App.Services.GetRequiredService<ISelectionService>().ReportProgress(Users.Alice.Sub!, 0.5);
-            await Expect(Page.Locator("#selection-progress")).ToHaveAttributeAsync("aria-valuenow", "50");
+            await MoveClockUntilAsync(Page.Locator("#selection-progress"), "aria-valuenow", "50");
 
             // The other tab sees that the selection is busy: no actions, the progress, the boxes disabled
             _ = await other.GotoAsync("/docs");
-            await Assertions.Expect(other.Locator("#selection-progress")).ToHaveAttributeAsync("aria-valuenow", "50");
+            await MoveClockUntilAsync(other.Locator("#selection-progress"), "aria-valuenow", "50");
             await Assertions.Expect(other.Locator("#selection-spinner")).ToBeHiddenAsync();
             await Assertions.Expect(other.Locator("#selection-actions")).ToBeHiddenAsync();
             await Assertions.Expect(other.Locator("tr.entry-row[data-path='docs/a.md'] .entry-select")).ToBeDisabledAsync();

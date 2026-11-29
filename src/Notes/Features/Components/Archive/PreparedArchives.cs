@@ -15,8 +15,9 @@ public sealed record PreparedArchive(Guid Id, string UserId, string PhysicalPath
 public sealed record ArchiveJobResult(PreparedArchive? Archive, bool LeftOutUnreadable, int FailureStatus = 0, string? Failure = null);
 
 /// <summary>
-/// An archive being made, apart from the request that asked for it: a big one takes longer than a proxy waits for an answer. The page asks
-/// how far it got (<see cref="Progress"/>) until it is <see cref="Finished"/>. Nobody asking for a while (the page was left) cancels it.
+/// An archive being made, apart from the request that asked for it: a big one takes longer than a proxy waits for an answer. The page is told
+/// how far it got (<see cref="Progress"/>) until it is <see cref="Finished"/> (<see cref="ArchiveLiveUpdates"/>); a program asks. Nobody
+/// waiting for a while (the page that asked for it was closed, and nothing asked) cancels it.
 /// </summary>
 public sealed class ArchiveJob
 {
@@ -27,10 +28,11 @@ public sealed class ArchiveJob
     private int _waiting;
     private long _lastAskedTicks;
 
-    internal ArchiveJob(Guid id, string userId, TimeProvider time, TimeSpan abandonAfter, CancellationToken stopping)
+    internal ArchiveJob(Guid id, string userId, TimeProvider time, TimeSpan abandonAfter, CancellationToken stopping, Guid? pageId = null)
     {
         Id = id;
         UserId = userId;
+        PageId = pageId;
         _time = time;
         _abandonAfter = abandonAfter;
         Started = time.GetUtcNow();
@@ -42,6 +44,9 @@ public sealed class ArchiveJob
     public string UserId { get; }
     public DateTimeOffset Started { get; }
 
+    /// <summary>The page that asked for it (<see cref="Live.LiveConnection.PageId"/>), which waits for it while it is open; or null.</summary>
+    public Guid? PageId { get; }
+
     /// <summary>How far it got, 0 to 1 (1 only once it is finished).</summary>
     public double Progress => Finished.IsCompletedSuccessfully ? 1 : Volatile.Read(ref _progress);
 
@@ -52,9 +57,12 @@ public sealed class ArchiveJob
 
     public Task<ArchiveJobResult> Finished { get; internal set; } = Task.FromResult(new ArchiveJobResult(null, false));
 
+    /// <summary>When it finished (by the app's clock), or null while it is being made.</summary>
+    public DateTimeOffset? FinishedAt { get; internal set; }
+
     internal CancellationTokenSource Cancellation { get; }
 
-    /// <summary>The page asked how far it got: it still waits for it.</summary>
+    /// <summary>The page asked how far it got, or is still open: it still waits for it.</summary>
     public void Asked() => Interlocked.Exchange(ref _lastAskedTicks, _time.GetUtcNow().UtcTicks);
 
     /// <summary>A request waits for it to finish (one that didn't ask for an answer right away); dispose when it stops waiting.</summary>
@@ -100,7 +108,10 @@ public sealed class PreparedArchives(EntryLocations locations, TimeProvider time
     /// <summary>A user downloads one archive at a time; older ones are deleted to make room for new ones beyond this.</summary>
     public const int MaxKeptPerUser = 5;
 
-    /// <summary>How long an archive is made without the page asking how far it got, before it counts as no longer wanted.</summary>
+    /// <summary>
+    /// How long an archive is made without the page that asked for it being open (or anything asking how far it got), before it counts as no
+    /// longer wanted. Long enough for a page to connect again.
+    /// </summary>
     public static readonly TimeSpan AbandonAfter = TimeSpan.FromMinutes(1);
 
     /// <summary>Archives made at the same time, for everyone together; the others wait for their turn.</summary>
@@ -114,6 +125,19 @@ public sealed class PreparedArchives(EntryLocations locations, TimeProvider time
     private readonly ConcurrentDictionary<string, byte> _making = new();
 
     private long _lastNumber;
+
+    /// <summary>After a job began, and after one finished (once <see cref="ArchiveJob.Finished"/> is complete).</summary>
+    public event Action? JobsChanged;
+
+    /// <summary>The jobs of the user (being made, or finished within the hour), the oldest first.</summary>
+    public IReadOnlyList<ArchiveJob> JobsOf(string userId)
+        => [.. _jobs.Values.Where(job => job.UserId == userId).OrderBy(job => job.Started)];
+
+    /// <summary>Whether any is being made now.</summary>
+    public bool AnyRunning => _jobs.Values.Any(job => !job.Finished.IsCompleted);
+
+    /// <summary>Those being made now.</summary>
+    public IEnumerable<ArchiveJob> Running => _jobs.Values.Where(job => !job.Finished.IsCompleted);
 
     private string Directory => locations.TempDirectoryFor(locations.Root.PhysicalPath, "archive");
 
@@ -129,10 +153,11 @@ public sealed class PreparedArchives(EntryLocations locations, TimeProvider time
     /// got) and what cancels it (the app stopping, or nobody waiting any more). The claim is given back once it is finished.
     /// </summary>
     /// <param name="physicalPath">What it is of (the directory the request is for), for the list of operations.</param>
+    /// <param name="pageId">The page that asked for it, which waits for it while it is open.</param>
     public ArchiveJob Start(Guid id, string userId, IDisposable claim, Func<ArchiveJob, CancellationToken, Task<ArchiveJobResult>> work,
-        string physicalPath = "")
+        string physicalPath = "", Guid? pageId = null)
     {
-        ArchiveJob job = new(id, userId, time, AbandonAfter, lifetime.ApplicationStopping);
+        ArchiveJob job = new(id, userId, time, AbandonAfter, lifetime.ApplicationStopping, pageId);
         _jobs[id] = job;
         // (In the list of operations while it runs; who started it is the user of this request)
         IDisposable? operation = operations?.Begin(Operations.OperationKind.PreparingDownload, physicalPath, () => job.Progress, () => job.Status,
@@ -150,6 +175,13 @@ public sealed class PreparedArchives(EntryLocations locations, TimeProvider time
                 job.Cancellation.Dispose();
             }
         });
+        // (Once it is complete, which the finally above is not yet)
+        _ = job.Finished.ContinueWith(_ =>
+        {
+            job.FinishedAt = time.GetUtcNow();
+            JobsChanged?.Invoke();
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        JobsChanged?.Invoke();
         return job;
     }
 

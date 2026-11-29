@@ -1,21 +1,30 @@
 ﻿using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Notes.Features.Components.Archive;
 using Notes.Features.Components.Download;
+using Notes.Features.Components.Upload;
 
 namespace Notes.Tests.Integration;
 
 /// <summary>
 /// Unzipping an uploaded archive (<c>&amp;unzip</c>): it is uploaded as a file, which is then unzipped in the background into a new folder named
-/// after it (<see cref="Notes.Features.Components.Upload.UploadedArchiveUnzipper"/>), asked about with <c>?unzipping</c>. Each test has an
-/// app of its own.
+/// after it (<see cref="UploadedArchiveUnzipper"/>), which the pages are told about (the live message of <see cref="UploadUnzipLiveUpdates"/>).
+/// Each test has an app of its own.
 /// </summary>
 public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()), IAsyncDisposable
 {
     private const string Secret = "zip secret";
 
-    public async ValueTask DisposeAsync() => await App.DisposeAsync();
+    private LiveClient? _page;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_page is not null)
+            await _page.DisposeAsync();
+        await App.DisposeAsync();
+    }
 
     /// <summary>An archive of the files (path in it, contents), in the format, encrypted with the password if there is one.</summary>
     private static async Task<byte[]> ArchiveOf(ArchiveFormat format, string? password, params (string Path, string Contents)[] files)
@@ -47,7 +56,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
     private Task<HttpResponseMessage> UploadToUnzipAsync(string id, string name, byte[] bytes)
         => Client.PostBytesAsync(Users.Alice, $"/docs?upload={id}&name={Uri.EscapeDataString(name)}&offset=0&last&unzip", bytes);
 
-    /// <summary>Uploads it to be unzipped, and waits until that ended: how it ended (<c>?unzipping</c>).</summary>
+    /// <summary>Uploads it to be unzipped, and waits until that ended: how it ended, as a page of Alice is told.</summary>
     private async Task<JsonNode> UploadAndUnzipAsync(string name, byte[] bytes)
     {
         HttpResponseMessage uploaded = await UploadToUnzipAsync(await StartAsync(), name, bytes);
@@ -56,16 +65,20 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
         return await UnzippingEndedAsync(name);
     }
 
-    private async Task<JsonNode> UnzippingEndedAsync(string name)
+    /// <summary>What a page of Alice is told last about the uploaded archives being unzipped, once the condition holds for it.</summary>
+    private async Task<JsonArray> UnzipsAsync(Func<JsonArray, bool> until)
     {
-        for (DateTime giveUp = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < giveUp; await Task.Delay(50))
-        {
-            JsonNode state = await JsonOf(await Client.GetAsync(Users.Alice, "/docs?unzipping=" + Uri.EscapeDataString(name)));
-            if ((string?)state["state"] != "unzipping")
-                return state;
-        }
-        throw new TimeoutException(name + " was still being unzipped");
+        _page ??= await LiveClient.ConnectAsync(App, Users.Alice, [UploadUnzipLiveUpdates.MessageName], Cancellation);
+        JsonElement sent = await _page.WaitForAsync(UploadUnzipLiveUpdates.MessageName,
+            list => until(JsonNode.Parse(list.GetRawText())!.AsArray()), Cancellation);
+        return JsonNode.Parse(sent.GetRawText())!.AsArray();
     }
+
+    private static JsonNode? Of(JsonArray unzips, string name)
+        => unzips.FirstOrDefault(unzip => (string?)unzip!["name"] == name && (string?)unzip["directory"] == "/docs");
+
+    private async Task<JsonNode> UnzippingEndedAsync(string name)
+        => Of(await UnzipsAsync(list => Of(list, name) is { } unzip && (string?)unzip["state"] != "unzipping"), name)!;
 
     private static async Task<JsonNode> JsonOf(HttpResponseMessage response)
     {
@@ -183,7 +196,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
 
         await AssertStatus(HttpStatusCode.OK, uploaded);
         Assert.True(Tree.Exists("docs/plain.zip"));
-        Assert.Null((string?)(await UnzippingEndedAsync("plain.zip"))["state"]);
+        Assert.Null(Of(await UnzipsAsync(_ => true), "plain.zip"));
         Assert.False(Tree.Exists("docs/plain"));
     }
 

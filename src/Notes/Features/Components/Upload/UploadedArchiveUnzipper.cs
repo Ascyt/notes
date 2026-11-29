@@ -15,6 +15,10 @@ namespace Notes.Features.Components.Upload;
 /// <param name="Error">Why it failed, or null.</param>
 public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string? Error);
 
+/// <summary>An uploaded archive that is being unzipped (<see cref="Outcome"/> null), or was lately.</summary>
+/// <param name="PhysicalPath">Where the archive is (or was).</param>
+public sealed record UploadUnzipping(string PhysicalPath, double Progress, WorkStatus? Status, UnzipOutcome? Outcome);
+
 /// <summary>
 /// Unzips uploaded archives in the background, one after the other, each into a new folder next to it named after it ("name (n)" if taken),
 /// which then takes its place. The upload itself is finished by then: the archive is a file like any other, whose entry in the configuration
@@ -97,6 +101,21 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     /// <summary>What unzipping it is doing now, or null if it isn't being unzipped.</summary>
     public WorkStatus? StatusOf(string physicalPath)
         => _jobs.TryGetValue(physicalPath, out Job? job) ? job.Status : null;
+
+    /// <summary>Whether any is being unzipped now (or waits for its turn).</summary>
+    public bool AnyRunning => !_jobs.IsEmpty;
+
+    /// <summary>Those being unzipped now, and those that ended lately (as long as it is remembered how).</summary>
+    public IReadOnlyList<UploadUnzipping> Recent()
+    {
+        DateTime since = DateTime.UtcNow - KeepOutcomes;
+        return
+        [
+            .. _jobs.Values.Select(job => new UploadUnzipping(job.PhysicalPath, job.Progress, job.Status, null)),
+            .. _outcomes.Where(ended => ended.Value.At >= since && !_jobs.ContainsKey(ended.Key))
+                .Select(ended => new UploadUnzipping(ended.Key, 1, null, ended.Value.Outcome))
+        ];
+    }
 
     /// <summary>How unzipping it ended lately, if it did.</summary>
     public UnzipOutcome? OutcomeOf(string physicalPath)

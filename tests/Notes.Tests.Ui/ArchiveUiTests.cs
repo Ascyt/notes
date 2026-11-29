@@ -182,18 +182,28 @@ public sealed class ArchiveUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     [Fact]
     public async Task While_the_archive_is_made_a_bar_shows_how_far_it_got()
     {
-        // The first answer about it says it is 40% done, until the test lets the real ones through
+        // What the server tells about it says it is 40% done, until the test lets the real messages through (the last one, again, then)
         TaskCompletionSource letThrough = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await Page.RouteAsync(new Regex(@"\?archive=[0-9a-f-]{36}&progress$"), async route =>
+        await Page.RouteWebSocketAsync(new Regex(@"/Live\?"), page =>
         {
-            if (!letThrough.Task.IsCompleted)
+            IWebSocketRoute server = page.ConnectToServer();
+            string? held = null;
+            server.OnMessage(frame =>
             {
-                await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = """
-                    {"done":false,"progress":0.4,"status":{"phase":"writing","files":12,"totalFiles":340,"bytes":1258291,"totalBytes":41943040}}
-                    """ });
-                return;
-            }
-            await route.ContinueAsync();
+                if (frame.Text is not { } text)
+                    return;
+                if (!letThrough.Task.IsCompleted && text.Contains("\"target\":\"archives\""))
+                {
+                    held = text;
+                    text = SaidHalfDone(text);
+                }
+                page.Send(text);
+            });
+            _ = letThrough.Task.ContinueWith(_ =>
+            {
+                if (held is not null)
+                    page.Send(held);
+            }, TaskScheduler.Default);
         });
         await OpenAsync("/docs");
         await Page.Locator("#download-button").ClickAsync();
@@ -214,6 +224,27 @@ public sealed class ArchiveUiTests(UiFixture fixture) : UiTest(fixture), IClassF
         Assert.Matches(@"\?archive=[0-9a-f-]{36}$", download.Url);
         await Expect(Overlay).ToBeHiddenAsync();
     }
+
+    /// <summary>
+    /// The messages of a frame of the live connection (SignalR's JSON, each ended by 0x1E), with every archive in the message "archives" told
+    /// as being 40% done.
+    /// </summary>
+    private const char RecordSeparator = '\u001e';
+
+    private static string SaidHalfDone(string frame)
+        => string.Concat(frame.Split(RecordSeparator, StringSplitOptions.RemoveEmptyEntries).Select(message =>
+        {
+            System.Text.Json.Nodes.JsonNode node = System.Text.Json.Nodes.JsonNode.Parse(message)!;
+            if ((string?)node["target"] == "archives")
+                foreach (System.Text.Json.Nodes.JsonNode? job in node["arguments"]![0]!.AsArray())
+                {
+                    job!["done"] = false;
+                    job["progress"] = 0.4;
+                    job["status"] = System.Text.Json.Nodes.JsonNode.Parse(
+                        """{"phase":"writing","files":12,"totalFiles":340,"bytes":1258291,"totalBytes":41943040}""");
+                }
+            return node.ToJsonString() + RecordSeparator;
+        }));
 
     /// <summary>docs/outer-ui with open.md, and locked/ inside it with a password.</summary>
     private void OuterWithLockedFolder()

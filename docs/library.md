@@ -127,7 +127,7 @@ By default the pages of the notes are shown in the notes' own layout: a menu wit
 
 | Part | Where | What it is |
 |---|---|---|
-| `/Pages/Shared/AppLayout/_Head.cshtml` | in `<head>`, needed | The styles (Bootstrap and those of the components, `<component-styles/>`) and the scripts the pages use while they load. |
+| `/Pages/Shared/AppLayout/_Head.cshtml` | in `<head>`, needed | The styles (Bootstrap and those of the components, `<component-styles/>`), the scripts the pages use while they load, and the [live connection](development/live-connection.md) of a logged-in user's page. |
 | `/Pages/Shared/AppLayout/_Overlays.cshtml` | at the start of `<body>`, needed | The stack of messages, what covers the page while something long runs, the dialog that asks for the password of a locked entry, the notice of a session that ended, the dialog of the kill switch for admins. |
 | `/Pages/Shared/AppLayout/_Scripts.cshtml` | at the end of `<body>`, needed | Bootstrap's script and the keyboard shortcuts. |
 | `/Pages/Shared/AppLayout/_MenuItems.cshtml` | in a `<ul class="navbar-nav">`, optional | About, and for admins Hangfire's dashboard. |
