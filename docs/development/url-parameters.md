@@ -1,0 +1,70 @@
+# URL parameters
+
+Every parameter the addresses of the notes take, and what it does. An address is the path of an entry (`/docs/plan.md`) with a query; the query says what is asked of it. How each value is checked, and what a wrong one is answered with, is in [User input](user-input.md#the-query); who may do what, in the [security specification](security-specification.md#operations).
+
+The rules for all of them:
+
+- **Once each.** A parameter given twice is answered with 400.
+- **At most one action** (the parameters marked *action*, one per request and method; see [Adding an action](../development.md#adding-an-action)). Without one, a `GET` shows the entry, a `POST` of a file saves it, a `DELETE` deletes it.
+- **Unknown parameters are ignored**, by the server. Some are only for the page's scripts (marked *page*).
+
+## Showing an entry
+
+| Parameter | On | Does |
+|---|---|---|
+| `edit` | Markdown file | The editor instead of the rendered file (the source, read-only, where it may not be changed). |
+| `autosave=true\|false` | File, *page* | Auto-save on or off for this page only, instead of the choice kept in the browser (on, unless turned off). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
+| `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
+| `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
+| `download` | Entry, *action* | The file, or a zip of the directory. |
+| `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), marked. Admins only (403 otherwise). |
+| `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
+
+## Changing entries
+
+| Parameter | On | Does |
+|---|---|---|
+| (none), `POST` | File | Saves the body as its text. The header `X-Notes-Version` names the version the text was made on; see [Saving by hand](live-connection.md#saving-by-hand). |
+| (none), `DELETE` | Entry | Deletes it. |
+| `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). |
+| `rename=<name>` | Entry, *action* | Renames it. |
+| `upload=start\|<id>` | Directory, *action* | An upload in pieces: `start`, then each piece with `name`, `folder` (where in it), `offset`, `last` (the last piece) and `unzip` (unzip the `.zip` or `.7z` once it is there); `abort` discards it. |
+| `hashes=<name>` with `size`, `piece` | Directory, *action* | The hashes of the pieces of a file, so that an upload goes on where it stopped. |
+| `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
+| `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |
+| `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
+
+## Work that runs
+
+| Parameter | On | Does |
+|---|---|---|
+| `operations` (`GET`), `operations=cancel` (`POST`) | Any, *action* | The running storage operations; cancelling one. |
+| `archive=directory\|selection` (`POST`), `archive=<id>` (`GET`), with `progress` | Entry, *action* | Making an archive to download, downloading it, how far it got. |
+| `zip`, `zip=entry` | Entry, *action* | Zips the unzipped archived directories (the archive button), or only that of the page. |
+| `zipping` | Archived directory, *action* | How its zipping ended. |
+| `unzip` | Archived directory | Unzips it (the page that waits for it). |
+
+## Passwords
+
+| Parameter | On | Does |
+|---|---|---|
+| `unlock` | Entry, *action* | Unlocks it with the password in the body. |
+| `lock` | Entry, *action* | Locks it again for this browser. |
+
+## The history
+
+| Parameter | On | Does |
+|---|---|---|
+| `before=<time>` | Entry | The entry as it was then (ISO 8601 with a time zone). Every link of the page keeps it. |
+| `commit=<id>` | Entry | The entry as that commit left it; with `changes`, what the commit changed of it (`previous`: of a file, the side before). |
+| `history` | Entry | The times at which it can be seen as it was (JSON, for the dialog). |
+| `commits` with `page`, `newer` | Entry | A page of its list of changes (HTML, for the sidebar). |
+
+See the [history specification](history-specification.md#the-address).
+
+## The app's own addresses
+
+| Address | Parameter | Does |
+|---|---|---|
+| `/_/Login` | `returnUrl` | Where to go after logging in (an address of this site only). |
+| `/_/Live` | `page`, `path` | The [live connection](live-connection.md) of a page: the page's random id, and the entry it has open. |

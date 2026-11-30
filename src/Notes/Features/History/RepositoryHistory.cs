@@ -65,8 +65,9 @@ public sealed class RepositoryHistory : IDisposable
         if (pending.Count == 0)
             return;
 
-        HistoryAuthor author = HistoryAuthor.Of(user);
-        if (pending.Any(path => affected.Any(changed => HistoryPaths.IsAtOrBelow(path, changed)) && _editors.AuthorOf(path) != author))
+        // Changed outside of the app: that goes in first, by the app, so that it isn't taken for the user's. (Users who change the same file
+        // in the app all have their part in it, see HistoryRepository.Commit)
+        if (pending.Any(path => affected.Any(changed => HistoryPaths.IsAtOrBelow(path, changed)) && _editors.IsUnrecorded(path)))
         {
             Commit(CommitReason.OtherUser);
             return;
@@ -116,7 +117,7 @@ public sealed class RepositoryHistory : IDisposable
 
     public void Commit(CommitReason reason)
     {
-        int count = _repository.Commit(CommitKeywords.Of(reason), _editors.AuthorOf);
+        int count = _repository.Commit(CommitKeywords.Of(reason), _editors.AuthorsOf);
         if (count == 0)
             return;
 

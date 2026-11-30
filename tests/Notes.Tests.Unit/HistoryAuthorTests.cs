@@ -8,7 +8,7 @@ namespace Notes.Tests.Unit;
 public sealed class HistoryAuthorTests : HistoryTest
 {
     [Fact]
-    public void A_user_who_changes_what_another_one_changed_commits_it_first()
+    public void A_user_who_changes_what_another_one_changed_commits_nothing()
     {
         HistoryService history = History();
         history.CommitPending(CommitReason.Startup);
@@ -16,10 +16,32 @@ public sealed class HistoryAuthorTests : HistoryTest
 
         Save(history, Bob, "a.md", "bob's\n");
 
-        Snapshot latest = Commits(history)[0];
-        Assert.Equal(Users.Alice.Name, latest.Author);
-        Assert.Equal("#other-user", latest.Message);
-        Assert.Equal("alice's\n", latest.Files["a.md"]);
+        Assert.Equal(2, Commits(history).Count);
+    }
+
+    [Fact]
+    public void What_several_users_changed_is_committed_last_by_all_of_them()
+    {
+        HistoryService history = History();
+        history.CommitPending(CommitReason.Startup);
+        Save(history, Alice, "a.md", "alice's\n");
+        Save(history, Bob, "a.md", "both\n");
+        Save(history, Bob, "b.md", "bob's\n");
+
+        history.CommitPending(CommitReason.Idle);
+
+        List<Snapshot> commits = Commits(history);
+        Assert.Equal(4, commits.Count);
+        // Bob's own file first, then the shared one on top of it
+        Snapshot byBob = commits[1];
+        Assert.Equal(Users.Bob.Name, byBob.Author);
+        Assert.Equal("bob's\n", byBob.Files["b.md"]);
+        Assert.False(byBob.Files.ContainsKey("a.md"));
+        Snapshot byBoth = commits[0];
+        Assert.Equal(HistoryAuthor.MultiUser.Name, byBoth.Author);
+        Assert.Equal("#idle", byBoth.Message);
+        Assert.Equal("both\n", byBoth.Files["a.md"]);
+        Assert.Equal([Users.Alice.Name, Users.Bob.Name], CommitMessages.CoAuthorNamesOf(byBoth.FullMessage));
     }
 
     [Fact]

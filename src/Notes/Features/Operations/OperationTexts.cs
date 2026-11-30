@@ -25,6 +25,21 @@ public class OperationTexts
 
     public virtual string NotFound => "That operation is no longer running.";
 
+    /// <summary>
+    /// The toast of a page where an operation began (<see cref="OperationNotifications"/>): what it is and where (<see cref="TitleOf"/>), and
+    /// who started it (null: the user of the page).
+    /// </summary>
+    public virtual string Began(string title, string? startedBy)
+        => startedBy is null ? $"{title}: started by you" : $"{title}: started by {startedBy}";
+
+    /// <summary>The toast of a page where an operation ended.</summary>
+    public virtual string Ended(string title, OperationOutcome outcome) => outcome switch
+    {
+        OperationOutcome.Done => $"{title}: done",
+        OperationOutcome.Stopped => $"{title}: stopped",
+        _ => $"{title}: failed"
+    };
+
     /// <summary>What an operation is called in the list (where it runs is next to it).</summary>
     public virtual string Name(OperationKind kind) => kind switch
     {

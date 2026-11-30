@@ -38,6 +38,7 @@ public static class ComponentServices
         // (Tell the pages over their live connections: the operations that run, the selection, the archives being made, the uploaded
         // archives being unzipped)
         _ = services.AddHostedService<Operations.OperationsLiveUpdates>();
+        _ = services.AddHostedService<Operations.OperationNotifications>();
         _ = services.AddHostedService<SelectionLiveUpdates>();
         _ = services.AddHostedService<ArchiveLiveUpdates>();
         _ = services.AddHostedService<UploadUnzipLiveUpdates>();

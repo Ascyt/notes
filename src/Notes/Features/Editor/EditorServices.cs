@@ -9,13 +9,17 @@ namespace Notes.Features.Editor;
 public static class EditorServices
 {
     /// <summary>
-    /// Saving a file from the editor (the POST of the file itself), and the page of a file with its editors: its texts (the site's to replace,
+    /// Saving a file from the editor (the POST of the file itself, and live with auto-save), and the page of a file with its editors: its texts (the site's to replace,
     /// see <see cref="EditorTexts"/>) and styles.
     /// </summary>
     public static IServiceCollection AddEditor(this IServiceCollection services)
     {
         services.TryAddSingleton<EditorTexts>();
         services.TryAddSingleton<InsertMediaTexts>();
+        // Files edited live (auto-save), which write what is pending when the app stops
+        _ = services.AddSingleton<FileContentsWriter>();
+        _ = services.AddSingleton<Live.LiveDocuments>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Live.LiveDocuments>());
         return services
             .AddComponentStyles(FileView.Styles, FileView.BinaryStyles, _InsertMedia.Styles)
             .AddEntryAction<SaveHandler>();

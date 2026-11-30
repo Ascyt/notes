@@ -50,14 +50,18 @@ public abstract class HistoryTest : IDisposable
         return service;
     }
 
-    protected sealed record Snapshot(string Author, string Email, string Message, IReadOnlyDictionary<string, string> Files);
+    protected sealed record Snapshot(string Author, string Email, string Message, IReadOnlyDictionary<string, string> Files)
+    {
+        /// <summary>The whole message, its "Co-authored-by" lines too (<see cref="Message"/> is the first line).</summary>
+        public string FullMessage { get; init; } = Message;
+    }
 
     /// <summary>The commits, newest first, each with the text of every file it has.</summary>
     protected static List<Snapshot> Commits(HistoryService history)
     {
         using Repository repository = new(history.GitDirectory);
         // By parents, not by time: the clock of the test doesn't move between commits
-        return [.. repository.Commits.QueryBy(new CommitFilter { SortBy = CommitSortStrategies.Topological }).Select(commit => new Snapshot(commit.Author.Name, commit.Author.Email, commit.MessageShort, FilesOf(commit.Tree, "")))];
+        return [.. repository.Commits.QueryBy(new CommitFilter { SortBy = CommitSortStrategies.Topological }).Select(commit => new Snapshot(commit.Author.Name, commit.Author.Email, commit.MessageShort, FilesOf(commit.Tree, "")) { FullMessage = commit.Message })];
     }
 
     private static Dictionary<string, string> FilesOf(Tree tree, string prefix)

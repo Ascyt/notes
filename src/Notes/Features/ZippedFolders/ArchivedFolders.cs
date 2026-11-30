@@ -356,16 +356,21 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
 
             UnzipJob job = new(lifetime.ApplicationStopping);
             // (In the list of operations while it runs; who started it is the user of the request that needs it)
-            IDisposable? operation = operations?.Begin(Operations.OperationKind.Unzipping, folderPath, () => job.Progress, () => job.Status,
-                job.Cancel);
+            Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.Unzipping, folderPath, () => job.Progress,
+                () => job.Status, job.Cancel);
             job.Finished = Task.Run(async () =>
             {
+                string? failure = "It ended without saying how.";
                 try
                 {
-                    return await UnzipAsync(folderPath, state, job);
+                    return failure = await UnzipAsync(folderPath, state, job);
                 }
                 finally
                 {
+                    // (Waiting for a password, or cancelled: nothing went wrong)
+                    operation?.EndAs(failure is null ? Operations.OperationOutcome.Done
+                        : job.NeedsPasswordOf is not null || job.Token.IsCancellationRequested ? Operations.OperationOutcome.Stopped
+                        : Operations.OperationOutcome.Failed);
                     operation?.Dispose();
                 }
             });
@@ -464,12 +469,13 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
         using ZipJob job = new(stopsWhenOpened, outer) { AlsoReport = report, AlsoStatus = status };
         // (In the list of operations while it runs, by the address of its unzipped copy, which is what is at the folder's place now; who started
         // it is the user of the request that asked for it, if any)
-        using IDisposable? operation = operations?.Begin(Operations.OperationKind.Zipping, MountedAt(folderPath)?.PhysicalPath ?? folderPath,
-            () => job.Progress, () => job.Status, job.Cancel);
+        using Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.Zipping,
+            MountedAt(folderPath)?.PhysicalPath ?? folderPath, () => job.Progress, () => job.Status, job.Cancel);
+        bool zipped = false;
         try
         {
             if (MountedAt(folderPath) is not { } location)
-                return true;
+                return zipped = true;
             Volatile.Write(ref state.Zipping, job);
             // The rest apart from the caller: it shows as being zipped from here on, and a request that started it (the zip buttons) is
             // answered now, rather than once the history is committed (which may be all of it, for a folder that was just made one)
@@ -494,10 +500,13 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
             if (job.Token.IsCancellationRequested)
                 return false;
 
-            return await ZipMountedAsync(folderPath, location, state, job);
+            return zipped = await ZipMountedAsync(folderPath, location, state, job);
         }
         finally
         {
+            // (Not zipped without an error: it was in use, opened, or cancelled, and stays unzipped as it was)
+            operation?.EndAs(zipped ? Operations.OperationOutcome.Done
+                : job.Failed ? Operations.OperationOutcome.Failed : Operations.OperationOutcome.Stopped);
             Volatile.Write(ref state.Zipping, null);
             _ = state.Gate.Release();
         }
@@ -557,7 +566,10 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
             if (e is OperationCanceledException && job.Token.IsCancellationRequested && !lifetime.ApplicationStopping.IsCancellationRequested)
                 logger.LogInformation("Stopped zipping the archived folder /{folder}, as it was opened; it stays unzipped", location.VirtualPath);
             else
+            {
                 logger.LogError(e, "Could not zip the archived folder {folder}; it stays unzipped", folderPath);
+                job.Failed = true;
+            }
             if (Directory.Exists(folder.UnzippedDirectory))
                 _ = Mount(folderPath, folder.UnzippedDirectory, state);
             return false;

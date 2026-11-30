@@ -2,7 +2,9 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Net.Http.Headers;
+using Notes.Features.Editor.Live;
 using Notes.Features.Passwords;
+using System.Text.Json;
 
 namespace Notes.Features.Live;
 
@@ -11,7 +13,7 @@ namespace Notes.Features.Live;
 /// and again (docs/development/live-connection.md). Only logged-in users connect (<see cref="LiveServices.MapLive"/>); the features send
 /// through <see cref="LiveConnections"/>.
 /// </summary>
-public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks, TimeProvider time) : Hub
+public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks, LiveDocuments documents, TimeProvider time) : Hub
 {
     /// <summary>Its name among the addresses of the app (<c>/_/Live</c> by default).</summary>
     public const string AddressName = "Live";
@@ -34,7 +36,9 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
 
         await CloseOnceTheSessionIsDueForCheckingAsync(http, context);
         Guid? page = Guid.TryParse(http.Request.Query[LiveConnection.PageParameter].ToString(), out Guid named) ? named : null;
-        connections.Add(new LiveConnection(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort, page));
+        string? entry = http.Request.Query.TryGetValue(LiveConnection.PathParameter, out var path) && path.Count == 1
+            && path.ToString().Length <= LiveConnection.MaxPathLength ? path.ToString().Trim('/') : null;
+        connections.Add(new LiveConnection(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort, page, entry));
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)
@@ -44,6 +48,25 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
         connections.Remove(Context.ConnectionId);
         return Task.CompletedTask;
     }
+
+    // ---- What the page asks (the calls of its scripts)
+
+    /// <summary>Starts editing the file the page has open live, with auto-save (see <see cref="LiveDocuments.JoinAsync"/>).</summary>
+    public async Task<object> JoinDocument(int? since)
+        => connections.Find(Context.ConnectionId) is { } connection ? await documents.JoinAsync(connection, since) : new { ok = false };
+
+    /// <summary>A change of the page to the file it edits live (see <see cref="LiveDocuments.EditAsync"/>).</summary>
+    public async Task<object> EditDocument(long seq, int baseVersion, JsonElement steps)
+        => connections.Find(Context.ConnectionId) is { } connection
+            ? await documents.EditAsync(connection, seq, baseVersion, steps)
+            : new { ok = false, reason = "rejoin" };
+
+    /// <summary>Writes the file the page edits live now (Ctrl+S, see <see cref="LiveDocuments.SaveNowAsync"/>).</summary>
+    public async Task<object> SaveDocumentNow()
+        => connections.Find(Context.ConnectionId) is { } connection ? await documents.SaveNowAsync(connection) : new { ok = false };
+
+    /// <summary>The page stops editing the file live (auto-save turned off).</summary>
+    public Task LeaveDocument() => documents.LeaveAsync(Context.ConnectionId);
 
     /// <summary>
     /// Whether the request that opens the connection comes from a page of this host (its <c>Origin</c>), or from no page at all (a program,

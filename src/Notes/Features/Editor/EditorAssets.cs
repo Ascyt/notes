@@ -21,6 +21,12 @@ public static class EditorAssets
     /// <summary>Back and forward through the places the cursor of the code editor was at (Alt+Left/Right, the mouse's side buttons).</summary>
     public const string CursorHistory = "Features/Editor/editor-cursor-history.js";
 
+    /// <summary>Changes of a text, and how two made at the same time are merged (for editing live, with auto-save).</summary>
+    public const string TextOperation = "Features/Editor/Live/text-operation.js";
+
+    /// <summary>Editing a file live, with auto-save: the page's side of <see cref="Live.LiveDocuments"/>.</summary>
+    public const string LiveEditing = "Features/Editor/Live/live-editing.js";
+
     /// <summary>Ctrl+G of the code editor, which also goes a number of lines up or down.</summary>
     public const string GoToLine = "Features/Editor/editor-go-to-line.js";
 }

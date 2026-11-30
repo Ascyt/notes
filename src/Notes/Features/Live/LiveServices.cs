@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using Notes.Features.Addresses;
 using Notes.Features.KillSwitch;
 
@@ -10,6 +11,9 @@ public static class LiveServices
     {
         // (Errors that reach the page say nothing of the server: SignalR's detailed errors stay off)
         _ = services.AddSignalR();
+        // A page's change of a file it edits live may be all of a text pasted in: up to the longest text, with room for JSON's escapes
+        _ = services.AddOptions<HubOptions>().Configure<Config>((options, config)
+            => options.MaximumReceiveMessageSize = 2L * config.Limits.MaxTextBytes + 64 * 1024);
         _ = services.AddSingleton<LiveConnections>();
         return services;
     }

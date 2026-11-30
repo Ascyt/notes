@@ -21,6 +21,21 @@ interface MonacoModel {
     getLineCount(): number;
     getAlternativeVersionId(): number;
     getFullModelRange(): MonacoRange;
+    getValue(): string;
+    getValueLength(): number;
+    getVersionId(): number;
+    getPositionAt(offset: number): MonacoPosition;
+    /** Edits that aren't put on the undo stack (others' changes, for a file edited live). */
+    applyEdits(edits: MonacoEdit[]): void;
+    /** 0: line breaks as LF, 1: as CRLF. */
+    setEOL(sequence: number): void;
+}
+
+/** What onDidChangeModelContent tells: each change as a range of the text before it. */
+interface MonacoContentChange {
+    changes: Array<{ rangeOffset: number; rangeLength: number; text: string }>;
+    /** The model's version after the change. */
+    versionId: number;
 }
 
 /** The options of an editor (the ones that are set here). */
@@ -78,7 +93,7 @@ interface MonacoCodeEditor {
     trigger(source: string, handlerId: string, payload: unknown): void;
     pushUndoStop(): boolean;
     executeEdits(source: string, edits: MonacoEdit[], endCursorState?: MonacoSelection[]): boolean;
-    onDidChangeModelContent(listener: () => void): unknown;
+    onDidChangeModelContent(listener: (e: MonacoContentChange) => void): unknown;
     getScrollTop(): number;
     setScrollTop(top: number): void;
     onDidScrollChange(listener: () => void): unknown;

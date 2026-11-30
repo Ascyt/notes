@@ -20,6 +20,9 @@ public sealed class LiveConnections(IHubContext<LiveHub> hub, ILogger<LiveConnec
 
     public IReadOnlyCollection<LiveConnection> Open => [.. _open.Values];
 
+    /// <summary>The open connection of that id, or null.</summary>
+    public LiveConnection? Find(string id) => _open.GetValueOrDefault(id);
+
     /// <summary>Sends the message to the page of the connection. A connection that closed meanwhile gets nothing, which is no error.</summary>
     public Task SendAsync(LiveConnection connection, string message, object? data, CancellationToken cancellation = default)
         => hub.Clients.Client(connection.Id).SendAsync(message, data, cancellation);

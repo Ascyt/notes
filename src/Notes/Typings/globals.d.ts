@@ -194,6 +194,15 @@ interface Live {
     pageHeaders(): Record<string, string>;
     /** Runs the handler for each message of that name; the server sends what is current right after the page (re)connects. */
     on(message: string, handler: (data: unknown) => void): void;
+    /** Runs the handler each time the page is connected (again), and now if it is. */
+    onConnected(handler: () => void): void;
+    /** Runs the handler each time the connection is lost. */
+    onDisconnected(handler: () => void): void;
+    isConnected(): boolean;
+    /** Calls a method of the server's (LiveHub); throws while not connected, or if the connection is lost before it answers. */
+    invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+    /** Whether the page has a live connection at all (only the pages of logged-in users do). */
+    available: boolean;
 }
 
 declare var live: Live;
@@ -204,7 +213,13 @@ declare var showTheme: (theme: Theme) => void;
 declare var toggleTheme: () => void;
 
 // _Toasts.ts
-declare var notify: (message: string, kind?: string) => void;
+interface NotifyOptions {
+    /** Stays until it is clicked, instead of going away after a while. */
+    sticky?: boolean;
+    /** A link after the message, opened in a new tab. */
+    link?: { text: string; href: string };
+}
+declare var notify: (message: string, kind?: string, options?: NotifyOptions) => void;
 declare var notifyAfterNavigation: (message: string, kind?: string) => void;
 
 // editor.ts
@@ -268,6 +283,7 @@ declare var changesEditor: MonacoCodeEditor | MonacoDiffEditor | undefined;
 // Pages of a file (FileView.ts, BinaryView.ts)
 declare var saveFile: () => Promise<void>;
 declare var toggleSimpleView: () => void;
+declare var toggleAutoSave: () => void;
 declare var indentSimpleView: (outdent: boolean) => void;
 declare var toggleMediaFullscreen: () => void;
 /** Asked by the rename (_RenameInput.ts) before it goes on: false stops it. */
@@ -327,6 +343,9 @@ interface SignalRConnection {
     start(): Promise<void>;
     on(message: string, handler: (data: unknown) => void): void;
     onclose(callback: (error?: Error) => void): void;
+    onreconnecting(callback: (error?: Error) => void): void;
+    onreconnected(callback: (connectionId?: string) => void): void;
+    invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
 }
 
 /** Mermaid, loaded only by a page that has diagrams. */

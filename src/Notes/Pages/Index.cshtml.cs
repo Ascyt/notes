@@ -32,6 +32,7 @@ namespace Notes.Pages;
 /// docs/development/security-specification.md.
 /// </remarks>
 public sealed class IndexModel(Config config,
+    Features.Editor.Live.LiveDocuments liveDocuments,
     ExposedFolders exposed,
     EntryLocations locations,
     IPathService path,
@@ -223,6 +224,7 @@ public sealed class IndexModel(Config config,
                     locations, tree, path) : null,
                 HistoryButton = historyButton,
                 EditRequested = Request.Query.ContainsKey("edit"),
+                LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
                 SiteHost = Request.Host.Host,
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),

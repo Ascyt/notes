@@ -74,15 +74,16 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `page` (of `?commits`) | A whole number from 1 | Taken as 1 |
 | `returnUrl` (of `/_/Login`) | A local address (`Url.IsLocalUrl`) | The root: the login never leads to another site |
 
-Parameters the page doesn't know are ignored.
+Parameters the page doesn't know are ignored. What each parameter does is in [URL parameters](url-parameters.md).
 
 ## Bodies
 
 | Body | Of | Rules |
 |---|---|---|
-| Text of a file | `POST /file` (save) | UTF-8, at most `Config:Limits:MaxTextBytes` (413 otherwise). Read completely before anything is checked or written. Bytes that aren't valid UTF-8 are refused with 400, not replaced. |
+| Text of a file | `POST /file` (save) | UTF-8, at most `Config:Limits:MaxTextBytes` (413 otherwise). Read completely before anything is checked or written. Bytes that aren't valid UTF-8 are refused with 400, not replaced. The header `X-Notes-Version` (a whole number, the version the text was made on) is compared with the file's, under the structure lock; another one is refused with 412, one that is no number counts as none (written, logged). |
 | Chunk of an upload | `POST /dir?upload=<id>&…` | Raw bytes, each at most the server's request limit; the whole file at most `Config:Limits:MaxUploadBytes` (413, and the upload is discarded). Chunks of one upload come one after the other (409 for one that arrives while another is written). |
 | An archive to unzip | `POST /dir?upload=<id>&…&unzip` | Uploaded as any file; `&unzip` means something only for a `.zip` or `.7z` (by its name), which then gets `"unzipPending": true` in its entry and is unzipped in the background into a folder of the app's data first (`_/temp/unzip`), then renamed into place under the structure lock. Every entry is checked as a new name (one that can't be one, or that leads out of it: `..`, a path from the root, fails it); configurations, archives of archived folders and the app's data (`_`) are left out and counted. At most `Config:Limits:MaxUnzippedBytes` written and `Config:Limits:MaxUnzippedEntries` entries. Encrypted ones are not unzipped. What fails it leaves the archive as it is, with `unzipError` in its entry; nothing of what was unzipped is kept. |
+| A change of a file edited live | The hub method `EditDocument` | A JSON list of steps: positive integers (keep), negative ones (delete), strings (insert); anything else, or steps that don't fit the length of the text, are refused (the page joins again). The text it makes is at most `Config:Limits:MaxTextBytes` as UTF-8 (refused otherwise), and it may not cut a UTF-16 surrogate pair or insert half of one. A message to the hub is at most twice `MaxTextBytes` plus 64 KiB (SignalR's limit, raised for pasted text). |
 | Paths to select or unselect | `POST /?selection=add\|remove` | JSON (`Content-Type: application/json`) `{ "paths": [...] }`, at most 10,000 paths. Paths that can't be selected are left out. |
 | Version of the selection | `POST /dir?transfer=…` | JSON `{ "version": <number> }`. A transfer only runs if it is the version the user's selection has. |
 | How to make an archive | `POST /entry?archive=directory\|selection` | JSON `{ "format": "7z"\|"zip", "compression": "store"\|"min"\|"medium"\|"high"\|"max", "password": "…", "version": <number> }`, at most 4 KiB (the version only for the selection, see above). `store` only with `zip`, `min` only with `7z` (the 7z writer always compresses). The password is optional (missing or empty: none), at most 256 characters, without control characters; see [Passwords of archives](#passwords-of-archives). Anything else is refused with 400. |

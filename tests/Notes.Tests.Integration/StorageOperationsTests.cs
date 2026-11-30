@@ -146,6 +146,37 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
     }
 
     [Fact]
+    public async Task The_pages_at_inside_or_above_where_one_begins_and_ends_are_told_and_no_others()
+    {
+        await ArchivedAsync("docs/arch", Cfg.Perms());
+        string[] events = [OperationNotifications.MessageName];
+        await using LiveClient inside = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation, entryPath: "docs/arch/note.md");
+        await using LiveClient above = await LiveClient.ConnectAsync(App, Users.Carol, events, Cancellation, entryPath: "docs");
+        await using LiveClient elsewhere = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation, entryPath: "team");
+        await using LiveClient appPage = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation);
+        (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
+
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/arch?zip=entry", ""));
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
+
+        // Began: who started it is told as "you"
+        JsonElement began = await inside.WaitForAsync(OperationNotifications.MessageName, _ => true, Cancellation);
+        Assert.Equal(JsonValueKind.Null, began.GetProperty("outcome").ValueKind);
+        Assert.Equal("Zipping /docs/arch: started by you", began.GetProperty("text").GetString());
+        Assert.Equal("Zipping /docs/arch: started by alice",
+            (await above.WaitForAsync(OperationNotifications.MessageName, _ => true, Cancellation)).GetProperty("text").GetString());
+        release.Set();
+
+        JsonElement ended = await inside.WaitForAsync(OperationNotifications.MessageName,
+            sent => sent.GetProperty("outcome").ValueKind == JsonValueKind.String, Cancellation);
+        Assert.Equal("done", ended.GetProperty("outcome").GetString());
+        Assert.Equal("Zipping /docs/arch: done", ended.GetProperty("text").GetString());
+        _ = await above.WaitForAsync(OperationNotifications.MessageName, sent => sent.GetProperty("outcome").GetString() == "done", Cancellation);
+        Assert.False(elsewhere.WasTold(OperationNotifications.MessageName));
+        Assert.False(appPage.WasTold(OperationNotifications.MessageName));
+    }
+
+    [Fact]
     public async Task Cancelling_one_that_isnt_running_says_so()
         => await AssertStatus(HttpStatusCode.NotFound, await CancelAsync(Users.Alice, Guid.NewGuid().ToString()));
 }

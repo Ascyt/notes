@@ -7,6 +7,7 @@ How the app is built and how to work on it.
 - [Migrations of the configuration files](development/config-migrations.md): changing the format of `.config.json` without breaking existing files.
 - [Tests](development/tests.md): what is tested where, how to run the tests, and the screenshots they take.
 - [Security specification](development/security-specification.md): who may do what, the reference for the code and its tests.
+- [URL parameters](development/url-parameters.md): every parameter the addresses take, and what it does.
 - [User input](development/user-input.md): every kind of input the app takes, how it is checked, its limits, and what happens when requests run at the same time.
 - [Components](development/components.md): the parts of the pages (HTML, texts, styles, script), and how a site swaps one.
 - [Live connection](development/live-connection.md): how the server tells the open pages what happens, instead of them asking again and again.

@@ -66,16 +66,18 @@ public sealed class HistoryTests : IntegrationTest
     }
 
     [Fact]
-    public async Task A_save_of_what_another_user_changed_commits_their_change_first()
+    public async Task A_save_of_what_another_user_changed_commits_nothing_until_both_are_committed_together()
     {
+        int before = CommitCount();
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/a.md", "by alice"));
 
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Carol, "/docs/a.md", "by carol"));
 
+        Assert.Equal(before, CommitCount());
+        History.CommitPending(CommitReason.Idle);
         Snapshot latest = Latest();
-        Assert.Equal(Users.Alice.Name, latest.Author);
-        Assert.Equal("by alice", latest.Read("docs/a.md"));
-        Assert.Equal("by carol", Tree.Read("docs/a.md"));
+        Assert.Equal(HistoryAuthor.MultiUser.Name, latest.Author);
+        Assert.Equal("by carol", latest.Read("docs/a.md"));
     }
 
     [Fact]

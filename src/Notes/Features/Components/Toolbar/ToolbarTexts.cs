@@ -8,6 +8,7 @@ namespace Notes.Features.Components.Toolbar;
 public class ToolbarTexts
 {
     public virtual string Save => "Save";
+    public virtual string AutoSave => "Auto-save";
 
     /// <summary>Why Save is disabled while there are no changes.</summary>
     public virtual string NothingToSave => "There is nothing to save.";

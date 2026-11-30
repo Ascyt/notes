@@ -10,6 +10,13 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "save-button", Icon: "fa-solid fa-floppy-disk", Label: texts.Save, Key: "^s", Tone: ToolbarTone.Primary,
             DisabledReason: disabledReason ?? texts.NothingToSave);
 
+    /// <summary>
+    /// Auto-save on or off (FileView.ts keeps the choice in the browser, and colours it while it is on): the file is then edited live, every
+    /// change saved as it is made, and Save is hidden.
+    /// </summary>
+    public ToolbarButton AutoSave()
+        => new(Id: "autosave-button", Icon: "fa-solid fa-arrows-spin", Label: texts.AutoSave, Key: "^!s");
+
     /// <summary>From the rendered markdown to its editor.</summary>
     public ToolbarButton Edit()
         => new(Id: "edit-button", Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit");

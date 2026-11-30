@@ -107,7 +107,7 @@ public sealed class HistoryRepository(HistoryPaths paths, KeptFiles kept, TimePr
     /// Stages and commits what is pending. Changes by different authors go into one commit each, so that each is by whoever made it.
     /// </summary>
     /// <returns>How many paths were committed.</returns>
-    public int Commit(string message, Func<string, HistoryAuthor> authorOf)
+    public int Commit(string message, Func<string, IReadOnlyList<HistoryAuthor>> authorsOf)
     {
         Stage();
         List<string> pending = PendingPaths();
@@ -118,7 +118,12 @@ public sealed class HistoryRepository(HistoryPaths paths, KeptFiles kept, TimePr
         Tree head = repository.Head.Tip.Tree;
         Dictionary<string, IndexEntry?> staged = pending.ToDictionary(path => path, path => (IndexEntry?)repository.Index[path],
             StringComparer.Ordinal);
-        List<IGrouping<HistoryAuthor, string>> byAuthor = [.. pending.GroupBy(authorOf).OrderBy(group => group.Key.Name, StringComparer.Ordinal)];
+        Dictionary<string, IReadOnlyList<HistoryAuthor>> authors = pending.ToDictionary(path => path, authorsOf, StringComparer.Ordinal);
+        // Each file one user changed is theirs; the files several changed come last, in one commit by all of them
+        List<IGrouping<HistoryAuthor, string>> byAuthor = [.. pending
+            .GroupBy(path => authors[path] is [var only] ? only : HistoryAuthor.MultiUser)
+            .OrderBy(group => group.Key == HistoryAuthor.MultiUser)
+            .ThenBy(group => group.Key.Name, StringComparer.Ordinal)];
 
         // All but the first author's changes wait in the state of the last commit, and come in one author at a time
         foreach (string path in byAuthor.Skip(1).SelectMany(group => group))
@@ -134,7 +139,10 @@ public sealed class HistoryRepository(HistoryPaths paths, KeptFiles kept, TimePr
 
             repository.Index.Write();
             Signature signature = Signature(byAuthor[i].Key);
-            _ = repository.Commit(message, signature, signature, new CommitOptions());
+            string messageOfAuthor = byAuthor[i].Key == HistoryAuthor.MultiUser
+                ? CommitMessages.WithCoAuthors(message, byAuthor[i].SelectMany(path => authors[path]).Distinct())
+                : message;
+            _ = repository.Commit(messageOfAuthor, signature, signature, new CommitOptions());
         }
 
         return pending.Count;

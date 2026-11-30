@@ -16,8 +16,12 @@ namespace Notes.Pages.Editor;
 /// <param name="MonacoPath">Where Monaco is served from.</param>
 /// <param name="ReadOnlyMessage">What the editor says when typing into it while it is read-only.</param>
 /// <param name="SuggestsWords">Whether the code editor suggests words of the text while typing, which is left out for prose.</param>
+/// <param name="Version">
+/// The version of the text the page got (<see cref="Features.Editor.FileVersions"/>), which a save names, so that it doesn't overwrite what
+/// someone else saved meanwhile.
+/// </param>
 public sealed record FileEditorOptions(bool CanWrite, string Contents, string Language, string MonacoPath, string ReadOnlyMessage,
-    bool SuggestsWords);
+    bool SuggestsWords, uint Version);
 
 /// <summary>A file as an earlier state has it (<c>?before=</c> or <c>?commit=</c>), shown instead of the one on disk.</summary>
 /// <param name="Shown">Which state it is, as the address has it.</param>
@@ -44,6 +48,12 @@ public class FileView : PageModel
     public EarlierFile? Earlier { get; init; }
 
     public bool ShowsEarlierState => Earlier is not null;
+
+    /// <summary>
+    /// The text of the file while it is edited live (null otherwise), which is newer than the file until it is written: what the page shows
+    /// then, so that the version it saves on is the current one.
+    /// </summary>
+    public Func<Task<string?>>? LiveText { get; init; }
 
     /// <summary>Whether the file has a password of its own that is unlocked now: the toolbar has the button that locks it again.</summary>
     public bool OwnPasswordUnlocked { get; init; }
@@ -162,6 +172,8 @@ public class FileView : PageModel
 
         using (StreamReader reader = new(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true))
             Contents = await reader.ReadToEndAsync();
+        if (Earlier is null && LiveText is not null && await LiveText() is { } live)
+            Contents = live;
         if (ShowsPreview)
             Preview = MarkdownRenderer.Render(Contents, SiteHost, RawBytesQuery);
     }

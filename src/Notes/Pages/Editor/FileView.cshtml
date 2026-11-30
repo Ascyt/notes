@@ -33,6 +33,9 @@
     // Save is for what can be edited. Next to it the way between the two views of a markdown file: the other view is what the button leads to.
     if (isEditing && !Model.IsReadOnly)
         toolbarButtons.Add(Buttons.Save(Model.CanWrite ? null : readOnlyReason));
+    // Auto-save goes through the live connection, which only logged-in users have; there is nothing to save without write access
+    if (isEditing && Model.CanWrite && User.Identity?.IsAuthenticated == true)
+        toolbarButtons.Add(Buttons.AutoSave());
     if (Model.IsMarkdown)
     {
         if (isEditing)
@@ -176,7 +179,8 @@
     Language: Model.Language,
     MonacoPath: Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"),
     ReadOnlyMessage: readOnlyReason,
-    SuggestsWords: !Model.IsProse)))</script>
+    SuggestsWords: !Model.IsProse,
+    Version: FileVersions.Of(Model.Contents))))</script>
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, Texts })"/>
 <script component-asset="@EditorAssets.Editor"></script>
 <script component-asset="@EditorAssets.StartPosition"></script>
@@ -185,6 +189,8 @@
 <script component-asset="@EditorAssets.CursorHistory"></script>
 <script component-asset="@EditorAssets.GoToLine"></script>
 <script component-asset="@FileView.ScrollMemoryScript"></script>
+<script component-asset="@EditorAssets.TextOperation"></script>
+<script component-asset="@EditorAssets.LiveEditing"></script>
 <script component-asset="@FileView.Script"></script>
 @if (Model.IsMarkdown && Model.CanWrite)
 {

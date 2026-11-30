@@ -9,15 +9,15 @@ using Notes.Features.History;
 
 namespace Notes.Features.Editor;
 
-/// <summary>Answers the editor's save: a POST whose body is the new contents of the file. Needs write access to the file.</summary>
-/// <remarks>
-/// The body is read first, as the client may send it slowly. The check and the write then happen under the <see cref="StructureLock"/>, so
-/// that the file can't be renamed, moved or deleted in between: the save would otherwise make a new file where it was, without asking whether
-/// one may be created there. The new contents replace the file in one step, so that whoever reads it meanwhile gets the old text or the new
-/// one, never half of it.
-/// </remarks>
-public sealed class SaveHandler(Config config, EntryLocations locations, AccessTree tree, StructureLock structureLock, HistoryService history,
-    EditorTexts texts, EntryTexts entryTexts)
+/// <summary>
+/// Answers the editor's save: a POST whose body is the new contents of the file. Needs write access to the file. The body is read first, as
+/// the client may send it slowly; <see cref="FileContentsWriter"/> then checks again and writes it. The save names the version of the text it
+/// was made on (<see cref="FileVersions.Header"/>): if the file is at another one by then, someone else saved it meanwhile, and it is refused
+/// (412) rather than overwriting that. One that names none (a script, a page from before this check) is written as it is, and logged. A file
+/// that is edited live (<see cref="Live.LiveDocuments"/>) takes the save as one more change of it instead, which its pages get at once.
+/// </summary>
+public sealed class SaveHandler(Config config, AccessTree tree, FileContentsWriter writer, Live.LiveDocuments liveDocuments, EditorTexts texts,
+    EntryTexts entryTexts, ILogger<SaveHandler> logger)
     : IEntryPostAction
 {
     /// <summary>Refuses what isn't UTF-8 instead of replacing it with U+FFFD.</summary>
@@ -42,52 +42,35 @@ public sealed class SaveHandler(Config config, EntryLocations locations, AccessT
         if (DecodeOrNull(bytes) is not { } contents)
             return new BadRequestObjectResult(texts.NotUtf8);
 
-        using (await structureLock.EnterAsync())
-        {
-            if (!File.Exists(physicalPath))
-                return new NotFoundObjectResult(texts.GoneWhileSaving);
-            if (!tree.GetAccess(user, physicalPath).CanWrite)
-                return Forbidden();
+        uint? version = FileVersions.OfRequest(request.Request);
+        if (version is null)
+            logger.LogInformation("A save of {path} names no version it was made on: it is written without checking for changes made meanwhile",
+                request.VirtualPath);
 
-            history.BeforeChange(user, [physicalPath], contents);
-            if (!await ReplaceContentsAsync(physicalPath, bytes))
-                return new ConflictObjectResult(texts.InUse);
-            history.AfterChange(user, [physicalPath], HistoryChangeKind.Save);
+        switch (await liveDocuments.TakeSaveAsync(physicalPath, contents, user, version))
+        {
+            case Live.LiveSaveOutcome.Taken:
+                return new OkResult();
+            case Live.LiveSaveOutcome.Changed:
+                return Changed();
         }
 
-        return new OkResult();
+        Func<Task<bool>>? isAtVersion = version is { } expected
+            ? async () => await FileVersions.OfFileAsync(physicalPath, config.Limits.MaxTextBytes) == expected
+            : null;
+        return await writer.WriteAsync(physicalPath, bytes, contents, [user], () => tree.GetAccess(user, physicalPath).CanWrite, isAtVersion) switch
+        {
+            FileWriteOutcome.Written => new OkResult(),
+            FileWriteOutcome.Gone => new NotFoundObjectResult(texts.GoneWhileSaving),
+            FileWriteOutcome.Forbidden => Forbidden(),
+            FileWriteOutcome.Changed => Changed(),
+            _ => new ConflictObjectResult(texts.InUse)
+        };
     }
 
-    /// <summary>
-    /// Writes the contents into the app's data of the file's location (the root or a bridge, where no listing shows them) and puts them in
-    /// place of the file. That is the same volume, so it is a rename. <see cref="File.Replace(string, string, string?)"/> rather than a move:
-    /// only it replaces a file on Windows that is open for reading (by a reader that allows it to be deleted, as the app's own do), and it
-    /// never makes a file where there is none. False if the file is held open by someone who doesn't let it be replaced (only on Windows).
-    /// </summary>
-    private async Task<bool> ReplaceContentsAsync(string physicalPath, byte[] bytes)
-    {
-        string temp = Path.Combine(locations.TempDirectoryFor(physicalPath, "save"), Guid.NewGuid().ToString("N"));
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(temp)!);
-        try
-        {
-            await File.WriteAllBytesAsync(temp, bytes);
-            try
-            {
-                File.Replace(temp, physicalPath, destinationBackupFileName: null);
-            }
-            // (A failure to write the temporary file, such as a full disk, is no conflict and is let through)
-            catch (IOException)
-            {
-                return false;
-            }
-            return true;
-        }
-        finally
-        {
-            // Left behind only if the move didn't happen
-            File.Delete(temp);
-        }
-    }
+    /// <summary>The file is no longer at the version the save was made on (the page says so with a link to the current state).</summary>
+    private ObjectResult Changed()
+        => new(texts.ChangedMeanwhile) { StatusCode = StatusCodes.Status412PreconditionFailed };
 
     private ObjectResult Forbidden()
         => new(texts.CantChange) { StatusCode = StatusCodes.Status403Forbidden };

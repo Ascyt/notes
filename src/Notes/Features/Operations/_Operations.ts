@@ -1,6 +1,9 @@
 // The storage operations that run now (_Operations.cshtml): the button in the navbar (#operations-button) is there while any that the user
 // may see runs, and the dialog lists them. The server tells the list whenever it changes (the live message 'operations', see
 // OperationsLiveUpdates). Cancel (POST /?operations=cancel) asks the server to stop one; it goes from the list once it ended.
+//
+// One that begins or ends at the entry of the page, inside it or above it is also shown as a toast (the live message 'operationEvent', see
+// OperationNotifications), which says what it is, and who started it or how it ended.
 (function () {
     // A running operation, as the server lists it
     interface RunningOperation {
@@ -111,6 +114,13 @@
     live.on('operations', function (data) {
         operations = data as RunningOperation[];
         show();
+    });
+
+    // (Began: null)
+    const TOAST_KINDS: Record<string, string> = { done: 'success', stopped: 'warning', failed: 'danger' };
+    live.on('operationEvent', function (data) {
+        const happened = data as { outcome: string | null; text: string };
+        notify(happened.text, happened.outcome === null ? 'info' : TOAST_KINDS[happened.outcome] ?? 'info');
     });
     onClickOf('operations-button', function () {
         bootstrap.Modal.getOrCreateInstance(modal).show();

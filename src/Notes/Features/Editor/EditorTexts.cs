@@ -25,6 +25,26 @@ public class EditorTexts
     public virtual string TooLongToSave(string maxSize) => $"The text is too long to be saved (at most {maxSize}).";
     public virtual string NotUtf8 => "The text isn't valid UTF-8. Nothing was saved.";
     public virtual string GoneWhileSaving => "The file was renamed, moved or deleted in the meantime. Nothing was saved.";
+    // Auto-save, as the tooltip of its button says it is
+
+    public virtual string AutoSaveOn => "Auto-save is on: every change is saved as it is made";
+    public virtual string AutoSaveJoining => "Auto-save is on: connecting…";
+    public virtual string AutoSaveSaving => "Auto-save is on: saving…";
+    public virtual string AutoSaveOffline => "Auto-save is on, but the connection is lost: what was changed is saved once it is back";
+    public virtual string AutoSaveOff => "Auto-save is off";
+
+    /// <summary>A page can't edit the file live (it may not change it, it is gone, or it is no text that can be edited).</summary>
+    public virtual string LiveCantEdit => "This file can't be edited with auto-save right now. Load the page again.";
+
+    /// <summary>A save made on another version of the file than it is at now (the page's toast, which stays).</summary>
+    public virtual string ChangedMeanwhile => "Unable to save as that would overwrite changes made in another tab or by another user.";
+
+    /// <summary>The link of that toast: the page as the file is now, with auto-save on, in a new tab.</summary>
+    public virtual string OpenCurrentState => "Open current state in new tab";
+
+    /// <summary>The page restored changes that weren't saved when it was last left (kept in the browser).</summary>
+    public virtual string DraftRestored => "Unsaved changes from earlier were restored.";
+
     public virtual string InUse => "The file is in use and couldn't be replaced. Nothing was saved.";
 
     // The scripts'

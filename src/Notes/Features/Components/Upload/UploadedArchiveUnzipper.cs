@@ -49,7 +49,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         /// <summary>Stops it when the app stops, or when it is cancelled (in the list of operations).</summary>
         public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(stopping);
 
-        public IDisposable? Operation { get; set; }
+        public Operations.RunningOperation? Operation { get; set; }
         private double _progress;
         public double Progress
         {
@@ -146,6 +146,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     {
         CancellationToken stopping = job.Cancellation.Token;
         UnzipOutcome? outcome = null;
+        bool broken = false;
         try
         {
             // Pending while another one is unzipped: which one is said
@@ -177,11 +178,15 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         catch (Exception e)
         {
             logger.LogError(e, "Unzipping the uploaded archive {path} failed", job.PhysicalPath);
+            broken = true;
         }
         finally
         {
             if (outcome is not null)
                 Remember(job.PhysicalPath, outcome);
+            // (Without an outcome, and not broken: cancelled, the app stopping, or the archive gone meanwhile)
+            job.Operation?.EndAs(broken || outcome?.Error is not null ? Operations.OperationOutcome.Failed
+                : outcome is null ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Done);
             _ = _jobs.TryRemove(job.PhysicalPath, out _);
             job.Operation?.Dispose();
             job.Cancellation.Dispose();

@@ -78,6 +78,20 @@ public sealed class HistoryCommitTests(NotesAppFactory app) : HistoryStateTest(a
     }
 
     [Fact]
+    public async Task A_commit_of_what_several_users_changed_lists_all_of_them()
+    {
+        SetRoot(historyAllow: ["g:team"]);
+        _ = CommitNow();
+        await SaveAsync(Users.Alice, "docs/a.md", "by alice");
+        await SaveAsync(Users.Admin, "docs/a.md", "by both");
+        _ = CommitNow();
+
+        (List<ListedCommit> commits, _) = await CommitsAsync(Users.Alice, "/docs/a.md");
+
+        Assert.Equal("alice, admin", commits[0].Author);
+    }
+
+    [Fact]
     public async Task A_directory_lists_the_changes_below_it_only_where_they_can_be_seen()
     {
         SetRoot(historyAllow: ["g:team"]);

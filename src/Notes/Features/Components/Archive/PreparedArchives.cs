@@ -160,16 +160,22 @@ public sealed class PreparedArchives(EntryLocations locations, TimeProvider time
         ArchiveJob job = new(id, userId, time, AbandonAfter, lifetime.ApplicationStopping, pageId);
         _jobs[id] = job;
         // (In the list of operations while it runs; who started it is the user of this request)
-        IDisposable? operation = operations?.Begin(Operations.OperationKind.PreparingDownload, physicalPath, () => job.Progress, () => job.Status,
-            () => job.Cancellation.Cancel());
+        Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.PreparingDownload, physicalPath, () => job.Progress,
+            () => job.Status, () => job.Cancellation.Cancel());
         job.Finished = Task.Run(async () =>
         {
+            bool made = false;
             try
             {
-                return await work(job, job.Cancellation.Token);
+                ArchiveJobResult result = await work(job, job.Cancellation.Token);
+                made = result.Archive is not null;
+                return result;
             }
             finally
             {
+                // (Cancelled, or left by its page: stopped; refused at the end, or broken: failed)
+                operation?.EndAs(made ? Operations.OperationOutcome.Done
+                    : job.Cancellation.IsCancellationRequested ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Failed);
                 operation?.Dispose();
                 claim.Dispose();
                 job.Cancellation.Dispose();
