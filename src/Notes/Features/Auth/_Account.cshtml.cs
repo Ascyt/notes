@@ -12,6 +12,9 @@ public class _Account : PageModel
      /// <summary>Gets the kill switch (and the admin icon).</summary>
     public bool IsAdmin { get; init; }
 
+    /// <summary>Whether an admin locked the user (see <see cref="Locking.LockedUsers"/>): marked next to their name.</summary>
+    public bool IsLocked { get; init; }
+
     public string UserName { get; init; } = "";
 
     /// <summary>Whether the browser has anything unlocked (see <see cref="Passwords.PasswordUnlocks"/>), which the lock button locks again.</summary>

@@ -235,7 +235,11 @@
             response = await fetch(window.location.pathname, {
                 method: 'POST',
                 // The version it was made on: refused (412) if someone saved the file meanwhile
-                headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', 'X-Notes-Version': String(savedVersion) },
+                // (And the page, whose last change the list of open tabs shows)
+                headers: {
+                    'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', 'X-Notes-Version': String(savedVersion),
+                    ...live.pageHeaders()
+                },
                 body: value
             });
         } catch {

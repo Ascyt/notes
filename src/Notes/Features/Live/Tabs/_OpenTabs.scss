@@ -1,0 +1,79 @@
+@use 'layers';
+
+// The list of open tabs, and what covers a tab closed from another one (_OpenTabs.cshtml)
+
+// A long address is cut short instead of pushing × out of the card
+.open-tab-info {
+  min-width: 0;
+}
+
+// A card's IP address shows once it is clicked, or while Right Ctrl is held (shortcuts.ts marks the page then)
+.open-tab-ip-value {
+  display: none;
+}
+
+.open-tab-ip.revealed,
+.key-hints-shown .open-tab-ip {
+  .open-tab-ip-hint {
+    display: none;
+  }
+
+  .open-tab-ip-value {
+    display: inline;
+  }
+}
+
+.open-tab-ip:not(.revealed) {
+  cursor: pointer;
+}
+
+// The count in the navbar's button takes the icon's place without changing the button's size: the icon only turns invisible, and the count
+// lies over it, smaller the more digits it has
+#open-tabs-button {
+  position: relative;
+}
+
+.open-tabs-count {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+
+  &[data-digits='3'] {
+    font-size: 0.65em;
+  }
+
+  &[data-digits='4'] {
+    font-size: 0.5em;
+  }
+}
+
+#open-tabs-button.open-tabs-count-shown,
+.key-hints-shown #open-tabs-button {
+  .open-tabs-count:not(:empty) {
+    display: flex;
+  }
+
+  .open-tabs-icon:has(+ .open-tabs-count:not(:empty)) {
+    visibility: hidden;
+  }
+}
+
+.tab-closed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: layers.$tab-closed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  background-color: var(--bs-body-bg);
+  text-align: center;
+}

@@ -1,0 +1,16 @@
+@using Notes.Features.Live.Tabs
+@model _OpenTabs
+@inject OpenTabsTexts Texts
+
+@* The list is the script's (_OpenTabs.ts), which the server tells it over the live connection: for an admin a group per user (each can be
+   collapsed), for anyone else only their own tabs. Each card says which entry the tab has open, when it was opened, when it last changed
+   something, its IP address (once asked for), and has × to close it. *@
+<modal id="open-tabs-modal" title="@Texts.Title" title-icon="fa-solid fa-window-restore text-secondary" close-label="@Texts.Close" scrollable large
+       data-admin="@(User.IsInRole(Notes.Features.Auth.AppAccess.AdminRole) ? "true" : null)">
+    <div class="modal-body">
+        <div id="open-tabs-list" class="d-flex flex-column gap-3"></div>
+    </div>
+    <modal-footer cancel-label="@Texts.Close"/>
+</modal>
+<script-texts id="open-tabs-texts" texts="@Texts"/>
+<script component-asset="@_OpenTabs.Script"></script>

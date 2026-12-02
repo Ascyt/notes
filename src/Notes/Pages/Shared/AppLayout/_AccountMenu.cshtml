@@ -5,14 +5,16 @@
 @inject Notes.Features.ZippedFolders.ArchivedFolders Archives
 @inject AccessTree Tree
 @inject Notes.Features.Operations.StorageOperations Operations
+@inject Notes.Features.Auth.Locking.LockedUsers LockedUsers
 @* Logging in and out, who is logged in, locking what is unlocked, zipping what is unzipped, and the storage operations that run, for a layout that wants it (docs/library.md). It needs nothing of the page. *@
 <partial name="/Features/Auth/_Account.cshtml" model='new _Account
 {
     IsAuthenticated = User.Identity?.IsAuthenticated == true,
     HasOperations = Operations.VisibleTo(User, Tree).Count > 0,
     IsAdmin = User.IsInRole(AppAccess.AdminRole),
+    IsLocked = LockedUsers.IsLocked(User),
     UserName = User.Identity?.Name ?? "",
     HasUnlocked = Unlocks.HasAnyUnlocked(Context),
-    HasZippable = Notes.Features.ZippedFolders.ZipHandler.ZippableFor(User, Archives, Tree, Locks).Count > 0,
+    HasZippable = Notes.Features.ZippedFolders.ZipHandler.ZippableFor(User, Archives, Tree, Locks, LockedUsers).Count > 0,
     ReturnUrl = Context.OriginalPathAndQuery
 }'/>

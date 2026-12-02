@@ -11,6 +11,10 @@ public class AuthTexts
     public virtual string LogOut => "Log out";
     public virtual string KillSwitch => "Kill switch";
 
+    /// <summary>Next to the name of a user an admin locked (<see cref="Locking.LockedUsers"/>), with <see cref="LockedHint"/> as its tooltip.</summary>
+    public virtual string Locked => "locked";
+    public virtual string LockedHint => "An admin locked your account: you can still read everything, but not change anything.";
+
     /// <summary>The notice for someone who is not logged in, with <c>{login}</c> where the link to the login goes (<see cref="LoginLink"/>).</summary>
     public virtual string NotLoggedIn => "Not logged in. Some things can only be seen, and anything can only be changed, after {login}.";
 

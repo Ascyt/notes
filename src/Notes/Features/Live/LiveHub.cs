@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Net.Http.Headers;
@@ -13,7 +13,8 @@ namespace Notes.Features.Live;
 /// and again (docs/development/live-connection.md). Only logged-in users connect (<see cref="LiveServices.MapLive"/>); the features send
 /// through <see cref="LiveConnections"/>.
 /// </summary>
-public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks, LiveDocuments documents, TimeProvider time) : Hub
+public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks, LiveDocuments documents, Tabs.OpenTabs openTabs,
+    Auth.Locking.LockedUsers lockedUsers, TimeProvider time) : Hub
 {
     /// <summary>Its name among the addresses of the app (<c>/_/Live</c> by default).</summary>
     public const string AddressName = "Live";
@@ -38,7 +39,26 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
         Guid? page = Guid.TryParse(http.Request.Query[LiveConnection.PageParameter].ToString(), out Guid named) ? named : null;
         string? entry = http.Request.Query.TryGetValue(LiveConnection.PathParameter, out var path) && path.Count == 1
             && path.ToString().Length <= LiveConnection.MaxPathLength ? path.ToString().Trim('/') : null;
-        connections.Add(new LiveConnection(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort, page, entry));
+        LiveConnection connection = new(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort, page, entry,
+            OpenedAt(http.Request), http.Connection.RemoteIpAddress?.ToString());
+        connections.Add(connection);
+    }
+
+    /// <summary>When the page says it was loaded, not later than now (it is only shown).</summary>
+    private DateTimeOffset? OpenedAt(HttpRequest request)
+    {
+        if (!long.TryParse(request.Query[LiveConnection.OpenedParameter].ToString(), out long milliseconds))
+            return null;
+        DateTimeOffset now = time.GetUtcNow();
+        try
+        {
+            DateTimeOffset opened = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
+            return opened > now ? now : opened;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)
@@ -70,6 +90,28 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
     {
         if (connections.Find(Context.ConnectionId) is { } connection)
             await documents.MoveCursorAsync(connection, version, places);
+    }
+
+    /// <summary>
+    /// Closes a tab (the list of open tabs): the user's own, or anyone's for an admin (see <see cref="Tabs.OpenTabs.CloseAsync"/>). Answers
+    /// <c>{ ok }</c>.
+    /// </summary>
+    public async Task<object> CloseTab(string userId, Guid page)
+        => new { ok = connections.Find(Context.ConnectionId) is { } connection && await openTabs.CloseAsync(connection, userId, page) };
+
+    /// <summary>
+    /// Locks or unlocks a user who has a page open (an admin's list of open tabs). Answers <c>{ ok, kept }</c>: <c>ok</c> false if not allowed
+    /// (only admins lock, nobody locks an admin) or the user has no page open; <c>kept</c> false if it holds only until the app restarts.
+    /// </summary>
+    public async Task<object> SetUserLocked(string userId, bool locked)
+    {
+        // (The user as one of their pages has them: which roles they have is known from there. One that is an admin there counts as one)
+        if (connections.Find(Context.ConnectionId) is not { } connection
+            || connections.Open.Where(open => open.UserId == userId).OrderByDescending(open => open.User.IsInRole(Auth.AppAccess.AdminRole))
+                .FirstOrDefault() is not { } target)
+            return new { ok = false, kept = false };
+        Auth.Locking.UserLockOutcome outcome = await lockedUsers.SetAsync(connection.User, target.User, locked, Context.ConnectionAborted);
+        return new { ok = outcome != Auth.Locking.UserLockOutcome.Refused, kept = outcome == Auth.Locking.UserLockOutcome.Kept };
     }
 
     /// <summary>The page stops editing the file live (auto-save turned off).</summary>

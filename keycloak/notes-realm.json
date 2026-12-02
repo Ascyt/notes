@@ -19,6 +19,10 @@
       {
         "name": "admin",
         "description": "Can browse, create, edit, rename and delete notes"
+      },
+      {
+        "name": "locked",
+        "description": "Can read what they may read in the notes, but change nothing (locked by an admin)"
       }
     ]
   },
@@ -28,7 +32,7 @@
       "enabled": true,
       "serviceAccountClientId": "notes-web",
       "clientRoles": {
-        "realm-management": ["manage-realm"]
+        "realm-management": ["manage-realm", "manage-users", "view-users"]
       }
     }
   ],

@@ -22,6 +22,8 @@
     <partial name="/Features/Components/Upload/_UploadResume.cshtml"/>
     @* The storage operations that run now, for the button of the toolbar *@
     <partial name="/Features/Operations/_Operations.cshtml" model="new Notes.Features.Operations._Operations()"/>
+    @* The open tabs (the user's, or for an admin everyone's), for the button of the toolbar; and what covers a tab closed from another one *@
+    <partial name="/Features/Live/Tabs/_OpenTabs.cshtml" model="new Notes.Features.Live.Tabs._OpenTabs()"/>
 }
 @if (User.IsInRole(AppAccess.AdminRole))
 {

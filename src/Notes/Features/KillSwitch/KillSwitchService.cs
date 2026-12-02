@@ -1,10 +1,6 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using System.Text.Encodings.Web;
-using System.Text.Json;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Notes.Features.Auth;
 
 namespace Notes.Features.KillSwitch;
 
@@ -21,16 +17,16 @@ namespace Notes.Features.KillSwitch;
 public sealed class KillSwitchService
 {
     private readonly Config _config;
-    private readonly IOptionsMonitor<OpenIdConnectOptions> _oidcOptions;
+    private readonly KeycloakAdmin _keycloak;
     private readonly TimeProvider _time;
     private readonly ILogger<KillSwitchService> _logger;
     private volatile bool _isEngaged;
 
-    public KillSwitchService(Config config, IWebHostEnvironment environment, IOptionsMonitor<OpenIdConnectOptions> oidcOptions,
+    public KillSwitchService(Config config, IWebHostEnvironment environment, KeycloakAdmin keycloak,
         TimeProvider time, ILogger<KillSwitchService> logger)
     {
         _config = config;
-        _oidcOptions = oidcOptions;
+        _keycloak = keycloak;
         _time = time;
         _logger = logger;
         // Next to the data protection keys, as that is the volume of the app's own state (the keys are only read from *.xml files)
@@ -87,62 +83,27 @@ public sealed class KillSwitchService
     /// <summary>Through the admin API of Keycloak, as the service account of the app's own client (it has the realm's manage-realm role).</summary>
     private async Task DisableRealmAsync()
     {
-        OpenIdConnectOptions options = _oidcOptions.Get(OpenIdConnectDefaults.AuthenticationScheme);
-        OpenIdConnectConfiguration configuration = await options.ConfigurationManager!.GetConfigurationAsync(CancellationToken.None);
-
-        using HttpRequestMessage tokenRequest = new(HttpMethod.Post, configuration.TokenEndpoint)
+        HttpResponseMessage response;
+        try
         {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            response = await _keycloak.SendAsync(HttpMethod.Put, "", JsonContent.Create(new { enabled = false }));
+        }
+        catch (KeycloakAdminException e)
+        {
+            _logger.LogError("{problem} So the realm is not disabled: disable it in the admin console", e.Message);
+            return;
+        }
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
             {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = _config.Auth.ClientId,
-                ["client_secret"] = _config.Auth.ClientSecret
-            })
-        };
-        using HttpResponseMessage tokenResponse = await options.Backchannel.SendAsync(tokenRequest);
-        if (!tokenResponse.IsSuccessStatusCode)
-        {
-            _logger.LogError("Keycloak answered {status} when asked for a token of the app's service account, so the realm is not disabled",
-                (int)tokenResponse.StatusCode);
-            return;
-        }
-
-        using JsonDocument tokens = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync());
-        string? accessToken = tokens.RootElement.TryGetProperty("access_token", out JsonElement token) ? token.GetString() : null;
-        if (accessToken is null)
-        {
-            _logger.LogError("Keycloak sent no access token for the app's service account, so the realm is not disabled");
-            return;
-        }
-
-        using HttpRequestMessage disableRequest = new(HttpMethod.Put, AdminRealmUrl(_config.Auth.MetadataAddress ?? _config.Auth.Authority))
-        {
-            Content = JsonContent.Create(new { enabled = false })
-        };
-        disableRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        using HttpResponseMessage disableResponse = await options.Backchannel.SendAsync(disableRequest);
-        if (!disableResponse.IsSuccessStatusCode)
-        {
-            _logger.LogError("Keycloak answered {status} when asked to disable the realm", (int)disableResponse.StatusCode);
-            return;
+                _logger.LogError("Keycloak answered {status} when asked to disable the realm (the service account needs manage-realm). {hint}",
+                    (int)response.StatusCode, KeycloakAdmin.SetUpHint);
+                return;
+            }
         }
 
         _logger.LogWarning("The Keycloak realm is disabled");
-    }
-
-    /// <summary>
-    /// The admin API address of the realm, from an address within it (e.g. http://keycloak:8080/realms/notes/.well-known/openid-configuration).
-    /// </summary>
-    public static string AdminRealmUrl(string realmAddress)
-    {
-        const string realmsSegment = "/realms/";
-        int realmsAt = realmAddress.IndexOf(realmsSegment, StringComparison.Ordinal);
-        if (realmsAt < 0)
-            throw new InvalidOperationException($"No realm in the address {realmAddress}");
-
-        string server = realmAddress[..realmsAt];
-        string realm = realmAddress[(realmsAt + realmsSegment.Length)..].Split('/')[0];
-        return $"{server}/admin{realmsSegment}{realm}";
     }
 
     /// <summary>

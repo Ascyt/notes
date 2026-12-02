@@ -41,6 +41,9 @@ public class NotesAppFactory : WebApplicationFactory<Program>
     /// </summary>
     public FakeTimeProvider Time { get; init; } = new(DateTimeOffset.UtcNow);
 
+    /// <summary>Where the locked users are kept, in place of Keycloak.</summary>
+    public TestUserLocks UserLocks { get; } = new();
+
     public NotesTree Tree => new(NotesDir, ConfigsChangedOnDisk);
 
     private IHost? _host;
@@ -101,6 +104,8 @@ public class NotesAppFactory : WebApplicationFactory<Program>
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, TestAuthentication>();
+            services.RemoveAll<Notes.Features.Auth.Locking.IUserLockStore>();
+            services.AddSingleton<Notes.Features.Auth.Locking.IUserLockStore>(UserLocks);
             // The app's own permissions, with a way for a test to step in whenever they are asked (to pause an operation half way)
             services.RemoveAll<IEntryAccess>();
             services.AddSingleton<EntryAccess>();

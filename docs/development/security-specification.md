@@ -12,6 +12,8 @@ This document describes who may do what with the notes. It is the reference for 
 
 **Anonymous users** (not logged in) are only the principal `a` of the configuration, which stands for all users, so what is given to `a` is given to logged-in users as well (they never get less than anonymous users), who are also the principal `l`. `a` can be given `Read` (or denied it) but never `Write`, `Create` or `Delete`: the parser refuses such a configuration (`l` may be given anything). They have no user id, so they can't select, upload, transfer anything or have an archive made for them either (a directory downloads as a zip for them at once), and the pages tell them that they may need to log in. Because they can't change anything, they have no way to find out that a name is taken (see "Name collisions" below), so for them an entry they may not read is **hidden**, not just locked: it isn't listed, and its address answers 404 (see [Known, openable, hidden](#known-openable-hidden)).
 
+**Locked users** ([Locked users](../administration/locked-users.md), `LockedUsers`) keep every `Read` and `History` they have, but `GetAccess` gives them no `Write` and no `Create`, whatever the configuration says, so they change nothing (and the pages offer nothing to change). Like anonymous users they zip no archived folders; unlike them they may still select, download archives and unlock passwords, which change nothing of the notes. Only admins lock a user, from the list of open tabs (the hub's `SetUserLocked`), and only one who has a page open; admins themselves can't be locked (`IsLocked` is false for them). It is kept in Keycloak (the realm role `locked`) and known in memory, read again every minute: a lock taken away in Keycloak's console holds a minute later at most. Until Keycloak answered once, the role in the user's token counts.
+
 The rest of this document is about the second layer.
 
 ## The configuration files
@@ -243,6 +245,7 @@ Every page of a logged-in user keeps a connection open (`LiveHub`, see [Live con
 - **It is a request like any other, checked when it is made.** The session is checked (and renewed) when the page connects, and what the connection is told is decided for the user as they were then: the same permissions and password locks (those its browser has unlocked, as they are when a message is sent) as for a request. So that a change in Keycloak, or the end of the session, reaches it like every request, a connection is closed once the access token of its session runs out (at the soonest after a minute), and the page connects again with a request that checks the session.
 - **Every message is decided per connection.** A feature sends each connection only what its user may know, by the same rules as the request that would answer it (each row of [Operations](#operations) says so for its message). A message is never sent to everyone at once.
 - **What the page sends is input like any other** (see [User input](user-input.md)), checked as for a request; the connection is no way around an action's checks.
+- **The open tabs are their user's** ([Open tabs](live-connection.md#open-tabs)): a user is told only their own tabs (which entry each has open, when it was loaded and last changed something, its IP address), and may close only those. Admins are told everyone's and may close any; they may see every entry anyway, and an IP address is only shown once asked for. What a tab says it has open and when it was loaded is its own word, shown only to its user and to admins: claiming another entry reveals nothing. Closing a tab only ends that page's connection (it is covered and has to be loaded again); it is no logging out, and the user's other tabs and session stay.
 
 ### The history
 
@@ -282,6 +285,7 @@ What the history does never decides whether an operation is allowed, and never f
 |---|---|
 | Permission levels, `IEntryAccess`, resolving the configuration for a user | `src/Notes/Features/Auth/EntryAccess.cs` |
 | Known and openable entries, walking trees, page hints | `src/Notes/Features/Auth/AccessTree.cs` |
+| Locked users: who is, kept in Keycloak | `src/Notes/Features/Auth/Locking/*` (`LockedUsers`, `KeycloakUserLocks`), applied by `EntryAccess` |
 | Passwords: what they lock for a request, unlocks, the wait after wrong ones, the answer that asks for one | `src/Notes/Features/Passwords/*` (`PasswordLocks`, `PasswordUnlocks`, `PasswordAttempts`, `PasswordGate`, `UnlockHandler`) |
 | Admin policy, claim names | `src/Notes/Features/Auth/AppAccess.cs` |
 | Principals and `perms` blocks | `src/Notes/Features/Permissions/PermissionModel.cs` |

@@ -18,6 +18,9 @@ public abstract class LiveUpdates(LiveConnections connections, PasswordLocks loc
     /// <summary>The app's clock.</summary>
     protected TimeProvider Time { get; } = time;
 
+    /// <summary>The connections that are open, for a message about them.</summary>
+    protected LiveConnections Connections => connections;
+
     /// <summary>The name the page's scripts listen to (<c>live.on</c>).</summary>
     protected abstract string Message { get; }
 

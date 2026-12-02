@@ -103,7 +103,12 @@ public static class NotesHosting
         // What a request looked up on disk, so that it looks each up once (principles.md, 22)
         _ = services.AddHttpContextAccessor();
         _ = services.AddSingleton<RequestLookups>();
+        _ = services.AddSingleton<KeycloakAdmin>();
         _ = services.AddSingleton<KillSwitchService>();
+        // The users an admin locked, who only read (kept in Keycloak; tests keep them elsewhere)
+        services.TryAddSingleton<Features.Auth.Locking.IUserLockStore, Features.Auth.Locking.KeycloakUserLocks>();
+        _ = services.AddSingleton<Features.Auth.Locking.LockedUsers>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Features.Auth.Locking.LockedUsers>());
         services.TryAddSingleton<KillSwitchTexts>();
         services.TryAddSingleton<AuthTexts>();
         services.TryAddSingleton<Features.Permissions.PermissionTexts>();

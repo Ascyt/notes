@@ -25,12 +25,22 @@ Who may see and change what is configured per directory, by admins, in the app (
 
 ## A realm that was imported before
 
-The realm file (`keycloak/notes-realm.json`) is only imported when the realm does not exist yet. What it has gained since has to be set by hand in the admin console:
+The realm file (`keycloak/notes-realm.json`) is only imported when the realm does not exist yet. What it has gained since has to be added to the realm.
+
+The service account of the app (for the [kill switch](kill-switch.md) and [locking users](locked-users.md)) and the role of locked users are set up by a script, which changes nothing that is already set, so it can be run again after every update:
+
+```bash
+docker compose up -d keycloak    # once, so that Keycloak has the script (compose.yaml mounts it)
+docker compose exec keycloak bash /opt/keycloak/update-realm.sh
+```
+
+It logs in as the admin from `.env` (`KEYCLOAK_ADMIN_USER`), and asks for another admin of the master realm if that one doesn't work. Whether it is needed shows in the app's log at startup: a missing service account or role is named there, with this script.
+
+The rest is set by hand in the admin console:
 
 - The redirect URIs of the `notes-web` client: `https://<NOTES_HOST>/signin-oidc` as a valid redirect URI and `https://<NOTES_HOST>/signout-callback-oidc` as a valid post logout redirect URI.
 - The groups mapper and the access token lifespan: see [Permissions](permissions.md#keycloak).
 - The session lifetimes and "Remember me": see [Sessions](sessions.md#keycloak).
-- The service account the kill switch uses: see [Kill switch](kill-switch.md#keycloak).
 
 ## Running it
 

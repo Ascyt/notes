@@ -203,6 +203,8 @@ interface Live {
     invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
     /** Whether the page has a live connection at all (only the pages of logged-in users do). */
     available: boolean;
+    /** Ends the connection for good: it isn't made again (the tab was closed from another one). */
+    stop(): void;
 }
 
 declare var live: Live;
@@ -359,6 +361,7 @@ interface SignalRConnectionBuilder {
 
 interface SignalRConnection {
     start(): Promise<void>;
+    stop(): Promise<void>;
     on(message: string, handler: (data: unknown) => void): void;
     onclose(callback: (error?: Error) => void): void;
     onreconnecting(callback: (error?: Error) => void): void;
