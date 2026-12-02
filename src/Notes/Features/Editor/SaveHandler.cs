@@ -6,6 +6,8 @@ using Notes.Features.Bridges;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.Live;
+using Notes.Features.Live.Tabs;
 
 namespace Notes.Features.Editor;
 
@@ -16,8 +18,8 @@ namespace Notes.Features.Editor;
 /// (412) rather than overwriting that. One that names none (a script, a page from before this check) is written as it is, and logged. A file
 /// that is edited live (<see cref="Live.LiveDocuments"/>) takes the save as one more change of it instead, which its pages get at once.
 /// </summary>
-public sealed class SaveHandler(Config config, AccessTree tree, FileContentsWriter writer, Live.LiveDocuments liveDocuments, EditorTexts texts,
-    EntryTexts entryTexts, ILogger<SaveHandler> logger)
+public sealed class SaveHandler(Config config, AccessTree tree, FileContentsWriter writer, Live.LiveDocuments liveDocuments, OpenTabs openTabs,
+    EditorTexts texts, EntryTexts entryTexts, ILogger<SaveHandler> logger)
     : IEntryPostAction
 {
     /// <summary>Refuses what isn't UTF-8 instead of replacing it with U+FFFD.</summary>
@@ -47,9 +49,12 @@ public sealed class SaveHandler(Config config, AccessTree tree, FileContentsWrit
             logger.LogInformation("A save of {path} names no version it was made on: it is written without checking for changes made meanwhile",
                 request.VirtualPath);
 
+        // (The tab that saved it changed something, for the list of open tabs)
+        Guid? page = LiveConnection.PageOf(request.Request);
         switch (await liveDocuments.TakeSaveAsync(physicalPath, contents, user, version))
         {
             case Live.LiveSaveOutcome.Taken:
+                openTabs.RecordChange(user, page);
                 return new OkResult();
             case Live.LiveSaveOutcome.Changed:
                 return Changed();
@@ -58,7 +63,11 @@ public sealed class SaveHandler(Config config, AccessTree tree, FileContentsWrit
         Func<Task<bool>>? isAtVersion = version is { } expected
             ? async () => await FileVersions.OfFileAsync(physicalPath, config.Limits.MaxTextBytes) == expected
             : null;
-        return await writer.WriteAsync(physicalPath, bytes, contents, [user], () => tree.GetAccess(user, physicalPath).CanWrite, isAtVersion) switch
+        FileWriteOutcome outcome = await writer.WriteAsync(physicalPath, bytes, contents, [user], () => tree.GetAccess(user, physicalPath).CanWrite,
+            isAtVersion);
+        if (outcome == FileWriteOutcome.Written)
+            openTabs.RecordChange(user, page);
+        return outcome switch
         {
             FileWriteOutcome.Written => new OkResult(),
             FileWriteOutcome.Gone => new NotFoundObjectResult(texts.GoneWhileSaving),

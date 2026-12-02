@@ -13,8 +13,10 @@ namespace Notes.Features.Live;
 /// then, and the page connects again), so a change made in Keycloak reaches it as it reaches every request (see <see cref="SessionRefresh"/>).
 /// </remarks>
 public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protection, bool> unlocks, Action close, Guid? pageId = null,
-    string? entryPath = null)
+    string? entryPath = null, DateTimeOffset? openedAt = null, string? ipAddress = null)
 {
+    /// <summary>The query parameter with which a page says when it was loaded (milliseconds since 1970, UTC).</summary>
+    public const string OpenedParameter = "opened";
     /// <summary>
     /// The header with which a request of a page's scripts names the page (<see cref="PageId"/>), for work that is kept while the page is
     /// open (an archive being made).
@@ -43,6 +45,15 @@ public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protect
     /// an entry (the app's own). The page's own word, which says nothing about what it may see: it only chooses among what the user may know.
     /// </summary>
     public string? EntryPath { get; } = entryPath;
+
+    /// <summary>
+    /// When the page was loaded (null if it said nothing usable), which stays the same for all its connections. The page's own word, only
+    /// shown (the list of open tabs).
+    /// </summary>
+    public DateTimeOffset? OpenedAt { get; } = openedAt;
+
+    /// <summary>Where the connection comes from (as the proxy in front of the app says, see Program.cs), for the list of open tabs.</summary>
+    public string? IpAddress { get; } = ipAddress;
 
     /// <summary>The page that a request names (<see cref="PageHeader"/>), or null.</summary>
     public static Guid? PageOf(HttpRequest request)

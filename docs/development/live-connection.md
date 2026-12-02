@@ -130,10 +130,24 @@ When the file is opened again, a draft is restored, as made on its own text, and
 
 The toast stays until it is clicked, or the draft is edited, saved or sent (then discarding it is no longer the question). Even what auto-save hadn't sent yet when the page was left (offline) comes back so, as a private draft: only that page's own resending after a lost connection sends it on its own. A page opened with `?autosave=true` (the way to the current state) leaves the draft alone: it neither shows nor changes it. Every tab of the file shares the one draft, so two tabs with unsaved changes of the same file keep only the last one written. A file renamed or moved leaves its draft under the old path.
 
+## Open tabs
+
+The button in the navbar (every logged-in user's page) opens the list of open tabs (`_OpenTabs.cshtml`, `_OpenTabs.ts`), which the server keeps current over the live connection (`OpenTabsLiveUpdates`, message `openTabs`). A tab is a page of an entry with its id (`LiveConnection.PageId`), however many connections it had; the app's own pages (login, errors, …) aren't listed, so their addresses and IP aren't sent anywhere: an admin sees every user's tabs, a group per user that can be collapsed, their own first; anyone else only their own, without the group. Each card says:
+
+- the entry the tab has open (`&path=`, as above), as a link, with a pencil while the tab edits it live (auto-save on: it joined the file, `LiveDocuments.EditingPages`);
+- when it was loaded (`&opened=`, milliseconds since 1970, the same for all its connections; never later than now), the page's own word;
+- when it last changed something: a live edit or a save made from it (the save names the page with `X-Notes-Page`), kept by `OpenTabs.RecordChange` in memory for a day, and told at most every 5 s (`OpenTabs.TellChangesEvery`) rather than on every key;
+- its IP address (as the proxy in front of the app says, Program.cs), shown once clicked or while Right Ctrl is held. Where it is (from the address) is still to do.
+- × to close it, also on the tab the list is open in ("This tab": to go on in another tab without auto-save).
+
+The button shows how many tabs the list has instead of its icon while Right Ctrl is held, and for a moment when the number changes (smaller with more digits, so the button keeps its size).
+
+**Closing a tab** (the hub's `CloseTab(userId, page)`) is allowed to its own user and to admins; the tab is looked up under the user named, so naming oneself closes nothing of anyone else. Every connection of the tab is told (`tabClosed`), and cut off 2 s later (`OpenTabs.ClosedAfter`) if the page hasn't stopped it itself: closing at once could cut off the message, and the page would connect again. The page stops its connection for good (`live.stop()`) and is covered by "Closed by another session" with **Reload**, a GET of its address, which loads it as a new tab, and **Log out** (the navbar's form); its title becomes "(closed)". A closed tab that connects again (it missed the message) is told again; that it was closed is kept a day. Closing is no logging out: the user's other tabs and their session stay.
+
 ## What the page does with requests
 
 Whatever the user does is still a request to the page of the entry (`POST ?operations=cancel`), with its antiforgery token and the checks of its action. The page doesn't wait for that request to tell it the outcome when the server tells it anyway: the list of operations shows a cancelled one as the next message has it.
 
 ## Testing
 
-`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect.
+`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect, `OpenTabsTests` the list of open tabs and closing them, `LiveConnectionsTests` (unit) the timeout of a send.

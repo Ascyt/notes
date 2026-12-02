@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Addresses;
+using Notes.Features.Components.Assets;
 using Notes.Features.KillSwitch;
 
 namespace Notes.Features.Live;
@@ -15,7 +17,12 @@ public static class LiveServices
         _ = services.AddOptions<HubOptions>().Configure<Config>((options, config)
             => options.MaximumReceiveMessageSize = 2L * config.Limits.MaxTextBytes + 64 * 1024);
         _ = services.AddSingleton<LiveConnections>();
-        return services;
+        // The list of open tabs, and closing one
+        services.TryAddSingleton<Tabs.OpenTabsTexts>();
+        _ = services.AddSingleton<Tabs.OpenTabs>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Tabs.OpenTabs>());
+        _ = services.AddHostedService<Tabs.OpenTabsLiveUpdates>();
+        return services.AddComponentStyles(Tabs._OpenTabs.Styles);
     }
 
     /// <summary>

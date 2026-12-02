@@ -43,14 +43,16 @@ public sealed class LiveClient : IAsyncDisposable
     /// <param name="longPolling">Over SignalR's last fallback, as a page connects where no WebSocket can be had, instead of a WebSocket.</param>
     /// <param name="entryPath">The entry the page has open (a virtual path), as the page of an entry says; none for an app's page.</param>
     /// <param name="pageId">The id of the page: one of an earlier connection, as a page does that connects again.</param>
+    /// <param name="openedAt">When the page says it was loaded (none: it doesn't say).</param>
     public static async Task<LiveClient> ConnectAsync(NotesAppFactory app, TestUser user, string[] listenTo, CancellationToken cancellation,
-        string? origin = null, bool longPolling = false, string? entryPath = null, Guid? pageId = null)
+        string? origin = null, bool longPolling = false, string? entryPath = null, Guid? pageId = null, DateTimeOffset? openedAt = null)
     {
         string? header = user.ToHeader();
         pageId ??= Guid.NewGuid();
         Uri address = new(app.Server.BaseAddress, app.Services.GetRequiredService<AppAddresses>().Of(LiveHub.AddressName).TrimStart('/')
             + "?" + LiveConnection.PageParameter + "=" + pageId
-            + (entryPath is null ? "" : "&" + LiveConnection.PathParameter + "=" + Uri.EscapeDataString(entryPath)));
+            + (entryPath is null ? "" : "&" + LiveConnection.PathParameter + "=" + Uri.EscapeDataString(entryPath))
+            + (openedAt is null ? "" : "&" + LiveConnection.OpenedParameter + "=" + openedAt.Value.ToUnixTimeMilliseconds()));
         HubConnection connection = new HubConnectionBuilder()
             .WithUrl(address, options =>
             {

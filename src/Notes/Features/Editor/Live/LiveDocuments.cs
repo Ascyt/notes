@@ -5,6 +5,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Live;
+using Notes.Features.Live.Tabs;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 
@@ -26,7 +27,8 @@ namespace Notes.Features.Editor.Live;
 /// them the file as it is now with their own changes that weren't confirmed yet.
 /// </remarks>
 public sealed partial class LiveDocuments(LiveConnections connections, IPathService paths, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    FileContentsWriter writer, EntryLocations locations, Config config, EditorTexts texts, TimeProvider time, ILogger<LiveDocuments> logger)
+    FileContentsWriter writer, EntryLocations locations, OpenTabs openTabs, Config config, EditorTexts texts, TimeProvider time,
+    ILogger<LiveDocuments> logger)
     : IHostedService
 {
     /// <summary>A change of a document, to its pages (see <see cref="LiveEdit.ToMessage"/>).</summary>
@@ -58,6 +60,13 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
     {
         lock (_documentsLock)
             return _documents.TryGetValue(physicalPath, out LiveDocument? document) && !document.IsClosed ? document.EditorList : [];
+    }
+
+    /// <summary>The pages that edit any file live now (for the list of open tabs).</summary>
+    public HashSet<Guid> EditingPages()
+    {
+        lock (_documentsLock)
+            return [.. _documents.Values.Where(document => !document.IsClosed).SelectMany(document => document.EditorList).Select(editor => editor.Page)];
     }
 
     /// <summary>Under the gate, after <see cref="LiveDocument.Editors"/> changed; <see cref="TellEditorsChanged"/> once the gate is let go.</summary>
@@ -294,6 +303,7 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
 
             document.LastSeqOf[page] = seq;
             await ApplyAsync(document, operation, page, seq, connection.User);
+            openTabs.RecordChange(connection.User, page);
             return new { ok = true };
         }
         finally
