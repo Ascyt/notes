@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Notes.Features.Helpers;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 
@@ -114,6 +115,30 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
 
         Assert.Equal(ArchiveState.Unzipped, StateOf("docs/media/2026/d"));
         Assert.Equal("q", await ContentsOf("/docs/media/2026/d/q.md"));
+    }
+
+    /// <summary>
+    /// The job waits for nothing: waiting, it would hold what it took meanwhile, and keep whatever waits for that waiting too (what hung a file
+    /// edited live for good, while a zipping ran for an hour).
+    /// </summary>
+    [Fact]
+    public async Task A_folder_an_operation_holds_is_left_by_the_job_for_its_next_run()
+    {
+        MakeMedia();
+        await AssertStatus(HttpStatusCode.OK, await SaveAsync("docs/media", LowestLevel));
+        Tree.File("docs/media/2026/d/q.md", "q");
+
+        // (In a flow of its own, as an operation of a user holds it)
+        using (await Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(Tree.Physical("docs/media/2026")), Cancellation))
+        {
+            using IServiceScope scope = App.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ZipIdleArchivesJob>().RunAsync().WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+            Assert.Null(StateOf("docs/media/2026/d"));
+        }
+
+        using (IServiceScope scope = App.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ZipIdleArchivesJob>().RunAsync();
+        Assert.Equal(ArchiveState.Unzipped, StateOf("docs/media/2026/d"));
     }
 
     [Fact]

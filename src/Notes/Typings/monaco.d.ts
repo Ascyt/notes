@@ -14,6 +14,33 @@ interface MonacoRange {
 }
 
 interface MonacoSelection extends MonacoRange {
+    /** Where it was started (the anchor). */
+    selectionStartLineNumber: number;
+    selectionStartColumn: number;
+    /** Where the cursor is (the head). */
+    positionLineNumber: number;
+    positionColumn: number;
+}
+
+/** A mark on a range of the text, which moves with the text around it (Monaco's IModelDeltaDecoration). */
+interface MonacoDecoration {
+    range: MonacoRange;
+    options: {
+        className?: string;
+        hoverMessage?: { value: string };
+        /** monaco.editor.TrackedRangeStickiness */
+        stickiness?: number;
+        zIndex?: number;
+    };
+}
+
+/** Something shown at a place in the text (Monaco's IContentWidget). */
+interface MonacoContentWidget {
+    allowEditorOverflow?: boolean;
+    getId(): string;
+    getDomNode(): HTMLElement;
+    /** preference: monaco.editor.ContentWidgetPositionPreference, in the order they are tried. */
+    getPosition(): { position: MonacoPosition; preference: number[] } | null;
 }
 
 interface MonacoModel {
@@ -25,6 +52,9 @@ interface MonacoModel {
     getValueLength(): number;
     getVersionId(): number;
     getPositionAt(offset: number): MonacoPosition;
+    getOffsetAt(position: MonacoPosition): number;
+    /** Where the decoration of that id is now (null: it is gone). */
+    getDecorationRange(id: string): MonacoRange | null;
     /** Edits that aren't put on the undo stack (others' changes, for a file edited live). */
     applyEdits(edits: MonacoEdit[]): void;
     /** 0: line breaks as LF, 1: as CRLF. */
@@ -103,6 +133,12 @@ interface MonacoCodeEditor {
     addOverlayWidget(widget: MonacoOverlayWidget): void;
     removeOverlayWidget(widget: MonacoOverlayWidget): void;
     getTargetAtClientPoint(clientX: number, clientY: number): { position: MonacoPosition | null } | null;
+    /** Replaces the decorations of the old ids with the new ones; the ids of the new ones. */
+    deltaDecorations(oldIds: string[], decorations: MonacoDecoration[]): string[];
+    onDidChangeCursorSelection(listener: () => void): unknown;
+    addContentWidget(widget: MonacoContentWidget): void;
+    layoutContentWidget(widget: MonacoContentWidget): void;
+    removeContentWidget(widget: MonacoContentWidget): void;
 }
 
 interface MonacoDiffEditor {
@@ -119,8 +155,10 @@ interface MonacoApi {
     Selection: new (startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) => MonacoSelection;
     Uri: { parse(value: string): unknown };
     editor: {
-        EditorOption: { wordWrap: number };
+        EditorOption: { wordWrap: number; lineHeight: number };
         OverlayWidgetPositionPreference: { TOP_CENTER: number };
+        ContentWidgetPositionPreference: { EXACT: number };
+        TrackedRangeStickiness: { NeverGrowsWhenTypingAtEdges: number };
         setTheme(theme: string): void;
         create(element: HTMLElement, options: MonacoConstructionOptions): MonacoCodeEditor;
         createDiffEditor(element: HTMLElement, options: MonacoEditorOptions): MonacoDiffEditor;

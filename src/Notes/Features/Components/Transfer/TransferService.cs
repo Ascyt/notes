@@ -22,14 +22,15 @@ public interface ITransferService
 
 /// <summary>
 /// Copies, moves and deletes files and directories as a transaction: the <see cref="TransferPlanner"/> checks everything without touching
-/// anything, then the <see cref="TransferExecutor"/> does it and undoes it all if it fails. Both happen under the <see cref="StructureLock"/>,
-/// so nothing can change in between and no other operation sees a transfer half done. Turns the outcome into a <see cref="TransferResult"/>.
+/// anything, then the <see cref="TransferExecutor"/> does it and undoes it all if it fails. Both happen under the locks of what it takes, of the
+/// configurations of their directories and of the target (<see cref="EntryLocks"/>), so nothing there can change in between and no other
+/// operation sees a transfer half done. Turns the outcome into a <see cref="TransferResult"/>.
 /// </summary>
 /// <remarks>
 /// Passwords travel with what they protect, unlike permissions (<see cref="CarryPasswords"/>): otherwise copying something would be a way
 /// around its password.
 /// </remarks>
-public sealed class TransferService(TransferTexts texts, TransferPlanner planner, TransferExecutor executor, StructureLock structureLock, FolderConfigStore configs,
+public sealed class TransferService(TransferTexts texts, TransferPlanner planner, TransferExecutor executor, EntryLocks entryLocks, FolderConfigStore configs,
     HistoryService history, PasswordLocks passwordLocks, EntryLocations locations, IPathService paths, ZippedFolders.ArchivedFolders archives,
     AccessTree tree, EntryTexts entryTexts, ILogger<TransferService> logger, Operations.StorageOperations? operations = null) : ITransferService
 {
@@ -63,7 +64,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         async Task<TransferResult> TransferUnderLockAsync()
         {
             // Once started, a transfer is never abandoned half way because the request that asked for it went away
-            using (await structureLock.EnterAsync())
+            using (await entryLocks.EnterAsync(LockedPaths(kind, physicalTarget, virtualPaths)))
             {
                 if (cancellation.IsCancellationRequested)
                     return new TransferResult(StatusCodes.Status409Conflict, texts.Cancelled);
@@ -135,6 +136,22 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// What a transfer locks: what it takes (with all that is in it), the configurations of their directories (whose file entries a move or
+    /// delete changes) and the target it puts them into. Not the whole directories they are in, which would be all of the tree for entries at
+    /// the top.
+    /// </summary>
+    private List<string> LockedPaths(TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
+    {
+        List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
+        List<string> locked = [.. sources];
+        if (kind != TransferKind.Copy)
+            locked.AddRange(sources.Select(source => locations.ParentOf(source)).OfType<string>().Select(configs.ConfigPathOf));
+        if (kind != TransferKind.Delete)
+            locked.Add(physicalTarget);
+        return locked;
     }
 
     /// <summary>

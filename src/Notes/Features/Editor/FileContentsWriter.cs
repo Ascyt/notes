@@ -27,11 +27,12 @@ public enum FileWriteOutcome
 /// Puts new contents in place of a file's, for a save (<see cref="SaveHandler"/>) and for a file edited live (<see cref="Live.LiveDocuments"/>).
 /// </summary>
 /// <remarks>
-/// The check and the write happen under the <see cref="StructureLock"/>, so that the file can't be renamed, moved or deleted in between: the
-/// save would otherwise make a new file where it was, without asking whether one may be created there. The new contents replace the file in
-/// one step, so that whoever reads it meanwhile gets the old text or the new one, never half of it.
+/// The check and the write happen under the lock of the file (<see cref="EntryLocks"/>), so that it can't be renamed, moved or deleted, nor
+/// the configurations above it changed, in between: the save would otherwise make a new file where it was, without asking whether one may be
+/// created there. Saves of other files, and changes elsewhere, don't wait for it. The new contents replace the file in one step, so that
+/// whoever reads it meanwhile gets the old text or the new one, never half of it.
 /// </remarks>
-public sealed class FileContentsWriter(EntryLocations locations, StructureLock structureLock, HistoryService history)
+public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entryLocks, HistoryService history)
 {
     /// <param name="authors">Who changed it (several, for a file edited live): each is an author of it in the history.</param>
     /// <param name="mayWrite">Asked under the lock: whether it may still be written.</param>
@@ -39,7 +40,7 @@ public sealed class FileContentsWriter(EntryLocations locations, StructureLock s
     public async Task<FileWriteOutcome> WriteAsync(string physicalPath, byte[] bytes, string contents, IReadOnlyList<ClaimsPrincipal> authors,
         Func<bool> mayWrite, Func<Task<bool>>? isAtVersion = null)
     {
-        using (await structureLock.EnterAsync())
+        using (await entryLocks.EnterAsync(physicalPath))
         {
             if (!File.Exists(physicalPath))
                 return FileWriteOutcome.Gone;

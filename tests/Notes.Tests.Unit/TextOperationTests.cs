@@ -14,6 +14,15 @@ public sealed class TextOperationTests
         Assert.Equal("hello there", operation.Apply("hello world"));
     }
 
+    [Theory]
+    // "hello world" → "hello there": a place before the change stays, one in what was deleted ends after what was inserted there, as does one
+    // at its end
+    [InlineData(2, 2)]
+    [InlineData(8, 11)]
+    [InlineData(11, 11)]
+    public void A_place_moves_with_the_text_around_it(int place, int moved)
+        => Assert.Equal(moved, new TextOperation().Retain(6).Delete(5).Insert("there").TransformIndex(place));
+
     [Fact]
     public void A_change_of_another_length_of_text_is_refused()
         => Assert.Throws<ArgumentException>(() => new TextOperation().Retain(3).Apply("four"));

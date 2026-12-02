@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Editor;
 using Notes.Features.Editor.Live;
+using Notes.Features.Helpers;
 
 namespace Notes.Tests.Integration;
 
@@ -23,7 +25,7 @@ public sealed class LiveEditingTests() : IntegrationTest(new NotesAppFactory()),
 
     private async Task<LiveClient> PageAsync(TestUser user, Guid? pageId = null)
     {
-        LiveClient page = await LiveClient.ConnectAsync(App, user, [LiveDocuments.EditMessage, LiveDocuments.ClosedMessage], Cancellation,
+        LiveClient page = await LiveClient.ConnectAsync(App, user, [LiveDocuments.EditMessage, LiveDocuments.ClosedMessage, LiveDocuments.RejoinMessage, LiveDocuments.CursorMessage], Cancellation,
             entryPath: File, pageId: pageId);
         _pages.Add(page);
         return page;
@@ -162,6 +164,81 @@ public sealed class LiveEditingTests() : IntegrationTest(new NotesAppFactory()),
         Assert.Equal(TextHash.Of("abc!"), saved.GetProperty("hash").GetUInt32());
     }
 
+    [Fact]
+    public async Task Saving_now_while_changes_are_written_never_leaves_the_file_stuck()
+    {
+        _ = Tree.File(File, "");
+        LiveClient alices = await PageAsync(Users.Alice);
+        LiveClient carols = await PageAsync(Users.Carol);
+        _ = await JoinAsync(alices);
+        _ = await JoinAsync(carols);
+
+        // Each round adds a line (written right away by the timer) while the other page saves now, moves its cursor and the page is loaded
+        int version = 0;
+        string expected = "";
+        for (int round = 0; round < 40; round++)
+        {
+            LiveClient editing = round % 2 == 0 ? alices : carols;
+            LiveClient saving = round % 2 == 0 ? carols : alices;
+            object[] steps = expected.Length == 0 ? ["line " + round + "\n"] : [expected.Length, "line " + round + "\n"];
+            Task<JsonElement> edit = EditAsync(editing, round / 2 + 1, version, steps);
+            Task<JsonElement> save = saving.InvokeAsync("SaveDocumentNow", [], Cancellation);
+            // (Answers nothing: only that it ended counts)
+            Task cursor = saving.InvokeAsync("MoveCursor", [version, new[] { 0, 0 }], Cancellation).ContinueWith(_ => { }, Cancellation);
+            Task<HttpResponseMessage> load = Client.GetAsync(Users.Alice, "/" + File);
+            App.Time.Advance(LiveDocuments.WriteAfter);
+
+            await Task.WhenAll(edit, save, cursor, load).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+            Assert.True(Ok(await edit));
+            _ = await load;
+            expected += "line " + round + "\n";
+            version++;
+        }
+
+        JsonElement saved = await alices.InvokeAsync("SaveDocumentNow", [], Cancellation).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+        Assert.True(Ok(saved));
+        Assert.Equal(expected, Tree.Read(File));
+    }
+
+    /// <summary>
+    /// What hung the file for good: its write waited for the lock of the file (an operation on a folder above it ran long), and a save now
+    /// came meanwhile. Nothing but the write and the save may wait for that: the page is still loaded, joined and edited.
+    /// </summary>
+    [Fact]
+    public async Task A_file_whose_write_waits_for_its_lock_is_still_loaded_joined_and_edited()
+    {
+        _ = Tree.File(File, "");
+        LiveClient alices = await PageAsync(Users.Alice);
+        LiveClient carols = await PageAsync(Users.Carol);
+        _ = await JoinAsync(alices);
+        _ = await JoinAsync(carols);
+        TimeSpan answersWithin = TimeSpan.FromSeconds(10);
+
+        Task<JsonElement> saved;
+        // (In a flow of its own, as an operation that runs elsewhere holds it)
+        using (await Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(Path.Combine(App.NotesDir, "docs")), Cancellation))
+        {
+            // A new line is written right away: that write now waits for the lock
+            Assert.True(Ok(await EditAsync(alices, 1, 0, "one\n")));
+            await Task.Delay(200, Cancellation);
+            saved = carols.InvokeAsync("SaveDocumentNow", [], Cancellation);
+            await Task.Delay(200, Cancellation);
+            Assert.False(saved.IsCompleted);
+
+            Assert.True(Ok(await EditAsync(alices, 2, 1, 4, "two").WaitAsync(answersWithin, Cancellation)));
+            HttpResponseMessage load = await Client.GetAsync(Users.Alice, "/" + File).WaitAsync(answersWithin, Cancellation);
+            await AssertStatus(HttpStatusCode.OK, load);
+            LiveClient anotherTab = await PageAsync(Users.Alice);
+            JsonElement joined = await JoinAsync(anotherTab).WaitAsync(answersWithin, Cancellation);
+            Assert.Equal("one\ntwo", joined.GetProperty("text").GetString());
+            Assert.Equal("", Tree.Read(File));
+        }
+
+        // Once the lock is let go of, the write and the save get through, with everything
+        Assert.True(Ok(await saved.WaitAsync(answersWithin, Cancellation)));
+        Assert.Equal("one\ntwo", Tree.Read(File));
+    }
+
     // ---- Saving by hand, on the version the page had
 
     private Task<HttpResponseMessage> SaveAsync(TestUser user, string contents, uint? version)
@@ -253,6 +330,97 @@ public sealed class LiveEditingTests() : IntegrationTest(new NotesAppFactory()),
         Assert.True(Ok(await EditAsync(page, 1, 0, 8, "three\n")));
 
         await WaitUntilWrittenAsync("one\r\ntwo\r\nthree\r\n");
+    }
+
+    // ---- Changes made outside the app
+
+    private string[] Kept()
+    {
+        string directory = App.Services.GetRequiredService<Notes.Features.Bridges.EntryLocations>()
+            .TempDirectoryFor(Tree.Physical(File), LiveDocuments.KeptKind);
+        return Directory.Exists(directory) ? Directory.GetFiles(directory) : [];
+    }
+
+    [Fact]
+    public async Task A_file_changed_outside_the_app_wins_over_changes_not_written_yet_which_are_kept()
+    {
+        _ = Tree.File(File, "abc");
+        LiveClient page = await PageAsync(Users.Alice);
+        _ = await JoinAsync(page);
+        Assert.True(Ok(await EditAsync(page, 1, 0, 3, "!")));
+        _ = await GotAsync(page, 1);
+
+        _ = Tree.File(File, "from outside");
+        App.Time.Advance(LiveDocuments.WriteAtLeastEvery);
+
+        _ = await page.WaitForAsync(LiveDocuments.RejoinMessage, _ => true, Cancellation);
+        Assert.Equal("from outside", Tree.Read(File));
+        string kept = Assert.Single(Kept());
+        Assert.Equal("abc!", System.IO.File.ReadAllText(kept));
+        // Joined again, the page gets the file as it is now
+        JsonElement joined = await JoinAsync(page);
+        Assert.Equal("from outside", joined.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task A_file_changed_outside_the_app_after_all_was_written_is_shown_as_it_is_now()
+    {
+        _ = Tree.File(File, "abc");
+        LiveClient page = await PageAsync(Users.Alice);
+        _ = await JoinAsync(page);
+        Assert.True(Ok(await EditAsync(page, 1, 0, 3, "!")));
+        await WaitUntilWrittenAsync("abc!");
+
+        _ = Tree.File(File, "from outside");
+
+        string loaded = await BodyOf(await Client.GetAsync(Users.Carol, "/" + File + "?edit"));
+        Assert.Contains("from outside", loaded);
+        _ = await page.WaitForAsync(LiveDocuments.RejoinMessage, _ => true, Cancellation);
+        Assert.Empty(Kept());
+    }
+
+    // ---- Who edits it, and where their cursors are
+
+    [Fact]
+    public async Task Every_page_of_the_file_is_told_who_edits_it_live()
+    {
+        _ = Tree.File(File, "abc");
+        LiveClient alices = await PageAsync(Users.Alice);
+        LiveClient carols = await LiveClient.ConnectAsync(App, Users.Carol, [DocumentEditorsLiveUpdates.MessageName], Cancellation, entryPath: File);
+        _pages.Add(carols);
+
+        _ = await JoinAsync(alices);
+
+        JsonElement editors = await carols.WaitForAsync(DocumentEditorsLiveUpdates.MessageName, list => list.GetArrayLength() == 1, Cancellation);
+        Assert.Equal(alices.PageId.ToString(), editors[0].GetProperty("page").GetString());
+        Assert.Equal("alice", editors[0].GetProperty("name").GetString());
+        // Once alice stops, nobody
+        _ = await alices.InvokeAsync("LeaveDocument", [], Cancellation);
+        _ = await carols.WaitForAsync(DocumentEditorsLiveUpdates.MessageName, list => list.GetArrayLength() == 0, Cancellation);
+    }
+
+    [Fact]
+    public async Task A_cursor_is_passed_on_moved_behind_the_changes_since_and_given_to_a_page_that_joins_later()
+    {
+        _ = Tree.File(File, "abc");
+        LiveClient alices = await PageAsync(Users.Alice);
+        LiveClient carols = await PageAsync(Users.Carol);
+        _ = await JoinAsync(alices);
+        _ = await JoinAsync(carols);
+        Assert.True(Ok(await EditAsync(alices, 1, 0, "xx", 3)));
+
+        // Carol's cursor after "ab", on the text before alice's change
+        _ = await carols.InvokeAsync("MoveCursor", [0, new[] { 2, 2 }], Cancellation);
+
+        JsonElement cursor = await alices.WaitForAsync(LiveDocuments.CursorMessage, _ => true, Cancellation);
+        Assert.Equal(1, cursor.GetProperty("version").GetInt32());
+        Assert.Equal("[4,4]", cursor.GetProperty("cursors").GetRawText());
+        Assert.Empty(carols.AllOf(LiveDocuments.CursorMessage));
+        LiveClient later = await PageAsync(Users.Alice);
+        JsonElement joined = await JoinAsync(later);
+        JsonElement known = Assert.Single(joined.GetProperty("cursors").EnumerateArray());
+        Assert.Equal(carols.PageId.ToString(), known.GetProperty("page").GetString());
+        Assert.Equal("[4,4]", known.GetProperty("cursors").GetRawText());
     }
 
     [Fact]

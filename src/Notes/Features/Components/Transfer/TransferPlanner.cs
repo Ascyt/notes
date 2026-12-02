@@ -10,8 +10,8 @@ namespace Notes.Features.Components.Transfer;
 /// <summary>
 /// The first stage of a transfer: finds out what exactly is to be transferred and whether it may be. Every entry (and everything
 /// inside selected directories) is checked for existence, permissions and name clashes. Touches nothing, and throws a
-/// <see cref="TransferException"/> for the first problem it finds. Must run under the <see cref="StructureLock"/>, together with what
-/// is done with its result, so that nothing it didn't see can appear in the meantime.
+/// <see cref="TransferException"/> for the first problem it finds. Must run under the locks of what it checks (<see cref="EntryLocks"/>),
+/// together with what is done with its result, so that nothing it didn't see can appear in the meantime.
 /// </summary>
 /// <remarks>The permissions each kind needs are specified in docs/development/security-specification.md.</remarks>
 /// <remarks>
@@ -49,7 +49,8 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
 
     /// <summary>
     /// Checks that the user may rename the (known) entry to <paramref name="destination"/>: the same as moving it there. Throws a
-    /// <see cref="TransferException"/> if not. Must run under the <see cref="StructureLock"/>, together with the renaming.
+    /// <see cref="TransferException"/> if not. Must run under the locks of the entry, its new name and the configuration of its
+    /// directory (<see cref="EntryLocks"/>), together with the renaming.
     /// </summary>
     public void CheckRename(ClaimsPrincipal user, string source, string destination)
     {

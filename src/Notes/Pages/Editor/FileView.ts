@@ -5,7 +5,8 @@
 // or false for this page only) the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and
 // Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
 // refused if the file was changed meanwhile (FileVersions.cs). Either way, what isn't saved yet is kept in the browser (a draft per file) and
-// restored when the file is opened again, so leaving the page loses nothing and asks nothing.
+// restored when the file is opened again (privately, with auto-save off until it is turned on by hand; or discarded), so leaving the page
+// loses nothing and asks nothing.
 (function () {
     interface FileEditorOptions {
         canWrite: boolean;
@@ -58,14 +59,17 @@
     const remoteVersions = new Set<number>();
     let simpleKnownValue = '';                  // the simple view's text as of its last change that was sent
 
-    // A draft from when the file was last left: shown instead, as made on the text it was made on (with auto-save, it is merged with the
-    // file as it is now; without, Save refuses if the file changed since)
+    // A draft from when the file was last left: shown instead, as made on the text it was made on. It stays private: auto-save doesn't
+    // start (the choice kept in the browser stays as it is) until its button is clicked, which merges it with the file as it is now; Save
+    // refuses if the file changed since. The message offers to discard it until it is edited, saved or sent
     const draft = usesDraft ? readDraft() : null;
     const initialText = draft ? draft.text : options.contents;
+    let dismissDraftOffer: (() => void) | null = null;
+    let discarding = false; // the draft is thrown away and the page loaded again: nothing is kept on the way out
     if (draft) {
         savedValue = draft.baseText;
         savedVersion = draft.baseVersion;
-        notify(texts.draftRestored, 'info');
+        dismissDraftOffer = notify(texts.draftRestored, 'info', { sticky: true, action: { text: texts.discardDraft, onClick: discardDraft } });
     }
 
     simpleElement.value = initialText;
@@ -115,7 +119,7 @@
     }
 
     function writeDraft(): void {
-        if (!usesDraft)
+        if (!usesDraft || discarding)
             return;
         const unsaved = unsavedDraft();
         try {
@@ -137,6 +141,25 @@
     }
     window.addEventListener('pagehide', writeDraft);
 
+    // The file as it is now, as a page loaded now shows it (the text that is edited live, if it is)
+    function discardDraft(): void {
+        discarding = true;
+        clearTimeout(draftTimer);
+        try {
+            localStorage.removeItem(DRAFT_KEY);
+        } catch {
+        }
+        window.location.reload();
+    }
+
+    // The draft was edited, saved or sent: discarding it is no longer what the message is about
+    function endDraftOffer(): void {
+        if (!dismissDraftOffer)
+            return;
+        dismissDraftOffer();
+        dismissDraftOffer = null;
+    }
+
     // The contents of whichever view is shown
     function currentValue(): string {
         return useSimple || !monacoEditor ? simpleElement.value : monacoEditor.getValue();
@@ -144,6 +167,8 @@
 
     function updateDirty(): void {
         writeDraftSoon();
+        if (dismissDraftOffer && draft && normalize(currentValue()) !== draft.text)
+            endDraftOffer();
         // With auto-save, what isn't confirmed by the server yet is what would be lost
         if (liveSession) {
             isDirty = liveSession.hasPending();
@@ -234,6 +259,7 @@
         }
         savedValue = normalize(value);
         savedVersion = TextOperation.hash(savedValue);
+        endDraftOffer();
         updateDirty();
     };
     onClickOf('save-button', () => window.saveFile());
@@ -270,6 +296,11 @@
                 });
                 if (liveSession)
                     whileApplyingRemote(() => editor.getModel()?.setEOL(LF));
+                cursorsView = remoteCursors.bind(editor);
+                editor.onDidChangeCursorSelection(() => {
+                    if (!useSimple)
+                        sendCursors();
+                });
                 editorCursorHistory.bind(editor);
                 editorGoToLine.bind(editor, { goToLine: texts.goToLine, goToLineHint: texts.goToLineHint });
                 // Where it was scrolled to when the file was left, if the page opened with it (file-scroll-memory.ts)
@@ -287,10 +318,14 @@
         if (useSimple)
             return; // the simple view was chosen again while Monaco loaded
 
-        // What was typed in the simple view meanwhile (sent from there already, with auto-save)
-        if (normalize(editor.getValue()) !== simpleElement.value)
+        // What was typed in the simple view meanwhile (sent from there already, with auto-save). The others' cursors drawn before wouldn't fit
+        // the new text: they come again as they move
+        if (normalize(editor.getValue()) !== simpleElement.value) {
+            cursorsView?.clear();
             whileApplyingRemote(() => editor.setValue(simpleElement.value));
+        }
         editor.focus();
+        sendCursors();
     }
 
     function showSimple(): void {
@@ -421,15 +456,25 @@
             onClosed(text) {
                 notify(text || texts.liveCantEdit, 'danger');
                 endAutoSave(session);
+            },
+            onRejoined(text) {
+                notify(text, 'warning');
+            },
+            onCursors(page, places) {
+                const person = editorsOfFile.find(editor => editor.page === page);
+                if (person && cursorsView && !useSimple)
+                    cursorsView.show(page, person, places);
             }
         });
         liveSession = session;
+        endDraftOffer(); // (the draft is sent now)
         simpleKnownValue = simpleElement.value;
         // The server has line breaks as \n, as the simple view does
         if (monacoEditor)
             whileApplyingRemote(() => monacoEditor!.getModel()?.setEOL(LF));
         saveButton.hidden = true;
         session.start(savedValue);
+        sendCursors();
     }
 
     // What the server confirmed counts as saved: Save takes over from there
@@ -440,9 +485,94 @@
         savedVersion = TextOperation.hash(savedValue);
         session.stop();
         liveSession = null;
+        cursorsView?.clear();
         saveButton.hidden = false;
         showAutoSaveState('off');
     }
+
+    // ---- The others who edit the file live ----
+
+    // Every page that edits the file live (this one too, if it does), as the server tells it (DocumentEditorsLiveUpdates.cs)
+    interface DocumentEditor {
+        page: string;
+        userId: string;
+        name: string;
+    }
+
+    let editorsOfFile: DocumentEditor[] = [];
+    let cursorsView: RemoteCursorsView | null = null; // the others' cursors in the code editor, once it is there
+
+    // A card with each of them, in their colors (a user with several pages once, with how many)
+    const editorsCard = document.createElement('div');
+    editorsCard.className = 'floating-card card shadow document-editors';
+    editorsCard.hidden = true;
+    const editorsList = document.createElement('div');
+    editorsList.className = 'card-body d-flex align-items-center flex-wrap gap-2 py-2 px-3';
+    editorsCard.appendChild(editorsList);
+    document.getElementById('floating-cards')!.append(editorsCard); // last, so the messages that come in are above it
+
+    const othersOf = (editors: DocumentEditor[]) => editors.filter(editor => editor.page !== live.pageId);
+
+    function showEditorsCard(others: DocumentEditor[]): void {
+        const byUser = new Map<string, { name: string; pages: number }>();
+        for (const editor of others) {
+            const user = byUser.get(editor.userId) ?? { name: editor.name, pages: 0 };
+            user.pages++;
+            byUser.set(editor.userId, user);
+        }
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-users text-secondary';
+        const label = document.createElement('span');
+        label.className = 'text-secondary';
+        label.textContent = texts.alsoEditing;
+        const people = [...byUser].map(([userId, user]) => {
+            const person = document.createElement('span');
+            person.className = 'd-inline-flex align-items-center gap-1 text-nowrap';
+            remoteCursors.setColor(person, userId);
+            const dot = document.createElement('span');
+            dot.className = 'document-editor-dot';
+            person.append(dot, user.pages > 1 ? `${user.name} (${user.pages})` : user.name);
+            return person;
+        });
+        editorsList.replaceChildren(icon, label, ...people);
+        editorsCard.hidden = byUser.size === 0;
+    }
+
+    live.on('documentEditors', data => {
+        const hadOthers = othersOf(editorsOfFile).length > 0;
+        editorsOfFile = data as DocumentEditor[];
+        const others = othersOf(editorsOfFile);
+        showEditorsCard(others);
+        cursorsView?.keepOnly(new Set(others.map(editor => editor.page)));
+        // Without auto-save, what is typed here stays private, and a Save would undo what they change: said once, when they start
+        if (canWrite && !liveSession && others.length > 0 && !hadOthers)
+            notify(fillIn(texts.othersEditing, { names: [...new Set(others.map(editor => editor.name))].join(', ') }), 'info');
+    });
+
+    // Where this page's cursors are, for the others: anchor and head of each selection, in whichever view is shown
+    function sendCursors(): void {
+        if (!liveSession)
+            return;
+        if (useSimple) {
+            const { selectionStart, selectionEnd, selectionDirection } = simpleElement;
+            liveSession.moveCursors(selectionDirection === 'backward' ? [selectionEnd, selectionStart] : [selectionStart, selectionEnd]);
+            return;
+        }
+        const model = monacoEditor?.getModel();
+        const selections = monacoEditor?.getSelections();
+        if (!model || !selections)
+            return;
+        liveSession.moveCursors(selections.flatMap(selection => [
+            model.getOffsetAt({ lineNumber: selection.selectionStartLineNumber, column: selection.selectionStartColumn }),
+            model.getOffsetAt({ lineNumber: selection.positionLineNumber, column: selection.positionColumn })
+        ]));
+    }
+
+    // (The text field tells of its selection only through the document)
+    document.addEventListener('selectionchange', () => {
+        if (useSimple && document.activeElement === simpleElement)
+            sendCursors();
+    });
 
     async function saveNow(session: LiveEditing): Promise<void> {
         if (isSaving || !autoSaveButton)
@@ -533,9 +663,10 @@
         useSimple = !useSimple;
         writeSimpleView(useSimple);
         updateViewButton();
-        if (useSimple)
+        if (useSimple) {
             showSimple();
-        else
+            sendCursors();
+        } else
             void showMonaco();
         updateDirty();
     };
@@ -595,7 +726,7 @@
     // ask before it is lost
     window.addEventListener('beforeunload', function (e) {
         writeDraft();
-        if (isDirty && (draftUnstorable || !usesDraft))
+        if (isDirty && !discarding && (draftUnstorable || !usesDraft))
             e.preventDefault();
     });
 
@@ -612,7 +743,8 @@
     }, useSimple && !startPosition);
     restoresMonacoScroll = !useSimple && !startPosition;
     updateViewButton();
-    if (autoSaveButton && readAutoSave())
+    // (Not with a restored draft, which stays private until auto-save is turned on by hand)
+    if (autoSaveButton && readAutoSave() && !draft)
         startAutoSave();
     // (A restored draft is something to save)
     updateDirty();

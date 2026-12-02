@@ -104,6 +104,32 @@ public sealed class TextOperation
     }
 
     /// <summary>
+    /// Where a place in the text (a cursor) is once it is applied: moved by what is inserted before it (or at it) and deleted before it. The
+    /// same as transformIndex in text-operation.ts.
+    /// </summary>
+    public int TransformIndex(int index)
+    {
+        int at = 0;
+        int moved = index;
+        foreach (Step step in _steps)
+        {
+            if (at > index)
+                break;
+            if (step.IsInsert)
+                moved += step.Insert!.Length;
+            else if (step.IsRetain)
+                at += step.Count;
+            else
+            {
+                moved -= Math.Min(-step.Count, index - at);
+                at -= step.Count;
+            }
+        }
+
+        return moved;
+    }
+
+    /// <summary>
     /// Whether applying it to the text cuts no character in two (a pair of UTF-16 surrogates, as the emoji are) and inserts none cut: the
     /// result can be written as UTF-8.
     /// </summary>

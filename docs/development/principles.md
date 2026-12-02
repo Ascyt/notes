@@ -84,7 +84,7 @@ Whatever may take a while shows that it is running: a progress bar where it can 
 
 Something that may take minutes is not done within the request that asks for it: a proxy in front of the app cuts off a request that gets no answer for a minute or so (nginx after 60 s by default). It runs on its own, the request is answered at once, and the server tells the page how far it got until it is done ([principle 14](#14-the-server-tells-the-page-doesnt-ask)). Work that only the page waits for (an archive to download) ends once the page was left.
 
-On the server, such an operation checks the permissions when it starts and again when it ends, as they may change while it runs: an archive is checked once it is written against every entry in it, and it is not handed out if the user may no longer read one of them. Changes of structure hold the `StructureLock` instead, from their checks until they are done, so that what they checked can't change in between (see [User input](user-input.md#concurrency)).
+On the server, such an operation checks the permissions when it starts and again when it ends, as they may change while it runs: an archive is checked once it is written against every entry in it, and it is not handed out if the user may no longer read one of them. Changes of structure hold the locks of what they touch instead (`EntryLocks`), from their checks until they are done, so that what they checked can't change in between (see [User input](user-input.md#concurrency)).
 
 ### 14. The server tells, the page doesn't ask
 

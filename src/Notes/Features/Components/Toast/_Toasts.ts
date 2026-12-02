@@ -42,18 +42,33 @@
             link.addEventListener('click', e => e.stopPropagation());
             body.appendChild(link);
         }
+        // Something to do about what it says; done, the message has served its purpose
+        if (options?.action) {
+            const action = options.action;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-link p-0 ms-1 text-nowrap align-baseline';
+            button.textContent = action.text;
+            button.addEventListener('click', e => {
+                e.stopPropagation();
+                dismiss();
+                action.onClick();
+            });
+            body.appendChild(button);
+        }
         card.appendChild(body);
 
         let timer: number | undefined;
-        const dismiss = function () {
+        function dismiss(): void {
             clearTimeout(timer);
             card.remove();
-        };
+        }
         card.addEventListener('click', dismiss);
         if (!options?.sticky)
             timer = window.setTimeout(dismiss, kind === 'danger' ? ERROR_DURATION : DEFAULT_DURATION);
 
         container.prepend(card); // the newest on top
+        return dismiss;
     };
 
     window.notifyAfterNavigation = function (message, kind) {

@@ -98,8 +98,8 @@ public static class NotesHosting
         // Permissions: what they mean and who checks them where is specified in docs/development/security-specification.md
         _ = services.AddSingleton<IEntryAccess, EntryAccess>();
         _ = services.AddSingleton<AccessTree>();
-        // One lock across the app (and so a single instance only) for everything that adds, removes or renames entries
-        _ = services.AddSingleton<StructureLock>();
+        // The locks of the entries, per path, for everything that adds, removes, renames or writes entries (in memory, so a single instance only)
+        _ = services.AddSingleton<EntryLocks>();
         // What a request looked up on disk, so that it looks each up once (principles.md, 22)
         _ = services.AddHttpContextAccessor();
         _ = services.AddSingleton<RequestLookups>();

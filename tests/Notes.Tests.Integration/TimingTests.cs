@@ -23,8 +23,13 @@ public abstract class TimingTest() : IntegrationTest(new NotesAppFactory()), IAs
 
     protected static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>Holds the lock of all structure changes, so that the next one waits for it, half way.</summary>
-    protected Task<IDisposable> HoldStructureLockAsync() => App.Services.GetRequiredService<StructureLock>().EnterAsync();
+    /// <summary>Holds the lock of the whole root (<see cref="EntryLocks"/>), so that the next change waits for it, half way.</summary>
+    /// <summary>
+    /// Holds the lock of every entry, as an operation on all of them would. (In a flow of its own: what a flow holds counts for whatever it
+    /// starts, and the requests of the test server may run in the test's flow.)
+    /// </summary>
+    protected Task<IDisposable> HoldLockOfAllEntriesAsync()
+        => Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(App.NotesDir), Cancellation);
 
     protected void RunStaleUploadsJob()
     {
@@ -129,9 +134,9 @@ public sealed class StaleUploadTimingTests : TimingTest
         string id = await StartUploadAsync(Users.Alice, "docs");
         string temp = Path.Combine(UploadTempDirectory(Users.Alice), id + ".part");
         Task<HttpResponseMessage> last;
-        using (await HoldStructureLockAsync())
+        using (await HoldLockOfAllEntriesAsync())
         {
-            last = ChunkAsync(Users.Alice, "docs", id, "waiting.md", 0, true, "all of it");
+            last =ChunkAsync(Users.Alice, "docs", id, "waiting.md", 0, true, "all of it");
             await Eventually(() => new FileInfo(temp) is { Exists: true, Length: 9 }, "the last chunk is written");
             await Task.Delay(200, Cancellation); // ...and the upload waits for the lock
 
@@ -233,9 +238,9 @@ public sealed class SelectionTimingTests : TimingTest
         SelectionSnapshotDto selection = await SelectAsync(Users.Alice, "docs/a.md");
         Task<HttpResponseMessage> transfer;
         HttpResponseMessage meanwhile;
-        using (await HoldStructureLockAsync())
+        using (await HoldLockOfAllEntriesAsync())
         {
-            transfer = Client.PostJsonAsync(Users.Alice, "/team?transfer=copy", new { version = selection.Version });
+            transfer =Client.PostJsonAsync(Users.Alice, "/team?transfer=copy", new { version = selection.Version });
             await Eventually(() => App.Services.GetRequiredService<Notes.Features.Components.Selection.ISelectionService>().Get(Users.Alice.Sub!).Busy, "the transfer has started");
 
             App.Time.Advance(TimeSpan.FromMinutes(31));

@@ -20,6 +20,7 @@ public static class EditorServices
         _ = services.AddSingleton<FileContentsWriter>();
         _ = services.AddSingleton<Live.LiveDocuments>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Live.LiveDocuments>());
+        _ = services.AddHostedService<Live.DocumentEditorsLiveUpdates>();
         return services
             .AddComponentStyles(FileView.Styles, FileView.BinaryStyles, _InsertMedia.Styles)
             .AddEntryAction<SaveHandler>();

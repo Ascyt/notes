@@ -25,7 +25,7 @@ namespace Notes.Features.Configuration;
 /// A <c>password</c> in what is sent is saved as its hash (<c>passwordHash</c>), and the editor then shows that. A password that is there may
 /// only be changed or removed while the entry is unlocked, by admins too: otherwise editing the configuration would be a way around it.
 /// </remarks>
-public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, StructureLock structureLock, HistoryService history,
+public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, EntryLocks entryLocks, HistoryService history,
     ConfigSchema schema, ConfigTexts texts, EntryTexts entryTexts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
     IPathService paths, ZippedFolders.ArchivedFolders archives, Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges,
     ILogger<ConfigHandler> logger)
@@ -100,8 +100,12 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         // The editor's lines end the way the browser's platform does. The file always has the same, so the entries that are added to it fit in.
         string text = sent.ReplaceLineEndings("\n");
 
-        // Entries are added and removed as files come and go, so what is read here and written back must not be changed in between
-        using (await structureLock.EnterAsync())
+        // Entries are added and removed as files come and go, so what is read here and written back must not be changed in between. A folder's
+        // decides for all that is below it (and may make it an archived folder): all of it; a file's is its entry in its folder's configuration
+        string[] locked = Directory.Exists(physicalPath)
+            ? [physicalPath]
+            : [physicalPath, store.ConfigPathOf(Path.GetDirectoryName(physicalPath)!)];
+        using (await entryLocks.EnterAsync(locked))
         {
             try
             {

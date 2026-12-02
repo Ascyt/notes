@@ -26,7 +26,7 @@ namespace Notes.Features.ZippedFolders;
 /// </remarks>
 public sealed partial class ArchivedFolders(EntryLocations locations, IPathService paths, FolderConfigStore configs, FolderArchiver archiver,
     ArchiveSettingsResolver resolver, ArchivePasswords passwords, HistoryService history, ArchivesConfig settings, TimeProvider time,
-    IHostApplicationLifetime lifetime, ILogger<ArchivedFolders> logger, Operations.StorageOperations? operations = null,
+    IHostApplicationLifetime lifetime, ILogger<ArchivedFolders> logger, EntryLocks entryLocks, Operations.StorageOperations? operations = null,
     RequestLookups? lookups = null)
 {
     public const string UnzippedKind = "unzipped";
@@ -62,7 +62,7 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
 
     /// <summary>
     /// Where the path (physical) is now: in the unzipped copy if it is at or inside an archived folder that is mounted (it was found before the
-    /// folder was turned into one, say, by a request that waited for the <see cref="StructureLock"/>); otherwise the path itself. Without
+    /// folder was turned into one, say, by a request that waited for its lock, <see cref="EntryLocks"/>); otherwise the path itself. Without
     /// this, what is written there would end up next to the archive, hidden by the copy.
     /// </summary>
     public string WhereItIsNow(string physicalPath)
@@ -454,8 +454,11 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
         => ZipAsync(folderPath, onlyIfIdle, stopsWhenOpened, report, lifetime.ApplicationStopping, status);
 
     /// <param name="outer">Stops it with the zipping of the folder it is in (opening that one stops this one too).</param>
+    /// <param name="waits">
+    /// Whether a zipping or unzipping of it (or of one inside it), and what uses it, is waited for; otherwise it isn't zipped then (false).
+    /// </param>
     private async Task<bool> ZipAsync(string folderPath, bool onlyIfIdle, bool stopsWhenOpened, Action<double>? report,
-        CancellationToken outer, Action<WorkStatus>? status = null)
+        CancellationToken outer, Action<WorkStatus>? status = null, bool waits = true)
     {
         FolderState state = StateOf(folderPath);
         if (onlyIfIdle)
@@ -463,8 +466,8 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
             if (!IsIdle(state) || !await state.Gate.WaitAsync(0))
                 return false;
         }
-        else
-            await state.Gate.WaitAsync();
+        else if (!await state.Gate.WaitAsync(waits ? Timeout.InfiniteTimeSpan : TimeSpan.Zero))
+            return false;
 
         using ZipJob job = new(stopsWhenOpened, outer) { AlsoReport = report, AlsoStatus = status };
         // (In the list of operations while it runs, by the address of its unzipped copy, which is what is at the folder's place now; who started
@@ -485,7 +488,7 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
             foreach (EntryLocation inner in locations.UnzippedArchives.Where(other => other != location
                          && other.PhysicalPath.StartsWith(location.PhysicalPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                          .OrderByDescending(other => other.PhysicalPath.Length).ToList())
-                if (!await ZipAsync(inner.MountPath!, onlyIfIdle, stopsWhenOpened, report: null, job.Token))
+                if (!await ZipAsync(inner.MountPath!, onlyIfIdle, stopsWhenOpened, report: null, job.Token, waits: waits))
                     return false;
 
             // Nothing new starts to use it (the gate is held); what still does is waited for, unless it was only to be zipped while idle. Not
@@ -493,7 +496,7 @@ public sealed partial class ArchivedFolders(EntryLocations locations, IPathServi
             DateTime giveUp = DateTime.UtcNow + MaxWaitForUses;
             while (Volatile.Read(ref state.Users) > 0)
             {
-                if (onlyIfIdle || DateTime.UtcNow > giveUp || job.Token.IsCancellationRequested)
+                if (onlyIfIdle || !waits || DateTime.UtcNow > giveUp || job.Token.IsCancellationRequested)
                     return false;
                 await Task.Delay(20);
             }

@@ -218,8 +218,11 @@ interface NotifyOptions {
     sticky?: boolean;
     /** A link after the message, opened in a new tab. */
     link?: { text: string; href: string };
+    /** A button after the message; clicking it dismisses the message and runs onClick. */
+    action?: { text: string; onClick: () => void };
 }
-declare var notify: (message: string, kind?: string, options?: NotifyOptions) => void;
+/** Shows a message; gives back what dismisses it (for a message that its page outdates). */
+declare var notify: (message: string, kind?: string, options?: NotifyOptions) => () => void;
 declare var notifyAfterNavigation: (message: string, kind?: string) => void;
 
 // editor.ts
@@ -270,6 +273,21 @@ interface EditorGoToLine {
     bind(editor: MonacoCodeEditor, texts: { goToLine: string; goToLineHint: string }): void;
 }
 
+/** The cursors of the other pages that edit a file live, in a code editor (remote-cursors.ts). */
+interface RemoteCursorsView {
+    /** Anchor and head of each selection after each other, as offsets in the text. */
+    show(page: string, person: { name: string; userId: string }, places: number[]): void;
+    keepOnly(pages: Set<string>): void;
+    clear(): void;
+}
+
+interface RemoteCursors {
+    bind(editor: MonacoCodeEditor): RemoteCursorsView;
+    /** Gives the element the user's color (--remote-color) and a color for text on it (--remote-text). */
+    setColor(element: HTMLElement, userId: string): void;
+}
+
+declare var remoteCursors: RemoteCursors;
 declare var editorCursorHistory: EditorCursorHistory;
 declare var editorGoToLine: EditorGoToLine;
 declare var textAreaIndent: TextAreaIndent;

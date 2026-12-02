@@ -207,6 +207,8 @@
             hints.push(hint);
         }
         swapHeldTexts(true);
+        // For what shows more while the hints are (the names of the others' cursors in an editor)
+        document.documentElement.classList.add('key-hints-shown');
     }
 
     // Centered on the element, kept inside the viewport
@@ -234,6 +236,7 @@
             hint.remove();
         hints = [];
         swapHeldTexts(false);
+        document.documentElement.classList.remove('key-hints-shown');
     }
 
     document.addEventListener('keydown', function (e) {

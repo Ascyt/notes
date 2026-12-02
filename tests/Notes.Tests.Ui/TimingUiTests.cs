@@ -68,7 +68,8 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
         IPage other = await Context.NewPageAsync();
 
         Task copied;
-        using (await App.Services.GetRequiredService<StructureLock>().EnterAsync())
+        // (In a flow of its own, as another operation would hold it)
+        using (await Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(App.NotesDir)))
         {
             await Page.Locator("#selection-copy").ClickAsync();
             await Expect(Page.Locator("#selection-progress")).ToBeVisibleAsync();

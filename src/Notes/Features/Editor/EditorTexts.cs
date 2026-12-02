@@ -45,6 +45,16 @@ public class EditorTexts
     /// <summary>The page restored changes that weren't saved when it was last left (kept in the browser).</summary>
     public virtual string DraftRestored => "Unsaved changes from earlier were restored.";
 
+    /// <summary>The button of that toast: the page as the file is now, without them.</summary>
+    public virtual string DiscardDraft => "Discard";
+
+    /// <summary>The file edited live was changed outside the app, which wins (the page's toast as it takes the file anew).</summary>
+    public virtual string ChangedOutside => "The file was changed outside the app: it is shown as it is now.";
+
+    // Others who edit the file live: the card, and what a page without auto-save is told when they start ({names})
+    public virtual string AlsoEditing => "Also editing:";
+    public virtual string OthersEditing => "Also editing this file live: {names}. Saving would overwrite their changes; turn on auto-save to edit together.";
+
     public virtual string InUse => "The file is in use and couldn't be replaced. Nothing was saved.";
 
     // The scripts'

@@ -27,6 +27,9 @@ public static class EditorAssets
     /// <summary>Editing a file live, with auto-save: the page's side of <see cref="Live.LiveDocuments"/>.</summary>
     public const string LiveEditing = "Features/Editor/Live/live-editing.js";
 
+    /// <summary>The cursors of the other pages that edit a file live, in the code editor.</summary>
+    public const string RemoteCursors = "Features/Editor/Live/remote-cursors.js";
+
     /// <summary>Ctrl+G of the code editor, which also goes a number of lines up or down.</summary>
     public const string GoToLine = "Features/Editor/editor-go-to-line.js";
 }

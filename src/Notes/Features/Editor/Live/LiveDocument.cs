@@ -15,7 +15,10 @@ internal sealed class LiveDocument(string physicalPath, string virtualPath, stri
     /// <summary>Taken for everything below, and while the pages are told of a change (so they get the changes in order).</summary>
     public SemaphoreSlim Gate { get; } = new(1, 1);
 
-    /// <summary>Taken while it is written, so that two writes never overtake each other.</summary>
+    /// <summary>
+    /// Taken while it is written, so that two writes never overtake each other. Before the <see cref="Gate"/>, never while it is held: a write
+    /// may wait long, and nothing that holds the gate may wait for it.
+    /// </summary>
     public SemaphoreSlim Writing { get; } = new(1, 1);
 
     public string PhysicalPath { get; } = physicalPath;
@@ -36,6 +39,18 @@ internal sealed class LiveDocument(string physicalPath, string virtualPath, stri
     /// <summary>The pages that edit it, by their connection.</summary>
     public Dictionary<string, LiveConnection> Editors { get; } = [];
 
+    /// <summary>
+    /// <see cref="Editors"/> as the pages of the file are told of them (<see cref="DocumentEditorsLiveUpdates"/>): a list that is replaced, not
+    /// changed, so that it can be read without the gate.
+    /// </summary>
+    public IReadOnlyList<DocumentEditor> EditorList { get; set; } = [];
+
+    /// <summary>
+    /// Where each page's cursors are (by its page id): anchor and head of each selection after each other, as places in the text as it is now
+    /// (moved along with every change).
+    /// </summary>
+    public Dictionary<Guid, int[]> Cursors { get; } = [];
+
     /// <summary>The number of the last change of each page that was applied (by its id, which stays when it connects again).</summary>
     public Dictionary<Guid, long> LastSeqOf { get; } = [];
 
@@ -54,7 +69,14 @@ internal sealed class LiveDocument(string physicalPath, string virtualPath, stri
     /// <summary>When the last page left (null: there are pages).</summary>
     public DateTimeOffset? EmptySince { get; set; }
 
-    /// <summary>Its file was found gone or not writable: it is no longer edited.</summary>
+    /// <summary>
+    /// The version of the file as it was last read or written (<see cref="FileVersions"/>), and its time and size then: a file that differs was
+    /// changed outside the app. Taken with <see cref="Writing"/>.
+    /// </summary>
+    public uint DiskVersion { get; set; }
+    public (DateTime LastWrite, long Length) DiskStamp { get; set; }
+
+    /// <summary>Its file was found gone, not writable or changed outside the app: it is no longer edited.</summary>
     public bool IsClosed { get; set; }
 
     /// <summary>The uses of the unzipped archived folders it is in, so none is zipped while it is edited.</summary>
@@ -63,6 +85,9 @@ internal sealed class LiveDocument(string physicalPath, string virtualPath, stri
     /// <summary>The oldest version a change may be based on: the ones after it are in the log.</summary>
     public int OldestKnownVersion => Version - Log.Count;
 }
+
+/// <summary>A page that edits a document live, as the pages of the file are told of it: its page id, and whose it is.</summary>
+public sealed record DocumentEditor(Guid Page, string UserId, string Name);
 
 /// <summary>
 /// A change of a live document: the version it made, and whose it was (null: a save of the file, not a page's change). The hash of the text it

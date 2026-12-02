@@ -23,9 +23,35 @@ public sealed class LiveConnections(IHubContext<LiveHub> hub, ILogger<LiveConnec
     /// <summary>The open connection of that id, or null.</summary>
     public LiveConnection? Find(string id) => _open.GetValueOrDefault(id);
 
-    /// <summary>Sends the message to the page of the connection. A connection that closed meanwhile gets nothing, which is no error.</summary>
-    public Task SendAsync(LiveConnection connection, string message, object? data, CancellationToken cancellation = default)
-        => hub.Clients.Client(connection.Id).SendAsync(message, data, cancellation);
+    /// <summary>
+    /// How long a page has to take a message. One that doesn't (a tab that hangs, a connection whose way back is stuck while the page still
+    /// pings) would hold up whoever sends, and whatever that holds meanwhile (the gate of a file edited live), for as long as it stays.
+    /// (Settable for the tests.)
+    /// </summary>
+    public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Sends the message to the page of the connection. A connection that closed meanwhile gets nothing, which is no error. One that doesn't
+    /// take it within <see cref="SendTimeout"/> is closed (the page connects again, and is told what is current) and a
+    /// <see cref="TimeoutException"/> thrown.
+    /// </summary>
+    public async Task SendAsync(LiveConnection connection, string message, object? data, CancellationToken cancellation = default)
+    {
+        // (By the real clock: it is about the network, not the app's time)
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(SendTimeout);
+        try
+        {
+            await hub.Clients.Client(connection.Id).SendAsync(message, data, timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellation.IsCancellationRequested)
+        {
+            logger.LogWarning("A page didn't take the live message '{message}' within {seconds} s: its connection is closed", message,
+                SendTimeout.TotalSeconds);
+            connection.Close();
+            throw new TimeoutException($"The page didn't take '{message}' in time.");
+        }
+    }
 
     /// <summary>Closes every connection (the kill switch was pulled): the pages try again, which is refused.</summary>
     public void CloseAll()

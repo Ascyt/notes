@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using Notes.Features.Auth;
+using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Live;
 using Notes.Features.Passwords;
@@ -21,15 +21,63 @@ namespace Notes.Features.Editor.Live;
 /// A page's changes are numbered (seq), so that one sent again after the connection was lost is applied only once; and the page names the
 /// version it last got, so that it is told what it missed when it joins again. Each change carries the hash of the text it made
 /// (<see cref="TextHash"/>), which the page compares its own with, and loads the whole text again on a mismatch.
+/// A file changed outside the app meanwhile (found before each write, and when a page joins, loads or saves it) wins: the document's text is
+/// kept in the app's temporary files if it had changes that weren't written (<see cref="KeptKind"/>), and the pages join again, which gives
+/// them the file as it is now with their own changes that weren't confirmed yet.
 /// </remarks>
-public sealed class LiveDocuments(LiveConnections connections, IPathService paths, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    FileContentsWriter writer, Config config, EditorTexts texts, TimeProvider time, ILogger<LiveDocuments> logger) : IHostedService
+public sealed partial class LiveDocuments(LiveConnections connections, IPathService paths, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
+    FileContentsWriter writer, EntryLocations locations, Config config, EditorTexts texts, TimeProvider time, ILogger<LiveDocuments> logger)
+    : IHostedService
 {
     /// <summary>A change of a document, to its pages (see <see cref="LiveEdit.ToMessage"/>).</summary>
     public const string EditMessage = "documentEdit";
 
     /// <summary>The document can no longer be edited (its file is gone, or may no longer be written): <c>{ text }</c>.</summary>
     public const string ClosedMessage = "documentClosed";
+
+    /// <summary>
+    /// The document was let go of (its file was changed outside the app): the page joins again, for the file as it is now, and shows
+    /// <c>{ text }</c>.
+    /// </summary>
+    public const string RejoinMessage = "documentRejoin";
+
+    /// <summary>The kind of temporary files (<see cref="EntryLocations.TempDirectoryFor"/>) where the text of such a document is kept.</summary>
+    public const string KeptKind = "live-kept";
+
+    /// <summary>Where another page's cursors are now: <c>{ version, page, cursors }</c> (see <see cref="MoveCursorAsync"/>).</summary>
+    public const string CursorMessage = "documentCursor";
+
+    /// <summary>The most selections of a page that are passed on (a page with more cursors shows its first ones).</summary>
+    public const int MaxSelections = 20;
+
+    /// <summary>A page started or stopped editing a file live (<see cref="DocumentEditorsLiveUpdates"/>).</summary>
+    public event Action? EditorsChanged;
+
+    /// <summary>The pages that edit the file live now (none if nobody does).</summary>
+    public IReadOnlyList<DocumentEditor> EditorsOf(string physicalPath)
+    {
+        lock (_documentsLock)
+            return _documents.TryGetValue(physicalPath, out LiveDocument? document) && !document.IsClosed ? document.EditorList : [];
+    }
+
+    /// <summary>Under the gate, after <see cref="LiveDocument.Editors"/> changed; <see cref="TellEditorsChanged"/> once the gate is let go.</summary>
+    private static void RefreshEditorList(LiveDocument document)
+        => document.EditorList = [.. document.Editors.Values
+            .Where(editor => editor.PageId is not null)
+            .Select(editor => new DocumentEditor(editor.PageId!.Value, editor.UserId ?? "",
+                editor.User.FindFirst(UserClaims.UserName)?.Value ?? editor.UserId ?? ""))];
+
+    private void TellEditorsChanged()
+    {
+        try
+        {
+            EditorsChanged?.Invoke();
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not tell the pages who edits a file live");
+        }
+    }
 
     public static readonly TimeSpan WriteAfter = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan WriteAtLeastEvery = TimeSpan.FromSeconds(5);
@@ -74,24 +122,33 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
         if (document is null)
             return Refused(texts.LiveCantEdit);
 
+        object answer;
         await document.Gate.WaitAsync();
         try
         {
             if (document.IsClosed)
                 return Refused(texts.LiveCantEdit);
             document.Editors[connection.Id] = connection;
+            RefreshEditorList(document);
             document.EmptySince = null;
             _documentOf[connection.Id] = document;
             long lastSeq = document.LastSeqOf.GetValueOrDefault(page);
+            // Where the others' cursors are, as of the version it gets
+            var cursors = document.Cursors.Where(cursor => cursor.Key != page).Select(cursor => new { page = cursor.Key, cursors = cursor.Value }).ToList();
             if (since is { } known && known >= document.OldestKnownVersion && known <= document.Version)
-                return new { ok = true, version = document.Version, lastSeq, edits = document.Log.Where(edit => edit.Version > known).Select(edit => edit.ToMessage()) };
-            string text = document.Text.ToString();
-            return new { ok = true, version = document.Version, lastSeq, text, hash = TextHash.Of(text) };
+                answer = new { ok = true, version = document.Version, lastSeq, edits = document.Log.Where(edit => edit.Version > known).Select(edit => edit.ToMessage()), cursors };
+            else
+            {
+                string text = document.Text.ToString();
+                answer = new { ok = true, version = document.Version, lastSeq, text, hash = TextHash.Of(text), cursors };
+            }
         }
         finally
         {
             _ = document.Gate.Release();
         }
+        TellEditorsChanged();
+        return answer;
     }
 
     /// <summary>The page stops editing (auto-save turned off, or it is left).</summary>
@@ -104,7 +161,10 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
         await document.Gate.WaitAsync();
         try
         {
-            _ = document.Editors.Remove(connectionId);
+            if (document.Editors.Remove(connectionId, out LiveConnection? left) && left.PageId is { } page
+                && !document.Editors.Values.Any(editor => editor.PageId == page))
+                _ = document.Cursors.Remove(page);
+            RefreshEditorList(document);
             wasLast = document.Editors.Count == 0;
             if (wasLast)
                 document.EmptySince = time.GetUtcNow();
@@ -113,6 +173,7 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
         {
             _ = document.Gate.Release();
         }
+        TellEditorsChanged();
 
         // What it changed is written now rather than in a moment: the page may be closed for good
         if (wasLast)
@@ -146,22 +207,26 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
                 }
             }
 
-            lock (_documentsLock)
+            // (One whose file was changed outside the app is let go of, and the file read anew)
+            if (await FindCurrentAsync(physicalPath) is { } current)
             {
-                if (_documents.TryGetValue(physicalPath, out LiveDocument? open) && !open.IsClosed)
-                {
-                    uses.Dispose();
-                    return open;
-                }
+                uses.Dispose();
+                return current;
             }
 
+            // (The time and size before it is read: a change in between is found by the version then)
+            (DateTime, long) stamp = StampOf(physicalPath);
             if (await FileVersions.ReadTextAsync(physicalPath, config.Limits.MaxTextBytes) is not { } text)
             {
                 uses.Dispose();
                 return null;
             }
 
-            LiveDocument document = new(physicalPath, virtualPath, text.Replace("\r\n", "\n").Replace('\r', '\n'), text.Contains("\r\n"), uses);
+            LiveDocument document = new(physicalPath, virtualPath, text.Replace("\r\n", "\n").Replace('\r', '\n'), text.Contains("\r\n"), uses)
+            {
+                DiskVersion = FileVersions.Of(text),
+                DiskStamp = stamp
+            };
             lock (_documentsLock)
             {
                 // Another page read it meanwhile: that one counts
@@ -237,13 +302,66 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
         }
     }
 
+    /// <summary>
+    /// Where the page's cursors are: anchor and head of each selection after each other (<paramref name="places"/>), in the text of
+    /// <paramref name="version"/> (the page sends them only with none of its own changes on their way, so that is the server's text). Brought up
+    /// to date with the changes since, kept (for pages that join later), and passed on to the other pages (<see cref="CursorMessage"/>), in
+    /// order with the changes. Places that don't fit are dropped.
+    /// </summary>
+    public async Task MoveCursorAsync(LiveConnection connection, int version, JsonElement places)
+    {
+        if (!_documentOf.TryGetValue(connection.Id, out LiveDocument? document) || connection.PageId is not { } page
+            || places.ValueKind != JsonValueKind.Array)
+            return;
+        List<int> read = [];
+        foreach (JsonElement place in places.EnumerateArray().Take(MaxSelections * 2))
+        {
+            if (place.ValueKind != JsonValueKind.Number || !place.TryGetInt32(out int at) || at < 0)
+                return;
+            read.Add(at);
+        }
+        if (read.Count % 2 != 0)
+            return;
+
+        await document.Gate.WaitAsync();
+        try
+        {
+            if (document.IsClosed || version > document.Version || version < document.OldestKnownVersion)
+                return;
+            int[] moved = [.. read];
+            foreach (LiveEdit since in document.Log.Where(edit => edit.Version > version))
+            {
+                for (int i = 0; i < moved.Length; i++)
+                    moved[i] = since.Operation.TransformIndex(moved[i]);
+            }
+            int length = document.Text.Length;
+            if (moved.Any(at => at > length))
+                return;
+            document.Cursors[page] = moved;
+
+            object message = new { version = document.Version, page, cursors = moved };
+            foreach (LiveConnection editor in document.Editors.Values.Where(editor => editor.PageId != page))
+            {
+                try
+                {
+                    await connections.SendAsync(editor, CursorMessage, message);
+                }
+                catch (Exception e)
+                {
+                    logger.LogWarning(e, "Could not send the cursor of a page of {path}", document.VirtualPath);
+                }
+            }
+        }
+        finally
+        {
+            _ = document.Gate.Release();
+        }
+    }
+
     /// <summary>The text of the file while it is edited live (with line breaks as LF), or null if it isn't.</summary>
     public async Task<string?> TextOfAsync(string physicalPath)
     {
-        LiveDocument? document;
-        lock (_documentsLock)
-            _ = _documents.TryGetValue(physicalPath, out document);
-        if (document is null)
+        if (await FindCurrentAsync(physicalPath) is not { } document)
             return null;
 
         await document.Gate.WaitAsync();
@@ -264,10 +382,7 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
     /// </summary>
     public async Task<LiveSaveOutcome> TakeSaveAsync(string physicalPath, string contents, ClaimsPrincipal user, uint? expectedVersion)
     {
-        LiveDocument? document;
-        lock (_documentsLock)
-            _ = _documents.TryGetValue(physicalPath, out document);
-        if (document is null)
+        if (await FindCurrentAsync(physicalPath) is not { } document)
             return LiveSaveOutcome.NotLive;
 
         await document.Gate.WaitAsync();
@@ -302,6 +417,12 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
             document.WriteNow = true;
         }
         document.Version++;
+        // The cursors stay where they were in the text around them
+        foreach (int[] places in document.Cursors.Values)
+        {
+            for (int i = 0; i < places.Length; i++)
+                places[i] = operation.TransformIndex(places[i]);
+        }
         LiveEdit edit = new(document.Version, operation, page, seq, hash);
         document.Log.Add(edit);
         if (document.Log.Count > LiveDocument.LogLength)
@@ -355,176 +476,10 @@ public sealed class LiveDocuments(LiveConnections connections, IPathService path
         {
             FileWriteOutcome.Written => new { ok = true, version, hash },
             FileWriteOutcome.InUse => Refused(texts.InUse),
+            // (The page is told why with the message that has it join again)
+            FileWriteOutcome.Changed => Refused("", "rejoin"),
             _ => Refused(texts.GoneWhileSaving)
         };
-    }
-
-    // ---- Writing
-
-    /// <summary>Sets the document's timer to when it has to be written, or let go of, next.</summary>
-    private void Schedule(LiveDocument document)
-    {
-        ITimer timer = _timers.GetOrAdd(document, _ => time.CreateTimer(_ => _ = Task.Run(() => OnTimerAsync(document)), null,
-            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
-        DateTimeOffset now = time.GetUtcNow();
-        DateTimeOffset? due = null;
-        if (document.UnwrittenSince is { } unwrittenSince)
-            due = document.WriteNow ? now : Min(document.LastChange + WriteAfter, unwrittenSince + WriteAtLeastEvery);
-        if (document.EmptySince is { } emptySince)
-            due = Min(due ?? DateTimeOffset.MaxValue, emptySince + KeptWithoutPages);
-        if (due is { } at)
-            _ = timer.Change(at > now ? at - now : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
-    }
-
-    private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
-
-    private async Task OnTimerAsync(LiveDocument document)
-    {
-        try
-        {
-            DateTimeOffset now = time.GetUtcNow();
-            if (document.UnwrittenSince is { } unwrittenSince
-                && (document.WriteNow || now >= document.LastChange + WriteAfter || now >= unwrittenSince + WriteAtLeastEvery
-                    || document.EmptySince is not null))
-                await WriteIfChangedAsync(document);
-
-            if (document.EmptySince is { } emptySince && now >= emptySince + KeptWithoutPages && document.UnwrittenSince is null)
-                await LetGoAsync(document);
-            else if (!document.IsClosed)
-                Schedule(document);
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Writing {path}, which is edited live, failed", document.VirtualPath);
-            Schedule(document);
-        }
-    }
-
-    /// <summary>
-    /// Writes what was changed since the last write, if anything was (<paramref name="always"/>: also if nothing was). Says how it ended,
-    /// and the version and hash of what it wrote.
-    /// </summary>
-    private async Task<(FileWriteOutcome Outcome, int Version, uint Hash)> WriteIfChangedAsync(LiveDocument document, bool always = false)
-    {
-        string contents;
-        ClaimsPrincipal[] authors;
-        int version;
-        uint hash;
-        await document.Gate.WaitAsync();
-        try
-        {
-            if (document.IsClosed)
-                return (FileWriteOutcome.Gone, 0, 0);
-            version = document.Version;
-            string text = document.Text.ToString();
-            hash = TextHash.Of(text);
-            document.WriteNow = false;
-            if (document.UnwrittenSince is null && !always)
-                return (FileWriteOutcome.Written, version, hash);
-            contents = document.UsesCrLf ? text.Replace("\n", "\r\n") : text;
-            authors = [.. document.Authors.Values];
-            document.Authors.Clear();
-            document.UnwrittenSince = null;
-            // (Taken before the gate is let go, so that writes happen in the order of what they write)
-            await document.Writing.WaitAsync();
-        }
-        finally
-        {
-            _ = document.Gate.Release();
-        }
-
-        try
-        {
-            FileWriteOutcome outcome = await writer.WriteAsync(document.PhysicalPath, new UTF8Encoding(false).GetBytes(contents), contents, authors,
-                () => true);
-            switch (outcome)
-            {
-                case FileWriteOutcome.Written:
-                    break;
-                case FileWriteOutcome.InUse:
-                    await TryAgainLaterAsync(document, authors);
-                    break;
-                default:
-                    logger.LogWarning("{path}, which is edited live, could not be written ({outcome}): it is no longer edited", document.VirtualPath,
-                        outcome);
-                    await CloseAsync(document, texts.GoneWhileSaving);
-                    break;
-            }
-            return (outcome, version, hash);
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Writing {path}, which is edited live, failed: tried again in a moment", document.VirtualPath);
-            await TryAgainLaterAsync(document, authors);
-            return (FileWriteOutcome.InUse, version, hash);
-        }
-        finally
-        {
-            _ = document.Writing.Release();
-        }
-    }
-
-    private async Task TryAgainLaterAsync(LiveDocument document, ClaimsPrincipal[] authors)
-    {
-        await document.Gate.WaitAsync();
-        try
-        {
-            foreach (ClaimsPrincipal author in authors)
-                _ = document.Authors.TryAdd(author.FindFirst(UserClaims.UserId)?.Value ?? "", author);
-            DateTimeOffset now = time.GetUtcNow();
-            document.UnwrittenSince ??= now;
-            document.LastChange = now;
-        }
-        finally
-        {
-            _ = document.Gate.Release();
-        }
-        Schedule(document);
-    }
-
-    /// <summary>It can't be edited any longer: its pages are told why, and it is let go of.</summary>
-    private async Task CloseAsync(LiveDocument document, string why)
-    {
-        await document.Gate.WaitAsync();
-        try
-        {
-            document.IsClosed = true;
-            foreach (LiveConnection editor in document.Editors.Values)
-                await connections.SendAsync(editor, ClosedMessage, new { text = why });
-        }
-        finally
-        {
-            _ = document.Gate.Release();
-        }
-        await LetGoAsync(document);
-    }
-
-    private async Task LetGoAsync(LiveDocument document)
-    {
-        await document.Gate.WaitAsync();
-        try
-        {
-            // A page came back meanwhile
-            if (!document.IsClosed && document.Editors.Count > 0)
-                return;
-            document.IsClosed = true;
-            foreach (string connectionId in document.Editors.Keys)
-                _ = _documentOf.TryRemove(connectionId, out _);
-            document.Editors.Clear();
-        }
-        finally
-        {
-            _ = document.Gate.Release();
-        }
-
-        lock (_documentsLock)
-        {
-            if (_documents.TryGetValue(document.PhysicalPath, out LiveDocument? kept) && kept == document)
-                _ = _documents.Remove(document.PhysicalPath);
-        }
-        if (_timers.TryRemove(document, out ITimer? timer))
-            timer.Dispose();
-        document.Uses.Dispose();
     }
 }
 

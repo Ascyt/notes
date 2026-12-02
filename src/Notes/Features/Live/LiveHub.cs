@@ -65,6 +65,13 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
     public async Task<object> SaveDocumentNow()
         => connections.Find(Context.ConnectionId) is { } connection ? await documents.SaveNowAsync(connection) : new { ok = false };
 
+    /// <summary>Where the page's cursors are in the file it edits live (see <see cref="LiveDocuments.MoveCursorAsync"/>).</summary>
+    public async Task MoveCursor(int version, JsonElement places)
+    {
+        if (connections.Find(Context.ConnectionId) is { } connection)
+            await documents.MoveCursorAsync(connection, version, places);
+    }
+
     /// <summary>The page stops editing the file live (auto-save turned off).</summary>
     public Task LeaveDocument() => documents.LeaveAsync(Context.ConnectionId);
 
