@@ -14,7 +14,7 @@ namespace Notes.Features.Live;
 /// through <see cref="LiveConnections"/>.
 /// </summary>
 public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks, LiveDocuments documents, Tabs.OpenTabs openTabs,
-    Auth.Locking.LockedUsers lockedUsers, TimeProvider time) : Hub
+    Auth.Locking.LockedUsers lockedUsers, Markdown.Preview.Live.LivePreviews previews, TimeProvider time) : Hub
 {
     /// <summary>Its name among the addresses of the app (<c>/_/Live</c> by default).</summary>
     public const string AddressName = "Live";
@@ -24,6 +24,9 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
     /// renew right now (it is down) is kept for a while without one, and its page shouldn't connect again and again meanwhile.
     /// </summary>
     private static readonly TimeSpan ShortestLifetime = TimeSpan.FromMinutes(1);
+
+    // Marks a connection that the server closed for its session to be checked again: its page connects again at once
+    private static readonly object ClosedForCheckingKey = new();
 
     public override async Task OnConnectedAsync()
     {
@@ -65,7 +68,9 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
     {
         if (Context.Items.TryGetValue(typeof(ITimer), out object? timer))
             ((ITimer)timer!).Dispose();
-        connections.Remove(Context.ConnectionId);
+        // The page connects again by itself after the server closed it for the check, or after it was lost (an error), but not after it closed
+        // it itself (it was left or closed)
+        connections.Remove(Context.ConnectionId, comesBack: exception is not null || Context.Items.ContainsKey(ClosedForCheckingKey));
         return Task.CompletedTask;
     }
 
@@ -91,6 +96,15 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
         if (connections.Find(Context.ConnectionId) is { } connection)
             await documents.MoveCursorAsync(connection, version, places);
     }
+
+    /// <summary>
+    /// The page shows the preview of the markdown file it has open, made of the text of <paramref name="version"/>, and is to be kept up to
+    /// date (see <see cref="Markdown.Preview.Live.LivePreviews.WatchAsync"/>).
+    /// </summary>
+    public async Task<object> WatchPreview(uint version)
+        => connections.Find(Context.ConnectionId) is { } connection && Context.GetHttpContext() is { } http
+            ? await previews.WatchAsync(connection, http.Request.Host.Host, version)
+            : new { ok = false };
 
     /// <summary>
     /// Closes a tab (the list of open tabs): the user's own, or anyone's for an admin (see <see cref="Tabs.OpenTabs.CloseAsync"/>). Answers
@@ -141,7 +155,11 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
             out DateTimeOffset expiresAt))
             return;
         TimeSpan lifetime = expiresAt - time.GetUtcNow();
-        context.Items[typeof(ITimer)] = time.CreateTimer(_ => context.Abort(), null,
+        context.Items[typeof(ITimer)] = time.CreateTimer(_ =>
+        {
+            context.Items[ClosedForCheckingKey] = true;
+            context.Abort();
+        }, null,
             lifetime > ShortestLifetime ? lifetime : ShortestLifetime, Timeout.InfiniteTimeSpan);
     }
 }

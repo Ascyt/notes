@@ -1,7 +1,9 @@
+using System.Text;
 using Markdig;
 using Markdig.Extensions.Abbreviations;
 using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.Mathematics;
+using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -14,7 +16,14 @@ namespace Notes.Features.Markdown;
 /// <param name="HasMath">Whether there is math (<c>$...$</c>, <c>$$...$$</c>), which KaTeX renders in the browser.</param>
 /// <param name="HasDiagrams">Whether there are <c>mermaid</c> code blocks, which mermaid renders in the browser.</param>
 /// <param name="HasAbbreviations">Whether there are abbreviations, which the page makes show what they stand for when tapped or focused.</param>
-public sealed record RenderedMarkdown(string Html, bool HasMath, bool HasDiagrams, bool HasAbbreviations);
+public sealed record RenderedMarkdown(string Html, bool HasMath, bool HasDiagrams, bool HasAbbreviations)
+{
+    /// <summary>
+    /// The HTML of each block at the top of the text, in order (together <see cref="Html"/>): what the live preview compares, to send only the
+    /// blocks that changed (<see cref="Preview.Live.PreviewChange.Between"/>).
+    /// </summary>
+    public IReadOnlyList<string> Blocks { get; init; } = [];
+}
 
 /// <summary>
 /// Turns the text of a markdown file into the HTML its preview shows.
@@ -102,6 +111,29 @@ public static class MarkdownRenderer
                 positions.Mark(block);
         }
 
-        return new RenderedMarkdown(document.ToHtml(Pipeline), hasMath, hasDiagrams, hasAbbreviations);
+        IReadOnlyList<string> blocks = RenderBlocks(document);
+        return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
+    }
+
+    /// <summary>
+    /// The HTML of each block at the top, one after the other with the same renderer, which is what rendering the whole document does. Blocks
+    /// that show nothing (the definitions of links) are left out.
+    /// </summary>
+    private static List<string> RenderBlocks(MarkdownDocument document)
+    {
+        using StringWriter writer = new();
+        HtmlRenderer renderer = new(writer);
+        Pipeline.Setup(renderer);
+        List<string> blocks = [];
+        foreach (Block block in document)
+        {
+            _ = renderer.Render(block);
+            writer.Flush();
+            StringBuilder written = writer.GetStringBuilder();
+            if (written.Length > 0)
+                blocks.Add(written.ToString());
+            _ = written.Clear();
+        }
+        return blocks;
     }
 }

@@ -167,8 +167,6 @@ interface EditorStartPosition {
     read(): StartPlace | null;
     goToInMonaco(editor: MonacoCodeEditor, position: StartPlace): void;
     goToInTextArea(field: HTMLTextAreaElement, position: StartPlace): void;
-    linkToPreview(link: Element, place: TextPlace): void;
-    placeInTextArea(field: HTMLTextAreaElement): TextPlace;
 }
 
 // ---- What the scripts offer each other ----
@@ -251,19 +249,30 @@ interface SelectionDrag {
 
 declare var selectionDrag: SelectionDrag;
 
-/** How far something is scrolled, for file-scroll-memory.ts. */
-interface Scroller {
-    read(): number;
-    write(top: number): void;
+/**
+ * How far a view of a file is scrolled, as the line of its text at the top of the view, with the part of it scrolled past (12.5: halfway
+ * through line 12, counted from 1), for file-scroll-memory.ts. Null while the view isn't shown.
+ */
+interface SourceScroller {
+    readTopLine(): number | null;
+    writeTopLine(line: number): void;
     onScroll(listener: () => void): void;
 }
 
 interface FileScrollMemory {
-    /** Whether it went to where the view was left. */
-    track(view: 'preview' | 'editor' | 'simple-editor', scroller: Scroller, restore: boolean): boolean;
+    /** Whether it went to where the file was left. */
+    track(scroller: SourceScroller, restore: boolean): boolean;
 }
 
 declare var fileScrollMemory: FileScrollMemory;
+
+interface SourceScrollers {
+    ofMonaco(editor: MonacoCodeEditor, element: HTMLElement): SourceScroller;
+    ofTextArea(field: HTMLTextAreaElement): SourceScroller;
+    ofPreview(preview: HTMLElement): SourceScroller;
+}
+
+declare var sourceScrollers: SourceScrollers;
 
 /** Back and forward through the places of the cursor of a code editor (editor-cursor-history.ts). */
 interface EditorCursorHistory {
@@ -311,6 +320,8 @@ declare var beforeRename: (() => boolean | undefined) | undefined;
 
 // Markdown (markdown.ts, markdown-print.ts)
 declare var markdownDiagramsRendered: Promise<void> | undefined;
+/** Renders math, diagrams and abbreviations in the elements (markdown.ts), for blocks the live preview puts in (markdown-live.ts). */
+declare var markdownRendering: { render(elements: Element[]): Promise<void> };
 declare var printMarkdown: () => Promise<void>;
 
 // The history (_HistoryModal.ts, _CommitSidebar.ts)
@@ -338,7 +349,10 @@ interface BootstrapModal {
 
 declare var bootstrap: {
     Modal: { getOrCreateInstance(element: Element): BootstrapModal };
-    Tooltip: new (element: Element, options?: { trigger?: string }) => unknown;
+    Tooltip: {
+        new (element: Element, options?: { trigger?: string }): unknown;
+        getInstance(element: Element): { dispose(): void } | null;
+    };
 };
 
 /** KaTeX, loaded only by a page that has math. */

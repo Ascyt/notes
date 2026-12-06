@@ -126,6 +126,8 @@ interface MonacoCodeEditor {
     onDidChangeModelContent(listener: (e: MonacoContentChange) => void): unknown;
     getScrollTop(): number;
     setScrollTop(top: number): void;
+    /** How far down the line starts, in the scrolled content (px). */
+    getTopForLineNumber(lineNumber: number): number;
     onDidScrollChange(listener: () => void): unknown;
     onDidChangeCursorPosition(listener: (e: { position: MonacoPosition }) => void): unknown;
     revealLineInCenter(lineNumber: number): void;

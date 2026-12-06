@@ -27,7 +27,9 @@ A link to another site opens in a new tab; a link to the notes stays in the same
 |---|---|
 | ![A rendered Markdown file](../screenshots/markdown-preview-desktop.png) | ![A rendered Markdown file on a phone](../screenshots/markdown-preview-phone.png) |
 
-The pencil icon (or `e`) opens the editor, the book icon (or `p`) goes back to the rendered view, scrolled to the part of the text the cursor of the editor was in. Without permission to change the file, and in an earlier state of the notes (`?before=`, `?commit=`), the code icon (also `e`) takes the place of the pencil: it opens the source in the editor, read-only.
+The pencil icon (or `e`) opens the editor, the book icon (or `e` again) goes back to the rendered view, at the part of the text the editor was scrolled to (and the editor opens where the rendered view was). Without permission to change the file, and in an earlier state of the notes (`?before=`, `?commit=`), the code icon (also `e`) takes the place of the pencil: it opens the source in the editor, read-only.
+
+While it is open, the rendered view follows the file: what is written in another tab or by someone else (with auto-save, at most every half second) and every save shows up in it, without loading the page again. Only the parts that changed are replaced. This needs to be logged in; an earlier state of the notes doesn't change.
 
 The PDF icon (or Ctrl+P) saves the rendered file as a PDF: it opens the browser's print dialog, where "Save as PDF" is chosen as the printer. The PDF has only the text, without the page around it, always in the light theme, with the name of the file and the date at the top of every page and the page number at the bottom; the browser suggests the name of the file as the name of the PDF. Browsers that can't replace their own header and footer with these (Firefox, for instance) print theirs at the edge of the paper instead; a message then says that unchecking "Print headers and footers" in the print dialog gives the best result. Math and diagrams are in it as they are shown, and its text can be selected and searched.
 
@@ -54,7 +56,7 @@ In a Markdown file, the image icon (or Alt+I) puts an image, a video or any othe
 
 In the code editor, Ctrl+G goes to a line: `42`, `42:7` (with the column), or `+5` and `-5` for five lines below or above the cursor; while the field starts with `+` or `-`, the line numbers count from the cursor's line. Alt+Left and the mouse's back button go back to where the cursor was before it jumped (by a click, Ctrl+G, a search), Alt+Right and the forward button forward again.
 
-The rendered view and each editor of a file open where they were scrolled to the last time the file was left, as it is kept in the browser; reloading the page starts at the top again.
+A file opens where it was scrolled to the last time it was left, as it is kept in the browser: the rendered view, the code editor and the simple editor share it, kept as the line of the text at the top, so each of them opens at the same part of the text whichever was scrolled last. Switching between the two editors keeps it too. Reloading the page starts at the top again.
 
 The magnifying glass icons (or Alt+Plus and Alt+Minus) make the text of the editor larger and smaller; inside the editor, Ctrl+Plus, Ctrl+Minus and Ctrl+scrolling do the same, and Ctrl+0 goes back to the usual size. Both editors share the zoom, and it is kept in the browser.
 

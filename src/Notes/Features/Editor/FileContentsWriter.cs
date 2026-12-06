@@ -34,6 +34,9 @@ public enum FileWriteOutcome
 /// </remarks>
 public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entryLocks, HistoryService history)
 {
+    /// <summary>A file was written (its physical path), once its lock is let go: for the live preview (LivePreviews).</summary>
+    public event Action<string>? Written;
+
     /// <param name="authors">Who changed it (several, for a file edited live): each is an author of it in the history.</param>
     /// <param name="mayWrite">Asked under the lock: whether it may still be written.</param>
     /// <param name="isAtVersion">Asked under the lock, after <paramref name="mayWrite"/>: whether it is at the version they were made on.</param>
@@ -57,6 +60,7 @@ public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entr
                 history.AfterChange(author, [physicalPath], HistoryChangeKind.Save);
         }
 
+        Written?.Invoke(physicalPath);
         return FileWriteOutcome.Written;
     }
 

@@ -17,7 +17,7 @@ public sealed class LiveConnectionsTests
     public async Task A_page_that_takes_nothing_is_closed_after_the_timeout()
     {
         FakeHub hub = new(takes: false);
-        LiveConnections connections = new(hub, NullLogger<LiveConnections>.Instance) { SendTimeout = Timeout };
+        LiveConnections connections = new(hub, TimeProvider.System, NullLogger<LiveConnections>.Instance) { SendTimeout = Timeout };
         bool closed = false;
         LiveConnection connection = new("c1", new ClaimsPrincipal(), _ => false, () => closed = true);
 
@@ -33,7 +33,7 @@ public sealed class LiveConnectionsTests
     [Fact]
     public async Task A_page_that_takes_it_is_not_closed()
     {
-        LiveConnections connections = new(new FakeHub(takes: true), NullLogger<LiveConnections>.Instance) { SendTimeout = Timeout };
+        LiveConnections connections = new(new FakeHub(takes: true), TimeProvider.System, NullLogger<LiveConnections>.Instance) { SendTimeout = Timeout };
         bool closed = false;
         LiveConnection connection = new("c1", new ClaimsPrincipal(), _ => false, () => closed = true);
 
@@ -45,7 +45,7 @@ public sealed class LiveConnectionsTests
     [Fact]
     public async Task A_send_the_caller_cancels_is_no_timeout()
     {
-        LiveConnections connections = new(new FakeHub(takes: false), NullLogger<LiveConnections>.Instance)
+        LiveConnections connections = new(new FakeHub(takes: false), TimeProvider.System, NullLogger<LiveConnections>.Instance)
         {
             SendTimeout = TimeSpan.FromMinutes(1),
         };

@@ -1,7 +1,7 @@
 // The editor of a text file: the code editor (Monaco, see editor.ts) or the simple view, a plain text field for phones, saving, and
 // what the components of the page (rename) ask of it. What the page knows about the file comes from #file-editor-options.
 // The toolbar's buttons run saveFile(), toggleSimpleView() and indentSimpleView(outdent), which are also there for other scripts; the
-// way to the preview leads to the cursor's place. With auto-save on (the default; its button, the choice kept in the browser; ?autosave=true
+// views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). With auto-save on (the default; its button, the choice kept in the browser; ?autosave=true
 // or false for this page only) the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and
 // Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
 // refused if the file was changed meanwhile (FileVersions.cs). Either way, what isn't saved yet is kept in the browser (a draft per file) and
@@ -52,6 +52,9 @@
     let isDirty = false;
     let isSaving = false;
     let restoresMonacoScroll = false; // the page opens with the code editor, and the address leads to no place in it
+    let monacoScroller: SourceScroller | null = null;
+    let tracksMonacoScroll = false;
+    const simpleScroller = sourceScrollers.ofTextArea(simpleElement);
     let liveSession: LiveEditing | null = null; // while auto-save is on
     let applyingRemote = false;                 // a change that came from the server is being put in: it isn't sent back
     // The versions of the code editor's text that such changes made: Monaco may tell of a change after it is made (while it tells of
@@ -307,12 +310,7 @@
                 });
                 editorCursorHistory.bind(editor);
                 editorGoToLine.bind(editor, { goToLine: texts.goToLine, goToLineHint: texts.goToLineHint });
-                // Where it was scrolled to when the file was left, if the page opened with it (file-scroll-memory.ts)
-                fileScrollMemory.track('editor', {
-                    read: () => editor.getScrollTop(),
-                    write: top => editor.setScrollTop(top),
-                    onScroll: listener => editor.onDidScrollChange(listener)
-                }, restoresMonacoScroll);
+                monacoScroller = sourceScrollers.ofMonaco(editor, monacoElement);
                 if (continuesLists)
                     markdownLists.bindToMonaco(editor);
                 return editor;
@@ -327,6 +325,12 @@
         if (normalize(editor.getValue()) !== simpleElement.value) {
             cursorsView?.clear();
             whileApplyingRemote(() => editor.setValue(simpleElement.value));
+        }
+        // Where the file was scrolled to when it was left, if the page opened with it (file-scroll-memory.ts). Once its text is in place, as
+        // setting it scrolls to the top.
+        if (!tracksMonacoScroll) {
+            tracksMonacoScroll = true;
+            fileScrollMemory.track(monacoScroller!, restoresMonacoScroll);
         }
         editor.focus();
         sendCursors();
@@ -633,23 +637,6 @@
     onClickOf('indent-button', () => window.indentSimpleView(false));
     onClickOf('outdent-button', () => window.indentSimpleView(true));
 
-    // ---- The way to the preview ----
-
-    // Leads to where the cursor is, in whichever view is shown
-    const previewButton = document.getElementById('preview-button');
-    if (previewButton)
-        previewButton.addEventListener('click', function () {
-            let place: TextPlace | null = null;
-            if (useSimple)
-                place = editorStartPosition.placeInTextArea(simpleElement);
-            else if (monacoEditor && monacoEditor.getPosition()) {
-                const position = monacoEditor.getPosition()!;
-                place = { line: position.lineNumber, column: position.column };
-            }
-            if (place)
-                editorStartPosition.linkToPreview(previewButton, place);
-        });
-
     // The button leads to the other view, so its icon is that of the other view
     function updateViewButton(): void {
         updateIndentButtons();
@@ -664,14 +651,21 @@
     }
 
     window.toggleSimpleView = function () {
+        // The other view starts at the same part of the text
+        const topLine = (useSimple ? simpleScroller : monacoScroller)?.readTopLine() ?? null;
         useSimple = !useSimple;
         writeSimpleView(useSimple);
         updateViewButton();
         if (useSimple) {
             showSimple();
+            if (topLine !== null)
+                simpleScroller.writeTopLine(topLine);
             sendCursors();
         } else
-            void showMonaco();
+            void showMonaco().then(() => {
+                if (topLine !== null && !useSimple)
+                    monacoScroller?.writeTopLine(topLine);
+            });
         updateDirty();
     };
     onClickOf('simple-view-button', () => window.toggleSimpleView());
@@ -738,13 +732,9 @@
 
     // Last, as it needs everything above. Monaco is made once it has loaded.
     const startPosition = editorStartPosition.read();
-    // Each view goes back to where it was scrolled to when the file was left (file-scroll-memory.ts), unless the address leads to a place.
-    // Only the view it opens with: the other one is started where it is shown.
-    fileScrollMemory.track('simple-editor', {
-        read: () => simpleElement.scrollTop,
-        write: top => simpleElement.scrollTop = top,
-        onScroll: listener => simpleElement.addEventListener('scroll', listener, { passive: true })
-    }, useSimple && !startPosition);
+    // The view it opens with goes back to where the file was scrolled to when it was left (file-scroll-memory.ts, also in the preview),
+    // unless the address leads to a place: the simple view once it is shown (it can't be measured before), Monaco once it is made. The other
+    // one starts at the same part of the text when it is shown (toggleSimpleView).
     restoresMonacoScroll = !useSimple && !startPosition;
     updateViewButton();
     // (Not with a restored draft, which stays private until auto-save is turned on by hand)
@@ -756,7 +746,9 @@
         showSimple();
         if (startPosition)
             editorStartPosition.goToInTextArea(simpleElement, startPosition);
-    } else {
+    }
+    fileScrollMemory.track(simpleScroller, useSimple && !startPosition);
+    if (!useSimple) {
         void showMonaco().then(function () {
             if (startPosition && !useSimple)
                 editorStartPosition.goToInMonaco(monacoEditor!, startPosition);

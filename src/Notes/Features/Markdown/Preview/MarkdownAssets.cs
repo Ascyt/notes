@@ -14,6 +14,12 @@ public static class MarkdownAssets
     /// <summary>The button next to the text that opens the editor where it is written.</summary>
     public const string EditHere = "Features/Markdown/Preview/markdown-edit-here.js";
 
+    /// <summary>Keeping the preview up to date while the file changes (logged-in users only, who have the live connection).</summary>
+    public const string Live = "Features/Markdown/Preview/Live/markdown-live.js";
+
+    /// <summary>What comes before each block at the top of the preview, for the live preview to tell them apart (markdown-live.ts).</summary>
+    public const string BlockMarker = "<!--block-->";
+
     /// <summary>Where the preview opens: the place the editor was left at.</summary>
     public const string StartPosition = "Features/Markdown/Preview/markdown-start-position.js";
 }

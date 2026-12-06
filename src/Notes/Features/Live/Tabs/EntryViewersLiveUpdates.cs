@@ -38,15 +38,16 @@ public sealed class EntryViewersLiveUpdates(LiveDocuments documents, IPathServic
         void closed(LiveConnection connection) => wake();
         return All(
             Listening(() => documents.EditorsChanged += wake, () => documents.EditorsChanged -= wake),
-            Listening(() => Connections.Disconnected += closed, () => Connections.Disconnected -= closed));
+            Listening(() => Connections.Disconnected += closed, () => Connections.Disconnected -= closed),
+            Listening(() => Connections.ReconnectWaitEnded += wake, () => Connections.ReconnectWaitEnded -= wake));
     }
 
     protected override void BeforeTelling(IReadOnlyCollection<LiveConnection> open)
     {
         HashSet<Guid> editing = documents.EditingPages();
         List<OpenEntry> openEntries = [];
-        // (A tab is a page, however many connections it has)
-        foreach (LiveConnection tab in open.Where(tab => tab.UserId is not null && tab.PageId is not null && tab.EntryPath is not null)
+        // (A tab is a page, however many connections it has. One that reconnects stays meanwhile, instead of going and coming back)
+        foreach (LiveConnection tab in Connections.Listed.Where(tab => tab.UserId is not null && tab.PageId is not null && tab.EntryPath is not null)
                      .DistinctBy(tab => tab.PageId))
         {
             if (paths.ToPhysicalPath(tab.EntryPath!) is not { } physicalPath)

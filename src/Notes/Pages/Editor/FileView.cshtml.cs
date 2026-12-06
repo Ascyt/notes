@@ -35,8 +35,11 @@ public class FileView : PageModel
     public const string BinaryStyles = "Pages/Editor/BinaryView.css";
     public const string BinaryScript = "Pages/Editor/BinaryView.js";
 
-    /// <summary>Where each view of the file was scrolled to, so that it opens there again (file-scroll-memory.ts).</summary>
+    /// <summary>Where the file was scrolled to, so that each of its views opens there again (file-scroll-memory.ts).</summary>
     public const string ScrollMemoryScript = "Pages/Editor/file-scroll-memory.js";
+
+    /// <summary>How far each view of the file is scrolled, as the line of its text at the top (source-scrollers.ts).</summary>
+    public const string SourceScrollersScript = "Pages/Editor/source-scrollers.js";
 
     public string VirtualPath { get; init; } = "";
     public string PhysicalPath { get; init; } = "";
@@ -138,6 +141,9 @@ public class FileView : PageModel
     /// shows its source, read-only for whoever may not change it (and in an earlier state). Any other text is only ever shown in the editor.
     /// </summary>
     public bool ShowsPreview => IsMarkdown && !EditRequested;
+
+    /// <summary>The title of a markdown file (its first top-level heading), which the listing shows in place of its name, or null.</summary>
+    public string? Title => IsMarkdown ? MarkdownTitles.Of(Contents) : null;
 
     /// <summary>The host the page is served from, which links in the rendered markdown lead to without opening a new tab.</summary>
     public string SiteHost { get; init; } = "";

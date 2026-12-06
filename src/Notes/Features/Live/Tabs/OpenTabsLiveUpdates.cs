@@ -34,14 +34,16 @@ public sealed class OpenTabsLiveUpdates(OpenTabs tabs, LiveDocuments documents, 
             Listening(() => tabs.Changed += wake, () => tabs.Changed -= wake),
             Listening(() => documents.EditorsChanged += wake, () => documents.EditorsChanged -= wake),
             Listening(() => lockedUsers.Changed += wake, () => lockedUsers.Changed -= wake),
-            Listening(() => Connections.Disconnected += closed, () => Connections.Disconnected -= closed));
+            Listening(() => Connections.Disconnected += closed, () => Connections.Disconnected -= closed),
+            Listening(() => Connections.ReconnectWaitEnded += wake, () => Connections.ReconnectWaitEnded -= wake));
     }
 
     protected override object DataFor(LiveConnection connection)
     {
         bool isAdmin = connection.User.IsInRole(AppAccess.AdminRole);
         HashSet<Guid> editing = documents.EditingPages();
-        return Connections.Open
+        // (A page that reconnects stays listed meanwhile, instead of going and coming back)
+        return Connections.Listed
             .Where(open => open.UserId is not null && open.PageId is not null && open.EntryPath is not null
                 && (isAdmin || open.UserId == connection.UserId))
             .GroupBy(open => open.UserId!)

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Editor.Live;
+using Notes.Features.Live;
 using Notes.Features.Live.Tabs;
 
 namespace Notes.Tests.Integration;
@@ -63,6 +65,35 @@ public sealed class OpenTabsTests() : IntegrationTest(new NotesAppFactory()), IA
         Assert.Equal(["admin-id", "alice-id", "carol-id"], UsersIn(everyone));
         Assert.True(everyone[0].GetProperty("isAdmin").GetBoolean());
         Assert.Equal("carol", everyone[2].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task A_tab_whose_connection_was_lost_stays_listed_for_a_moment_but_one_that_was_closed_goes_at_once()
+    {
+        LiveClient lost = await TabAsync(Users.Alice);
+        LiveClient closed = await TabAsync(Users.Alice);
+        LiveClient admins = await TabAsync(Users.Admin);
+        _ = await ListAsync(admins, list => TabCount(list) == 3);
+        LiveConnections connections = App.Services.GetRequiredService<LiveConnections>();
+
+        // (Its page connects again on its own: until then it isn't shown to go)
+        lost.LoseConnection();
+        await Eventually(() => connections.Open.Count == 2);
+        await Task.Delay(200, Cancellation);
+        Assert.Equal(3, TabCount(admins.AllOf(OpenTabsLiveUpdates.MessageName)[^1]));
+
+        await closed.DisposeAsync();
+        _ = await admins.WaitForAsync(OpenTabsLiveUpdates.MessageName, list => TabCount(list) == 2, Cancellation);
+
+        App.Time.Advance(LiveConnections.ReconnectGrace);
+        JsonElement after = await admins.WaitForAsync(OpenTabsLiveUpdates.MessageName, list => TabCount(list) == 1, Cancellation);
+        Assert.DoesNotContain(lost.PageId.ToString(), after.GetRawText());
+    }
+
+    private static async Task Eventually(Func<bool> condition)
+    {
+        for (DateTime end = DateTime.UtcNow.AddSeconds(10); !condition(); await Task.Delay(20, Cancellation))
+            Assert.True(DateTime.UtcNow < end, "Timed out");
     }
 
     [Fact]

@@ -18,15 +18,22 @@
             <a class="navbar-brand" href="/" key="Home">@Config.Title</a>
             @* Top right: next to the menu button when the menu is collapsed, after the menu otherwise *@
             <partial name="/Pages/Shared/AppLayout/_ThemeToggle.cshtml"/>
+            @* The icon buttons stay outside the collapsed menu on a phone. Wider, the parts of the menu are placed among them by their order
+               (site.scss): the menu's items, these buttons, who is logged in, the theme. *@
+            <div class="me-2 me-sm-0 ms-sm-2 order-sm-1">
+                <partial name="/Pages/Shared/AppLayout/_AccountButtons.cshtml"/>
+            </div>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-menu" aria-controls="navbar-menu"
                     aria-expanded="false" aria-label="@Texts.Menu" title="@Texts.Menu" key="!M">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <div id="navbar-menu" class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+            <div id="navbar-menu" class="navbar-collapse collapse">
                 <ul class="navbar-nav flex-grow-1">
                     <partial name="/Pages/Shared/AppLayout/_MenuItems.cshtml"/>
                 </ul>
-                <partial name="/Pages/Shared/AppLayout/_AccountMenu.cshtml"/>
+                <div class="ms-sm-2 order-sm-2">
+                    <partial name="/Pages/Shared/AppLayout/_AccountUser.cshtml"/>
+                </div>
             </div>
         </div>
     </nav>

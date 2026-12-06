@@ -8,9 +8,19 @@ namespace Notes.Features.Live;
 /// them. A feature that tells the pages about something sends it to each connection whose user may know of it, as a message of its own name
 /// (<see cref="SendAsync"/>), which the page's script listens to with <c>live.on(name, …)</c> (live.ts).
 /// </summary>
-public sealed class LiveConnections(IHubContext<LiveHub> hub, ILogger<LiveConnections> logger)
+public sealed class LiveConnections(IHubContext<LiveHub> hub, TimeProvider time, ILogger<LiveConnections> logger)
 {
+    /// <summary>
+    /// How long a page whose connection was lost, and that connects again on its own, still counts as open (<see cref="Listed"/>): the server
+    /// closes each connection now and then to check its session again (<see cref="LiveHub"/>), and the page is back a moment later. By the
+    /// app's clock.
+    /// </summary>
+    public static readonly TimeSpan ReconnectGrace = TimeSpan.FromSeconds(10);
+
     private readonly ConcurrentDictionary<string, LiveConnection> _open = new();
+
+    // Connections lost that their page makes again, until when they are waited for
+    private readonly ConcurrentDictionary<string, (LiveConnection Connection, DateTimeOffset Until)> _reconnecting = new();
 
     /// <summary>A page connected (also again, after its connection was lost): what it is told of, it gets told as it is now.</summary>
     public event Action<LiveConnection>? Connected;
@@ -19,6 +29,29 @@ public sealed class LiveConnections(IHubContext<LiveHub> hub, ILogger<LiveConnec
     public event Action<LiveConnection>? Disconnected;
 
     public IReadOnlyCollection<LiveConnection> Open => [.. _open.Values];
+
+    /// <summary>
+    /// The connections that are open, and those lost within <see cref="ReconnectGrace"/> whose page will connect again and hasn't yet: for
+    /// what lists the pages (the open tabs, who else is here), which would otherwise show a page go and come back each time it reconnects.
+    /// </summary>
+    public IReadOnlyCollection<LiveConnection> Listed
+    {
+        get
+        {
+            List<LiveConnection> open = [.. _open.Values];
+            DateTimeOffset now = time.GetUtcNow();
+            HashSet<Guid?> openPages = [.. open.Select(connection => connection.PageId)];
+            return [.. open, .. _reconnecting.Values
+                .Where(lost => lost.Until > now && !openPages.Contains(lost.Connection.PageId))
+                .Select(lost => lost.Connection)
+                .DistinctBy(connection => connection.PageId)];
+        }
+    }
+
+    /// <summary>
+    /// <see cref="ReconnectGrace"/> passed for a connection that was lost (<see cref="Listed"/> no longer has it, unless its page is back).
+    /// </summary>
+    public event Action? ReconnectWaitEnded;
 
     /// <summary>The open connection of that id, or null.</summary>
     public LiveConnection? Find(string id) => _open.GetValueOrDefault(id);
@@ -66,10 +99,35 @@ public sealed class LiveConnections(IHubContext<LiveHub> hub, ILogger<LiveConnec
         Tell(Connected, connection);
     }
 
-    internal void Remove(string id)
+    /// <param name="comesBack">Whether its page connects again on its own (it wasn't closed by the page, nor for good by the server).</param>
+    internal void Remove(string id, bool comesBack = false)
     {
-        if (_open.TryRemove(id, out LiveConnection? connection))
-            Tell(Disconnected, connection);
+        if (!_open.TryRemove(id, out LiveConnection? connection))
+            return;
+        if (comesBack && connection.PageId is not null)
+        {
+            _reconnecting[id] = (connection, time.GetUtcNow() + ReconnectGrace);
+            ITimer? timer = null;
+            timer = time.CreateTimer(state =>
+            {
+                timer?.Dispose();
+                _ = _reconnecting.TryRemove(id, out _);
+                TellWaitEnded();
+            }, null, ReconnectGrace, Timeout.InfiniteTimeSpan);
+        }
+        Tell(Disconnected, connection);
+    }
+
+    private void TellWaitEnded()
+    {
+        try
+        {
+            ReconnectWaitEnded?.Invoke();
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "A feature failed once a lost live connection was no longer waited for");
+        }
     }
 
     // One feature that fails doesn't keep the others from hearing of it, nor the connection from opening or closing

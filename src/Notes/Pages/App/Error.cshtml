@@ -1,9 +1,11 @@
 ﻿@page "/_/Error"
 @model Notes.Pages.App.ErrorModel
 @inject AppPageTexts Texts
+@inject Notes.Pages.Shared.AppLayout.LayoutTexts LayoutTexts
+@inject Config Config
 @{
     Layout = NotesSetup.Layout;
-    ViewData["Title"] = $"{Model.StatusCode} {Texts.ErrorName(Model.StatusCode)}";
+    ViewData["Title"] = LayoutTexts.PageTitle($"{Model.StatusCode} {Texts.ErrorName(Model.StatusCode)}", directory: null, Config.Title);
 }
 
 <div class="py-4">

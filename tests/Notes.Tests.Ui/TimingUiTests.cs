@@ -26,18 +26,9 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
         await Eventually(() => ServerSelection.Contains(path), "the server has the selection");
     }
 
-    /// <summary>
-    /// Moves the app's clock on a second at a time until the element has the attribute's value: how far work got is told to the pages every
-    /// second by that clock (<see cref="Notes.Features.Live.LiveUpdates.ProgressEvery"/>).
-    /// </summary>
     private async Task MoveClockUntilAsync(ILocator element, string attribute, string value)
     {
-        for (DateTime giveUp = DateTime.UtcNow.AddSeconds(10); await element.GetAttributeAsync(attribute) != value; await Task.Delay(100))
-        {
-            if (DateTime.UtcNow > giveUp)
-                break;
-            App.Time.Advance(Notes.Features.Live.LiveUpdates.ProgressEvery);
-        }
+        await MoveClockUntilAsync(async () => await element.GetAttributeAsync(attribute) == value);
         await Expect(element).ToHaveAttributeAsync(attribute, value);
     }
 

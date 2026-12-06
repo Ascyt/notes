@@ -113,6 +113,16 @@ public abstract class UiTest : IAsyncLifetime
         return context;
     }
 
+    /// <summary>
+    /// Moves the app's clock on a second at a time until the condition holds, or for at most 10 s: how far work got is told to the pages every
+    /// second by that clock (<see cref="Notes.Features.Live.LiveUpdates.ProgressEvery"/>), which doesn't move by itself in the tests.
+    /// </summary>
+    protected async Task MoveClockUntilAsync(Func<Task<bool>> condition)
+    {
+        for (DateTime giveUp = DateTime.UtcNow.AddSeconds(10); !await condition() && DateTime.UtcNow <= giveUp; await Task.Delay(100))
+            App.Time.Advance(Notes.Features.Live.LiveUpdates.ProgressEvery);
+    }
+
     private readonly List<string> _blockedByPolicy = [];
     private bool _blockingAllowed;
 

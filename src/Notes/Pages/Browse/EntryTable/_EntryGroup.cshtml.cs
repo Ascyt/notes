@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Helpers;
 using Notes.Features.HistoryViewing.Changes;
+using Notes.Features.Markdown;
 
 namespace Notes.Pages.Browse.EntryTable;
 
@@ -21,6 +22,9 @@ public class _EntryGroup : PageModel
 {
     /// <summary>The styles of the tables, by their path in the library (see <see cref="Features.Components.Assets.ComponentAssets"/>).</summary>
     public const string Styles = "Pages/Browse/EntryTable/_EntryGroup.css";
+
+    /// <summary>Opens a markdown file in its editor on Alt and a click, by its path in the library.</summary>
+    public const string Script = "Pages/Browse/EntryTable/_EntryGroup.js";
 
     public EntryGroupKind Kind { get; init; }
 
@@ -51,6 +55,9 @@ public class _EntryGroup : PageModel
     public string? SelectKey(int index) => DirectoryView.NumberKey(index, "^" + Modifiers);
 
     public string Number(int index) => DirectoryView.NumberText(index, Entries.Length);
+
+    /// <summary>Whether the entry opens rendered and has an editor besides (<c>?edit</c>), which Alt and a click on it opens.</summary>
+    public bool HasEditor(ListedEntry entry) => !IsDirectories && MarkdownTitles.IsMarkdown(entry.Path);
 
     /// <summary>The look of the link of an entry: what a commit deleted has its name struck through, as it is gone after it.</summary>
     public static string LinkDecoration(ListedEntry entry)

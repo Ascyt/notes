@@ -27,9 +27,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton ViewSource()
         => new(Id: "view-source-button", Icon: "fa-regular fa-file-code", Label: texts.ViewSource, Key: "e", Href: "?edit");
 
-    /// <summary>From the editor of a markdown file to what it looks like rendered.</summary>
+    /// <summary>
+    /// From the editor of a markdown file to what it looks like rendered. Same key as <see cref="Edit"/>, so that it goes back and forth.
+    /// </summary>
     public ToolbarButton Preview()
-        => new(Id: "preview-button", Icon: "fa-solid fa-book", Label: texts.Preview, Key: "p", Href: "?");
+        => new(Id: "preview-button", Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?");
 
     /// <summary>
     /// Uploads an image, video or any other file and writes a link to it into the markdown file where the cursor is (_InsertMedia).

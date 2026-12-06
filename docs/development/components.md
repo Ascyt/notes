@@ -119,7 +119,7 @@ A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
 
 ## Layout and pages of the app
 
-The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overlays`, `_Scripts`, `_MenuItems`, `_AccountMenu`, `_ThemeToggle`) with `LayoutTexts`, and the pages of the app under `/_/` have `AppPageTexts`, `AuthTexts` and `KillSwitchTexts`. Which classes hold which texts:
+The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overlays`, `_Scripts`, `_MenuItems`, `_AccountMenu` (or `_AccountButtons` and `_AccountUser` apart), `_ThemeToggle`) with `LayoutTexts`, and the pages of the app under `/_/` have `AppPageTexts`, `AuthTexts` and `KillSwitchTexts`. Which classes hold which texts:
 
 | Class | What it holds |
 |---|---|

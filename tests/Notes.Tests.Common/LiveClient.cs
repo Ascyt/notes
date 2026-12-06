@@ -17,6 +17,7 @@ public sealed class LiveClient : IAsyncDisposable
     private readonly Dictionary<string, JsonElement> _latest = [];
     private readonly Dictionary<string, List<JsonElement>> _all = [];
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private System.Net.WebSockets.WebSocket? _socket;
 
     private LiveClient(HubConnection connection, Guid pageId)
     {
@@ -53,6 +54,7 @@ public sealed class LiveClient : IAsyncDisposable
             + "?" + LiveConnection.PageParameter + "=" + pageId
             + (entryPath is null ? "" : "&" + LiveConnection.PathParameter + "=" + Uri.EscapeDataString(entryPath))
             + (openedAt is null ? "" : "&" + LiveConnection.OpenedParameter + "=" + openedAt.Value.ToUnixTimeMilliseconds()));
+        LiveClient? live = null;
         HubConnection connection = new HubConnectionBuilder()
             .WithUrl(address, options =>
             {
@@ -72,12 +74,14 @@ public sealed class LiveClient : IAsyncDisposable
                         if (origin is not null)
                             request.Headers.Origin = origin;
                     };
-                    return await client.ConnectAsync(context.Uri, connecting);
+                    System.Net.WebSockets.WebSocket socket = await client.ConnectAsync(context.Uri, connecting);
+                    live!._socket = socket;
+                    return socket;
                 };
             })
             .Build();
 
-        LiveClient live = new(connection, pageId.Value);
+        live = new(connection, pageId.Value);
         foreach (string message in listenTo)
             _ = connection.On<JsonElement>(message, data =>
             {
@@ -106,6 +110,9 @@ public sealed class LiveClient : IAsyncDisposable
         lock (_latest)
             return _all.TryGetValue(message, out List<JsonElement>? all) ? [.. all] : [];
     }
+
+    /// <summary>Loses the connection without closing it, as a page does whose network goes away (over a WebSocket only).</summary>
+    public void LoseConnection() => _socket?.Abort();
 
     /// <summary>Calls a method of the hub, as a page's script does with live.invoke.</summary>
     public Task<JsonElement> InvokeAsync(string method, object?[] args, CancellationToken cancellation)

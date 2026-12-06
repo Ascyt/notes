@@ -110,20 +110,25 @@
 
 @if (Model.ShowsPreview)
 {
-    @* What the markdown looks like. The HTML is made by MarkdownRenderer, which leaves nothing in it that could run a script. *@
+    @* What the markdown looks like. The HTML is made by MarkdownRenderer, which leaves nothing in it that could run a script.
+       Kept up to date while it is open (markdown-live.ts), for logged-in users (who have the live connection) and the file as it is now. *@
+    bool updatesLive = User.Identity?.IsAuthenticated == true && !Model.ShowsEarlierState;
     <component-style path="@MarkdownAssets.Styles"/>
     @* Unlike the rest of the page, the text is kept to Bootstrap's container widths: long lines over the whole screen are hard to read.
        No padding of its own, as the page's container already has it. *@
     <div class="markdown-frame">
         <div class="container px-0 position-relative">
-            <article id="markdown-preview" class="markdown-body markdown-edit-gutter">
-                @if (Model.Contents.Length == 0)
+            @* Outside of the text, so that it is never taken for a part of it (the live preview shows it once all of the text is gone) *@
+            <p id="empty-file" class="text-muted" hidden="@(Model.Contents.Length != 0)">@Texts.FileIsEmpty</p>
+            @* Each block at the top after a marker, so that the live preview can tell them apart to replace those that changed. The text can't
+               make such a marker itself, as raw HTML is shown as text. *@
+            <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-version="@FileVersions.Of(Model.Contents)"
+                data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
+                data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
+                data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">
+                @foreach (string block in Model.Preview.Blocks)
                 {
-                    <p id="empty-file" class="text-muted">@Texts.FileIsEmpty</p>
-                }
-                else
-                {
-                    @Html.Raw(Model.Preview.Html)
+                    @Html.Raw(MarkdownAssets.BlockMarker)@Html.Raw(block)
                 }
             </article>
             @* Next to the part of the text that is pointed at or tapped: opens the editor where that part is written (markdown-edit-here.ts),
@@ -144,7 +149,7 @@
         </div>
     </div>
     @* The scripts that render math and diagrams are large, so they are only loaded for a file that has some (and markdown.ts only
-       for a file that has anything for it to do) *@
+       for a file that has anything for it to do, or may get something once it changes). Otherwise markdown.ts loads them once needed. *@
     @if (Model.Preview.HasMath)
     {
         <link rel="stylesheet" href="~/_content/Notes/lib/katex/dist/katex.min.css"/>
@@ -154,13 +159,18 @@
     {
         <script src="~/_content/Notes/lib/mermaid/dist/mermaid.min.js"></script>
     }
-    @if (Model.Preview.HasMath || Model.Preview.HasDiagrams || Model.Preview.HasAbbreviations)
+    @if (Model.Preview.HasMath || Model.Preview.HasDiagrams || Model.Preview.HasAbbreviations || updatesLive)
     {
         <script component-asset="@MarkdownAssets.Rendering"></script>
+    }
+    @if (updatesLive)
+    {
+        <script component-asset="@MarkdownAssets.Live"></script>
     }
     <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
     <script component-asset="@MarkdownAssets.Print"></script>
     <script component-asset="@MarkdownAssets.EditHere"></script>
+    <script component-asset="@FileView.SourceScrollersScript"></script>
     <script component-asset="@FileView.ScrollMemoryScript"></script>
     <script component-asset="@MarkdownAssets.StartPosition"></script>
     return;
@@ -188,6 +198,7 @@
 <script component-asset="@EditorAssets.MarkdownLists"></script>
 <script component-asset="@EditorAssets.CursorHistory"></script>
 <script component-asset="@EditorAssets.GoToLine"></script>
+<script component-asset="@FileView.SourceScrollersScript"></script>
 <script component-asset="@FileView.ScrollMemoryScript"></script>
 <script component-asset="@EditorAssets.TextOperation"></script>
 <script component-asset="@EditorAssets.LiveEditing"></script>

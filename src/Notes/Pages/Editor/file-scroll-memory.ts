@@ -1,27 +1,33 @@
-// Where a file was scrolled to, kept in the browser, so that it opens there again (from a link, the back button, a bookmark):
+// Where a file was scrolled to, kept in the browser, so that it opens there again (from a link, the back button, a bookmark), in whichever of
+// its views (the rendered markdown, the code editor, the simple editor):
 //
-//   fileScrollMemory.track(view, scroller, restore)   goes to where the view was left (if restore), and keeps where it is scrolled to
+//   fileScrollMemory.track(scroller, restore)   goes to where the file was left (if restore), and keeps where it is scrolled to
 //
-// Each view of a file is kept on its own (the rendered markdown, the code editor, the simple editor), as each scrolls differently. A reload
-// starts the file at the top again and forgets where it was, as a reload of the listing starts the selection afresh (_SelectionBar.ts).
+// What is kept is the line of the text at the top of the view, with the part of it scrolled past (12.5: halfway through line 12), which
+// every view can find again however it lays the text out. So going from the editor to the preview and back stays at the same part of the text.
+// A reload starts the file at the top again and forgets where it was, as a reload of the listing starts the selection afresh (_SelectionBar.ts).
 // Only the most recently scrolled files are kept, so the storage doesn't grow without end.
 (function () {
     const STORAGE_KEY = 'notes.file-scroll';
-    const MAX_KEPT = 200;    // views of files
+    const MAX_KEPT = 200;    // files
     const SAVE_DELAY = 300;  // ms after the last scroll
 
-    // By the address of the file and the view, where it was scrolled to (px from its top) and when
-    type Kept = Record<string, { top: number; at: number }>;
+    // By the address of the file, the line at the top of the view and when it was kept
+    type Kept = Record<string, { line: number; at: number }>;
 
     const file = window.location.pathname;
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const isReload = navigation !== undefined && navigation.type === 'reload';
 
-    // The storage can throw (blocked, private mode) or hold something else: then nothing is kept
+    // The storage can throw (blocked, private mode) or hold something else: then nothing is kept. Entries of another shape are left out.
     function load(): Kept {
         try {
             const kept: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-            return kept !== null && typeof kept === 'object' ? kept as Kept : {};
+            if (kept === null || typeof kept !== 'object')
+                return {};
+            return Object.fromEntries(Object.entries(kept as Record<string, unknown>).filter(([, entry]) =>
+                entry !== null && typeof entry === 'object' && typeof (entry as { line?: unknown }).line === 'number'
+                && typeof (entry as { at?: unknown }).at === 'number')) as Kept;
         } catch {
             return {};
         }
@@ -34,32 +40,32 @@
         } catch { }
     }
 
-    const keyOf = (view: string) => file + '\n' + view;
-
     // A reload starts at the top: what was kept of this file is forgotten, and the browser doesn't put it back where it was either
     if (isReload) {
         const kept = load();
-        for (const key of Object.keys(kept).filter(key => key.startsWith(file + '\n')))
-            delete kept[key];
+        delete kept[file];
         store(kept);
     }
     history.scrollRestoration = 'manual';
 
     window.fileScrollMemory = {
-        track(view, scroller, restore) {
-            const key = keyOf(view);
-            const kept = restore && !isReload ? load()[key] : undefined;
+        track(scroller, restore) {
+            const kept = restore && !isReload ? load()[file] : undefined;
             if (kept)
-                scroller.write(kept.top);
+                scroller.writeTopLine(kept.line);
 
             function save(): void {
+                const topLine = scroller.readTopLine();
+                // (A view that isn't shown now: the one that is says where the file is)
+                if (topLine === null)
+                    return;
                 const kept = load();
-                const top = Math.round(scroller.read());
+                const line = Math.round(topLine * 100) / 100;
                 // At the top is where it starts anyway
-                if (top <= 0)
-                    delete kept[key];
+                if (line <= 1)
+                    delete kept[file];
                 else
-                    kept[key] = { top, at: Date.now() };
+                    kept[file] = { line, at: Date.now() };
                 store(kept);
             }
 

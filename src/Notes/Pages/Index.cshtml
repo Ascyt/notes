@@ -4,9 +4,10 @@
 @inject Notes.Pages.Browse.ListingTexts ListingTexts
 @model Notes.Pages.IndexModel
 @inject Config Config
+@inject Notes.Pages.Shared.AppLayout.LayoutTexts LayoutTexts
 @{
     Layout = NotesSetup.Layout;
-    ViewData["Title"] = Model.VirtualPath.NormalizedWith(Config.Title);
+    ViewData["Title"] = Notes.Pages.EntryPageTitle.Of(Model, LayoutTexts, Config.Title);
 }
 
 @* Whoever is not logged in may be seeing less than they could, and can't change anything. (After being logged out by the app the notice

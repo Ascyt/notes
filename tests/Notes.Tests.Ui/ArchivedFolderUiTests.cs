@@ -174,7 +174,8 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
     public async Task A_save_into_a_folder_that_was_zipped_meanwhile_unzips_it_and_is_saved()
     {
         string folder = await ZippedFolderAsync("vault-save");
-        await OpenAsync("/docs/vault-save/note.md?edit");
+        // Saved by hand: a file edited live holds its folder unzipped, so it couldn't be zipped behind the page's back
+        await OpenAsync("/docs/vault-save/note.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Expect(Page.Locator("#save-button")).ToHaveAttributeAsync("aria-disabled", "true");
 

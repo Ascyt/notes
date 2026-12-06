@@ -10,7 +10,7 @@ Every page of a logged-in user connects to `/_/Live` (at the address of the app'
 - In the page it is `live.ts`, in the head of every layout (`_Head.cshtml`) after SignalR's client (`wwwroot/lib/signalr`, LibMan). It gives the other scripts `live.on`.
 - Pages of users who aren't logged in don't connect (the head has no address for them), and `live.on` does nothing there.
 
-A lost connection is made again by the page, waiting longer each time (up to half a minute) and never giving up. The server also closes connections on purpose: once the access token of the session runs out, so that connecting again checks the session (see [Sessions](../administration/sessions.md)), and all of them when the [kill switch](../administration/kill-switch.md) is pulled. Who may connect, and what a connection may be told, is in the [security specification](security-specification.md#the-live-connection).
+A lost connection is made again by the page, waiting longer each time (up to half a minute) and never giving up. The server also closes connections on purpose: once the access token of the session runs out, so that connecting again checks the session (see [Sessions](../administration/sessions.md)), and all of them when the [kill switch](../administration/kill-switch.md) is pulled. What lists the pages (the open tabs, who else is here) keeps a page whose connection was lost, or closed by the server for the check, for 10 s more (`LiveConnections.Listed`, `ReconnectGrace`, by the app's clock), so that it doesn't show it go and come back while it connects again; one the page closed itself (it was left) goes at once. Who may connect, and what a connection may be told, is in the [security specification](security-specification.md#the-live-connection).
 
 ## Telling the pages something
 
@@ -130,6 +130,20 @@ When the file is opened again, a draft is restored, as made on its own text, and
 
 The toast stays until it is clicked, or the draft is edited, saved or sent (then discarding it is no longer the question). Even what auto-save hadn't sent yet when the page was left (offline) comes back so, as a private draft: only that page's own resending after a lost connection sends it on its own. A page opened with `?autosave=true` (the way to the current state) leaves the draft alone: it neither shows nor changes it. Every tab of the file shares the one draft, so two tabs with unsaved changes of the same file keep only the last one written. A file renamed or moved leaves its draft under the old path.
 
+## The live preview
+
+The preview of a markdown file follows the file while it is open, for logged-in users and the file as it is now (not an earlier state): `LivePreviews` on the server, `markdown-live.ts` on the page. Each block at the top of the preview comes after a marker, `<!--block-->` (`MarkdownAssets.BlockMarker`; the text can't make one itself, as raw HTML is shown as text), and `MarkdownRenderer` gives the HTML of each block (`RenderedMarkdown.Blocks`).
+
+| Method | Does | Answers |
+|---|---|---|
+| `WatchPreview(version)` | The page shows the preview of the file it has open (`EntryPath`), made of the text of `version` (`FileVersions.Of`, on the page as `data-version`). Called each time it is connected (again). | `{ ok }`, and if the text is another by now (changed before the page connected, or while its connection was lost) also `{ blocks, version }`: all of it, which the page puts in place of what it has. `{ ok: false }` for no markdown file, or one it may not read. |
+
+| Message | Told |
+|---|---|
+| `previewChange` | The blocks that changed since what the page was sent last: `{ from, remove, insert, shift, version }`. The blocks from `from` on, `remove` of them, make way for the HTML of `insert`; the lines (`data-source-line`) of the blocks after them move by `shift`, which only changed lines (`PreviewChange`). |
+
+The file is rendered again when it changes while edited live (`LiveDocuments.TextChanged`) and when it is written (`FileContentsWriter.Written`: a save, or a write of a file edited live): at once if it wasn't for `UpdateEvery` (500 ms, the app's clock), otherwise once that has passed, with whatever changed meanwhile. A change that only moves blocks to other lines (lines added above them) doesn't send them again. Each page is sent what changed since what it was sent last, which the server keeps per page; who may no longer read the file (checked with the browser's unlocks on each send) is sent nothing more. A change made outside the app isn't noticed here (as with editing live). What comes in is rendered by `markdown.ts` as the rest is (math, diagrams, abbreviations), which loads KaTeX and mermaid when the page didn't have them yet.
+
 ## Open tabs
 
 The button in the navbar (every logged-in user's page) opens the list of open tabs (`_OpenTabs.cshtml`, `_OpenTabs.ts`), which the server keeps current over the live connection (`OpenTabsLiveUpdates`, message `openTabs`). A tab is a page of an entry with its id (`LiveConnection.PageId`), however many connections it had; the app's own pages (login, errors, …) aren't listed, so their addresses and IP aren't sent anywhere: an admin sees every user's tabs, a group per user that can be collapsed, their own first; anyone else only their own, without the group. Each card says:
@@ -158,4 +172,4 @@ Whatever the user does is still a request to the page of the entry (`POST ?opera
 
 ## Testing
 
-`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect, `OpenTabsTests` the list of open tabs and closing them, `EntryViewersTests` who else has the entries of a directory open, `LockedUsersTests` locking users (with `TestUserLocks` in place of Keycloak), `LiveConnectionsTests` (unit) the timeout of a send.
+`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect, `OpenTabsTests` the list of open tabs and closing them, `EntryViewersTests` who else has the entries of a directory open, `LockedUsersTests` locking users (with `TestUserLocks` in place of Keycloak), `LiveConnectionsTests` (unit) the timeout of a send. `LivePreviewTests` covers the live preview (`PreviewChangeTests`, unit, what is sent of a change; `LivePreviewUiTests` the page).

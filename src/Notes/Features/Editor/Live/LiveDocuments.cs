@@ -55,6 +55,12 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
     /// <summary>A page started or stopped editing a file live (<see cref="DocumentEditorsLiveUpdates"/>).</summary>
     public event Action? EditorsChanged;
 
+    /// <summary>
+    /// The text of a file edited live changed (its physical path), before it is written: for the live preview (LivePreviews). Called under
+    /// the document's gate, so a listener must not wait for anything of the document.
+    /// </summary>
+    public event Action<string>? TextChanged;
+
     /// <summary>The pages that edit the file live now (none if nobody does).</summary>
     public IReadOnlyList<DocumentEditor> EditorsOf(string physicalPath)
     {
@@ -455,6 +461,15 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
             {
                 logger.LogWarning(e, "Could not send a change of {path} to a page", document.VirtualPath);
             }
+        }
+
+        try
+        {
+            TextChanged?.Invoke(document.PhysicalPath);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not tell of a change of {path}", document.VirtualPath);
         }
     }
 

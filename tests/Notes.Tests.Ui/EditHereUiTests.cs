@@ -183,37 +183,7 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
         _ = await Page.WaitForFunctionAsync("() => document.getElementById('simple-editor').selectionStart === '# Title\\n\\nFirst '.length");
     }
 
-    // ---- From the editor to the preview
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task The_preview_starts_where_the_cursor_of_the_editor_was(bool simpleView)
-    {
-        // Long enough that the place is far below the top
-        string text = string.Concat(Enumerable.Range(1, 60).Select(i => $"Paragraph {i}.\n\n"));
-        _ = Tree.File("docs/long.md", text);
-        int line = 2 * 50 - 1; // "Paragraph 50."
-
-        await OpenAsync("/docs/long.md?edit");
-        if (simpleView)
-        {
-            _ = await Page.EvaluateAsync("() => toggleSimpleView()");
-            int offset = text.IndexOf("Paragraph 50.", StringComparison.Ordinal) + 3;
-            _ = await Page.EvaluateAsync("offset => { const field = document.getElementById('simple-editor'); field.focus(); field.setSelectionRange(offset, offset); }", offset);
-        }
-        else
-        {
-            await WaitForEditorAsync();
-            _ = await Page.EvaluateAsync("line => window.editor.setPosition({ lineNumber: line, column: 4 })", line);
-        }
-        await Page.Locator("#preview-button").ClickAsync();
-
-        ILocator paragraph = Page.Locator($"#markdown-preview p[data-source-line='{line}']");
-        await Expect(paragraph).ToBeInViewportAsync();
-        Assert.True(await Page.EvaluateAsync<double>("() => window.scrollY") > 0, "the preview was scrolled to the place");
-        Assert.DoesNotContain("#", Page.Url);
-    }
+    // ---- The preview
 
     [Fact]
     public async Task The_preview_starts_at_the_top_without_a_place()

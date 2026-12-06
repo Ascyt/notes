@@ -76,3 +76,11 @@ body {
   --bs-btn-active-bg: var(--bs-danger);
   --bs-btn-active-border-color: var(--bs-danger);
 }
+
+// Where the navbar is expanded (Bootstrap's sm, as navbar-expand-sm), the menu is no box of its own: its parts are placed among the buttons
+// outside of it by their order classes (_Layout.cshtml), so that those buttons can stay outside the collapsed menu on a phone
+@media (min-width: 576px) {
+  #navbar-menu {
+    display: contents !important;
+  }
+}
