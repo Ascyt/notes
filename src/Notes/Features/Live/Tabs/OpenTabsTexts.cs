@@ -37,6 +37,20 @@ public class OpenTabsTexts
     public virtual string LockFailed => "That could not be done.";
     public virtual string NotKept => "Keycloak didn't keep this: it only holds until the app restarts.";
 
+    // Who else has an entry open, next to it in the listing of its directory
+
+    /// <summary>The tooltip of the names, with <c>{names}</c> where they go.</summary>
+    public virtual string OpenBy => "Open by {names}";
+    /// <summary>A user who edits it (or something in a folder) live, in the tooltip.</summary>
+    public virtual string EditingName => "{name} (editing)";
+    /// <summary>How many more users than the names shown, with <c>{count}</c>.</summary>
+    public virtual string MoreUsers => "+{count}";
+
+    // Who else has the entry of the page open, in a card at the bottom
+
+    public virtual string AlsoHere => "Also here:";
+    public virtual string EditingHere => "Editing here:";
+
     // Told to the user that was locked or unlocked, on their pages
 
     public virtual string YouWereLocked => "An admin locked your account: you can still read everything, but not change anything.";

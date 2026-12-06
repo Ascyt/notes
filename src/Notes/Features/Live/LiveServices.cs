@@ -22,6 +22,7 @@ public static class LiveServices
         _ = services.AddSingleton<Tabs.OpenTabs>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Tabs.OpenTabs>());
         _ = services.AddHostedService<Tabs.OpenTabsLiveUpdates>();
+        _ = services.AddHostedService<Tabs.EntryViewersLiveUpdates>();
         return services.AddComponentStyles(Tabs._OpenTabs.Styles);
     }
 

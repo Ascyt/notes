@@ -64,6 +64,21 @@
   }
 }
 
+// Who else has an entry open, after its name in the listing (_OpenTabs.ts)
+.entry-viewers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.entry-viewer {
+  background-color: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+  font-weight: 500;
+}
+
 .tab-closed-overlay {
   position: fixed;
   inset: 0;
