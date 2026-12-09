@@ -67,6 +67,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `operations` | Nothing (GET: the list); `cancel` (POST, with `{ "id": "<guid>" }` as JSON) | 404 (GET with a value, or not logged in); 400 |
 | `hashes` (GET of a directory) | The name of a file in it, with `size` (a whole number from 0) and `piece` (bytes, from 1 MiB to 64 MiB) | 400; `{ "hashes": null }` for no such file, another size, or one the user may not read |
 | `selection` | `add`, `remove`, `clear` (POST); nothing (GET) | 400 |
+| `runner` | Any text but empty or only spaces, at most `Config:Limits:MaxPathBytes` (UTF-8). It is only compared with the names the listing shows, never used as a path on disk: `..` goes up by the virtual path, not above the root | 400; 404 where it leads nowhere |
 | `transfer` | `copy`, `move`, `delete` | 400 |
 | `archive` | `directory`, `selection` (POST); the id of an archive the server made, a GUID (GET) | 400; 404 for an id that is not one of the user's archives |
 | `before` | A time in ISO 8601 with a time zone (`2026-11-11T13:30:00Z`), not in the future | A redirect to now with the reason; 400 for `?commits` |

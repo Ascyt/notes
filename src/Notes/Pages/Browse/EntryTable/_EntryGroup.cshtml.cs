@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Helpers;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.Markdown;
+using Notes.Features.Markdown.Titles;
 
 namespace Notes.Pages.Browse.EntryTable;
 

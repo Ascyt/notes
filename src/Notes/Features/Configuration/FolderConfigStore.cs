@@ -30,6 +30,15 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     /// <summary>How many times a configuration file was written by the app, so that a read knows whether a write came in between.</summary>
     private long _writes;
 
+    /// <summary>
+    /// What is at and below the physical path changed (came, went, or was replaced), as the operations tell the store. For what else keeps
+    /// something about the entries in memory (the titles of markdown files), so that it hears of the app's changes from one place.
+    /// </summary>
+    public event Action<string>? EntriesChanged;
+
+    /// <summary>The entry (file or directory) was renamed or moved from the first physical path to the second, and nothing else changed.</summary>
+    public event Action<string, string>? EntriesMoved;
+
     /// <summary>The configuration file of the directory (for the unzipped copy of an archived folder, the one next to its archive).</summary>
     public string ConfigPathOf(string physicalDirectory)
         => Path.Combine(locations.ConfigDirectoryOf(physicalDirectory), PathService.ConfigFileName);
@@ -213,6 +222,13 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     public void TreeChanged(string physicalPath)
     {
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
+        EntriesChanged?.Invoke(path);
+        Reindex(path);
+    }
+
+    /// <summary>The configurations' part of <see cref="TreeChanged"/>: what is at and below the (normalized) path is looked through again.</summary>
+    private void Reindex(string path)
+    {
         ForgetCachedBelow(path);
         if (!_index.Knows(path))
             return;
@@ -238,12 +254,13 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         string to = Path.TrimEndingDirectorySeparator(Path.GetFullPath(toPhysicalPath));
         ForgetCachedBelow(from);
         ForgetCachedBelow(to);
+        EntriesMoved?.Invoke(from, to);
         if (_index.Knows(from) && _index.Knows(to))
             _index.Move(from, to);
         else
         {
             _index.Forget(from);
-            TreeChanged(to);
+            Reindex(to);
         }
     }
 
@@ -251,6 +268,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     public void LocationMounted(EntryLocation location)
     {
         ForgetCachedBelow(location.PhysicalPath);
+        EntriesChanged?.Invoke(location.PhysicalPath);
         _ = WalkLocation(location);
     }
 
@@ -258,6 +276,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     public void LocationUnmounted(EntryLocation location)
     {
         ForgetCachedBelow(location.PhysicalPath);
+        EntriesChanged?.Invoke(location.PhysicalPath);
         _index.Forget(location.PhysicalPath);
         _index.SetWalked(location.PhysicalPath, walked: false);
     }
@@ -356,7 +375,10 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
 
     /// <summary>A file was created in the folder (or came into it): it gets an entry that changes nothing, unless it has one already.</summary>
     public void FileAdded(string physicalDirectory, string name)
-        => Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name));
+    {
+        EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
+        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name));
+    }
 
     /// <summary>
     /// A file is about to be renamed: its new name gets an entry like the old one before the file is moved, and <see cref="FileRenamed"/>
@@ -406,13 +428,19 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
             { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
     public void FileRenamed(string physicalDirectory, string oldName, string newName)
-        => Update(physicalDirectory, "rename", text => ConfigText.RenameFile(text, oldName, newName) is { } renamed
+    {
+        EntriesMoved?.Invoke(Path.Combine(physicalDirectory, oldName), Path.Combine(physicalDirectory, newName));
+        Update(physicalDirectory, "rename", text => ConfigText.RenameFile(text, oldName, newName) is { } renamed
             ? ConfigText.RemoveFileProperties(renamed, newName, ConfigParser.UnzipKeys)
             : null);
+    }
 
     /// <summary>A file was deleted from the folder (or moved out of it).</summary>
     public void FileRemoved(string physicalDirectory, string name)
-        => Update(physicalDirectory, "remove", text => ConfigText.RemoveFile(text, name));
+    {
+        EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
+        Update(physicalDirectory, "remove", text => ConfigText.RemoveFile(text, name));
+    }
 
     // ---- Passwords travel with what they protect, unlike the permissions: a copy must not be a way around one. What was copied without its
     // ---- configuration (by someone who doesn't manage it) gets one that says nothing but the password.

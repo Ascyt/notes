@@ -7,7 +7,8 @@ namespace Notes.Tests.Common;
 /// <param name="configsChanged">
 /// Told after a configuration file was written here: the app finds those changed by hand only in the background, and is told at once instead.
 /// </param>
-public sealed class NotesTree(string root, Action? configsChanged = null)
+/// <param name="markdownChanged">Told after a markdown file was written here, for its title, which the app also finds only in the background.</param>
+public sealed class NotesTree(string root, Action? configsChanged = null, Action? markdownChanged = null)
 {
     public string Root { get; } = root;
 
@@ -21,6 +22,8 @@ public sealed class NotesTree(string root, Action? configsChanged = null)
         System.IO.File.WriteAllText(physical, contents);
         if (string.Equals(Path.GetFileName(physical), ".config.json", StringComparison.OrdinalIgnoreCase))
             configsChanged?.Invoke();
+        else if (physical.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            markdownChanged?.Invoke();
         return physical;
     }
 

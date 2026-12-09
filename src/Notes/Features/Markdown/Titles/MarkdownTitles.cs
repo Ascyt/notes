@@ -2,7 +2,7 @@ using System.Text;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
-namespace Notes.Features.Markdown;
+namespace Notes.Features.Markdown.Titles;
 
 /// <summary>
 /// The name a markdown file is shown with in place of its file name: the text of its first top-level heading (<c># Title</c>). Only for showing:

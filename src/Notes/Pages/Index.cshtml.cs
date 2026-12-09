@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Addresses;
 using Notes.Features.Auth;
@@ -50,7 +50,8 @@ public sealed class IndexModel(Config config,
     ArchivedFolders archivedFolders,
     Features.Components.Upload.UploadedArchiveUnzipper unzipper,
     Features.Configuration.FolderConfigStore configs,
-    SelectionStatusReader selectionStatus) : PageModel
+    SelectionStatusReader selectionStatus,
+    Features.Markdown.Titles.MarkdownTitleIndex titles) : PageModel
 {
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
@@ -199,6 +200,7 @@ public sealed class IndexModel(Config config,
                 Archives = archivedFolders,
                 Unzipper = unzipper,
                 Configs = configs,
+                Titles = titles,
                 CanConfigure = tree.CanManageConfiguration(User),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,

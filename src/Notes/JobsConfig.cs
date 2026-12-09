@@ -31,6 +31,13 @@ public sealed class JobsConfig
     public string RescanConfigs { get; init; } = "*/10 * * * *";
 
     /// <summary>
+    /// When the markdown files are looked for on disk again, for the titles of those added, changed or deleted on the server by hand (the app
+    /// knows of its own changes at once). Only the files that changed are read. Every 10 minutes by default, 5 minutes after
+    /// the configurations', so that the two walks don't run at once.
+    /// </summary>
+    public string RescanMarkdownTitles { get; init; } = "5-59/10 * * * *";
+
+    /// <summary>
     /// When the soft restart runs (what the start does that is safe while the app runs, for what was changed outside of it). Never by default
     /// (the 31st of February): started by hand in the jobs' dashboard.
     /// </summary>

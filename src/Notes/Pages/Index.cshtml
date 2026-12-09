@@ -60,6 +60,12 @@ else if (Model.FileChanges is not null)
     <partial name="/Features/HistoryViewing/Changes/_FileChanges.cshtml" model="Model.FileChanges"/>
 }
 
+@* Goes to other entries by name, from the directory or the file as it is now *@
+@if (Model.Directory is { CanBrowse: true, ShowsEarlierState: false } || Model.File is { ShowsEarlierState: false })
+{
+    <partial name="/Features/Runner/_Runner.cshtml" model="new Notes.Features.Runner._Runner()"/>
+}
+
 @if (Model.EarlierStateCard is not null)
 {
     <partial name="/Features/HistoryViewing/Views/_EarlierStateCard.cshtml" model="Model.EarlierStateCard"/>

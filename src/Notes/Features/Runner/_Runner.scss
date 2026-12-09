@@ -1,0 +1,62 @@
+@use 'layers';
+@use 'mixins' as *;
+
+// The runner (_Runner.cshtml): floating over the middle of the navbar, not part of it, so it is the same on every page and at every width
+
+.runner,
+.runner-hint {
+  position: fixed;
+  top: 0.5rem;
+  // Centered without left: 50%, which would leave only half the viewport for it to be as wide as it wants
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  z-index: layers.$runner;
+}
+
+.runner {
+  width: 36rem;
+  max-width: calc(100vw - 1rem);
+  @include hidden-attribute-hides;
+}
+
+.runner-box {
+  position: relative;
+
+  .form-control {
+    padding-right: 2rem; // room for the spinner
+  }
+}
+
+.runner-busy {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  margin-top: -0.5rem;
+  @include hidden-attribute-hides;
+}
+
+.runner-message {
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  @include hidden-attribute-hides;
+}
+
+// Only while the hint key is held (shortcuts.ts), as nothing else on the page opens the runner
+.runner-hint {
+  display: none;
+  width: max-content;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-body-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+
+  .key-hints-shown & {
+    display: block;
+  }
+}

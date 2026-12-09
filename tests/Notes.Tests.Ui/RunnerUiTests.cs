@@ -1,0 +1,76 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+using Notes.Features.History;
+using Notes.Features.HistoryViewing.Requests;
+
+namespace Notes.Tests.Ui;
+
+/// <summary>The runner: Space opens it, Enter goes where the query leads, Escape closes it; a query that leads nowhere says so.</summary>
+public sealed class RunnerUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
+{
+    private ILocator Runner => Page.Locator("#runner");
+    private ILocator Input => Page.Locator("#runner-input");
+
+    [Fact]
+    public async Task Space_opens_it_and_Enter_goes_where_the_query_leads()
+    {
+        _ = Tree.File("docs/runner/usage/viewing.md", "# Viewing and editing");
+
+        await OpenAsync("/docs");
+        await Expect(Runner).ToBeHiddenAsync();
+        await Page.Keyboard.PressAsync("Space");
+        await Expect(Input).ToBeFocusedAsync();
+        await Input.FillAsync("run/us/view");
+        await Input.PressAsync("Enter");
+
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs/runner/usage/viewing\\.md$"));
+    }
+
+    [Fact]
+    public async Task On_a_file_it_starts_from_the_files_folder()
+    {
+        _ = Tree.File("docs/runner/one.md", "one");
+        _ = Tree.File("docs/runner/two.md", "two");
+
+        await OpenAsync("/docs/runner/one.md");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.FillAsync("two");
+        await Input.PressAsync("Enter");
+
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs/runner/two\\.md$"));
+    }
+
+    [Fact]
+    public async Task A_query_that_leads_nowhere_says_so_and_Escape_closes_it()
+    {
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.FillAsync("does-not-exist");
+        await Input.PressAsync("Enter");
+
+        await Expect(Page.Locator("#runner-message")).ToBeVisibleAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs$"));
+
+        await Input.PressAsync("Escape");
+        await Expect(Runner).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task It_is_not_offered_in_an_earlier_state()
+    {
+        App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Idle);
+        DateTimeOffset during = App.Time.GetUtcNow().AddSeconds(30);
+        App.Time.Advance(TimeSpan.FromMinutes(1));
+        // (Changed since, so that what is shown is an earlier state, not the directory as it is)
+        _ = Tree.File("docs/a.md", "changed since");
+        App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Idle);
+
+        // (Admins have the history everywhere)
+        IPage admin = await (await NewContextAsync(Users.Admin)).NewPageAsync();
+        _ = await admin.GotoAsync(Fixture.BaseUrl + "/docs?before=" + EarlierStateTime.Format(during));
+
+        await Expect(admin.Locator("#history-card")).ToHaveCountAsync(1);
+        await Expect(admin.Locator("#runner")).ToHaveCountAsync(0);
+    }
+}

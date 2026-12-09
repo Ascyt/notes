@@ -7,6 +7,7 @@ using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Markdown;
+using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
 
 namespace Notes.Pages.Editor;

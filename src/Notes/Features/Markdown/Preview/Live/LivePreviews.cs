@@ -4,6 +4,7 @@ using Notes.Features.Editor;
 using Notes.Features.Editor.Live;
 using Notes.Features.Helpers;
 using Notes.Features.Live;
+using Notes.Features.Markdown.Titles;
 using Notes.Features.Passwords;
 
 namespace Notes.Features.Markdown.Preview.Live;

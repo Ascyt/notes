@@ -25,6 +25,7 @@ using Notes.Features.Live;
 using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
+using Notes.Features.Runner;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.App;
 using Notes.Pages.Browse;
@@ -122,6 +123,7 @@ public static class NotesHosting
         _ = services.AddConfiguration();
         _ = services.AddComponents();
         _ = services.AddListing();
+        _ = services.AddRunner();
         _ = services.AddEditor();
         _ = services.AddMarkdown();
         _ = services.AddMedia();
@@ -262,6 +264,9 @@ public static class NotesHosting
         // What unzipping an uploaded archive left is deleted: the listing starts it over (the archive's entry still says it is to be unzipped)
         StartupSteps.Run(app.Logger, "deleting what unzipping uploaded archives left",
             () => app.Services.GetRequiredService<Features.Components.Upload.UploadedArchiveUnzipper>().ClearLeftovers());
+        // The titles of the markdown files, which entries are shown and found by, are only ever taken from memory: read once, here
+        StartupSteps.Run(app.Logger, "reading the titles of the markdown files",
+            () => app.Services.GetRequiredService<Features.Markdown.Titles.MarkdownTitleIndex>().WalkAll());
     }
 
     /// <summary>
@@ -283,6 +288,9 @@ public static class NotesHosting
         Schedule(nameof(JobsConfig.RescanConfigs), jobs.RescanConfigs,
             schedule => recurringJobs.AddOrUpdate<Features.Configuration.RescanConfigsJob>(Features.Configuration.RescanConfigsJob.Id,
                 job => job.Run(), schedule));
+        Schedule(nameof(JobsConfig.RescanMarkdownTitles), jobs.RescanMarkdownTitles,
+            schedule => recurringJobs.AddOrUpdate<Features.Markdown.Titles.RescanMarkdownTitlesJob>(
+                Features.Markdown.Titles.RescanMarkdownTitlesJob.Id, job => job.Run(), schedule));
         Schedule(nameof(JobsConfig.SoftRestart), jobs.SoftRestart,
             schedule => recurringJobs.AddOrUpdate<Features.Maintenance.SoftRestartJob>(Features.Maintenance.SoftRestartJob.Id,
                 job => job.RunAsync(), schedule));

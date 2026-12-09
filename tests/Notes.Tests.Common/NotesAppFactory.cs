@@ -44,7 +44,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
     /// <summary>Where the locked users are kept, in place of Keycloak.</summary>
     public TestUserLocks UserLocks { get; } = new();
 
-    public NotesTree Tree => new(NotesDir, ConfigsChangedOnDisk);
+    public NotesTree Tree => new(NotesDir, ConfigsChangedOnDisk, MarkdownChangedOnDisk);
 
     private IHost? _host;
 
@@ -56,6 +56,10 @@ public class NotesAppFactory : WebApplicationFactory<Program>
     /// </summary>
     public void ConfigsChangedOnDisk()
         => _host?.Services.GetRequiredService<Notes.Features.Configuration.FolderConfigStore>().Rescan();
+
+    /// <summary>A test wrote markdown files on disk, as someone on the server would: the app reads their titles at once (as its background job would).</summary>
+    public void MarkdownChangedOnDisk()
+        => _host?.Services.GetRequiredService<Notes.Features.Markdown.Titles.MarkdownTitleIndex>().WalkAll();
 
     /// <summary>Called (on the thread of the request) every time the app asks what a user may do with a physical path, before it is answered.</summary>
     public Action<ClaimsPrincipal, string>? BeforeAccessCheck { get; set; }
@@ -130,6 +134,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         foreach (string file in Directory.EnumerateFiles(NotesDir))
             File.Delete(file);
         ConfigsChangedOnDisk();
+        MarkdownChangedOnDisk();
     }
 
     /// <summary>

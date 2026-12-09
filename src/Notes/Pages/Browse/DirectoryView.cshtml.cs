@@ -13,7 +13,7 @@ using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.States;
 using Notes.Features.HistoryViewing.Views;
-using Notes.Features.Markdown;
+using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
 
 namespace Notes.Pages.Browse;
@@ -126,6 +126,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     public Features.Components.Upload.UploadedArchiveUnzipper? Unzipper { get; init; }
 
     public Features.Configuration.FolderConfigStore? Configs { get; init; }
+
+    /// <summary>The titles of the markdown files, which they are shown with, for the directory as it is now.</summary>
+    public MarkdownTitleIndex? Titles { get; init; }
 
     /// <summary>How an entry of the directory as it is now is shown, by what the user may do with it.</summary>
     private ListedKind KindOf(string physicalPath, bool isDirectory)
@@ -315,10 +318,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);
         Directories = [.. directories.Where(IsShown)];
         SplitOffMedia([.. files.Where(IsShown)]);
-        // Markdown files are shown by their titles, which only those who may read them see; the order stays that of the file names
-        Files = [.. Files.Select(file => file.CanOpen && MarkdownTitles.IsMarkdown(file.Path)
-            ? file with { DisplayName = MarkdownTitles.OfFile(file.Path) }
-            : file)];
+        // Markdown files are shown by their titles (as the index knows them), which only those who may read them see; the order stays that of
+        // the file names
+        Files = [.. Files.Select(file => file.CanOpen ? file with { DisplayName = Titles?.TitleOf(file.Path) } : file)];
 
         if (IsRoot)
             DeleteDeniedReason = "The root directory can't be deleted.";

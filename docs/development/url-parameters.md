@@ -19,6 +19,7 @@ The rules for all of them:
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), marked. Admins only (403 otherwise). |
 | `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
+| `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder): `{ "address": "/docs/usage/viewing-and-editing.md" }`, or 404 if it leads nowhere. The page goes there itself. |
 
 ## Changing entries
 

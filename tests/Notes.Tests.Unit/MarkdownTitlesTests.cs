@@ -1,4 +1,4 @@
-using Notes.Features.Markdown;
+using Notes.Features.Markdown.Titles;
 
 namespace Notes.Tests.Unit;
 

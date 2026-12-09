@@ -1,0 +1,127 @@
+using System.Security.Claims;
+using Notes.Features.Auth;
+using Notes.Features.Bridges;
+using Notes.Features.Helpers;
+using Notes.Features.Markdown.Titles;
+using Notes.Features.Media;
+using Notes.Features.Passwords;
+using Notes.Features.ZippedFolders;
+using Notes.Pages.Browse;
+
+namespace Notes.Features.Runner;
+
+/// <summary>Where a runner query leads.</summary>
+/// <param name="VirtualPath">The virtual path of the entry it goes to, or null if it leads nowhere.</param>
+/// <param name="Matches">What the last part of the query matches, best first (the first is where it goes); empty where it ends with <c>..</c>.</param>
+public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandidate> Matches)
+{
+    public static readonly RunnerResult Nowhere = new(null, []);
+}
+
+/// <summary>
+/// Follows a runner query from a directory, as a shell follows a path: parts separated by <c>/</c>, each matched among the entries of the
+/// directory reached so far (<see cref="RunnerMatching"/>), the best match taken; <c>..</c> goes up (not above the root), <c>.</c> stays, and a
+/// leading <c>/</c> starts at the root. Only what the listing would show the user counts, and only what they may open; the last part may also
+/// be an entry a password locks (going there asks for it). Nothing below an archived folder that is zipped is matched: what is in it isn't on
+/// disk until it is unzipped.
+/// </summary>
+public sealed class RunnerResolver(EntryLocations locations, IPathService path, AccessTree tree, PasswordLocks passwords,
+    ArchivedFolders archives, MarkdownTitleIndex titles)
+{
+    /// <summary>Hidden and system entries are entries like any other (as in the listing).</summary>
+    private static readonly EnumerationOptions ListOptions = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
+
+    /// <param name="startVirtualPath">The directory the query starts from, unless it starts with <c>/</c> (<c>""</c> for the root).</param>
+    public RunnerResult Resolve(ClaimsPrincipal user, string startVirtualPath, string query)
+    {
+        string[] parts = query.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string current = query.StartsWith('/') ? "" : startVirtualPath;
+        // Nothing but slashes: the root (or the directory itself)
+        if (parts.Length == 0)
+            return query.StartsWith('/') ? new RunnerResult("", []) : RunnerResult.Nowhere;
+
+        for (int i = 0; i < parts.Length; i++)
+        {
+            bool isLast = i == parts.Length - 1;
+            string part = parts[i];
+
+            // Up or here: no entry is matched, the directory reached so far is where it goes
+            if (part is "." or "..")
+            {
+                if (part == "..")
+                    current = ParentOf(current);
+                if (isLast)
+                    return new RunnerResult(current, []);
+                continue;
+            }
+
+            if (CandidatesIn(user, current, isLast) is not { } candidates)
+                return RunnerResult.Nowhere;
+            // Before the last part, only a directory the runner can go into leads on
+            List<RunnerCandidate> matches = RunnerMatching.Match(part, isLast ? candidates : [.. candidates.Where(candidate => candidate.CanGoInto)]);
+            if (matches.Count == 0)
+                return RunnerResult.Nowhere;
+            if (isLast)
+                return new RunnerResult(matches[0].VirtualPath, matches);
+            current = matches[0].VirtualPath;
+        }
+
+        return RunnerResult.Nowhere;
+    }
+
+    /// <summary>
+    /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each by name, the newest of dated
+    /// names first), or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
+    /// </summary>
+    private List<RunnerCandidate>? CandidatesIn(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
+    {
+        if (path.ToPhysicalPath(virtualDirectory) is not { } physicalDirectory || !Directory.Exists(physicalDirectory)
+            || !tree.GetAccess(user, physicalDirectory, isDirectory: true).CanRead)
+            return null;
+
+        List<RunnerCandidate> directories = [];
+        List<RunnerCandidate> files = [];
+        List<RunnerCandidate> media = [];
+        // As the listing has them: with the bridges mounted here, without what the site doesn't show, the app's data or the configuration file
+        IEnumerable<ChildEntry> children = MediaEntries.InListingOrder(locations.ListDirectory(new DirectoryInfo(physicalDirectory), ListOptions)
+            .Where(child => tree.IsExposed(child.Entry.FullName)), child => child.Name);
+        foreach (ChildEntry child in children)
+        {
+            bool isDirectory = child.Entry is DirectoryInfo;
+            if (isDirectory ? child.Name == PathService.ReservedName
+                    : string.Equals(child.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            string physicalPath = child.Entry.FullName;
+            EntryAccessInfo access = tree.GetAccess(user, physicalPath, isDirectory);
+            // What the permissions don't list for the user isn't in their listing either
+            if (!access.Listed)
+                continue;
+            bool canOpen = access.CanRead;
+            if (!canOpen && !(withPasswordLocked && IsLockedByPassword(user, physicalPath, isDirectory)))
+                continue;
+
+            // An archived folder that isn't unzipped has nothing in it on disk to match
+            bool canGoInto = isDirectory && canOpen && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
+            RunnerCandidate candidate = new(child.Name, canOpen && !isDirectory ? titles.TitleOf(physicalPath) : null,
+                isDirectory ? RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
+                ChildPath(virtualDirectory, child.Name), canGoInto);
+            (isDirectory ? directories : candidate.Group == RunnerEntryGroup.Media ? media : files).Add(candidate);
+        }
+
+        return [.. directories, .. files, .. media];
+    }
+
+    /// <summary>Whether the user could read the entry but for a password (as the listing tells a lock of a password from one of the permissions).</summary>
+    private bool IsLockedByPassword(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+    {
+        using IDisposable ignoring = passwords.IgnoringLocks();
+        return tree.GetAccess(user, physicalPath, isDirectory).CanRead;
+    }
+
+    private static string ChildPath(string virtualDirectory, string name)
+        => virtualDirectory == "" ? name : virtualDirectory + "/" + name;
+
+    private static string ParentOf(string virtualPath)
+        => virtualPath.LastIndexOf('/') is var slash and >= 0 ? virtualPath[..slash] : "";
+}
