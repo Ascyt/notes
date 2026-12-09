@@ -5,8 +5,6 @@
 //   editorStartPosition.read()                          the place the address asks for ({ line, column, before }), or null
 //   editorStartPosition.goToInMonaco(editor, position)  puts the cursor there, in the middle of the editor
 //   editorStartPosition.goToInTextArea(field, position) the same in a text field
-//   editorStartPosition.placeInTextArea(field)          where the cursor of a text field is ({ line, column })
-//   editorStartPosition.linkToPreview(link, place)      makes the link to the preview lead to that place of the text
 (function () {
     // How far a rendered character may be from the one before it in the markdown (the address of a link, markup), before it is taken
     // to be one that isn't written as itself (an emoji, math) and is skipped
@@ -91,16 +89,6 @@
             const placeTop = measure.scrollHeight;
             measure.remove();
             field.scrollTop = Math.max(0, placeTop - field.clientHeight / 2);
-        },
-
-        // The preview shows the part of the text with that place (markdown-start-position.ts)
-        linkToPreview(link, place) {
-            link.setAttribute('href', link.getAttribute('href')!.split('#')[0] + '#line=' + place.line + '&column=' + place.column);
-        },
-
-        // The place of the cursor of a text field, as the editors count it
-        placeInTextArea(field) {
-            return positionOf(field.value, field.selectionStart);
         }
     };
 })();

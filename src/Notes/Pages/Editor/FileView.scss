@@ -13,6 +13,52 @@
   font-size: 1rem;
 }
 
+// The cursors of the others who edit the file live (remote-cursors.ts), in their colors (--remote-color, --remote-text). Their names show
+// where they are hovered, or while Right Ctrl is held (shortcuts.ts)
+.remote-caret {
+  position: relative;
+  width: 2px;
+  background: var(--remote-color);
+
+  // Wider than the line, so that it can be hovered
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -4px;
+  }
+}
+
+.remote-caret-name {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem 0.25rem 0.25rem 0;
+  background: var(--remote-color);
+  color: var(--remote-text);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+
+  .remote-caret:hover &,
+  .key-hints-shown & {
+    display: block;
+  }
+}
+
+// The card of the others who edit the file live (FileView.ts)
+.document-editors {
+  .document-editor-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--remote-color);
+  }
+}
+
 // The field of Ctrl+G, at the top of the code editor (editor-go-to-line.ts)
 .editor-go-to-line {
   width: min(24rem, 80vw);

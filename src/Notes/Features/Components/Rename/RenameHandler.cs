@@ -13,7 +13,7 @@ namespace Notes.Features.Components.Rename;
 /// Answers <c>?rename=&lt;name&gt;</c>: renames the file or directory and returns where it is now (as an address). Renaming is moving within
 /// the same directory, so it needs the same permissions as a move (see <see cref="TransferPlanner.CheckRename"/>).
 /// </summary>
-public sealed class RenameHandler(EntryLocations locations, IPathService path, TransferPlanner planner, StructureLock structureLock,
+public sealed class RenameHandler(EntryLocations locations, IPathService path, TransferPlanner planner, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, EntryTexts entryTexts, NameTexts nameTexts, Passwords.PasswordUnlocks unlocks,
     ZippedFolders.ArchivedFolders archives, TransferTexts transferTexts, Auth.AccessTree tree, Passwords.PasswordLocks passwordLocks,
     ZippedFolders.ArchivePasswordPrompt passwordPrompt, ILogger<RenameHandler> logger) : IEntryPostAction
@@ -32,7 +32,10 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
         if (NewNames.Check(requestedName, out string newName) is { } invalid)
             return new BadRequestObjectResult(nameTexts.Problem(invalid));
 
-        using (await structureLock.EnterAsync())
+        // The entry with all that is in it, its new name, and the configuration of its directory (with the file's entry): not the whole
+        // directory, which would be all of the tree for an entry at the top
+        string parent = locations.ParentOf(physicalPath) ?? physicalPath;
+        using (await entryLocks.EnterAsync(physicalPath, Path.Combine(parent, newName), configs.ConfigPathOf(parent)))
         {
             bool isDirectory = Directory.Exists(physicalPath);
             if (!isDirectory && !File.Exists(physicalPath))

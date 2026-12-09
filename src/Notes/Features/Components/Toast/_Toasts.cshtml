@@ -8,6 +8,11 @@
    From scripts:
      notify('Saved.')                                  a message (kind: 'success' (default), 'info', 'warning' or 'danger')
      notify('Could not save.', 'danger')
+     notify('Changed meanwhile.', 'danger', { sticky: true, link: { text: 'Open', href: '?…' } })
+                                                       one that stays until it is clicked, with a link (opened in a new tab)
+     const dismiss = notify('Restored.', 'info', { action: { text: 'Discard', onClick: discard } })
+                                                       with a button (which dismisses it); every call gives back what dismisses
+                                                       the message, for when the page outdates it
      notifyAfterNavigation('Deleted file.')            the same, but shown by the next page that is loaded in this tab (for what is
                                                        followed by a redirect or reload)
    From the server: an element with data-notify="the message" (and data-notify-kind) is shown as a message when the page has loaded. *@

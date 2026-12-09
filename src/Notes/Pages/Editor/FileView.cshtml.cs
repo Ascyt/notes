@@ -16,8 +16,12 @@ namespace Notes.Pages.Editor;
 /// <param name="MonacoPath">Where Monaco is served from.</param>
 /// <param name="ReadOnlyMessage">What the editor says when typing into it while it is read-only.</param>
 /// <param name="SuggestsWords">Whether the code editor suggests words of the text while typing, which is left out for prose.</param>
+/// <param name="Version">
+/// The version of the text the page got (<see cref="Features.Editor.FileVersions"/>), which a save names, so that it doesn't overwrite what
+/// someone else saved meanwhile.
+/// </param>
 public sealed record FileEditorOptions(bool CanWrite, string Contents, string Language, string MonacoPath, string ReadOnlyMessage,
-    bool SuggestsWords);
+    bool SuggestsWords, uint Version);
 
 /// <summary>A file as an earlier state has it (<c>?before=</c> or <c>?commit=</c>), shown instead of the one on disk.</summary>
 /// <param name="Shown">Which state it is, as the address has it.</param>
@@ -31,8 +35,11 @@ public class FileView : PageModel
     public const string BinaryStyles = "Pages/Editor/BinaryView.css";
     public const string BinaryScript = "Pages/Editor/BinaryView.js";
 
-    /// <summary>Where each view of the file was scrolled to, so that it opens there again (file-scroll-memory.ts).</summary>
+    /// <summary>Where the file was scrolled to, so that each of its views opens there again (file-scroll-memory.ts).</summary>
     public const string ScrollMemoryScript = "Pages/Editor/file-scroll-memory.js";
+
+    /// <summary>How far each view of the file is scrolled, as the line of its text at the top (source-scrollers.ts).</summary>
+    public const string SourceScrollersScript = "Pages/Editor/source-scrollers.js";
 
     public string VirtualPath { get; init; } = "";
     public string PhysicalPath { get; init; } = "";
@@ -44,6 +51,12 @@ public class FileView : PageModel
     public EarlierFile? Earlier { get; init; }
 
     public bool ShowsEarlierState => Earlier is not null;
+
+    /// <summary>
+    /// The text of the file while it is edited live (null otherwise), which is newer than the file until it is written: what the page shows
+    /// then, so that the version it saves on is the current one.
+    /// </summary>
+    public Func<Task<string?>>? LiveText { get; init; }
 
     /// <summary>Whether the file has a password of its own that is unlocked now: the toolbar has the button that locks it again.</summary>
     public bool OwnPasswordUnlocked { get; init; }
@@ -129,6 +142,9 @@ public class FileView : PageModel
     /// </summary>
     public bool ShowsPreview => IsMarkdown && !EditRequested;
 
+    /// <summary>The title of a markdown file (its first top-level heading), which the listing shows in place of its name, or null.</summary>
+    public string? Title => IsMarkdown ? MarkdownTitles.Of(Contents) : null;
+
     /// <summary>The host the page is served from, which links in the rendered markdown lead to without opening a new tab.</summary>
     public string SiteHost { get; init; } = "";
 
@@ -162,6 +178,8 @@ public class FileView : PageModel
 
         using (StreamReader reader = new(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true))
             Contents = await reader.ReadToEndAsync();
+        if (Earlier is null && LiveText is not null && await LiveText() is { } live)
+            Contents = live;
         if (ShowsPreview)
             Preview = MarkdownRenderer.Render(Contents, SiteHost, RawBytesQuery);
     }

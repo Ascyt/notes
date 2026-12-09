@@ -21,6 +21,7 @@ using Notes.Features.History;
 using Notes.Features.HistoryViewing;
 using Notes.Features.ImageConversion;
 using Notes.Features.KillSwitch;
+using Notes.Features.Live;
 using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
@@ -97,12 +98,17 @@ public static class NotesHosting
         // Permissions: what they mean and who checks them where is specified in docs/development/security-specification.md
         _ = services.AddSingleton<IEntryAccess, EntryAccess>();
         _ = services.AddSingleton<AccessTree>();
-        // One lock across the app (and so a single instance only) for everything that adds, removes or renames entries
-        _ = services.AddSingleton<StructureLock>();
+        // The locks of the entries, per path, for everything that adds, removes, renames or writes entries (in memory, so a single instance only)
+        _ = services.AddSingleton<EntryLocks>();
         // What a request looked up on disk, so that it looks each up once (principles.md, 22)
         _ = services.AddHttpContextAccessor();
         _ = services.AddSingleton<RequestLookups>();
+        _ = services.AddSingleton<KeycloakAdmin>();
         _ = services.AddSingleton<KillSwitchService>();
+        // The users an admin locked, who only read (kept in Keycloak; tests keep them elsewhere)
+        services.TryAddSingleton<Features.Auth.Locking.IUserLockStore, Features.Auth.Locking.KeycloakUserLocks>();
+        _ = services.AddSingleton<Features.Auth.Locking.LockedUsers>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Features.Auth.Locking.LockedUsers>());
         services.TryAddSingleton<KillSwitchTexts>();
         services.TryAddSingleton<AuthTexts>();
         services.TryAddSingleton<Features.Permissions.PermissionTexts>();
@@ -122,6 +128,7 @@ public static class NotesHosting
         _ = services.AddHistory();
         _ = services.AddHistoryViewing();
         _ = services.AddArchivedFolders(config.Archives);
+        _ = services.AddLive();
         // (Does again what the start does, across the features above)
         _ = services.AddScoped<Features.Maintenance.SoftRestartJob>();
 
@@ -167,12 +174,14 @@ public static class NotesHosting
     }
 
     /// <summary>
-    /// The pages of the app (every address of the entries, and the app's own under /_/), and Hangfire's dashboard if the setup has it. The
+    /// The pages of the app (every address of the entries, and the app's own under /_/), the live connection of the pages, and Hangfire's
+    /// dashboard if the setup has it. The
     /// scripts and styles are among the site's static assets (<c>app.MapStaticAssets()</c>, which the site maps itself).
     /// </summary>
     public static WebApplication MapNotes(this WebApplication app)
     {
         _ = app.MapRazorPages().WithStaticAssets();
+        _ = app.MapLive();
 
         // Admins only. Going through the app's own policy (instead of Hangfire's filter) answers everyone else with the usual 404.
         if (app.Services.GetRequiredService<NotesSetup>().HangfireDashboard)

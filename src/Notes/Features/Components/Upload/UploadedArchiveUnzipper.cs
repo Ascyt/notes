@@ -15,6 +15,10 @@ namespace Notes.Features.Components.Upload;
 /// <param name="Error">Why it failed, or null.</param>
 public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string? Error);
 
+/// <summary>An uploaded archive that is being unzipped (<see cref="Outcome"/> null), or was lately.</summary>
+/// <param name="PhysicalPath">Where the archive is (or was).</param>
+public sealed record UploadUnzipping(string PhysicalPath, double Progress, WorkStatus? Status, UnzipOutcome? Outcome);
+
 /// <summary>
 /// Unzips uploaded archives in the background, one after the other, each into a new folder next to it named after it ("name (n)" if taken),
 /// which then takes its place. The upload itself is finished by then: the archive is a file like any other, whose entry in the configuration
@@ -23,12 +27,12 @@ public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string
 /// (<see cref="FileEntry.UnzipError"/>), and is not tried again.
 /// </summary>
 /// <remarks>
-/// It is unzipped into the app's data of the location (the same volume), without the <see cref="StructureLock"/>, and only put in place under
-/// it, in one move: nothing half unzipped is ever an entry. If the archive is gone by then (renamed, moved, deleted), or its entry no longer
+/// It is unzipped into the app's data of the location (the same volume), without a lock, and only put in place under the lock of its
+/// directory (<see cref="EntryLocks"/>), in one move: nothing half unzipped is ever an entry. If the archive is gone by then (renamed, moved, deleted), or its entry no longer
 /// says it is to be unzipped (an admin removed that), what was unzipped is thrown away. Who uploaded it was checked when it was uploaded (that
 /// they may create the folder); the folder is not checked again, nor the number its name may get.
 /// </remarks>
-public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathService path, StructureLock structureLock, FolderConfigStore configs,
+public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, UploadTexts texts, NameTexts nameTexts, HistoryService history, ILogger<UploadedArchiveUnzipper> logger,
     IHostApplicationLifetime lifetime, ArchivedFolders? archives = null, Operations.StorageOperations? operations = null)
 {
@@ -45,7 +49,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         /// <summary>Stops it when the app stops, or when it is cancelled (in the list of operations).</summary>
         public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(stopping);
 
-        public IDisposable? Operation { get; set; }
+        public Operations.RunningOperation? Operation { get; set; }
         private double _progress;
         public double Progress
         {
@@ -98,6 +102,21 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     public WorkStatus? StatusOf(string physicalPath)
         => _jobs.TryGetValue(physicalPath, out Job? job) ? job.Status : null;
 
+    /// <summary>Whether any is being unzipped now (or waits for its turn).</summary>
+    public bool AnyRunning => !_jobs.IsEmpty;
+
+    /// <summary>Those being unzipped now, and those that ended lately (as long as it is remembered how).</summary>
+    public IReadOnlyList<UploadUnzipping> Recent()
+    {
+        DateTime since = DateTime.UtcNow - KeepOutcomes;
+        return
+        [
+            .. _jobs.Values.Select(job => new UploadUnzipping(job.PhysicalPath, job.Progress, job.Status, null)),
+            .. _outcomes.Where(ended => ended.Value.At >= since && !_jobs.ContainsKey(ended.Key))
+                .Select(ended => new UploadUnzipping(ended.Key, 1, null, ended.Value.Outcome))
+        ];
+    }
+
     /// <summary>How unzipping it ended lately, if it did.</summary>
     public UnzipOutcome? OutcomeOf(string physicalPath)
         => _outcomes.TryGetValue(physicalPath, out var outcome) ? outcome.Outcome : null;
@@ -127,6 +146,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     {
         CancellationToken stopping = job.Cancellation.Token;
         UnzipOutcome? outcome = null;
+        bool broken = false;
         try
         {
             // Pending while another one is unzipped: which one is said
@@ -158,11 +178,15 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         catch (Exception e)
         {
             logger.LogError(e, "Unzipping the uploaded archive {path} failed", job.PhysicalPath);
+            broken = true;
         }
         finally
         {
             if (outcome is not null)
                 Remember(job.PhysicalPath, outcome);
+            // (Without an outcome, and not broken: cancelled, the app stopping, or the archive gone meanwhile)
+            job.Operation?.EndAs(broken || outcome?.Error is not null ? Operations.OperationOutcome.Failed
+                : outcome is null ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Done);
             _ = _jobs.TryRemove(job.PhysicalPath, out _);
             job.Operation?.Dispose();
             job.Cancellation.Dispose();
@@ -238,7 +262,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
         string archivePath;
         string finalPath;
-        using (await structureLock.EnterAsync())
+        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
         {
             // The folder may have been made an archived folder meanwhile: then the archive is in its unzipped copy now
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
@@ -294,7 +318,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     {
         string name = Path.GetFileName(job.PhysicalPath);
         string configPath;
-        using (await structureLock.EnterAsync())
+        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
         {
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
             if (!File.Exists(Path.Combine(directory, name)) || !IsPending(directory, name))
@@ -310,7 +334,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     {
         string name = Path.GetFileName(job.PhysicalPath);
         string configPath;
-        using (await structureLock.EnterAsync())
+        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
         {
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
             if (!File.Exists(Path.Combine(directory, name)) || !IsPending(directory, name))

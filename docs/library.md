@@ -127,11 +127,13 @@ By default the pages of the notes are shown in the notes' own layout: a menu wit
 
 | Part | Where | What it is |
 |---|---|---|
-| `/Pages/Shared/AppLayout/_Head.cshtml` | in `<head>`, needed | The styles (Bootstrap and those of the components, `<component-styles/>`) and the scripts the pages use while they load. |
+| `/Pages/Shared/AppLayout/_Head.cshtml` | in `<head>`, needed | The styles (Bootstrap and those of the components, `<component-styles/>`), the scripts the pages use while they load, and the [live connection](development/live-connection.md) of a logged-in user's page. |
 | `/Pages/Shared/AppLayout/_Overlays.cshtml` | at the start of `<body>`, needed | The stack of messages, what covers the page while something long runs, the dialog that asks for the password of a locked entry, the notice of a session that ended, the dialog of the kill switch for admins. |
 | `/Pages/Shared/AppLayout/_Scripts.cshtml` | at the end of `<body>`, needed | Bootstrap's script and the keyboard shortcuts. |
 | `/Pages/Shared/AppLayout/_MenuItems.cshtml` | in a `<ul class="navbar-nav">`, optional | About, and for admins Hangfire's dashboard. |
-| `/Pages/Shared/AppLayout/_AccountMenu.cshtml` | optional | Logging in and out, who is logged in, and the button that locks again what passwords protect. |
+| `/Pages/Shared/AppLayout/_AccountMenu.cshtml` | optional | Everything of the account: the two parts below, one after the other. |
+| `/Pages/Shared/AppLayout/_AccountButtons.cshtml` | optional, in place of `_AccountMenu` | The icon buttons of the account: locking again what passwords protect, zipping what is unzipped, the storage operations that run, the open tabs, the kill switch for admins. Small enough to stay outside a collapsed menu on a phone. |
+| `/Pages/Shared/AppLayout/_AccountUser.cshtml` | optional, in place of `_AccountMenu` | Logging in and out, and who is logged in. |
 | `/Pages/Shared/AppLayout/_ThemeToggle.cshtml` | optional | The button between the light and the dark theme; without it the theme follows the system's. |
 
 ```cshtml
@@ -153,4 +155,4 @@ By default the pages of the notes are shown in the notes' own layout: a menu wit
 </html>
 ```
 
-The title of the page is in `ViewData["Title"]`. A header that stays at the top gets the id `site-header`, so that the breadcrumb of the notes stays below it. The site's own `_ViewStart` and `_Layout` stay its own: the notes never use them unless the setup names one.
+The title of the page is in `ViewData["Title"]`: what the page shows, the directory it is in and the title of the site (`File • docs/notes • Notes`), made by `LayoutTexts.PageTitle`, which a site can override. A header that stays at the top gets the id `site-header`, so that the breadcrumb of the notes stays below it. The site's own `_ViewStart` and `_Layout` stay its own: the notes never use them unless the setup names one.

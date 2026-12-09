@@ -18,6 +18,9 @@ public class HistoryTexts
     /// <summary>Who made a commit that no user made in the app (said in italics, as it is no name).</summary>
     public virtual string Automatic => "automatic";
 
+    /// <summary>Who made a commit of what several users changed at the same time.</summary>
+    public virtual string Several(IReadOnlyList<string> userNames) => string.Join(", ", userNames);
+
     // The choice of a time
     public virtual string ViewEarlierState => "View an earlier state";
     public virtual string ShownAsItWasBefore => "Shown as it was before";
@@ -123,7 +126,7 @@ public class HistoryTexts
         History.CommitKeywords.Init => "History started",
         History.CommitKeywords.Idle => "After a pause",
         History.CommitKeywords.Threshold => "Many lines changed",
-        History.CommitKeywords.OtherUser => "Before a change by another user",
+        History.CommitKeywords.OtherUser => "Before a change by someone else",
         History.CommitKeywords.BinaryDeleted => "Binary file deleted",
         History.CommitKeywords.Startup => "Changed while the app was not running",
         History.CommitKeywords.Zipping => "Before it was zipped",

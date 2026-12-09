@@ -1,7 +1,7 @@
 @model _Operations
 @inject OperationTexts Texts
 
-@* The list is the script's (_Operations.ts), which asks the server (GET /?operations) while the dialog is open: each row says what is done,
+@* The list is the script's (_Operations.ts), which the server tells it over the live connection: each row says what is done,
    where, by whom, how far it got (or an hourglass while it is pending) and what it does now, with Cancel for who may. *@
 <modal id="operations-modal" title="@Texts.Title" title-icon="fa-solid fa-hard-drive text-secondary" close-label="@Texts.Close" scrollable large>
     <div class="modal-body">

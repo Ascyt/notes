@@ -1,6 +1,8 @@
 // The card at the bottom of a directory listing, and all of the selecting (_SelectionBar.cshtml, which says what it is made of).
 // What the selection is when the page is made comes from the server, in #selection-state, with what the selected entries are like for this
 // browser (status: locked by a password, zipped, unzipped, unlocked; SelectionStatus), which every answer about the selection has too.
+// The server tells the page the selection again whenever it changes (the live message 'selection'): changed in another tab, a transfer that
+// begins, goes on or ends, an archived folder in it zipped or unzipped.
 (function () {
     // What the selected entries need first, as they are for this browser: the addresses of the entries in each state
     interface SelectionStatus {
@@ -53,7 +55,6 @@
     let pending = 0;          // requests to change the selection that are on their way
     let queue: Promise<void> = Promise.resolve();
     let isTransferring = false; // a copy or move started by this tab is running
-    let pollTimer: number | null = null;
 
     const token = () => document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
     const isBusy = () => state.busy || isTransferring;
@@ -209,8 +210,6 @@
         selected = new Set(snapshot.paths);
         if (pending === 0)
             render();
-        if (state.busy && !isTransferring)
-            startPolling();
     }
 
     // ---- Talking to the server ----
@@ -251,25 +250,15 @@
 
     const change = (paths: string[], select: boolean): Promise<void> => paths.length === 0 ? Promise.resolve() : send(select ? 'add' : 'remove', paths);
 
-    // While a transfer started elsewhere (another tab, or this page before it was reloaded) runs, wait for it and show the result
-    function startPolling(): void {
-        if (pollTimer !== null)
-            return;
-        render();
-        pollTimer = window.setInterval(async function () {
-            await sync();
-            if (state.busy)
-                return;
-
-            clearInterval(pollTimer!);
-            pollTimer = null;
-            // A success cleared the selection and changed the listing. After a failure the selection is still there, and a reload would clear it.
-            if (selected.size === 0)
-                window.location.reload();
-            else
-                render();
-        }, 1500);
-    }
+    // What the server tells: the selection as it is now. A transfer started elsewhere (another tab, or this page before it was reloaded) that
+    // ended shows its result: a success cleared the selection and changed the listing. After a failure the selection is still there, and a
+    // reload would clear it.
+    live.on('selection', function (data) {
+        const wasBusyElsewhere = state.busy && !isTransferring;
+        adopt(data as SelectionSnapshot);
+        if (wasBusyElsewhere && !state.busy && !isTransferring && selected.size === 0)
+            window.location.reload();
+    });
 
     async function transfer(kind: TransferKind): Promise<void> {
         if (isBusy() || selected.size === 0)
@@ -279,9 +268,8 @@
         isTransferring = true;
         state.progress = 0;
         render();
-        // The answer only comes when it is done; meanwhile the selection says how far it is (on the card, which stays above what covers the
-        // page), and the page can't be used or left, so that the answer is not lost
-        const progressTimer = setInterval(sync, 500);
+        // The answer only comes when it is done; meanwhile the selection the server tells says how far it is (on the card, which stays above
+        // what covers the page), and the page can't be used or left, so that the answer is not lost
         const { leftOutUnreadable, message } = await whileBusy(async function (): Promise<{ message: string | null; leftOutUnreadable?: boolean }> {
             try {
                 const response = await fetch(window.location.pathname + '?transfer=' + kind, {
@@ -294,8 +282,6 @@
                 return { message: (await response.text()) || fillIn(texts.failed, { status: response.status }) };
             } catch {
                 return { message: { copy: texts.copyConnectionLost, move: texts.moveConnectionLost, delete: texts.deleteConnectionLost }[kind] };
-            } finally {
-                clearInterval(progressTimer);
             }
         }, { blockPage: true });
 
@@ -504,16 +490,8 @@
 
     // ---- Keeping up ----
 
-    // Another tab of this user may have changed the selection (or started a transfer) meanwhile
-    document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && !isTransferring)
-            void sync();
-    });
-    // Coming back through the back button shows the page as it was left, which may be outdated
-    window.addEventListener('pageshow', function (e) {
-        if (e.persisted)
-            void sync();
-    });
+    // (Another tab changing the selection, and coming back through the back button to a page as it was left, are told by the server: a page
+    // that connects again is told the selection as it is now)
 
     // A manual reload starts afresh. (A transfer finishing reloads as well, but then there is nothing left to clear.)
     // (Not when the card itself loaded it again, to show what it did to the selected entries)
@@ -529,6 +507,4 @@
     }
 
     render();
-    if (state.busy)
-        startPolling();
 })();

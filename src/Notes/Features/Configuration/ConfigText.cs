@@ -284,7 +284,7 @@ public static partial class ConfigText
         return InsertBeforeFiles(text, [ConfigParser.ArchiveKey], ArchiveComment, $"\"{ConfigParser.ArchiveKey}\": null");
     }
 
-    /// <summary>What a folder that isn't archived says, with every setting at its default (principle 19).</summary>
+    /// <summary>What a folder that isn't archived says, with every setting at its default (principle 20).</summary>
     private const string DisabledArchive
         = "\"archive\": { \"enabled\": false, \"filetype\": \"7z\", \"compressionLevel\": 2, \"encrypted\": false, \"onLowestLevel\": false }";
 

@@ -35,7 +35,9 @@ public sealed record ArchivedFolderInDownload(string Path, string Label, bool Zi
 /// <c>Prefer: respond-async</c> (what the page sends) it answers at once instead, with 202 and <c>{ "id": … }</c>: a big archive takes
 /// longer than a proxy waits for an answer.</item>
 /// <item><c>GET ?archive=&lt;id&gt;&amp;progress</c> says how far it got: <c>{ "done": bool, "progress": 0…1 }</c>, and once it is done
-/// <c>leftOutUnreadable</c>, or the refusal it ended with. The page asks every so often; one that isn't asked for a minute is cancelled.</item>
+/// <c>leftOutUnreadable</c>, or the refusal it ended with. A program asks every so often; the page is told instead (the live message of
+/// <see cref="ArchiveLiveUpdates"/>), and names itself (<see cref="Live.LiveConnection.PageHeader"/>). One that isn't asked about for a
+/// minute, while the page that asked for it isn't open either, is cancelled.</item>
 /// <item><c>GET ?archive=&lt;id&gt;</c> then downloads it, for the user who made it only, until it is deleted an hour later.</item>
 /// <item><c>POST /dir?archive=as-is</c>, for admins, of an archived folder: its own archive as it is kept (zipped first, if it is unzipped),
 /// copied to be downloaded like the others, named after the folder. The body needs no options.</item>
@@ -229,7 +231,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         {
             using IDisposable carried = passwordLocks.WithUnlocks(unlocks);
             return await work(job, cancellationToken);
-        }, request.PhysicalPath);
+        }, request.PhysicalPath, Live.LiveConnection.PageOf(request.Request));
 
         if (RespondsAtOnce(request.Request))
             return new ObjectResult(new { id = job.Id }) { StatusCode = StatusCodes.Status202Accepted };

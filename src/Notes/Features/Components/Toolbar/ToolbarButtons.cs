@@ -10,6 +10,13 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "save-button", Icon: "fa-solid fa-floppy-disk", Label: texts.Save, Key: "^s", Tone: ToolbarTone.Primary,
             DisabledReason: disabledReason ?? texts.NothingToSave);
 
+    /// <summary>
+    /// Auto-save on or off (FileView.ts keeps the choice in the browser, and colours it while it is on): the file is then edited live, every
+    /// change saved as it is made, and Save is hidden.
+    /// </summary>
+    public ToolbarButton AutoSave()
+        => new(Id: "autosave-button", Icon: "fa-solid fa-arrows-spin", Label: texts.AutoSave, Key: "^!s");
+
     /// <summary>From the rendered markdown to its editor.</summary>
     public ToolbarButton Edit()
         => new(Id: "edit-button", Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit");
@@ -20,9 +27,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton ViewSource()
         => new(Id: "view-source-button", Icon: "fa-regular fa-file-code", Label: texts.ViewSource, Key: "e", Href: "?edit");
 
-    /// <summary>From the editor of a markdown file to what it looks like rendered.</summary>
+    /// <summary>
+    /// From the editor of a markdown file to what it looks like rendered. Same key as <see cref="Edit"/>, so that it goes back and forth.
+    /// </summary>
     public ToolbarButton Preview()
-        => new(Id: "preview-button", Icon: "fa-solid fa-book", Label: texts.Preview, Key: "p", Href: "?");
+        => new(Id: "preview-button", Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?");
 
     /// <summary>
     /// Uploads an image, video or any other file and writes a link to it into the markdown file where the cursor is (_InsertMedia).

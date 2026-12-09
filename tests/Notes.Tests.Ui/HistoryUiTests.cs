@@ -165,6 +165,17 @@ public sealed class HistoryUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     }
 
     [Fact]
+    public async Task The_title_starts_with_the_time_as_the_card_shows_it()
+    {
+        string before = CommitState();
+        await OpenAsync("/docs?before=" + before);
+
+        string shown = (await Page.Locator("#history-card-time").TextContentAsync())!;
+        Assert.StartsWith(shown + ":", await Page.TitleAsync());
+        Assert.DoesNotContain(before, await Page.TitleAsync());
+    }
+
+    [Fact]
     public async Task The_source_of_a_part_of_the_text_is_shown_read_only_at_that_time()
     {
         string before = CommitState();

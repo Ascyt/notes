@@ -65,7 +65,7 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
     public async Task A_dropped_video_goes_where_the_path_says_and_is_shown_by_the_preview()
     {
         _ = Tree.File("docs/drop.md", "");
-        await OpenAsync("/docs/drop.md?edit");
+        await OpenAsync("/docs/drop.md?edit&autosave=false");
         await WaitForEditorAsync();
 
         await SendFileAsync("#editor", "drop", "clip.mp4", "video/mp4");

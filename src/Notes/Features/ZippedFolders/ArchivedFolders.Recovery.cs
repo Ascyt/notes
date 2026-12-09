@@ -42,7 +42,7 @@ public sealed partial class ArchivedFolders
             return;
 
         LeftoverDeletionJob job = new(lifetime.ApplicationStopping);
-        IDisposable? operation = operations?.Begin(Operations.OperationKind.DeletingLeftovers, locations.Root.PhysicalPath, () => job.Progress,
+        Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.DeletingLeftovers, locations.Root.PhysicalPath, () => job.Progress,
             () => job.Status, job.Cancel, adminsOnly: true);
         logger.LogInformation("Deleting what zipping and unzipping left ({count} folder(s)) in the background; the app starts meanwhile", leftovers.Count);
         _ = Task.Run(() =>
@@ -58,6 +58,7 @@ public sealed partial class ArchivedFolders
             catch (Exception e)
             {
                 logger.LogError(e, "Could not delete what zipping and unzipping left; it is deleted at the next start");
+                operation?.EndAs(Operations.OperationOutcome.Failed);
             }
             finally
             {

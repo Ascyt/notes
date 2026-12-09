@@ -14,7 +14,7 @@
         danger: { color: 'danger', icon: 'fa-circle-exclamation' }
     };
 
-    window.notify = function (message, kind) {
+    window.notify = function (message, kind, options) {
         const { color, icon } = (kind && KINDS[kind]) || KINDS.success;
 
         const card = document.createElement('div');
@@ -31,17 +31,44 @@
         const text = document.createElement('span');
         text.textContent = message;
         body.append(symbol, text);
+        // A way on from what it says, opened in a new tab (the message stays, so it can be used again)
+        if (options?.link) {
+            const link = document.createElement('a');
+            link.href = options.link.href;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.className = 'ms-1 text-nowrap';
+            link.textContent = options.link.text;
+            link.addEventListener('click', e => e.stopPropagation());
+            body.appendChild(link);
+        }
+        // Something to do about what it says; done, the message has served its purpose
+        if (options?.action) {
+            const action = options.action;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-link p-0 ms-1 text-nowrap align-baseline';
+            button.textContent = action.text;
+            button.addEventListener('click', e => {
+                e.stopPropagation();
+                dismiss();
+                action.onClick();
+            });
+            body.appendChild(button);
+        }
         card.appendChild(body);
 
         let timer: number | undefined;
-        const dismiss = function () {
+        function dismiss(): void {
             clearTimeout(timer);
             card.remove();
-        };
+        }
         card.addEventListener('click', dismiss);
-        timer = window.setTimeout(dismiss, kind === 'danger' ? ERROR_DURATION : DEFAULT_DURATION);
+        if (!options?.sticky)
+            timer = window.setTimeout(dismiss, kind === 'danger' ? ERROR_DURATION : DEFAULT_DURATION);
 
         container.prepend(card); // the newest on top
+        return dismiss;
     };
 
     window.notifyAfterNavigation = function (message, kind) {

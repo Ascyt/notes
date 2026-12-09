@@ -17,7 +17,7 @@ public class _UnzipMark : PageModel
     /// <summary>Why it couldn't be unzipped, or null.</summary>
     public string? Error { get; init; }
 
-    /// <summary>The address of the folder it is in, which is asked how it goes (<see cref="UnzippingUploadHandler"/>).</summary>
+    /// <summary>The address of the folder it is in, by which the server tells how it goes (<see cref="UploadUnzipLiveUpdates"/>).</summary>
     public string DirectoryAddress { get; init; } = "";
 
     public string Name { get; init; } = "";

@@ -1,0 +1,13 @@
+@using Notes.Extensions
+@using Notes.Features.Auth
+@inject Notes.Features.Auth.Locking.LockedUsers LockedUsers
+@* Who is logged in, and logging in and out, for a layout that wants it apart from the icon buttons (_AccountButtons); _AccountMenu has both.
+   It needs nothing of the page. *@
+<partial name="/Features/Auth/_Account.cshtml" model='new _Account
+{
+    IsAuthenticated = User.Identity?.IsAuthenticated == true,
+    IsAdmin = User.IsInRole(AppAccess.AdminRole),
+    IsLocked = LockedUsers.IsLocked(User),
+    UserName = User.Identity?.Name ?? "",
+    ReturnUrl = Context.OriginalPathAndQuery
+}'/>

@@ -28,6 +28,23 @@ public class UnzipTexts
     public virtual string ZipAll => "Zip the archived folders that are unzipped now";
 
 
+    /// <summary>
+    /// The page of a zipped archived folder for someone who isn't logged in, with <c>{login}</c> where the link to the login goes
+    /// (<see cref="LoginLink"/>).
+    /// </summary>
+    public virtual string NeedsLogin => "'{entry}' is kept as an archive and zipped right now. It can be opened after {login}.";
+
+    public virtual string LoginLink => "logging in";
+
+    /// <summary>Why its breadcrumb can't rename it there.</summary>
+    public virtual string NeedsLoginShort => "Login required";
+
+    /// <summary>The server's, for anything but its page, for someone who isn't logged in.</summary>
+    public virtual string LoginRequired => "Login required to open '{entry}', which is zipped right now.";
+
+    /// <summary>The server's, where someone who isn't logged in asks to zip.</summary>
+    public virtual string ZipLoginRequired => "Login required to zip archived directories.";
+
     public virtual string Failed => "Unzipping failed. Try again; if it keeps failing, the archive may be damaged.";
     public virtual string ConnectionLost => "Connection lost while unzipping.";
 

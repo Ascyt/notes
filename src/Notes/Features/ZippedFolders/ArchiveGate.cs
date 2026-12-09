@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Notes.Extensions;
 using Notes.Features.Auth;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
@@ -8,7 +9,8 @@ namespace Notes.Features.ZippedFolders;
 /// <summary>What <see cref="ArchiveGate.EnterAsync"/> decided: go on (the folders along the path are unzipped), or answer with this.</summary>
 /// <param name="Result">The answer instead, or null to go on.</param>
 /// <param name="Page">For a page: what it shows while the folder is unzipped (with <see cref="Result"/> null).</param>
-public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page)
+/// <param name="LoginNeeded">For a page of someone who isn't logged in: what it shows instead of unzipping (with <see cref="Result"/> null).</param>
+public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, _ZippedNeedsLogin? LoginNeeded = null)
 {
     public static ArchiveGateAnswer GoOn { get; } = new(null, null);
 }
@@ -24,7 +26,9 @@ public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page)
 /// <item><c>GET &lt;folder&gt;?unzip</c> with how far it got: <c>{ "done": bool, "progress": 0…1 }</c>.</item>
 /// </list>
 /// Only who may open the folder (and has its password, where it has one) gets it unzipped. For everyone else the request goes on as if it
-/// were zipped: what is in it isn't found, which is answered as for anything that isn't there (or with the password prompt).
+/// were zipped: what is in it isn't found, which is answered as for anything that isn't there (or with the password prompt). Someone who
+/// isn't logged in starts no work, so they don't get it unzipped either, though they may open it: they are told to log in (the page
+/// <see cref="_ZippedNeedsLogin"/>, anything else 401). One that is unzipped already they may read.
 /// </summary>
 public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks, PasswordUnlocks unlocks,
     Configuration.FolderConfigStore configs, IPathService paths, ArchivesConfig settings, UnzipTexts texts)
@@ -84,6 +88,14 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
             if (!tree.CanOpen(context.User, zipped) || passwordLocks.FirstLocked(zipped) is not null)
                 return ArchiveGateAnswer.GoOn;
 
+            string display = paths.ToVirtualPath(zipped) is var shown and not "." ? shown : "";
+            // Unzipping is work, which only someone logged in starts (they may still read what is unzipped already)
+            if (context.User.Identity?.IsAuthenticated != true)
+                return isPage
+                    ? new ArchiveGateAnswer(null, null, new _ZippedNeedsLogin { Display = display, ReturnUrl = context.OriginalPathAndQuery })
+                    : new ArchiveGateAnswer(new ObjectResult(texts.LoginRequired.Replace("{entry}", display))
+                        { StatusCode = StatusCodes.Status401Unauthorized }, null);
+
             UnzipJob job = archives.Unzip(zipped);
             if (await Task.WhenAny(job.Finished, waited) == job.Finished)
             {
@@ -100,7 +112,6 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
                 continue;
             }
 
-            string display = paths.ToVirtualPath(zipped) is var shown and not "." ? shown : "";
             string address = VirtualPaths.ToAddress(paths.ToVirtualPath(zipped));
             if (asksProgress)
                 return new ArchiveGateAnswer(new JsonResult(new { done = false, progress = job.Progress, status = job.Status }), null);

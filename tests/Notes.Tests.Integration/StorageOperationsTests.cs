@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Operations;
@@ -7,13 +8,20 @@ using Notes.Features.ZippedFolders;
 namespace Notes.Tests.Integration;
 
 /// <summary>
-/// The list of the storage operations that run (<c>GET /?operations</c>, the toolbar button) and cancelling one (<c>POST /?operations=cancel</c>):
-/// who sees which, who may cancel which. A zipping is held once its archive is written, so that it runs while the test asks. Each test has an
+/// The list of the storage operations that run (the live message <c>operations</c>, for the toolbar button) and cancelling one
+/// (<c>POST /?operations=cancel</c>): who sees which, who may cancel which. A zipping is held once its archive is written, so that it runs while the test asks. Each test has an
 /// app of its own.
 /// </summary>
 public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFactory()), IAsyncDisposable
 {
-    public async ValueTask DisposeAsync() => await App.DisposeAsync();
+    private readonly Dictionary<TestUser, LiveClient> _pages = [];
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (LiveClient page in _pages.Values)
+            await page.DisposeAsync();
+        await App.DisposeAsync();
+    }
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
 
@@ -40,12 +48,20 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         return (reached, release);
     }
 
-    private async Task<JsonArray> OperationsOf(TestUser user)
+    /// <summary>
+    /// The list a page of the user is told last, once it is one the condition holds for (any, without one: a page that just connected is told the
+    /// list as it is now). With <paramref name="moveClock"/>, the app's clock moves on while it waits, for the list to tell how far they got.
+    /// </summary>
+    private async Task<JsonArray> OperationsOf(TestUser user, Func<JsonArray, bool>? until = null, bool moveClock = false)
     {
-        HttpResponseMessage response = await Client.GetAsync(user, "/?operations");
-        await AssertStatus(HttpStatusCode.OK, response);
-        return JsonNode.Parse(await BodyOf(response))!.AsArray();
+        if (!_pages.TryGetValue(user, out LiveClient? page))
+            _pages[user] = page = await LiveClient.ConnectAsync(App, user, [OperationsLiveUpdates.MessageName], Cancellation);
+        JsonElement list = await page.WaitForAsync(OperationsLiveUpdates.MessageName, sent => until?.Invoke(ListOf(sent)) ?? true, Cancellation,
+            moveClock ? () => App.Time.Advance(Notes.Features.Live.LiveUpdates.ProgressEvery) : null);
+        return ListOf(list);
     }
+
+    private static JsonArray ListOf(JsonElement sent) => JsonNode.Parse(sent.GetRawText())!.AsArray();
 
     private static async Task Eventually(Func<bool> condition, string what)
     {
@@ -69,15 +85,15 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/arch?zip=entry", ""));
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
-        JsonNode operation = Assert.Single(await OperationsOf(Users.Alice))!;
+        // (Told again as it goes on: by now it is writing)
+        JsonNode operation = Assert.Single(await OperationsOf(Users.Alice,
+            list => list.Count == 1 && (string?)list[0]!["status"]?["phase"] == "writing", moveClock: true))!;
         Assert.Equal("Zipping an archived directory", (string)operation["title"]!);
         Assert.Equal("/docs/arch", (string)operation["directory"]!);
         Assert.Equal("alice", (string)operation["user"]!);
         Assert.True((bool)operation["canCancel"]!);
-        Assert.Equal("writing", (string)operation["status"]!["phase"]!);
-        // Someone else who may read it is shown it, but may not cancel it; who isn't logged in has no list at all
+        // Someone else who may read it is shown it, but may not cancel it (who isn't logged in has no live connection, see LiveConnectionTests)
         Assert.False((bool)Assert.Single(await OperationsOf(Users.Carol))!["canCancel"]!);
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/?operations"));
 
         await AssertStatus(HttpStatusCode.OK, await CancelAsync(Users.Alice, (string)operation["id"]!));
         release.Set();
@@ -85,7 +101,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         // Stopped: it stays unzipped, as before
         await Eventually(() => Archives.ZipProgressOf(Tree.Physical("docs/arch")) is null, "the zipping ended");
         Assert.NotNull(Archives.MountedAt(Tree.Physical("docs/arch")));
-        Assert.Empty(await OperationsOf(Users.Alice));
+        Assert.Empty(await OperationsOf(Users.Alice, list => list.Count == 0));
     }
 
     [Fact]
@@ -127,6 +143,37 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         Assert.False(cancelled);
         await AssertStatus(HttpStatusCode.OK, await CancelAsync(Users.Admin, id));
         Assert.True(cancelled);
+    }
+
+    [Fact]
+    public async Task The_pages_at_inside_or_above_where_one_begins_and_ends_are_told_and_no_others()
+    {
+        await ArchivedAsync("docs/arch", Cfg.Perms());
+        string[] events = [OperationNotifications.MessageName];
+        await using LiveClient inside = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation, entryPath: "docs/arch/note.md");
+        await using LiveClient above = await LiveClient.ConnectAsync(App, Users.Carol, events, Cancellation, entryPath: "docs");
+        await using LiveClient elsewhere = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation, entryPath: "team");
+        await using LiveClient appPage = await LiveClient.ConnectAsync(App, Users.Alice, events, Cancellation);
+        (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
+
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/arch?zip=entry", ""));
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
+
+        // Began: who started it is told as "you"
+        JsonElement began = await inside.WaitForAsync(OperationNotifications.MessageName, _ => true, Cancellation);
+        Assert.Equal(JsonValueKind.Null, began.GetProperty("outcome").ValueKind);
+        Assert.Equal("Zipping /docs/arch: started by you", began.GetProperty("text").GetString());
+        Assert.Equal("Zipping /docs/arch: started by alice",
+            (await above.WaitForAsync(OperationNotifications.MessageName, _ => true, Cancellation)).GetProperty("text").GetString());
+        release.Set();
+
+        JsonElement ended = await inside.WaitForAsync(OperationNotifications.MessageName,
+            sent => sent.GetProperty("outcome").ValueKind == JsonValueKind.String, Cancellation);
+        Assert.Equal("done", ended.GetProperty("outcome").GetString());
+        Assert.Equal("Zipping /docs/arch: done", ended.GetProperty("text").GetString());
+        _ = await above.WaitForAsync(OperationNotifications.MessageName, sent => sent.GetProperty("outcome").GetString() == "done", Cancellation);
+        Assert.False(elsewhere.WasTold(OperationNotifications.MessageName));
+        Assert.False(appPage.WasTold(OperationNotifications.MessageName));
     }
 
     [Fact]

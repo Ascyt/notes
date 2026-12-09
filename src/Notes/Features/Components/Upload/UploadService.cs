@@ -57,7 +57,7 @@ public sealed class UploadRefusedException(int statusCode, string message) : Exc
 }
 
 /// <param name="archives">The archived folders (the app always has them; the tests of uploads alone go without).</param>
-public sealed class UploadService(EntryLocations locations, IPathService path, StructureLock structureLock, FolderConfigStore configs,
+public sealed class UploadService(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, TimeProvider time, UploadTexts texts, NameTexts nameTexts, ILogger<UploadService> logger,
     ZippedFolders.ArchivedFolders? archives = null)
     : IUploadService
@@ -128,7 +128,8 @@ public sealed class UploadService(EntryLocations locations, IPathService path, S
         string baseName = Path.GetFileNameWithoutExtension(name);
         string extension = Path.GetExtension(name);
         string finalName = name;
-        using (await structureLock.EnterAsync())
+        // (The directory, with the folders made in it and its configuration, which gets the file's entry)
+        using (await entryLocks.EnterAsync(physicalDirectory))
         {
             // While this waited for the lock, the upload may have been cleared as stale: then it is gone like any other cleared upload
             if (!File.Exists(tempPath))

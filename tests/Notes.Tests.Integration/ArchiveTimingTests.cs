@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Components.Archive;
+using Notes.Features.Live;
 
 namespace Notes.Tests.Integration;
 
@@ -95,9 +97,60 @@ public sealed class ArchiveTimingTests() : ArchiveTest(new NotesAppFactory()), I
         Assert.False(File.Exists(orphan));
     }
 
-    private Task<HttpResponseMessage> PrepareAtOnceAsync(TestUser user, string address)
+    /// <param name="page">The page that asks for it, as the page's script names it.</param>
+    private Task<HttpResponseMessage> PrepareAtOnceAsync(TestUser user, string address, LiveClient? page = null)
         => Client.SendAsync(user, HttpMethod.Post, address + "?archive=directory",
-            JsonContent.Create(new { format = "7z", compression = "high" }), headers: new Dictionary<string, string> { ["Prefer"] = "respond-async" });
+            JsonContent.Create(new { format = "7z", compression = "high" }),
+            headers: new Dictionary<string, string>(page?.PageHeaders ?? []) { ["Prefer"] = "respond-async" });
+
+    /// <summary>What the page is told last about the archive, once the condition holds for it.</summary>
+    private static async Task<JsonElement> ToldOf(LiveClient page, Guid id, Func<JsonElement, bool> until)
+    {
+        JsonElement list = await page.WaitForAsync(ArchiveLiveUpdates.MessageName,
+            sent => sent.EnumerateArray().Any(job => job.GetProperty("id").GetGuid() == id && until(job)), Cancellation);
+        return list.EnumerateArray().First(job => job.GetProperty("id").GetGuid() == id);
+    }
+
+    [Fact]
+    public async Task The_page_is_told_how_far_it_got_and_once_it_is_done_and_only_the_page_of_its_maker()
+    {
+        await using LiveClient alices = await LiveClient.ConnectAsync(App, Users.Alice, [ArchiveLiveUpdates.MessageName], Cancellation);
+        await using LiveClient carols = await LiveClient.ConnectAsync(App, Users.Carol, [ArchiveLiveUpdates.MessageName], Cancellation);
+        (Task reached, Action release) = PauseAt("docs/nested");
+        HttpResponseMessage started = await PrepareAtOnceAsync(Users.Alice, "/docs", alices);
+        Guid id = (await started.Content.ReadFromJsonAsync<PreparedArchiveDto>(Cancellation))!.Id;
+        await reached.WaitAsync(Timeout, Cancellation);
+
+        Assert.False((await ToldOf(alices, id, _ => true)).GetProperty("done").GetBoolean());
+        release();
+
+        JsonElement done = await ToldOf(alices, id, job => job.GetProperty("done").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, done.GetProperty("failure").ValueKind);
+        await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs?archive=" + id));
+        Assert.Empty((await carols.WaitForAsync(ArchiveLiveUpdates.MessageName, _ => true, Cancellation)).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task One_whose_page_is_still_open_is_made_however_long_nothing_asks()
+    {
+        await using LiveClient page = await LiveClient.ConnectAsync(App, Users.Alice, [ArchiveLiveUpdates.MessageName], Cancellation);
+        (Task reached, Action release) = PauseAt("docs/nested");
+        HttpResponseMessage started = await PrepareAtOnceAsync(Users.Alice, "/docs", page);
+        Guid id = (await started.Content.ReadFromJsonAsync<PreparedArchiveDto>(Cancellation))!.Id;
+        await reached.WaitAsync(Timeout, Cancellation);
+
+        // (A second at a time, as the page is told: each time it counts as asked)
+        for (TimeSpan waited = TimeSpan.Zero; waited <= PreparedArchives.AbandonAfter; waited += LiveUpdates.ProgressEvery)
+        {
+            App.Time.Advance(LiveUpdates.ProgressEvery);
+            await Task.Delay(10, Cancellation);
+        }
+        release();
+
+        ArchiveJob job = App.Services.GetRequiredService<PreparedArchives>().FindJob(Users.Alice.Sub!, id)!;
+        Assert.NotNull((await job.Finished.WaitAsync(Timeout, Cancellation)).Archive);
+        Assert.False((await ToldOf(page, id, job => job.GetProperty("done").GetBoolean())).GetProperty("failure").ValueKind == JsonValueKind.String);
+    }
 
     private sealed record ProgressDto(bool Done, double Progress, bool LeftOutUnreadable);
 

@@ -5,40 +5,76 @@
 //   while a file in it was edited) covers the page with how far it got, and is sent again once it is done: nothing that was being done
 //   (an edit that wasn't saved yet) is lost.
 //
-// How far it got is asked of the folder (GET <folder>?unzip), which answers { done, progress } (and starts unzipping it if it isn't yet).
+// The folder is asked to be unzipped (GET <folder>?unzip, which starts it if it isn't yet, waits a moment, and answers { done, progress }, or
+// why it failed). How far it got the server tells (the live message 'archivedFolders': the folders being unzipped or zipped now); once it
+// is no longer in it, the folder is asked again, which says how it ended.
 //
 // The archive button of the navbar (#zip-button) zips every archived folder that is unzipped now (POST ?zip).
 //
-// An archived folder of the listing that is being zipped has a bar after its name, kept up to date (GET <folder>?zipping).
+// An archived folder of the listing that is being zipped has a bar after its name, kept up to date by the same message; once it is no longer
+// in it, the folder is asked once how it is kept now (GET <folder>?zipping).
 (function () {
     const HEADER = 'X-Notes-Unzipping';
-    const POLL_EVERY_MS = 500;
-    const TRIES_WITHOUT_CONNECTION = 5;
     const texts = textsOf('unzip-texts');
     const fetchBefore = window.fetch; // (that of the password dialog, which asks for a password first where one is needed)
 
-    // Asks until it is unzipped: null once it is, otherwise what went wrong
+    // An archived folder being unzipped or zipped, as the server tells it
+    interface FolderWork {
+        address: string;
+        state: 'unzipping' | 'zipping';
+        progress: number;
+        status?: WorkStatus;
+    }
+
+    // What the server told last (and how many times it told, to know whether it told anything since), and who waits for it to change
+    let working: FolderWork[] = [];
+    let told = 0;
+    const waiting = new Set<() => void>();
+    live.on('archivedFolders', function (data) {
+        working = data as FolderWork[];
+        told++;
+        waiting.forEach(check => check());
+    });
+
+    const workOn = (address: string) => working.find(work => work.address.toLowerCase() === address.toLowerCase());
+
+    // Until the server tells something since `since` (a count of `told`) without the folder being unzipped; telling how far it got meanwhile
+    function untilNotUnzipping(address: string, since: number, setProgress: (fraction: number, status?: WorkStatus | null) => void): Promise<void> {
+        return new Promise(function (resolve) {
+            const check = function (): void {
+                if (told === since)
+                    return;
+                const work = workOn(address);
+                if (work?.state === 'unzipping') {
+                    setProgress(work.progress, work.status);
+                    return;
+                }
+                waiting.delete(check);
+                resolve();
+            };
+            waiting.add(check);
+            check();
+        });
+    }
+
+    // Has it unzipped: null once it is, otherwise what went wrong
     async function waitUntilUnzipped(address: string, setProgress: (fraction: number, status?: WorkStatus | null) => void): Promise<string | null> {
-        let lost = 0;
         for (;;) {
+            const since = told;
             let response: Response;
             try {
                 response = await fetchBefore(address + '?unzip', { headers: { 'Accept': 'application/json' } });
             } catch {
-                if (++lost >= TRIES_WITHOUT_CONNECTION)
-                    return texts.connectionLost;
-                await new Promise(resolve => setTimeout(resolve, POLL_EVERY_MS));
-                continue;
+                return texts.connectionLost;
             }
-            lost = 0;
             if (!response.ok)
                 return (await response.text()) || fillIn(texts.failedWithStatus, { status: response.status });
             const state: { done: boolean; progress: number; status?: WorkStatus } = await response.json();
             setProgress(state.progress, state.status);
             if (state.done)
                 return null;
-            // (The server waits a moment itself before it answers, so this is not asked too often)
-            await new Promise(resolve => setTimeout(resolve, POLL_EVERY_MS));
+            // (It was told meanwhile, or is told next: then the folder is asked how it ended, or to be unzipped again, if it was zipped since)
+            await untilNotUnzipping(address, since, setProgress);
         }
     }
 
@@ -93,10 +129,8 @@
         return response;
     };
 
-    // ---- The bar after an archived folder of the listing that is being zipped (_ArchivedMark): asks how far it got (GET <folder>?zipping,
-    //      which answers { state, progress }) until it is no longer being zipped, then shows the mark it ended as
-
-    const ZIPPING_POLL_EVERY_MS = 700;
+    // ---- The bar after an archived folder of the listing that is being zipped (_ArchivedMark): how far it got, as the server tells, until it
+    //      is no longer being zipped; then the mark it ended as (GET <folder>?zipping, which answers { state, progress })
 
     // (The same classes and titles as _ArchivedMark.IconClasses and Title)
     function markOf(state: string, encrypted: boolean): HTMLElement {
@@ -114,44 +148,49 @@
         return mark;
     }
 
-    async function followZipping(zipping: HTMLElement): Promise<void> {
+    function showZipping(zipping: HTMLElement, progress: number, status?: WorkStatus): void {
         const bar = zipping.querySelector<HTMLElement>('.progress')!;
-        let lost = 0;
-        for (;;) {
-            await new Promise(resolve => setTimeout(resolve, ZIPPING_POLL_EVERY_MS));
-            let state: { state: string | null; progress: number; status?: WorkStatus };
-            try {
-                const response = await fetchBefore(zipping.dataset.zippingAddress + '?zipping', { headers: { 'Accept': 'application/json' } });
-                // (Gone, say: the bar stays as it was, and the next page tells)
-                if (!response.ok)
-                    return;
-                state = await response.json();
-            } catch {
-                if (++lost >= TRIES_WITHOUT_CONNECTION)
-                    return;
-                continue;
-            }
-            lost = 0;
-            if (state.state !== 'zipping') {
-                // (Null: no longer archived; the mark goes)
-                if (state.state)
-                    zipping.replaceWith(markOf(state.state, zipping.dataset.encrypted === 'true'));
-                else
-                    zipping.remove();
-                return;
-            }
-            const percent = Math.round(Math.min(1, Math.max(0, state.progress)) * 100);
-            bar.setAttribute('aria-valuenow', String(percent));
-            bar.querySelector<HTMLElement>('.progress-bar')!.style.width = percent + '%';
-            showPending(bar, state.status);
-            const detail = zipping.querySelector('.archived-zipping-detail');
-            if (detail)
-                detail.textContent = describeProgress(state.status, state.progress);
-        }
+        const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+        bar.setAttribute('aria-valuenow', String(percent));
+        bar.querySelector<HTMLElement>('.progress-bar')!.style.width = percent + '%';
+        showPending(bar, status);
+        const detail = zipping.querySelector('.archived-zipping-detail');
+        if (detail)
+            detail.textContent = describeProgress(status, progress);
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll<HTMLElement>('[data-archived-mark="zipping"]').forEach(zipping => void followZipping(zipping));
+    // Once it is no longer being zipped: the mark it ended as. (Null: no longer archived; the mark goes. Asking failed, or it is being
+    // zipped again: the bar stays as it is, for the next message or page.)
+    async function endZipping(zipping: HTMLElement): Promise<void> {
+        zipping.dataset.archivedMark = 'ending';
+        let state: { state: string | null };
+        try {
+            const response = await fetchBefore(zipping.dataset.zippingAddress + '?zipping', { headers: { 'Accept': 'application/json' } });
+            if (!response.ok)
+                return;
+            state = await response.json();
+        } catch {
+            return;
+        } finally {
+            if (zipping.dataset.archivedMark === 'ending')
+                zipping.dataset.archivedMark = 'zipping';
+        }
+        if (state.state === 'zipping')
+            return;
+        if (state.state)
+            zipping.replaceWith(markOf(state.state, zipping.dataset.encrypted === 'true'));
+        else
+            zipping.remove();
+    }
+
+    waiting.add(function () {
+        document.querySelectorAll<HTMLElement>('[data-archived-mark="zipping"]').forEach(function (zipping) {
+            const work = workOn(zipping.dataset.zippingAddress!);
+            if (work?.state === 'zipping')
+                showZipping(zipping, work.progress, work.status);
+            else
+                void endZipping(zipping);
+        });
     });
 
     // ---- The archive button (ZipHandler): zips what is unzipped now; the page goes out of it, or is loaded again (for the marks)

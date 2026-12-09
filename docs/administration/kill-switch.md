@@ -21,7 +21,9 @@ Then the realm is enabled again in the admin console: *Realm settings* → *Enab
 
 ## Keycloak
 
-To disable the realm, the app logs in as the service account of its own client, which has the realm's `manage-realm` role. The realm file sets this up. For a realm that was imported before, set by hand: *Clients* → `notes-web` → *Capability config*: *Service accounts roles* on. Then, on its *Service accounts roles* tab, *Assign role* → filter by clients → `realm-management` `manage-realm`.
+To disable the realm, the app logs in as the service account of its own client, which has the realm's `manage-realm` role. The realm file sets this up, and for a realm that was imported before, `keycloak/update-realm.sh` does (see [Deployment](deployment.md#a-realm-that-was-imported-before)). Or by hand: *Clients* → `notes-web` → *Capability config*: *Service accounts roles* on. Then, on its *Service accounts roles* tab, *Assign role* → filter by clients → `realm-management` `manage-realm`.
+
+The same service account also keeps the [locked users](locked-users.md#keycloak), with `manage-users` and `view-users`.
 
 Without it the kill switch still shuts the app down, and the log says that the realm could not be disabled.
 

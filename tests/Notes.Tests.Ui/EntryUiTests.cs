@@ -13,7 +13,8 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task Typing_and_saving_with_ctrl_s()
     {
-        await OpenAsync("/docs/a.md?edit");
+        // Saved by hand (with auto-save, Save is hidden)
+        await OpenAsync("/docs/a.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
 
@@ -22,7 +23,10 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "false");
         await Page.Keyboard.PressAsync("Control+s");
 
-        await Eventually(() => Tree.Read("docs/a.md") == "a and more", "the file is saved");
+        // (Where another page of the class still has the file in memory as edited live, the save is taken into it, and written a moment later
+        // by the app's clock)
+        await MoveClockUntilAsync(() => Task.FromResult(Tree.Read("docs/a.md") == "a and more"));
+        Assert.Equal("a and more", Tree.Read("docs/a.md"));
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
         await ExpectDisabledWithReason(SaveButton);
     }
@@ -30,7 +34,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task The_simple_view_is_a_text_field_that_is_remembered_and_saves()
     {
-        await OpenAsync("/docs/a.md?edit");
+        await OpenAsync("/docs/a.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Expect(Page.Locator("#simple-editor")).ToBeHiddenAsync();
 
@@ -46,7 +50,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
 
         // The choice is kept for the next page
-        await OpenAsync("/docs/a.md?edit");
+        await OpenAsync("/docs/a.md?edit&autosave=false");
         await Expect(Page.Locator("#simple-editor")).ToHaveValueAsync("a and more");
         await Expect(Page.Locator("#editor")).ToBeHiddenAsync();
 
@@ -277,7 +281,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     }
 
     [Fact]
-    public async Task Markdown_opens_rendered_and_e_and_p_go_between_it_and_the_editor()
+    public async Task Markdown_opens_rendered_and_e_goes_back_and_forth_between_it_and_the_editor()
     {
         await OpenAsync("/docs/a.md");
         await Expect(Page.Locator("#markdown-preview")).ToContainTextAsync("a");
@@ -289,10 +293,10 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         Assert.Equal("a", await Page.EvaluateAsync<string>("() => window.editor.getValue()"));
 
         // While the editor has the focus the key is typed. Escape leaves it.
-        await Page.Keyboard.PressAsync("p");
-        Assert.Equal("pa", await Page.EvaluateAsync<string>("() => window.editor.getValue()"));
+        await Page.Keyboard.PressAsync("e");
+        Assert.Equal("ea", await Page.EvaluateAsync<string>("() => window.editor.getValue()"));
         await Page.Keyboard.PressAsync("Escape");
-        await Page.Keyboard.PressAsync("p");
+        await Page.Keyboard.PressAsync("e");
         await Expect(Page).ToHaveURLAsync(new Regex("/docs/a\\.md\\?$"));
         await Expect(Page.Locator("#markdown-preview")).ToBeVisibleAsync();
     }
@@ -385,7 +389,8 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task Unsaved_changes_stop_a_rename()
     {
-        await OpenAsync("/docs/a.md?edit");
+        // (With auto-save, nothing stays unsaved)
+        await OpenAsync("/docs/a.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Page.Keyboard.TypeAsync("x");
 

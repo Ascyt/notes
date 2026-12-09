@@ -6,7 +6,7 @@ namespace Notes.Features.Helpers;
 /// </summary>
 /// <remarks>
 /// What the app changes on disk while a request runs (a configuration written, an archived folder mounted or unmounted) calls
-/// <see cref="Changed"/>, after which every request looks again. While the <see cref="StructureLock"/> is held (entries are added, moved or
+/// <see cref="Changed"/>, after which every request looks again. While any of the <see cref="EntryLocks"/> is held (entries are added, moved or
 /// removed), nothing is kept at all: what holds it looks at the disk before and after it changes it. What
 /// is changed on the server by hand counts from the next request on. Work that a request starts and that goes on beside it shares its lookups
 /// while it runs, so they may be used from several threads.
@@ -16,13 +16,13 @@ public sealed class RequestLookups(IHttpContextAccessor accessor)
     /// <summary>How often the app changed something on disk since it started (in any of the apps of the process, which is harmless: they only look again).</summary>
     private static long _changes;
 
-    /// <summary>How many hold the <see cref="StructureLock"/> now (at most one, but counted to be safe).</summary>
+    /// <summary>How many of the <see cref="EntryLocks"/> are held now (several, by operations in different places).</summary>
     private static int _changingEntries;
 
     /// <summary>Makes every request look at the disk again: called right after the app changed something there.</summary>
     public static void Changed() => Interlocked.Increment(ref _changes);
 
-    /// <summary>From when the <see cref="StructureLock"/> is taken until <see cref="EntriesChanged"/>: nothing is looked up from what was kept.</summary>
+    /// <summary>From when one of the <see cref="EntryLocks"/> is taken until <see cref="EntriesChanged"/>: nothing is looked up from what was kept.</summary>
     public static void ChangingEntries()
     {
         _ = Interlocked.Increment(ref _changingEntries);

@@ -130,8 +130,11 @@ public interface IEntryAccess
 /// Before all of that, a path that a password locks (<see cref="PasswordLocks"/>) gets nothing, admins included: a password is there so that
 /// only those who know it see what it protects.
 /// </remarks>
-public sealed class EntryAccess(EntryLocations locations, FolderConfigStore store, PasswordLocks passwordLocks, RequestLookups? lookups = null)
-    : IEntryAccess
+/// <remarks>
+/// A locked user (<see cref="Locking.LockedUsers"/>) keeps what they may read and see of the history, but writes, creates and deletes nothing.
+/// </remarks>
+public sealed class EntryAccess(EntryLocations locations, FolderConfigStore store, PasswordLocks passwordLocks, RequestLookups? lookups = null,
+    Locking.LockedUsers? lockedUsers = null) : IEntryAccess
 {
     private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted);
 
@@ -188,7 +191,12 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         HistoryAccess history = layers.Select(perms => perms.DecideHistory(principals)).FirstOrDefault(decision => decision is not null)
             ?? HistoryAccess.None;
         bool listed = DecideListed(layers, principals);
-        return locked ? EntryAccessInfo.None with { Listed = listed } : new EntryAccessInfo(read, create, history, listed);
+        if (locked)
+            return EntryAccessInfo.None with { Listed = listed };
+        // A locked user only reads
+        if (lockedUsers?.IsLocked(user) == true)
+            return new EntryAccessInfo(read > ReadAccess.Read ? ReadAccess.Read : read, CreateAccess.None, history, listed);
+        return new EntryAccessInfo(read, create, history, listed);
     }
 
     /// <summary>

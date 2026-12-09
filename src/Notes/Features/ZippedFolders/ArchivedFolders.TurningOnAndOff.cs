@@ -15,15 +15,24 @@ public sealed partial class ArchivedFolders
     /// <summary>
     /// Makes the folder (whose configuration now says <c>"archive": { "enabled": true }</c>) an archived one: everything in it becomes its
     /// unzipped copy, which is mounted where it was, and zipped once it isn't used for a while. In one step that either happens or doesn't
-    /// (the folder is renamed into the copy), then its configuration is put back where the folder was. The caller holds the
-    /// <see cref="StructureLock"/>.
+    /// (the folder is renamed into the copy), then its configuration is put back where the folder was. Under the lock of the folder
+    /// (<see cref="EntryLocks"/>): the caller's, or taken if no other operation holds it.
     /// </summary>
-    /// <exception cref="IOException">If the folder can't be moved (a file of it is open, on Windows). Nothing changed then.</exception>
-    public async Task ConvertAsync(string folderPath)
+    /// <param name="waits">
+    /// Whether a folder that is being zipped or unzipped (its own, or one inside it) is waited for, or it is left for the next time at once
+    /// (the job, which waits for nothing: a zipping can take hours).
+    /// </param>
+    /// <exception cref="IOException">
+    /// If the folder can't be moved (a file of it is open, on Windows), another operation holds it, or (without <paramref name="waits"/>) it
+    /// is busy. Nothing changed then.
+    /// </exception>
+    public async Task ConvertAsync(string folderPath, bool waits = true)
     {
         string folder = Normalize(folderPath);
+        using IDisposable held = entryLocks.TryEnter(folder) ?? throw new IOException($"{folder} is in use by another operation.");
         FolderState state = StateOf(folder);
-        await state.Gate.WaitAsync();
+        if (!await state.Gate.WaitAsync(waits ? Timeout.InfiniteTimeSpan : TimeSpan.Zero))
+            throw new IOException($"{folder} is being zipped or unzipped.");
         try
         {
             if (MountedAt(folder) is not null || ArchiveFileOf(folder) is not null)
@@ -31,7 +40,9 @@ public sealed partial class ArchivedFolders
 
             // Archived folders unzipped inside it are zipped first: they are mounted where it is now
             foreach (EntryLocation inner in locations.UnzippedArchives.Where(archive => IsSameOrInside(archive.MountPath!, folder)).ToList())
-                _ = await ZipAsync(inner.MountPath!);
+                if (!await ZipAsync(inner.MountPath!, onlyIfIdle: false, stopsWhenOpened: false, report: null, lifetime.ApplicationStopping,
+                        waits: waits) && !waits)
+                    throw new IOException($"{inner.MountPath} in {folder} is in use, being zipped or unzipped.");
 
             ArchivedFolder archived = FolderOf(folder);
             if (Directory.Exists(archived.UnzippedDirectory))
@@ -80,22 +91,30 @@ public sealed partial class ArchivedFolders
     /// folder again: its contents go back into it, its archive is deleted, and its own history is set aside (<see cref="ArchivedHistoryName"/>),
     /// as it can't be part of the history of the folders around it. Archived folders inside it stay archived (they go along as they are).
     /// Whether it is an ordinary folder now: false if it is still archived as the configurations say, if that can't be told (an invalid one),
-    /// or if something uses it (30 s at most; nothing changed then). The caller holds the <see cref="StructureLock"/>.
+    /// or if something uses it (30 s at most; nothing changed then). Under the lock of the folder (<see cref="EntryLocks"/>): the caller's, or
+    /// taken if no other operation holds it (false if one does).
     /// </summary>
     /// <remarks>
     /// Never loses anything: a marker naming the folder is written first, then the unzipped copy is renamed into the work directory next to it
     /// (or the archive unzipped there), and from then on that copy is what counts. What follows (deleting the archive, setting the history
     /// aside, moving the entries into the folder one by one) is finished at the next start if the app stops (<see cref="RecoverAsync"/>).
     /// </remarks>
-    /// <param name="waitForUses">Whether what uses it is waited for (30 s at most), or it is left for the next time at once (the job).</param>
-    public async Task<bool> TurnOffAsync(string folderPath, bool waitForUses = true)
+    /// <param name="waits">
+    /// Whether what uses it is waited for (30 s at most), and a zipping or unzipping of it or of one inside it, or it is left for the next time
+    /// at once (the job, which waits for nothing: a zipping can take hours).
+    /// </param>
+    public async Task<bool> TurnOffAsync(string folderPath, bool waits = true)
     {
         string folder = Normalize(folderPath);
         // (Never the root or a bridge, whatever else says so: they are never archived)
         if (resolver.IsLocationRoot(folder) || IsLocation(folder))
             return false;
+        using IDisposable? held = entryLocks.TryEnter(folder);
+        if (held is null)
+            return false;
         FolderState state = StateOf(folder);
-        await state.Gate.WaitAsync();
+        if (!await state.Gate.WaitAsync(waits ? Timeout.InfiniteTimeSpan : TimeSpan.Zero))
+            return false;
         try
         {
             if (!resolver.IsArchivedOnDisk(folder))
@@ -108,14 +127,15 @@ public sealed partial class ArchivedFolders
                 foreach (EntryLocation inner in locations.UnzippedArchives.Where(other => other != copy
                              && other.PhysicalPath.StartsWith(copy.PhysicalPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                              .OrderByDescending(other => other.PhysicalPath.Length).ToList())
-                    if (!await ZipAsync(inner.MountPath!))
+                    if (!await ZipAsync(inner.MountPath!, onlyIfIdle: false, stopsWhenOpened: false, report: null, lifetime.ApplicationStopping,
+                            waits: waits))
                         return false;
 
             // Nothing may use it while its entries move (an open file can't be moved, on Windows)
             DateTime giveUp = DateTime.UtcNow + MaxWaitForUses;
             while (Volatile.Read(ref state.Users) > 0)
             {
-                if (!waitForUses || DateTime.UtcNow > giveUp)
+                if (!waits || DateTime.UtcNow > giveUp)
                     return false;
                 await Task.Delay(20);
             }
@@ -341,11 +361,12 @@ public sealed partial class ArchivedFolders
 
     /// <summary>
     /// Turns archiving off and on where the configurations say so now, at or below the directory (physical): after a configuration was saved,
-    /// at the start, and for <c>onLowestLevel</c> folders by the job (folders that came to hold files). The caller holds the
-    /// <see cref="StructureLock"/>. What can't be done now (in use) is logged, and done the next time. The folders that couldn't be turned off.
+    /// at the start, and for <c>onLowestLevel</c> folders by the job (folders that came to hold files). Each folder it turns on or off under
+    /// its lock (<see cref="EntryLocks"/>): the caller's, or taken if no other operation holds it. What can't be done now (in use) is logged,
+    /// and done the next time. The folders that couldn't be turned off.
     /// </summary>
-    /// <param name="waitForUses">As for <see cref="TurnOffAsync"/>.</param>
-    public async Task<List<string>> ReconcileAsync(string root, bool waitForUses = true)
+    /// <param name="waits">As for <see cref="TurnOffAsync"/>.</param>
+    public async Task<List<string>> ReconcileAsync(string root, bool waits = true)
     {
         // Those below it are found again (what the configurations say now)
         foreach (string known in _lowestLevelFolders.Keys.Where(known => IsSameOrInside(known, root)))
@@ -366,7 +387,7 @@ public sealed partial class ArchivedFolders
             if (turnOff.Count > 0)
             {
                 foreach (string folder in turnOff)
-                    if (!await TurnOffAsync(folder, waitForUses))
+                    if (!await TurnOffAsync(folder, waits))
                     {
                         logger.LogWarning("Archiving of {folder} is turned off, but it couldn't be undone now (in use); tried again later", folder);
                         failed.Add(folder);
@@ -379,7 +400,7 @@ public sealed partial class ArchivedFolders
             {
                 try
                 {
-                    await ConvertAsync(folder);
+                    await ConvertAsync(folder, waits);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -393,7 +414,7 @@ public sealed partial class ArchivedFolders
 
     /// <summary>
     /// <see cref="ReconcileAsync"/> for the root and every bridge (at the start, and by the soft restart): also finds the <c>onLowestLevel</c>
-    /// folders again, those in unzipped folders included. The caller holds the <see cref="StructureLock"/>.
+    /// folders again, those in unzipped folders included. The caller holds the locks of all locations (<see cref="EntryLocks"/>).
     /// </summary>
     public async Task ReconcileEverywhereAsync()
     {
@@ -410,7 +431,8 @@ public sealed partial class ArchivedFolders
     /// <summary>
     /// After something was put into the directory (physical: a file created or uploaded, a folder copied or moved in): below an
     /// <c>onLowestLevel</c> folder, it or what is in it may hold files now, and is archived at once, so that it is one like the others right
-    /// away (unzipped, with its mark). Elsewhere nothing happens. The caller holds the <see cref="StructureLock"/>.
+    /// away (unzipped, with its mark). Elsewhere nothing happens. The caller holds the lock of the directory (<see cref="EntryLocks"/>); folders
+    /// beyond it (reconciled from the archived folder it is in) are only turned on or off if no other operation holds them.
     /// </summary>
     public async Task ArchiveLowestLevelAfterChangeAsync(string physicalDirectory)
     {
@@ -456,19 +478,20 @@ public sealed partial class ArchivedFolders
 
     /// <summary>
     /// Converts the folders below each <c>onLowestLevel</c> folder that came to hold files (a background job). Those found at the start or when
-    /// a configuration was saved; one inside an archived folder only while that is unzipped. The caller holds the <see cref="StructureLock"/>.
+    /// a configuration was saved; one inside an archived folder only while that is unzipped. Waits for nothing: a folder that an operation
+    /// holds, or that is being zipped or unzipped, is left for the next run.
     /// </summary>
     public async Task ReconcileLowestLevelsAsync()
     {
         foreach (string folder in _lowestLevelFolders.Keys.ToList())
             if (Directory.Exists(folder))
-                _ = await ReconcileAsync(folder, waitForUses: false);
+                _ = await ReconcileAsync(folder, waits: false);
             else
                 _ = _lowestLevelFolders.TryRemove(folder, out _);
 
         // Unzipped ones whose archiving was turned off, but which were in use then
         foreach (string folder in UnzippedFolders())
             if (resolver.Resolve(folder) is { IsCertain: true, Settings: null })
-                _ = await TurnOffAsync(folder, waitForUses: false);
+                _ = await TurnOffAsync(folder, waits: false);
     }
 }

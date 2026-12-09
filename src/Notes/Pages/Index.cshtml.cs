@@ -32,6 +32,7 @@ namespace Notes.Pages;
 /// docs/development/security-specification.md.
 /// </remarks>
 public sealed class IndexModel(Config config,
+    Features.Editor.Live.LiveDocuments liveDocuments,
     ExposedFolders exposed,
     EntryLocations locations,
     IPathService path,
@@ -53,6 +54,9 @@ public sealed class IndexModel(Config config,
 {
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
+
+    /// <summary>What tells someone who isn't logged in that an archived folder on the way to the entry is zipped, instead of the entry.</summary>
+    public _ZippedNeedsLogin? ZippedNeedsLogin { get; private set; }
 
     public string VirtualPath { get; private set; } = "";
     public string PhysicalPath { get; private set; } = "";
@@ -98,6 +102,12 @@ public sealed class IndexModel(Config config,
         {
             Unzipping = unzipping;
             Response.StatusCode = StatusCodes.Status202Accepted;
+            return Page();
+        }
+        if (unzip.LoginNeeded is { } loginNeeded)
+        {
+            ZippedNeedsLogin = loginNeeded;
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Page();
         }
 
@@ -214,6 +224,7 @@ public sealed class IndexModel(Config config,
                     locations, tree, path) : null,
                 HistoryButton = historyButton,
                 EditRequested = Request.Query.ContainsKey("edit"),
+                LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
                 SiteHost = Request.Host.Host,
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),

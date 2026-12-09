@@ -4,7 +4,7 @@ namespace Notes.Tests.Ui;
 
 /// <summary>
 /// Getting around in a file: Ctrl+G with lines counted from the cursor (editor-go-to-line.ts), back and forward through the places of the
-/// cursor (editor-cursor-history.ts), and each view opening where it was scrolled to (file-scroll-memory.ts).
+/// cursor (editor-cursor-history.ts), and the views sharing where the file was scrolled to (file-scroll-memory.ts, source-scrollers.ts).
 /// </summary>
 public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
@@ -86,9 +86,83 @@ public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture)
         await OpenAsync("/docs");
         await OpenAsync("/docs/long.md");
 
-        Assert.Equal(1200, await Page.EvaluateAsync<double>("() => window.scrollY"));
+        // (Kept as a line of the text, which is found again to the pixel or so)
+        Assert.InRange(await Page.EvaluateAsync<double>("() => window.scrollY"), 1198, 1202);
 
         _ = await Page.ReloadAsync();
         Assert.Equal(0, await Page.EvaluateAsync<double>("() => window.scrollY"));
+    }
+
+    // A markdown file of paragraphs, "Paragraph 1" at line 1, "Paragraph 2" at line 3 and so on
+    private const int Paragraphs = 120;
+    private static int LineOfParagraph(int paragraph) => 2 * paragraph - 1;
+
+    private void LongMarkdown()
+        => _ = Tree.File("docs/paragraphs.md", string.Join("\n\n", Enumerable.Range(1, Paragraphs).Select(i => "Paragraph " + i)));
+
+    /// <summary>The number of the paragraph at the top of the preview, under the navbar and the breadcrumb.</summary>
+    private async Task<int> PreviewTopParagraphAsync()
+        => await Page.EvaluateAsync<int>("""
+            () => {
+                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
+                const shown = [...document.querySelectorAll('#markdown-preview p')].find(p => p.getBoundingClientRect().bottom > covered + 1);
+                return parseInt(shown.textContent.replace('Paragraph ', ''), 10);
+            }
+            """);
+
+    [Fact]
+    public async Task The_preview_opens_at_the_part_of_the_text_the_editor_was_scrolled_to()
+    {
+        LongMarkdown();
+        await OpenAsync("/docs/paragraphs.md?edit");
+        await WaitForEditorAsync();
+        _ = await Page.EvaluateAsync($"() => window.editor.setScrollTop(window.editor.getTopForLineNumber({LineOfParagraph(60)}))");
+
+        await Page.Locator("#preview-button").ClickAsync();
+        await Expect(Page.Locator("#markdown-preview")).ToBeVisibleAsync();
+
+        Assert.InRange(await PreviewTopParagraphAsync(), 59, 61);
+    }
+
+    [Fact]
+    public async Task The_editor_opens_at_the_part_of_the_text_the_preview_was_scrolled_to()
+    {
+        LongMarkdown();
+        await OpenAsync("/docs/paragraphs.md");
+        _ = await Page.EvaluateAsync("""
+            () => {
+                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
+                const paragraph = [...document.querySelectorAll('#markdown-preview p')][79];
+                window.scrollTo({ top: paragraph.getBoundingClientRect().top + window.scrollY - covered, behavior: 'instant' });
+            }
+            """);
+
+        // (By its key: clicking would scroll the page to the toolbar first)
+        await Page.Keyboard.PressAsync("e");
+        await WaitForEditorAsync();
+
+        _ = await Page.WaitForFunctionAsync("line => Math.abs(window.editor.getVisibleRanges()[0].startLineNumber - line) <= 2", LineOfParagraph(80));
+    }
+
+    [Fact]
+    public async Task The_simple_view_starts_at_the_part_of_the_text_the_code_editor_was_scrolled_to()
+    {
+        LongMarkdown();
+        await OpenAsync("/docs/paragraphs.md?edit");
+        await WaitForEditorAsync();
+        _ = await Page.EvaluateAsync($"() => window.editor.setScrollTop(window.editor.getTopForLineNumber({LineOfParagraph(70)}))");
+
+        _ = await Page.EvaluateAsync("() => toggleSimpleView()");
+
+        // The line at the top of the field, as it wraps the text
+        double simpleTopLine = await Page.EvaluateAsync<double>("""
+            () => {
+                const field = document.getElementById('simple-editor');
+                const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+                const paddingTop = parseFloat(getComputedStyle(field).paddingTop);
+                return Math.floor((field.scrollTop - paddingTop) / lineHeight) + 1;
+            }
+            """);
+        Assert.InRange(simpleTopLine, LineOfParagraph(70) - 2, LineOfParagraph(70) + 2);
     }
 }

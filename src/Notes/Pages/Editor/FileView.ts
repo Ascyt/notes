@@ -1,7 +1,12 @@
 // The editor of a text file: the code editor (Monaco, see editor.ts) or the simple view, a plain text field for phones, saving, and
 // what the components of the page (rename) ask of it. What the page knows about the file comes from #file-editor-options.
 // The toolbar's buttons run saveFile(), toggleSimpleView() and indentSimpleView(outdent), which are also there for other scripts; the
-// way to the preview leads to the cursor's place.
+// views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). With auto-save on (the default; its button, the choice kept in the browser; ?autosave=true
+// or false for this page only) the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and
+// Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
+// refused if the file was changed meanwhile (FileVersions.cs). Either way, what isn't saved yet is kept in the browser (a draft per file) and
+// restored when the file is opened again (privately, with auto-save off until it is turned on by hand; or discarded), so leaving the page
+// loses nothing and asks nothing.
 (function () {
     interface FileEditorOptions {
         canWrite: boolean;
@@ -10,9 +15,21 @@
         monacoPath: string;
         readOnlyMessage: string;
         suggestsWords: boolean;
+        version: number;
+    }
+
+    // A file's changes that aren't saved yet, kept in the browser: the text they were made on (and its version), and the text with them
+    interface Draft {
+        baseText: string;
+        baseVersion: number;
+        text: string;
     }
 
     const SIMPLE_VIEW_KEY = 'notes.simpleEditor';
+    const AUTO_SAVE_KEY = 'notes.autoSave';
+    const DRAFT_KEY = 'notes.draft:' + window.location.pathname;
+    const DRAFT_DELAY_MS = 300;
+    const LF = 0; // Monaco's EndOfLineSequence
     const options: FileEditorOptions = JSON.parse(document.getElementById('file-editor-options')!.textContent!);
     const canWrite = options.canWrite; // otherwise the editor is read-only and Save stays disabled
     const texts = textsOf('editor-texts');
@@ -26,11 +43,39 @@
     let monacoLoading: Promise<MonacoCodeEditor> | null = null;
     let useSimple = readSimpleView();
     let savedValue = normalize(options.contents); // what the file is, as far as this page knows (line breaks as \n, as in the text field)
+    let savedVersion = options.version;           // and its version, which a save names
+    // ?autosave=true|false: for this page only, instead of the choice kept in the browser. With true (the way to the current state of a
+    // file that couldn't be saved), the page shows the file as it is, not a draft
+    const autoSaveParameter = new URLSearchParams(window.location.search).get('autosave');
+    const usesDraft = canWrite && autoSaveParameter !== 'true';
+    let draftUnstorable = false; // the browser didn't keep the draft (full, blocked): then leaving the page asks again
     let isDirty = false;
     let isSaving = false;
     let restoresMonacoScroll = false; // the page opens with the code editor, and the address leads to no place in it
+    let monacoScroller: SourceScroller | null = null;
+    let tracksMonacoScroll = false;
+    const simpleScroller = sourceScrollers.ofTextArea(simpleElement);
+    let liveSession: LiveEditing | null = null; // while auto-save is on
+    let applyingRemote = false;                 // a change that came from the server is being put in: it isn't sent back
+    // The versions of the code editor's text that such changes made: Monaco may tell of a change after it is made (while it tells of
+    // another), when the flag above is down again
+    const remoteVersions = new Set<number>();
+    let simpleKnownValue = '';                  // the simple view's text as of its last change that was sent
 
-    simpleElement.value = options.contents;
+    // A draft from when the file was last left: shown instead, as made on the text it was made on. It stays private: auto-save doesn't
+    // start (the choice kept in the browser stays as it is) until its button is clicked, which merges it with the file as it is now; Save
+    // refuses if the file changed since. The message offers to discard it until it is edited, saved or sent
+    const draft = usesDraft ? readDraft() : null;
+    const initialText = draft ? draft.text : options.contents;
+    let dismissDraftOffer: (() => void) | null = null;
+    let discarding = false; // the draft is thrown away and the page loaded again: nothing is kept on the way out
+    if (draft) {
+        savedValue = draft.baseText;
+        savedVersion = draft.baseVersion;
+        dismissDraftOffer = notify(texts.draftRestored, 'info', { sticky: true, action: { text: texts.discardDraft, onClick: discardDraft } });
+    }
+
+    simpleElement.value = initialText;
     simpleElement.readOnly = !canWrite;
     // Enter goes on with a list (markdown-lists.ts)
     const continuesLists = canWrite && options.language === 'markdown';
@@ -53,12 +98,85 @@
         }
     }
 
+    // ---- Drafts ----
+
+    function readDraft(): Draft | null {
+        try {
+            const stored = localStorage.getItem(DRAFT_KEY);
+            const parsed = stored ? JSON.parse(stored) as Draft : null;
+            return parsed && typeof parsed.text === 'string' && typeof parsed.baseText === 'string' && parsed.text !== parsed.baseText
+                ? parsed
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // What isn't saved: with auto-save, what the server hasn't confirmed; without, what differs from what was last saved
+    function unsavedDraft(): Draft | null {
+        const text = normalize(currentValue());
+        const baseText = liveSession ? liveSession.confirmedText() : savedValue;
+        if (text === baseText && !(liveSession && liveSession.hasPending()))
+            return null;
+        return { baseText, baseVersion: liveSession ? TextOperation.hash(baseText) : savedVersion, text };
+    }
+
+    function writeDraft(): void {
+        if (!usesDraft || discarding)
+            return;
+        const unsaved = unsavedDraft();
+        try {
+            if (unsaved)
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(unsaved));
+            else
+                localStorage.removeItem(DRAFT_KEY);
+            draftUnstorable = false;
+        } catch {
+            draftUnstorable = unsaved !== null;
+        }
+    }
+
+    // Not on every key: a moment after the last one, and when the page is left
+    let draftTimer: number | undefined;
+    function writeDraftSoon(): void {
+        clearTimeout(draftTimer);
+        draftTimer = window.setTimeout(writeDraft, DRAFT_DELAY_MS);
+    }
+    window.addEventListener('pagehide', writeDraft);
+
+    // The file as it is now, as a page loaded now shows it (the text that is edited live, if it is)
+    function discardDraft(): void {
+        discarding = true;
+        clearTimeout(draftTimer);
+        try {
+            localStorage.removeItem(DRAFT_KEY);
+        } catch {
+        }
+        window.location.reload();
+    }
+
+    // The draft was edited, saved or sent: discarding it is no longer what the message is about
+    function endDraftOffer(): void {
+        if (!dismissDraftOffer)
+            return;
+        dismissDraftOffer();
+        dismissDraftOffer = null;
+    }
+
     // The contents of whichever view is shown
     function currentValue(): string {
         return useSimple || !monacoEditor ? simpleElement.value : monacoEditor.getValue();
     }
 
     function updateDirty(): void {
+        writeDraftSoon();
+        if (dismissDraftOffer && draft && normalize(currentValue()) !== draft.text)
+            endDraftOffer();
+        // With auto-save, what isn't confirmed by the server yet is what would be lost
+        if (liveSession) {
+            isDirty = liveSession.hasPending();
+            return;
+        }
         isDirty = normalize(currentValue()) !== savedValue;
         if (canWrite)
             setButtonDisabled(saveButton, isDirty ? null : texts.nothingToSave);
@@ -79,7 +197,15 @@
         e.preventDefault(); // not the default, which would select all of it
         simpleElement.focus();
     });
-    simpleElement.addEventListener('input', updateDirty);
+    simpleElement.addEventListener('input', function () {
+        if (liveSession && !applyingRemote) {
+            const value = simpleElement.value;
+            const change = TextOperation.between(simpleKnownValue, value);
+            simpleKnownValue = value;
+            liveSession.localChange(change);
+        }
+        updateDirty();
+    });
 
     // One zoom for both views (see editor.ts), so switching keeps the size
     editorZoom.bindZoomKeys(simpleElement);
@@ -91,12 +217,16 @@
 
     // With nothing to save the Save button (and so its shortcut) does nothing, but the browser's own "save page" is never what is meant
     document.addEventListener('keydown', function (e) {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's')
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
             e.preventDefault();
+            // With auto-save, Save is hidden: Ctrl+S makes sure that the file is written as it is shown, and auto-save stays on
+            if (liveSession)
+                void saveNow(liveSession);
+        }
     });
 
     window.saveFile = async function () {
-        if (isSaving || (!useSimple && !monacoEditor))
+        if (isSaving || liveSession || (!useSimple && !monacoEditor))
             return;
 
         setSaving(true);
@@ -107,7 +237,12 @@
         try {
             response = await fetch(window.location.pathname, {
                 method: 'POST',
-                headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8' },
+                // The version it was made on: refused (412) if someone saved the file meanwhile
+                // (And the page, whose last change the list of open tabs shows)
+                headers: {
+                    'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', 'X-Notes-Version': String(savedVersion),
+                    ...live.pageHeaders()
+                },
                 body: value
             });
         } catch {
@@ -115,12 +250,23 @@
         } finally {
             setSaving(false);
         }
+        if (response && response.status === 412) {
+            // Stays until it is clicked away: the draft is kept, and the file as it is now can be looked at beside it
+            // (The query as it is, ?edit staying ?edit rather than becoming ?edit=, with auto-save on)
+            const query = window.location.search.replace(/^\?/, '').split('&').filter(part => part !== '' && !part.startsWith('autosave='));
+            const current = window.location.pathname + '?' + [...query, 'autosave=true'].join('&');
+            notify(await response.text() || texts.changedMeanwhile, 'danger',
+                { sticky: true, link: { text: texts.openCurrentState, href: current } });
+            return;
+        }
         if (!response || !response.ok) {
             const message = response ? await response.text() : '';
             notify(message || fillIn(texts.saveFailed, { status: response ? response.status : 'network error' }), 'danger');
             return;
         }
         savedValue = normalize(value);
+        savedVersion = TextOperation.hash(savedValue);
+        endDraftOffer();
         updateDirty();
     };
     onClickOf('save-button', () => window.saveFile());
@@ -135,7 +281,7 @@
         if (!monacoLoading)
             monacoLoading = createEditor(monacoElement, {
                 basePath: options.monacoPath,
-                value: options.contents,
+                value: initialText,
                 language: options.language,
                 readOnly: !canWrite,
                 readOnlyMessage: options.readOnlyMessage,
@@ -143,15 +289,28 @@
             }).then(function (editor) {
                 monacoEditor = editor;
                 window.editor = editor;
-                editor.onDidChangeModelContent(updateDirty);
+                // The length of the text as of the last change Monaco told of. Monaco may tell of several changes at once, after all of them
+                // were made, so the editor's length then is no longer the one before each change: every change it tells of moves this one
+                let toldLength = editor.getModel()?.getValueLength() ?? 0;
+                editor.onDidChangeModelContent(function (e) {
+                    const isRemote = applyingRemote || remoteVersions.delete(e.versionId);
+                    // (Each change is a range of the text before the event)
+                    const lengthBefore = toldLength;
+                    toldLength += e.changes.reduce((sum, change) => sum + change.text.length - change.rangeLength, 0);
+                    if (liveSession && !isRemote && !useSimple)
+                        liveSession.localChange(TextOperation.fromEditorChanges(lengthBefore, e.changes));
+                    updateDirty();
+                });
+                if (liveSession)
+                    whileApplyingRemote(() => editor.getModel()?.setEOL(LF));
+                cursorsView = remoteCursors.bind(editor);
+                editor.onDidChangeCursorSelection(() => {
+                    if (!useSimple)
+                        sendCursors();
+                });
                 editorCursorHistory.bind(editor);
                 editorGoToLine.bind(editor, { goToLine: texts.goToLine, goToLineHint: texts.goToLineHint });
-                // Where it was scrolled to when the file was left, if the page opened with it (file-scroll-memory.ts)
-                fileScrollMemory.track('editor', {
-                    read: () => editor.getScrollTop(),
-                    write: top => editor.setScrollTop(top),
-                    onScroll: listener => editor.onDidScrollChange(listener)
-                }, restoresMonacoScroll);
+                monacoScroller = sourceScrollers.ofMonaco(editor, monacoElement);
                 if (continuesLists)
                     markdownLists.bindToMonaco(editor);
                 return editor;
@@ -161,19 +320,294 @@
         if (useSimple)
             return; // the simple view was chosen again while Monaco loaded
 
-        // What was typed in the simple view meanwhile
-        if (normalize(editor.getValue()) !== simpleElement.value)
-            editor.setValue(simpleElement.value);
+        // What was typed in the simple view meanwhile (sent from there already, with auto-save). The others' cursors drawn before wouldn't fit
+        // the new text: they come again as they move
+        if (normalize(editor.getValue()) !== simpleElement.value) {
+            cursorsView?.clear();
+            whileApplyingRemote(() => editor.setValue(simpleElement.value));
+        }
+        // Where the file was scrolled to when it was left, if the page opened with it (file-scroll-memory.ts). Once its text is in place, as
+        // setting it scrolls to the top.
+        if (!tracksMonacoScroll) {
+            tracksMonacoScroll = true;
+            fileScrollMemory.track(monacoScroller!, restoresMonacoScroll);
+        }
         editor.focus();
+        sendCursors();
     }
 
     function showSimple(): void {
         if (monacoEditor)
             simpleElement.value = monacoEditor.getValue();
+        simpleKnownValue = simpleElement.value;
         monacoElement.hidden = true;
         simpleElement.hidden = false;
         fitEditorAboveKeyboard();
     }
+
+    // ---- Auto-save ----
+
+    const autoSaveButton = document.getElementById('autosave-button');
+
+    // On unless it was turned off (and kept so), or the address says otherwise for this page. localStorage can throw (blocked storage,
+    // private mode), and then the choice just isn't kept
+    function readAutoSave(): boolean {
+        if (autoSaveParameter === 'true' || autoSaveParameter === 'false')
+            return autoSaveParameter === 'true';
+        try {
+            return localStorage.getItem(AUTO_SAVE_KEY) !== 'false';
+        } catch {
+            return true;
+        }
+    }
+
+    function writeAutoSave(on: boolean): void {
+        try {
+            localStorage.setItem(AUTO_SAVE_KEY, String(on));
+        } catch {
+        }
+    }
+
+    function whileApplyingRemote(apply: () => void): void {
+        applyingRemote = true;
+        try {
+            apply();
+        } finally {
+            applyingRemote = false;
+            const model = monacoEditor?.getModel();
+            if (model)
+                remoteVersions.add(model.getVersionId());
+        }
+    }
+
+    // A change from the server, into the view that is shown (the other one takes the text when it is shown)
+    const liveView: LiveEditingView = {
+        getText: () => normalize(currentValue()),
+        applyRemote(operation) {
+            whileApplyingRemote(() => {
+                if (!useSimple && monacoEditor)
+                    applyToMonaco(monacoEditor, operation);
+                else
+                    applyToSimple(operation);
+            });
+            updateDirty();
+        }
+    };
+
+    // As edits of ranges of the text before them, which Monaco applies all at once (and not onto the undo stack)
+    function applyToMonaco(editor: MonacoCodeEditor, operation: TextOperation): void {
+        const model = editor.getModel();
+        if (!model)
+            return;
+        const edits: Array<{ start: number; end: number; text: string }> = [];
+        let at = 0;
+        for (const step of operation.steps) {
+            if (typeof step === 'string')
+                edits.push({ start: at, end: at, text: step });
+            else if (step > 0)
+                at += step;
+            else {
+                const last = edits[edits.length - 1];
+                // What is inserted where something is deleted replaces it
+                if (last && last.start === at && last.end === at)
+                    last.end = at - step;
+                else
+                    edits.push({ start: at, end: at - step, text: '' });
+                at -= step;
+            }
+        }
+        model.applyEdits(edits.map(edit => {
+            const start = model.getPositionAt(edit.start);
+            const end = model.getPositionAt(edit.end);
+            return { range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: edit.text };
+        }));
+    }
+
+    // The cursor and the selection stay where they were in the text around them
+    function applyToSimple(operation: TextOperation): void {
+        const { selectionStart, selectionEnd, selectionDirection, scrollTop } = simpleElement;
+        const value = operation.apply(simpleElement.value);
+        simpleElement.value = value;
+        simpleKnownValue = value;
+        simpleElement.setSelectionRange(operation.transformIndex(selectionStart), operation.transformIndex(selectionEnd), selectionDirection || undefined);
+        simpleElement.scrollTop = scrollTop;
+    }
+
+    const autoSaveLabels: Record<LiveEditingState | 'off', string> = {
+        joining: texts.autoSaveJoining,
+        saved: texts.autoSaveOn,
+        saving: texts.autoSaveSaving,
+        offline: texts.autoSaveOffline,
+        closed: texts.autoSaveOff,
+        off: texts.autoSaveOff
+    };
+
+    // Green while it is on, yellow while what was changed can't be sent
+    function showAutoSaveState(state: LiveEditingState | 'off'): void {
+        if (!autoSaveButton)
+            return;
+        const on = state !== 'off' && state !== 'closed';
+        autoSaveButton.classList.toggle('text-success', on && state !== 'offline');
+        autoSaveButton.classList.toggle('text-warning', state === 'offline');
+        autoSaveButton.classList.toggle('text-body', !on);
+        autoSaveButton.setAttribute('aria-pressed', String(on));
+        autoSaveButton.dataset.label = autoSaveLabels[state];
+        refreshButton(autoSaveButton);
+        updateDirty();
+    }
+
+    function startAutoSave(): void {
+        if (liveSession || !canWrite || !live.available)
+            return;
+        const session = new LiveEditing(liveView, {
+            onStateChange: showAutoSaveState,
+            onClosed(text) {
+                notify(text || texts.liveCantEdit, 'danger');
+                endAutoSave(session);
+            },
+            onRejoined(text) {
+                notify(text, 'warning');
+            },
+            onCursors(page, places) {
+                const person = editorsOfFile.find(editor => editor.page === page);
+                if (person && cursorsView && !useSimple)
+                    cursorsView.show(page, person, places);
+            }
+        });
+        liveSession = session;
+        endDraftOffer(); // (the draft is sent now)
+        simpleKnownValue = simpleElement.value;
+        // The server has line breaks as \n, as the simple view does
+        if (monacoEditor)
+            whileApplyingRemote(() => monacoEditor!.getModel()?.setEOL(LF));
+        saveButton.hidden = true;
+        session.start(savedValue);
+        sendCursors();
+    }
+
+    // What the server confirmed counts as saved: Save takes over from there
+    function endAutoSave(session: LiveEditing): void {
+        if (liveSession !== session)
+            return;
+        savedValue = session.confirmedText();
+        savedVersion = TextOperation.hash(savedValue);
+        session.stop();
+        liveSession = null;
+        cursorsView?.clear();
+        saveButton.hidden = false;
+        showAutoSaveState('off');
+    }
+
+    // ---- The others who edit the file live ----
+
+    // Every page that edits the file live (this one too, if it does), as the server tells it (DocumentEditorsLiveUpdates.cs)
+    interface DocumentEditor {
+        page: string;
+        userId: string;
+        name: string;
+    }
+
+    let editorsOfFile: DocumentEditor[] = [];
+    let cursorsView: RemoteCursorsView | null = null; // the others' cursors in the code editor, once it is there
+
+    // A card with each of them, in their colors (a user with several pages once, with how many)
+    const editorsCard = document.createElement('div');
+    editorsCard.className = 'floating-card card shadow document-editors';
+    editorsCard.hidden = true;
+    const editorsList = document.createElement('div');
+    editorsList.className = 'card-body d-flex align-items-center flex-wrap gap-2 py-2 px-3';
+    editorsCard.appendChild(editorsList);
+    document.getElementById('floating-cards')!.append(editorsCard); // last, so the messages that come in are above it
+
+    const othersOf = (editors: DocumentEditor[]) => editors.filter(editor => editor.page !== live.pageId);
+
+    function showEditorsCard(others: DocumentEditor[]): void {
+        const byUser = new Map<string, { name: string; pages: number }>();
+        for (const editor of others) {
+            const user = byUser.get(editor.userId) ?? { name: editor.name, pages: 0 };
+            user.pages++;
+            byUser.set(editor.userId, user);
+        }
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid fa-users text-secondary';
+        const label = document.createElement('span');
+        label.className = 'text-secondary';
+        label.textContent = texts.alsoEditing;
+        const people = [...byUser].map(([userId, user]) => {
+            const person = document.createElement('span');
+            person.className = 'd-inline-flex align-items-center gap-1 text-nowrap';
+            remoteCursors.setColor(person, userId);
+            const dot = document.createElement('span');
+            dot.className = 'document-editor-dot';
+            person.append(dot, user.pages > 1 ? `${user.name} (${user.pages})` : user.name);
+            return person;
+        });
+        editorsList.replaceChildren(icon, label, ...people);
+        editorsCard.hidden = byUser.size === 0;
+    }
+
+    live.on('documentEditors', data => {
+        const hadOthers = othersOf(editorsOfFile).length > 0;
+        editorsOfFile = data as DocumentEditor[];
+        const others = othersOf(editorsOfFile);
+        showEditorsCard(others);
+        cursorsView?.keepOnly(new Set(others.map(editor => editor.page)));
+        // Without auto-save, what is typed here stays private, and a Save would undo what they change: said once, when they start
+        if (canWrite && !liveSession && others.length > 0 && !hadOthers)
+            notify(fillIn(texts.othersEditing, { names: [...new Set(others.map(editor => editor.name))].join(', ') }), 'info');
+    });
+
+    // Where this page's cursors are, for the others: anchor and head of each selection, in whichever view is shown
+    function sendCursors(): void {
+        if (!liveSession)
+            return;
+        if (useSimple) {
+            const { selectionStart, selectionEnd, selectionDirection } = simpleElement;
+            liveSession.moveCursors(selectionDirection === 'backward' ? [selectionEnd, selectionStart] : [selectionStart, selectionEnd]);
+            return;
+        }
+        const model = monacoEditor?.getModel();
+        const selections = monacoEditor?.getSelections();
+        if (!model || !selections)
+            return;
+        liveSession.moveCursors(selections.flatMap(selection => [
+            model.getOffsetAt({ lineNumber: selection.selectionStartLineNumber, column: selection.selectionStartColumn }),
+            model.getOffsetAt({ lineNumber: selection.positionLineNumber, column: selection.positionColumn })
+        ]));
+    }
+
+    // (The text field tells of its selection only through the document)
+    document.addEventListener('selectionchange', () => {
+        if (useSimple && document.activeElement === simpleElement)
+            sendCursors();
+    });
+
+    async function saveNow(session: LiveEditing): Promise<void> {
+        if (isSaving || !autoSaveButton)
+            return;
+        setSaving(true);
+        setButtonBusy(autoSaveButton, true);
+        try {
+            await session.saveNow();
+        } catch (e) {
+            notify((e as Error).message || fillIn(texts.saveFailed, { status: 'network error' }), 'danger');
+        } finally {
+            setButtonBusy(autoSaveButton, false);
+            setSaving(false);
+        }
+    }
+
+    window.toggleAutoSave = function () {
+        if (!autoSaveButton)
+            return;
+        const on = !liveSession;
+        writeAutoSave(on);
+        if (on)
+            startAutoSave();
+        else
+            endAutoSave(liveSession!);
+    };
+    onClickOf('autosave-button', () => window.toggleAutoSave());
 
     // ---- Indenting in the simple view ----
 
@@ -203,23 +637,6 @@
     onClickOf('indent-button', () => window.indentSimpleView(false));
     onClickOf('outdent-button', () => window.indentSimpleView(true));
 
-    // ---- The way to the preview ----
-
-    // Leads to where the cursor is, in whichever view is shown
-    const previewButton = document.getElementById('preview-button');
-    if (previewButton)
-        previewButton.addEventListener('click', function () {
-            let place: TextPlace | null = null;
-            if (useSimple)
-                place = editorStartPosition.placeInTextArea(simpleElement);
-            else if (monacoEditor && monacoEditor.getPosition()) {
-                const position = monacoEditor.getPosition()!;
-                place = { line: position.lineNumber, column: position.column };
-            }
-            if (place)
-                editorStartPosition.linkToPreview(previewButton, place);
-        });
-
     // The button leads to the other view, so its icon is that of the other view
     function updateViewButton(): void {
         updateIndentButtons();
@@ -234,13 +651,21 @@
     }
 
     window.toggleSimpleView = function () {
+        // The other view starts at the same part of the text
+        const topLine = (useSimple ? simpleScroller : monacoScroller)?.readTopLine() ?? null;
         useSimple = !useSimple;
         writeSimpleView(useSimple);
         updateViewButton();
-        if (useSimple)
+        if (useSimple) {
             showSimple();
-        else
-            void showMonaco();
+            if (topLine !== null)
+                simpleScroller.writeTopLine(topLine);
+            sendCursors();
+        } else
+            void showMonaco().then(() => {
+                if (topLine !== null && !useSimple)
+                    monacoScroller?.writeTopLine(topLine);
+            });
         updateDirty();
     };
     onClickOf('simple-view-button', () => window.toggleSimpleView());
@@ -287,6 +712,7 @@
     // ---- The other components of the page ----
 
     window.beforeRename = () => {
+        updateDirty();
         if (isDirty || isSaving) {
             notify(texts.unsavedBeforeRenaming, 'warning');
             return false;
@@ -294,9 +720,11 @@
         return undefined;
     };
 
-    // Built-in browser prompt when leaving with unsaved changes
+    // What isn't saved is kept as a draft, so leaving asks nothing; only where the browser can't keep it (full, blocked) does its own prompt
+    // ask before it is lost
     window.addEventListener('beforeunload', function (e) {
-        if (isDirty)
+        writeDraft();
+        if (isDirty && !discarding && (draftUnstorable || !usesDraft))
             e.preventDefault();
     });
 
@@ -304,20 +732,23 @@
 
     // Last, as it needs everything above. Monaco is made once it has loaded.
     const startPosition = editorStartPosition.read();
-    // Each view goes back to where it was scrolled to when the file was left (file-scroll-memory.ts), unless the address leads to a place.
-    // Only the view it opens with: the other one is started where it is shown.
-    fileScrollMemory.track('simple-editor', {
-        read: () => simpleElement.scrollTop,
-        write: top => simpleElement.scrollTop = top,
-        onScroll: listener => simpleElement.addEventListener('scroll', listener, { passive: true })
-    }, useSimple && !startPosition);
+    // The view it opens with goes back to where the file was scrolled to when it was left (file-scroll-memory.ts, also in the preview),
+    // unless the address leads to a place: the simple view once it is shown (it can't be measured before), Monaco once it is made. The other
+    // one starts at the same part of the text when it is shown (toggleSimpleView).
     restoresMonacoScroll = !useSimple && !startPosition;
     updateViewButton();
+    // (Not with a restored draft, which stays private until auto-save is turned on by hand)
+    if (autoSaveButton && readAutoSave() && !draft)
+        startAutoSave();
+    // (A restored draft is something to save)
+    updateDirty();
     if (useSimple) {
         showSimple();
         if (startPosition)
             editorStartPosition.goToInTextArea(simpleElement, startPosition);
-    } else {
+    }
+    fileScrollMemory.track(simpleScroller, useSimple && !startPosition);
+    if (!useSimple) {
         void showMonaco().then(function () {
             if (startPosition && !useSimple)
                 editorStartPosition.goToInMonaco(monacoEditor!, startPosition);

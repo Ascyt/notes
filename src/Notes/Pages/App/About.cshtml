@@ -1,11 +1,13 @@
 ﻿@page "/_/About"
 @model Notes.Pages.App.AboutModel
 @inject AppPageTexts Texts
+@inject Notes.Pages.Shared.AppLayout.LayoutTexts LayoutTexts
+@inject Config Config
 @{
     Layout = NotesSetup.Layout;
-    ViewData["Title"] = Texts.About;
+    ViewData["Title"] = LayoutTexts.PageTitle(Texts.About, directory: null, Config.Title);
 }
-<h1>@ViewData["Title"]</h1>
+<h1>@Texts.About</h1>
 
 @foreach (string paragraph in Texts.AboutTheApp)
 {

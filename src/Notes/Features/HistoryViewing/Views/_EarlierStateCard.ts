@@ -11,6 +11,8 @@
     // The time in the browser's own time zone (the server only knows UTC); a commit to the second, as it was made
     timeElement.textContent = new Date(timeElement.dateTime).toLocaleString(undefined,
         { dateStyle: 'medium', timeStyle: card.dataset.parameter === COMMIT_PARAMETER ? 'medium' : 'short' });
+    // The title of the page starts with the same time, in UTC as the server wrote it (EntryPageTitle)
+    document.title = document.title.replace(timeElement.dateTime, timeElement.textContent);
 
     // Adds the state to a link that leads to a page of the app. Links within the page (#…), to the app's own pages (isAppAddress), to other sites,
     // to pages of the site outside the entries (data-outside-app), the way back to now and links that ask for a state already are left as they are.

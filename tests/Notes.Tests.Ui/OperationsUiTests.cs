@@ -52,8 +52,7 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
                 """);
             Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
 
-            // (The page asks every few seconds)
-            await Expect(Button).ToBeVisibleAsync(new() { Timeout = 15_000 });
+            await Expect(Button).ToBeVisibleAsync();
             await Expect(Button).ToHaveClassAsync(new Regex("btn-outline-secondary"));
             await Button.ClickAsync();
             ILocator row = Page.Locator("#operations-list li");
@@ -61,7 +60,10 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
             await Expect(row.Locator(".operation-title")).ToHaveTextAsync("Zipping an archived directory");
             await Expect(row.Locator(".operation-directory")).ToHaveAttributeAsync("href", "/docs/ops-ui");
             await Expect(row.Locator(".operation-user")).ToContainTextAsync("alice");
-            await Expect(row.Locator(".operation-detail")).ToContainTextAsync("Writing the archive");
+            // (What it is doing is told with its progress, every second by the app's clock)
+            string writing = new Notes.Features.Components.Busy.ProgressTexts().Writing;
+            await MoveClockUntilAsync(async () => (await row.Locator(".operation-detail").TextContentAsync() ?? "").Contains(writing));
+            await Expect(row.Locator(".operation-detail")).ToContainTextAsync(writing);
             await Expect(row.Locator(".progress")).ToBeVisibleAsync();
 
             await row.Locator(".operation-cancel").ClickAsync();

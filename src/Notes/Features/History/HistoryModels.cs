@@ -9,6 +9,12 @@ public sealed record HistoryAuthor(string Name, string Email)
     /// <summary>For changes made outside of the app, or before it last started.</summary>
     public static HistoryAuthor App { get; } = new("_", "_");
 
+    /// <summary>
+    /// For files that several users changed since the last commit (editing one at the same time): who they were is in the message
+    /// (<see cref="CommitMessages.WithCoAuthors"/>).
+    /// </summary>
+    public static HistoryAuthor MultiUser { get; } = new("_multiuser", "_multiuser");
+
     public static HistoryAuthor Of(ClaimsPrincipal user)
     {
         string? id = user.FindFirst(UserClaims.UserId)?.Value;
@@ -89,4 +95,29 @@ public static class CommitKeywords
             CommitReason.Zipping => Zipping,
             _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
         };
+}
+
+/// <summary>
+/// The message of a commit by <see cref="HistoryAuthor.MultiUser"/>: its keyword, then a "Co-authored-by" line for each user, as git hosts
+/// write them.
+/// </summary>
+public static class CommitMessages
+{
+    private const string CoAuthoredBy = "Co-authored-by: ";
+
+    public static string WithCoAuthors(string keyword, IEnumerable<HistoryAuthor> authors)
+        => keyword + "\n\n" + string.Join("\n", authors.Select(author => $"{CoAuthoredBy}{author.Name} <{author.Email}>"));
+
+    /// <summary>The keyword of a message (its first line).</summary>
+    public static string KeywordOf(string message)
+        => message.Split('\n', 2)[0].Trim();
+
+    /// <summary>The user names of its "Co-authored-by" lines, in their order.</summary>
+    public static IReadOnlyList<string> CoAuthorNamesOf(string message)
+        => [.. message.Split('\n')
+            .Where(line => line.StartsWith(CoAuthoredBy, StringComparison.Ordinal))
+            .Select(line => line[CoAuthoredBy.Length..])
+            // (Names have no angle brackets, see Clean)
+            .Select(line => (line.IndexOf('<') is var start and >= 0 ? line[..start] : line).Trim())
+            .Where(name => name != "")];
 }

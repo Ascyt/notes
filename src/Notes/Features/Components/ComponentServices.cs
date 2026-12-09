@@ -35,6 +35,13 @@ public static class ComponentServices
         _ = services.AddSingleton<UploadedArchiveUnzipper>();
         _ = services.AddSingleton<SelectionStatusReader>();
         _ = services.AddSingleton<Operations.StorageOperations>();
+        // (Tell the pages over their live connections: the operations that run, the selection, the archives being made, the uploaded
+        // archives being unzipped)
+        _ = services.AddHostedService<Operations.OperationsLiveUpdates>();
+        _ = services.AddHostedService<Operations.OperationNotifications>();
+        _ = services.AddHostedService<SelectionLiveUpdates>();
+        _ = services.AddHostedService<ArchiveLiveUpdates>();
+        _ = services.AddHostedService<UploadUnzipLiveUpdates>();
         services.TryAddSingleton<Operations.OperationTexts>();
         _ = services.AddScoped<ClearStaleUploadsJob>();
         _ = services.AddSingleton<PreparedArchives>();
@@ -62,7 +69,6 @@ public static class ComponentServices
             .AddEntryAction<DownloadHandler>()
             .AddEntryAction<ArchiveHandler>()
             .AddEntryAction<UploadHandler>()
-            .AddEntryAction<UnzippingUploadHandler>()
             .AddEntryAction<PieceHashesHandler>()
             .AddEntryAction<Operations.OperationsHandler>()
             .AddEntryAction<CreateHandler>()

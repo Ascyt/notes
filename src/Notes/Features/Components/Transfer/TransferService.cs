@@ -22,14 +22,15 @@ public interface ITransferService
 
 /// <summary>
 /// Copies, moves and deletes files and directories as a transaction: the <see cref="TransferPlanner"/> checks everything without touching
-/// anything, then the <see cref="TransferExecutor"/> does it and undoes it all if it fails. Both happen under the <see cref="StructureLock"/>,
-/// so nothing can change in between and no other operation sees a transfer half done. Turns the outcome into a <see cref="TransferResult"/>.
+/// anything, then the <see cref="TransferExecutor"/> does it and undoes it all if it fails. Both happen under the locks of what it takes, of the
+/// configurations of their directories and of the target (<see cref="EntryLocks"/>), so nothing there can change in between and no other
+/// operation sees a transfer half done. Turns the outcome into a <see cref="TransferResult"/>.
 /// </summary>
 /// <remarks>
 /// Passwords travel with what they protect, unlike permissions (<see cref="CarryPasswords"/>): otherwise copying something would be a way
 /// around its password.
 /// </remarks>
-public sealed class TransferService(TransferTexts texts, TransferPlanner planner, TransferExecutor executor, StructureLock structureLock, FolderConfigStore configs,
+public sealed class TransferService(TransferTexts texts, TransferPlanner planner, TransferExecutor executor, EntryLocks entryLocks, FolderConfigStore configs,
     HistoryService history, PasswordLocks passwordLocks, EntryLocations locations, IPathService paths, ZippedFolders.ArchivedFolders archives,
     AccessTree tree, EntryTexts entryTexts, ILogger<TransferService> logger, Operations.StorageOperations? operations = null) : ITransferService
 {
@@ -41,89 +42,116 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         double done = 0;
         string phase = kind switch { TransferKind.Copy => WorkPhases.CopyingEntries, TransferKind.Move => WorkPhases.MovingEntries, _ => WorkPhases.DeletingEntries };
         WorkStatus status = new(WorkPhases.Waiting);
-        using IDisposable? operation = operations?.Begin(kind switch
+        // (What a move or delete takes is where it works too, for the pages that have it open; a copy leaves it as it is)
+        using Operations.RunningOperation? operation = operations?.Begin(kind switch
             {
                 TransferKind.Copy => Operations.OperationKind.Copying,
                 TransferKind.Move => Operations.OperationKind.Moving,
                 _ => Operations.OperationKind.Deleting
-            }, physicalTarget, () => Volatile.Read(ref done), () => Volatile.Read(ref status), () => cancellation.Cancel(), user);
+            }, physicalTarget, () => Volatile.Read(ref done), () => Volatile.Read(ref status), () => cancellation.Cancel(), user,
+            alsoAt: kind == TransferKind.Copy ? null : virtualPaths);
         Action<double> report = progress =>
         {
             Volatile.Write(ref done, progress);
             reportProgress?.Invoke(progress);
         };
-        // Once started, a transfer is never abandoned half way because the request that asked for it went away
-        using (await structureLock.EnterAsync())
+        TransferResult result = await TransferUnderLockAsync();
+        // (A refusal of the request is a failure too: nothing was transferred)
+        operation?.EndAs(result.StatusCode < StatusCodes.Status300MultipleChoices ? Operations.OperationOutcome.Done
+            : cancellation.IsCancellationRequested ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Failed);
+        return result;
+
+        async Task<TransferResult> TransferUnderLockAsync()
         {
-            if (cancellation.IsCancellationRequested)
-                return new TransferResult(StatusCodes.Status409Conflict, texts.Cancelled);
-            Volatile.Write(ref status, new WorkStatus(phase, 0, virtualPaths.Count));
-            // The target may have been made an archived folder while this waited: then it is in its unzipped copy now
-            if (kind != TransferKind.Delete)
-                physicalTarget = archives.WhereItIsNow(physicalTarget);
+            // Once started, a transfer is never abandoned half way because the request that asked for it went away
+            using (await entryLocks.EnterAsync(LockedPaths(kind, physicalTarget, virtualPaths)))
+            {
+                if (cancellation.IsCancellationRequested)
+                    return new TransferResult(StatusCodes.Status409Conflict, texts.Cancelled);
+                Volatile.Write(ref status, new WorkStatus(phase, 0, virtualPaths.Count));
+                // The target may have been made an archived folder while this waited: then it is in its unzipped copy now
+                if (kind != TransferKind.Delete)
+                    physicalTarget = archives.WhereItIsNow(physicalTarget);
 
-            // What is in the archived folders it takes is checked as for any directory: they are unzipped for that (those the user may
-            // open), and stay so while it is checked
-            List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
-            try
-            {
-                await archives.UnzipAllAtOrBelowAsync(sources, folder => tree.CanOpen(user, folder) && passwordLocks.FirstLocked(folder) is null);
-            }
-            catch (IOException e)
-            {
-                logger.LogError(e, "An archived folder of a {kind} into {target} could not be unzipped", kind, physicalTarget);
-                return new TransferResult(StatusCodes.Status500InternalServerError, texts.ArchivedFolderUnzipFailed);
-            }
-
-            TransferPlan plan;
-            using (await archives.UseAllAroundAsync(sources))
-            {
+                // What is in the archived folders it takes is checked as for any directory: they are unzipped for that (those the user may
+                // open), and stay so while it is checked
+                List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
                 try
                 {
-                    plan = await Task.Run(() => planner.Plan(user, kind, physicalTarget, virtualPaths));
+                    await archives.UnzipAllAtOrBelowAsync(sources, folder => tree.CanOpen(user, folder) && passwordLocks.FirstLocked(folder) is null);
                 }
-                catch (TransferException e)
+                catch (IOException e)
                 {
-                    return new TransferResult(e.StatusCode, e.Message);
+                    logger.LogError(e, "An archived folder of a {kind} into {target} could not be unzipped", kind, physicalTarget);
+                    return new TransferResult(StatusCodes.Status500InternalServerError, texts.ArchivedFolderUnzipFailed);
                 }
 
-                // A copy copies what is in them, as for any directory: the copy is a normal one (archiving is a setting of the folder)
-                if (kind == TransferKind.Copy)
+                TransferPlan plan;
+                using (await archives.UseAllAroundAsync(sources))
                 {
-                    TransferResult copied = await Task.Run(() => Run(user, kind, physicalTarget, plan, report, cancellation.Token));
-                    // Below an onLowestLevel folder, what holds files now is archived right away
-                    await archives.ArchiveLowestLevelAfterChangeAsync(physicalTarget);
-                    return copied;
+                    try
+                    {
+                        plan = await Task.Run(() => planner.Plan(user, kind, physicalTarget, virtualPaths));
+                    }
+                    catch (TransferException e)
+                    {
+                        return new TransferResult(e.StatusCode, e.Message);
+                    }
+
+                    // A copy copies what is in them, as for any directory: the copy is a normal one (archiving is a setting of the folder)
+                    if (kind == TransferKind.Copy)
+                    {
+                        TransferResult copied = await Task.Run(() => Run(user, kind, physicalTarget, plan, report, cancellation.Token));
+                        // Below an onLowestLevel folder, what holds files now is archived right away
+                        await archives.ArchiveLowestLevelAfterChangeAsync(physicalTarget);
+                        return copied;
+                    }
                 }
-            }
 
-            // A move or delete takes them as their folders (archive and configuration), zipped first, so a moved one stays archived
-            try
-            {
-                TransferResult result = await archives.WhileZippedAsync([.. plan.Items.Select(item => item.Source)], folders =>
-                    Task.Run(() => Run(user, kind, physicalTarget,
-                        plan with { Items = [.. plan.Items.Select((item, i) => AsZipped(item, folders[i]))] }, report, cancellation.Token)));
-
-                // One archived by an onLowestLevel folder above that was moved out from under it is an ordinary folder again where it is now
-                // (and one moved under such a folder may be archived by it)
-                if (kind == TransferKind.Move)
+                // A move or delete takes them as their folders (archive and configuration), zipped first, so a moved one stays archived
+                try
                 {
-                    foreach (TransferItem item in plan.Items.Where(item => item.IsDirectory))
-                        _ = await archives.ReconcileAsync(Path.Combine(physicalTarget, item.Name));
-                    await archives.ArchiveLowestLevelAfterChangeAsync(physicalTarget);
+                    TransferResult result = await archives.WhileZippedAsync([.. plan.Items.Select(item => item.Source)], folders =>
+                        Task.Run(() => Run(user, kind, physicalTarget,
+                            plan with { Items = [.. plan.Items.Select((item, i) => AsZipped(item, folders[i]))] }, report, cancellation.Token)));
+
+                    // One archived by an onLowestLevel folder above that was moved out from under it is an ordinary folder again where it is now
+                    // (and one moved under such a folder may be archived by it)
+                    if (kind == TransferKind.Move)
+                    {
+                        foreach (TransferItem item in plan.Items.Where(item => item.IsDirectory))
+                            _ = await archives.ReconcileAsync(Path.Combine(physicalTarget, item.Name));
+                        await archives.ArchiveLowestLevelAfterChangeAsync(physicalTarget);
+                    }
+                    return result;
                 }
-                return result;
-            }
-            catch (ZippedFolders.ArchivePasswordNeededException e)
-            {
-                return new TransferResult(StatusCodes.Status403Forbidden, e.Message) { PasswordNeeded = e.Protection };
-            }
-            catch (IOException e)
-            {
-                logger.LogWarning(e, "The archived folders of a {kind} into {target} could not be zipped first", kind, physicalTarget);
-                return new TransferResult(StatusCodes.Status409Conflict, entryTexts.InUse);
+                catch (ZippedFolders.ArchivePasswordNeededException e)
+                {
+                    return new TransferResult(StatusCodes.Status403Forbidden, e.Message) { PasswordNeeded = e.Protection };
+                }
+                catch (IOException e)
+                {
+                    logger.LogWarning(e, "The archived folders of a {kind} into {target} could not be zipped first", kind, physicalTarget);
+                    return new TransferResult(StatusCodes.Status409Conflict, entryTexts.InUse);
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// What a transfer locks: what it takes (with all that is in it), the configurations of their directories (whose file entries a move or
+    /// delete changes) and the target it puts them into. Not the whole directories they are in, which would be all of the tree for entries at
+    /// the top.
+    /// </summary>
+    private List<string> LockedPaths(TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
+    {
+        List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
+        List<string> locked = [.. sources];
+        if (kind != TransferKind.Copy)
+            locked.AddRange(sources.Select(source => locations.ParentOf(source)).OfType<string>().Select(configs.ConfigPathOf));
+        if (kind != TransferKind.Delete)
+            locked.Add(physicalTarget);
+        return locked;
     }
 
     /// <summary>

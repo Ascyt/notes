@@ -25,14 +25,14 @@ Changes are collected and committed when:
 
 - **Nothing was changed in the app for a while:** `Config:History:IdleMinutes` (10 by default). A background job looks every minute.
 - **Many lines changed** since the last commit: when the added lines plus the removed lines times `Config:History:RemovedLineWeight` (2 by default: what is removed is gone from the notes) reach `Config:History:LineThreshold` (200 by default).
-- **Another user** (or something outside the app) changed what a user is about to change: what is there is committed first, so that each change stays theirs.
+- **Something outside the app** changed what a user is about to change: that is committed first (by `_`), so that it isn't taken for the user's. Users who change the same files in the app don't commit each other's changes: they are all [authors](#who-commits) of the next commit.
 - **A binary file that is in the history is deleted.** Binary files have no lines, so they would otherwise wait for the next commit.
 - **A configuration changes what the history keeps** (`gitignore`, see [What it keeps](#what-it-keeps)).
 - **The app starts**, and something changed while it didn't run. When the app has brought the [configuration files](configuration.md#versions-and-migrations) up to date, that is a commit of its own.
 
 Looking through all of the notes can take seconds (a folder mounted into a container answers slowly), so an operation in the app only looks at the files it changes. A file changed outside the app is found by the next commit, which looks at everything, or when a user changes it in the app. Until then, its lines don't count towards the threshold.
 
-When a file is **saved**, this is decided before it is written: if the save would reach the threshold, or another user changed the file, what was there before is committed, and the save comes into the next commit. Everything else (creating, uploading, renaming, copying, moving, deleting) is committed with the operation when it reaches the threshold, as what it brings can't be told before.
+When a file is **saved**, this is decided before it is written: if the save would reach the threshold, or the file was changed outside the app, what was there before is committed, and the save comes into the next commit. Everything else (creating, uploading, renaming, copying, moving, deleting) is committed with the operation when it reaches the threshold, as what it brings can't be told before.
 
 The message of a commit is a keyword that says why it was made, not text: the list of changes in the app turns it into text (see the [history specification](../development/history-specification.md#the-list-of-changes)). Keywords start with `#`, so that text can follow them one day and still be told apart. They are stored in the history, so a keyword never changes once it is released (`CommitKeywords` in the code).
 
@@ -41,7 +41,7 @@ The message of a commit is a keyword that says why it was made, not text: the li
 | `#init` | The empty commit the history begins with. |
 | `#idle` | Nothing was changed for a while. |
 | `#threshold` | Many lines changed. |
-| `#other-user` | Another user (or something outside the app) changed what a user is about to change. |
+| `#other-user` | Something outside the app changed what a user is about to change. In older commits, also another user that changed it in the app. |
 | `#binary-deleted` | A binary file that is in the history was deleted. |
 | `#startup` | Something changed while the app didn't run. |
 | `#migration` | The app brought the configuration files up to date. |
@@ -50,7 +50,7 @@ The message of a commit is a keyword that says why it was made, not text: the li
 
 ## Who commits
 
-Each commit is by the user who made its changes: their user name, and their email, or their Keycloak id if they have none (git needs something there). When changes of several users are pending, each user gets a commit of their own. What nobody changed through the app (files edited on the server, changes from before the app started, the commits the app makes on its own) is by `_`, with `_` as its email too. The list of changes in the app shows the user name to those who may see the change, never the email or id.
+Each commit is by the user who made its changes: their user name, and their email, or their Keycloak id if they have none (git needs something there). When changes of several users are pending, each user gets a commit of their own with the files only they changed, `_` (below) among them. The files that several users changed (editing one at the same time, also a directory one of them moved and the files in it another changed) come last, in one commit by `_multiuser`, whose message has a `Co-authored-by: name <email>` line for each of them after its keyword; the list of changes shows their user names. What nobody changed through the app (files edited on the server, changes from before the app started, the commits the app makes on its own) is by `_`, with `_` as its email too. The list of changes in the app shows the user name to those who may see the change, never the email or id.
 
 ## What it keeps
 

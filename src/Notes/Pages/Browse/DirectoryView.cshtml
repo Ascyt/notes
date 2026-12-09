@@ -26,7 +26,8 @@
     {
         if (Model.OwnPasswordUnlocked)
             toolbarButtons.Add(Buttons.LockEntry(isFile: false));
-        if (Model.IsUnzippedArchive)
+        // (Zipping is work, which only someone logged in starts)
+        if (Model.IsUnzippedArchive && Model.Viewer.Identity?.IsAuthenticated == true)
             toolbarButtons.Add(Buttons.ZipEntry(Model.IsEncryptedArchive));
     }
     if (Model.CanConfigure)
@@ -89,6 +90,7 @@
             Listing = Model,
             IsLast = Model.Media.Length == 0
         }"/>
+        <script component-asset="@_EntryGroup.Script"></script>
     }
     @if (Model.Media.Length > 0)
     {

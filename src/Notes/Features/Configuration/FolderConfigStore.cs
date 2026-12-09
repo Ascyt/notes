@@ -12,7 +12,7 @@ namespace Notes.Features.Configuration;
 /// </summary>
 /// <remarks>
 /// Whoever changes the files of a folder tells the store (<see cref="FileAdded"/>, <see cref="FileRenamed"/>, <see cref="FileRemoved"/>) while
-/// still holding the <see cref="StructureLock"/>, and so does everything that writes a configuration. The store takes no lock itself.
+/// still holding the lock of the folder or of its configuration (<see cref="EntryLocks"/>), and so does everything that writes a configuration. The store takes no lock itself.
 /// A file that is from an older version of the format (see <see cref="ConfigMigrator"/>) is always read as the current one: what the store
 /// gives out is brought up to date, in memory. What is on disk is brought up to date by <see cref="MigrateAll"/> when the app starts, and by
 /// any write (reads don't write: they don't hold the lock).
@@ -204,7 +204,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     }
 
     // ---- Keeping the index in step with what the operations change on disk. Each is told while the operation still holds the lock
-    // ---- (StructureLock, or the archived folder's gate), right after the change.
+    // ---- (EntryLocks, or the archived folder's gate), right after the change.
 
     /// <summary>
     /// What is at and below the path changed (copied there, unzipped there, put back after a failure, or gone): it is looked through again.
@@ -360,7 +360,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
 
     /// <summary>
     /// A file is about to be renamed: its new name gets an entry like the old one before the file is moved, and <see cref="FileRenamed"/>
-    /// removes the old one after. Reading doesn't wait for the <see cref="StructureLock"/>, so otherwise the file would, for a moment, be
+    /// removes the old one after. Reading doesn't wait for the locks (<see cref="EntryLocks"/>), so otherwise the file would, for a moment, be
     /// under its new name without its own entry, with the permissions of the folder, which may give more. A name that only changes in case
     /// needs nothing: one entry is for both spellings.
     /// </summary>

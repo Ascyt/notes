@@ -36,10 +36,13 @@ public sealed class KillSwitchShutdownTests(NotesAppFactory app) : IntegrationTe
     [Fact]
     public async Task Once_pulled_everyone_only_gets_a_vague_shutdown_page()
     {
+        await using LiveClient openPage = await LiveClient.ConnectAsync(App, Users.Alice, [], Cancellation);
         HttpResponseMessage pulled = await Client.PostAsync(Users.Admin, "/_/Shutdown");
         await AssertStatus(HttpStatusCode.Redirect, pulled);
         Assert.Equal("/", pulled.Headers.Location?.ToString());
         Assert.True(File.Exists(App.KillSwitchMarker));
+        // An open page is told nothing more
+        await openPage.Closed.WaitAsync(TimeSpan.FromSeconds(30), Cancellation);
 
         foreach (TestUser user in new[] { Users.Admin, Users.Alice, Users.Anonymous })
         {

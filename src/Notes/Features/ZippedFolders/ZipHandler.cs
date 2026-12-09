@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
+using Notes.Features.Auth.Locking;
 using Notes.Features.Bridges;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
@@ -15,7 +16,7 @@ namespace Notes.Features.ZippedFolders;
 /// into it would unzip it again), or null to stay. The <see cref="ArchiveGate"/> holds no use of anything for it.
 /// </summary>
 public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks, EntryLocations locations,
-    ILogger<ZipHandler> logger, UnzipTexts texts) : IEntryPostAction
+    LockedUsers lockedUsers, ILogger<ZipHandler> logger, UnzipTexts texts) : IEntryPostAction
 {
     public const string ZipParameter = "zip";
 
@@ -27,11 +28,14 @@ public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, Passwo
 
     /// <summary>
     /// The unzipped folders that the user may zip with the button: those they could have unzipped (see <see cref="ArchiveGate"/>). Asked of
-    /// the unzipped copy, which is what is at the folder's place now (the folder itself is hidden by it).
+    /// the unzipped copy, which is what is at the folder's place now (the folder itself is hidden by it). None for someone who isn't logged
+    /// in: zipping is work, which they don't start; nor for a locked user, who changes nothing.
     /// </summary>
-    public static List<string> ZippableFor(ClaimsPrincipal user, ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks)
-        => [.. archives.UnzippedFolders().Where(folder => archives.MountedAt(folder) is { } copy
-            && tree.CanOpen(user, copy.PhysicalPath) && passwordLocks.FirstLocked(copy.PhysicalPath) is null)];
+    public static List<string> ZippableFor(ClaimsPrincipal user, ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks,
+        LockedUsers lockedUsers)
+        => user.Identity?.IsAuthenticated != true || lockedUsers.IsLocked(user) ? []
+            : [.. archives.UnzippedFolders().Where(folder => archives.MountedAt(folder) is { } copy
+                && tree.CanOpen(user, copy.PhysicalPath) && passwordLocks.FirstLocked(copy.PhysicalPath) is null)];
 
     /// <summary><c>POST /folder?zip=entry</c> (the zip button of the toolbar): only that archived folder, and those unzipped inside it.</summary>
     public const string EntryValue = "entry";
@@ -40,8 +44,10 @@ public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, Passwo
     {
         if (request.Value is not ("" or EntryValue))
             return Task.FromResult<IActionResult>(new BadRequestResult());
+        if (request.User.Identity?.IsAuthenticated != true)
+            return Task.FromResult<IActionResult>(new ObjectResult(texts.ZipLoginRequired) { StatusCode = StatusCodes.Status401Unauthorized });
 
-        List<string> folders = ZippableFor(request.User, archives, tree, passwordLocks);
+        List<string> folders = ZippableFor(request.User, archives, tree, passwordLocks, lockedUsers);
         if (request.Value == EntryValue)
         {
             string folder = archives.OuterOf(request.PhysicalPath);

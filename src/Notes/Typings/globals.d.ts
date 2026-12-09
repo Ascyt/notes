@@ -167,8 +167,6 @@ interface EditorStartPosition {
     read(): StartPlace | null;
     goToInMonaco(editor: MonacoCodeEditor, position: StartPlace): void;
     goToInTextArea(field: HTMLTextAreaElement, position: StartPlace): void;
-    linkToPreview(link: Element, place: TextPlace): void;
-    placeInTextArea(field: HTMLTextAreaElement): TextPlace;
 }
 
 // ---- What the scripts offer each other ----
@@ -186,13 +184,45 @@ declare var showPending: (bar: HTMLElement, status: WorkStatus | null | undefine
 declare var formatSize: (bytes: number) => string;
 declare var describeProgress: (status: WorkStatus | null | undefined, fraction?: number | null) => string;
 
+// live.ts: what the server tells the page as it happens
+interface Live {
+    /** The random id of the page, the same for all its connections. */
+    pageId: string;
+    /** The header that names the page, for a request of work that is kept while the page is open. */
+    pageHeaders(): Record<string, string>;
+    /** Runs the handler for each message of that name; the server sends what is current right after the page (re)connects. */
+    on(message: string, handler: (data: unknown) => void): void;
+    /** Runs the handler each time the page is connected (again), and now if it is. */
+    onConnected(handler: () => void): void;
+    /** Runs the handler each time the connection is lost. */
+    onDisconnected(handler: () => void): void;
+    isConnected(): boolean;
+    /** Calls a method of the server's (LiveHub); throws while not connected, or if the connection is lost before it answers. */
+    invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+    /** Whether the page has a live connection at all (only the pages of logged-in users do). */
+    available: boolean;
+    /** Ends the connection for good: it isn't made again (the tab was closed from another one). */
+    stop(): void;
+}
+
+declare var live: Live;
+
 // theme.ts
 declare var getTheme: () => Theme;
 declare var showTheme: (theme: Theme) => void;
 declare var toggleTheme: () => void;
 
 // _Toasts.ts
-declare var notify: (message: string, kind?: string) => void;
+interface NotifyOptions {
+    /** Stays until it is clicked, instead of going away after a while. */
+    sticky?: boolean;
+    /** A link after the message, opened in a new tab. */
+    link?: { text: string; href: string };
+    /** A button after the message; clicking it dismisses the message and runs onClick. */
+    action?: { text: string; onClick: () => void };
+}
+/** Shows a message; gives back what dismisses it (for a message that its page outdates). */
+declare var notify: (message: string, kind?: string, options?: NotifyOptions) => () => void;
 declare var notifyAfterNavigation: (message: string, kind?: string) => void;
 
 // editor.ts
@@ -219,19 +249,30 @@ interface SelectionDrag {
 
 declare var selectionDrag: SelectionDrag;
 
-/** How far something is scrolled, for file-scroll-memory.ts. */
-interface Scroller {
-    read(): number;
-    write(top: number): void;
+/**
+ * How far a view of a file is scrolled, as the line of its text at the top of the view, with the part of it scrolled past (12.5: halfway
+ * through line 12, counted from 1), for file-scroll-memory.ts. Null while the view isn't shown.
+ */
+interface SourceScroller {
+    readTopLine(): number | null;
+    writeTopLine(line: number): void;
     onScroll(listener: () => void): void;
 }
 
 interface FileScrollMemory {
-    /** Whether it went to where the view was left. */
-    track(view: 'preview' | 'editor' | 'simple-editor', scroller: Scroller, restore: boolean): boolean;
+    /** Whether it went to where the file was left. */
+    track(scroller: SourceScroller, restore: boolean): boolean;
 }
 
 declare var fileScrollMemory: FileScrollMemory;
+
+interface SourceScrollers {
+    ofMonaco(editor: MonacoCodeEditor, element: HTMLElement): SourceScroller;
+    ofTextArea(field: HTMLTextAreaElement): SourceScroller;
+    ofPreview(preview: HTMLElement): SourceScroller;
+}
+
+declare var sourceScrollers: SourceScrollers;
 
 /** Back and forward through the places of the cursor of a code editor (editor-cursor-history.ts). */
 interface EditorCursorHistory {
@@ -243,6 +284,21 @@ interface EditorGoToLine {
     bind(editor: MonacoCodeEditor, texts: { goToLine: string; goToLineHint: string }): void;
 }
 
+/** The cursors of the other pages that edit a file live, in a code editor (remote-cursors.ts). */
+interface RemoteCursorsView {
+    /** Anchor and head of each selection after each other, as offsets in the text. */
+    show(page: string, person: { name: string; userId: string }, places: number[]): void;
+    keepOnly(pages: Set<string>): void;
+    clear(): void;
+}
+
+interface RemoteCursors {
+    bind(editor: MonacoCodeEditor): RemoteCursorsView;
+    /** Gives the element the user's color (--remote-color) and a color for text on it (--remote-text). */
+    setColor(element: HTMLElement, userId: string): void;
+}
+
+declare var remoteCursors: RemoteCursors;
 declare var editorCursorHistory: EditorCursorHistory;
 declare var editorGoToLine: EditorGoToLine;
 declare var textAreaIndent: TextAreaIndent;
@@ -256,6 +312,7 @@ declare var changesEditor: MonacoCodeEditor | MonacoDiffEditor | undefined;
 // Pages of a file (FileView.ts, BinaryView.ts)
 declare var saveFile: () => Promise<void>;
 declare var toggleSimpleView: () => void;
+declare var toggleAutoSave: () => void;
 declare var indentSimpleView: (outdent: boolean) => void;
 declare var toggleMediaFullscreen: () => void;
 /** Asked by the rename (_RenameInput.ts) before it goes on: false stops it. */
@@ -263,6 +320,8 @@ declare var beforeRename: (() => boolean | undefined) | undefined;
 
 // Markdown (markdown.ts, markdown-print.ts)
 declare var markdownDiagramsRendered: Promise<void> | undefined;
+/** Renders math, diagrams and abbreviations in the elements (markdown.ts), for blocks the live preview puts in (markdown-live.ts). */
+declare var markdownRendering: { render(elements: Element[]): Promise<void> };
 declare var printMarkdown: () => Promise<void>;
 
 // The history (_HistoryModal.ts, _CommitSidebar.ts)
@@ -290,13 +349,39 @@ interface BootstrapModal {
 
 declare var bootstrap: {
     Modal: { getOrCreateInstance(element: Element): BootstrapModal };
-    Tooltip: new (element: Element, options?: { trigger?: string }) => unknown;
+    Tooltip: {
+        new (element: Element, options?: { trigger?: string }): unknown;
+        getInstance(element: Element): { dispose(): void } | null;
+    };
 };
 
 /** KaTeX, loaded only by a page that has math. */
 declare var katex: {
     render(source: string, element: HTMLElement, options?: { displayMode?: boolean; throwOnError?: boolean }): void;
 } | undefined;
+
+/** SignalR's client, loaded only by the pages of logged-in users (for live.ts). */
+declare var signalR: {
+    HubConnectionBuilder: new () => SignalRConnectionBuilder;
+    LogLevel: { Warning: number };
+} | undefined;
+
+interface SignalRConnectionBuilder {
+    withUrl(url: string): SignalRConnectionBuilder;
+    withAutomaticReconnect(policy: { nextRetryDelayInMilliseconds(context: { previousRetryCount: number }): number | null }): SignalRConnectionBuilder;
+    configureLogging(level: number): SignalRConnectionBuilder;
+    build(): SignalRConnection;
+}
+
+interface SignalRConnection {
+    start(): Promise<void>;
+    stop(): Promise<void>;
+    on(message: string, handler: (data: unknown) => void): void;
+    onclose(callback: (error?: Error) => void): void;
+    onreconnecting(callback: (error?: Error) => void): void;
+    onreconnected(callback: (connectionId?: string) => void): void;
+    invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+}
 
 /** Mermaid, loaded only by a page that has diagrams. */
 declare var mermaid: {

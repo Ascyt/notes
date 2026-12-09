@@ -62,6 +62,8 @@
       NOTES_HOST: ${NOTES_HOST:?set in .env}
     volumes:
       - ./keycloak/notes-realm.json:/opt/keycloak/data/import/notes-realm.json:ro
+      # Brings a realm imported before up to date (docs/administration/deployment.md)
+      - ./keycloak/update-realm.sh:/opt/keycloak/update-realm.sh:ro
     ports:
       - "127.0.0.1:8080:8080"
 

@@ -23,6 +23,8 @@ public static class ZippedFolderServices
         _ = services.AddSingleton<ArchivePasswordPrompt>();
         _ = services.AddSingleton<Configuration.ArchiveEncryptionChanges>();
         _ = services.AddScoped<ZipIdleArchivesJob>();
+        // (Tells the pages over their live connections which are being unzipped or zipped)
+        _ = services.AddHostedService<ArchivedFolderLiveUpdates>();
         services.TryAddSingleton<UnzipTexts>();
         return services.AddComponentStyles("Features/ZippedFolders/_Unzipping.css").AddEntryAction<ZipHandler>()
             .AddEntryAction<ZippingHandler>();

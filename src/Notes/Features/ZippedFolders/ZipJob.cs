@@ -15,6 +15,9 @@ internal sealed class ZipJob(bool stopsWhenOpened, CancellationToken outer) : IP
 
     public double Progress => Volatile.Read(ref _progress);
 
+    /// <summary>Whether it ended with an error (rather than being stopped, or the folder being in use).</summary>
+    public bool Failed { get; set; }
+
     /// <summary>What it is doing now, for the text under its bar (waiting for what uses the folder, at first).</summary>
     public Helpers.WorkStatus Status => Volatile.Read(ref _status);
 

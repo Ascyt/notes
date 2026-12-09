@@ -13,7 +13,7 @@ namespace Notes.Features.Components.Create;
 /// Answers <c>?create=file</c> and <c>?create=directory</c>: makes a timestamp-named entry in the directory and redirects to it (a file to its
 /// editor).
 /// </summary>
-public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, StructureLock structureLock,
+public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
     NameTexts nameTexts, ZippedFolders.ArchivedFolders archives) : IEntryPostAction
 {
@@ -32,7 +32,8 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
         string baseName = time.GetLocalNow().ToString("yyyy-MM-dd_HH-mm");
         string extension = isFile ? ".md" : "";
 
-        using (await structureLock.EnterAsync())
+        // (The directory, with what is made in it and its configuration, which gets an entry for a new file)
+        using (await entryLocks.EnterAsync(physicalDirectory))
         {
             // It may have been made an archived folder while this waited: then it is in its unzipped copy now
             physicalDirectory = archives.WhereItIsNow(physicalDirectory);

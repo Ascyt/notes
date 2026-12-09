@@ -54,7 +54,7 @@ public sealed class MarkdownPreviewTests(NotesAppFactory app) : IntegrationTest(
         Assert.Contains("id=\"editor\"", body);
         Assert.Contains("id=\"save-button\"", body);
         Assert.Contains("\"canWrite\":true", body);
-        Assert.Matches(@"<a id=""preview-button"" href=""\?""[^>]* key=""p""", body);
+        Assert.Matches(@"<a id=""preview-button"" href=""\?""[^>]* key=""e""", body);
         Assert.DoesNotContain("id=\"edit-button\"", body);
         Assert.DoesNotContain("id=\"markdown-preview\"", body);
     }
@@ -88,7 +88,7 @@ public sealed class MarkdownPreviewTests(NotesAppFactory app) : IntegrationTest(
             Assert.Contains("id=\"editor\"", body);
             Assert.Contains("\"canWrite\":false", body);
             Assert.DoesNotContain("id=\"markdown-preview\"", body);
-            Assert.Matches(@"<a id=""preview-button"" href=""\?""[^>]* key=""p""", body);
+            Assert.Matches(@"<a id=""preview-button"" href=""\?""[^>]* key=""e""", body);
         }
     }
 
@@ -145,7 +145,11 @@ public sealed class MarkdownPreviewTests(NotesAppFactory app) : IntegrationTest(
 
         string body = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/empty.md"));
 
-        Assert.Contains("id=\"empty-file\"", body);
+        Assert.DoesNotContain("hidden", System.Text.RegularExpressions.Regex.Match(body, "<p id=\"empty-file\"[^>]*>").Value);
+        // (A file with text has it too, hidden, for the live preview to show once the text is gone)
+        _ = Tree.File("docs/full.md", "text");
+        Assert.Contains("hidden", System.Text.RegularExpressions.Regex.Match(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/full.md")),
+            "<p id=\"empty-file\"[^>]*>").Value);
     }
 
     [Fact]

@@ -127,6 +127,17 @@ public sealed class EarlierStateCommits(Config config, EarlierStatePermissions p
     }
 
     private CommitSummary Summarize(EarlierState state, bool managesConfiguration)
-        => new(state.CommitId, state.CommitTime, texts.CommitDescription(state.CommitMessage, managesConfiguration),
-            state.AuthorName == HistoryAuthor.App.Name ? null : state.AuthorName);
+        => new(state.CommitId, state.CommitTime,
+            texts.CommitDescription(CommitMessages.KeywordOf(state.CommitMessage), managesConfiguration), AuthorOf(state));
+
+    /// <summary>The user name of who made it, those of all who did for several (null: the app).</summary>
+    private string? AuthorOf(EarlierState state)
+    {
+        if (state.AuthorName == HistoryAuthor.App.Name)
+            return null;
+        if (state.AuthorName != HistoryAuthor.MultiUser.Name)
+            return state.AuthorName;
+        IReadOnlyList<string> names = CommitMessages.CoAuthorNamesOf(state.CommitMessage);
+        return names.Count == 0 ? null : texts.Several(names);
+    }
 }
