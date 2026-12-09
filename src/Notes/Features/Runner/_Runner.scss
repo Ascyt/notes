@@ -36,13 +36,67 @@
   @include hidden-attribute-hides;
 }
 
-.runner-message {
+.runner-message,
+.runner-panel {
   margin-top: 0.25rem;
-  padding: 0.25rem 0.75rem;
   border: 1px solid var(--bs-border-color);
   border-radius: var(--bs-border-radius);
   background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow);
   @include hidden-attribute-hides;
+}
+
+.runner-message {
+  padding: 0.25rem 0.75rem;
+}
+
+// Where the query leads: the folder of the results, then the results, best first
+.runner-panel {
+  overflow: hidden;
+}
+
+.runner-folder {
+  padding: 0.25rem 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include hidden-attribute-hides;
+}
+
+.runner-results {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.runner-result {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+
+  // The one Enter goes to
+  &.chosen {
+    background: var(--bs-primary-bg-subtle);
+  }
+}
+
+.runner-result-icon {
+  flex: none;
+  width: 1rem;
+  text-align: center;
+  color: var(--bs-secondary-color);
+}
+
+.runner-result-name,
+.runner-result-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-result-file-name {
+  flex: 1 1 0;
+  min-width: 4rem;
 }
 
 // Only while the hint key is held (shortcuts.ts), as nothing else on the page opens the runner

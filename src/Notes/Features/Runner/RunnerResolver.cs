@@ -12,7 +12,7 @@ namespace Notes.Features.Runner;
 
 /// <summary>Where a runner query leads.</summary>
 /// <param name="VirtualPath">The virtual path of the entry it goes to, or null if it leads nowhere.</param>
-/// <param name="Matches">What the last part of the query matches, best first (the first is where it goes); empty where it ends with <c>..</c>.</param>
+/// <param name="Matches">What the last part of the query matches, best first (the first is where it goes), or with a trailing <c>/</c> what is in the directory; empty where it ends with <c>..</c> or <c>.</c>, or lists an empty directory.</param>
 public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandidate> Matches)
 {
     public static readonly RunnerResult Nowhere = new(null, []);
@@ -21,7 +21,8 @@ public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandi
 /// <summary>
 /// Follows a runner query from a directory, as a shell follows a path: parts separated by <c>/</c>, each matched among the entries of the
 /// directory reached so far (<see cref="RunnerMatching"/>), the best match taken; <c>..</c> goes up (not above the root), <c>.</c> stays, and a
-/// leading <c>/</c> starts at the root. Only what the listing would show the user counts, and only what they may open; the last part may also
+/// leading <c>/</c> starts at the root. A trailing <c>/</c> lists what is in the directory reached (all of it matches, in the listing's order),
+/// except after nothing but slashes, which is the root itself. Only what the listing would show the user counts, and only what they may open; the last part may also
 /// be an entry a password locks (going there asks for it). Nothing below an archived folder that is zipped is matched: what is in it isn't on
 /// disk until it is unzipped.
 /// </summary>
@@ -36,13 +37,15 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
     {
         string[] parts = query.Split('/', StringSplitOptions.RemoveEmptyEntries);
         string current = query.StartsWith('/') ? "" : startVirtualPath;
+        // "docs/": every part is a directory to go into, and what is in the last one is listed
+        bool listsContents = query.EndsWith('/');
         // Nothing but slashes: the root (or the directory itself)
         if (parts.Length == 0)
             return query.StartsWith('/') ? new RunnerResult("", []) : RunnerResult.Nowhere;
 
         for (int i = 0; i < parts.Length; i++)
         {
-            bool isLast = i == parts.Length - 1;
+            bool isLast = i == parts.Length - 1 && !listsContents;
             string part = parts[i];
 
             // Up or here: no entry is matched, the directory reached so far is where it goes
@@ -66,7 +69,10 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             current = matches[0].VirtualPath;
         }
 
-        return RunnerResult.Nowhere;
+        if (!listsContents || CandidatesIn(user, current, withPasswordLocked: true) is not { } contents)
+            return RunnerResult.Nowhere;
+        // An empty directory: it is where it goes, as for ".."
+        return contents.Count == 0 ? new RunnerResult(current, []) : new RunnerResult(contents[0].VirtualPath, contents);
     }
 
     /// <summary>
@@ -105,7 +111,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             bool canGoInto = isDirectory && canOpen && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
             RunnerCandidate candidate = new(child.Name, canOpen && !isDirectory ? titles.TitleOf(physicalPath) : null,
                 isDirectory ? RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
-                ChildPath(virtualDirectory, child.Name), canGoInto);
+                ChildPath(virtualDirectory, child.Name), canGoInto, PasswordLocked: !canOpen);
             (isDirectory ? directories : candidate.Group == RunnerEntryGroup.Media ? media : files).Add(candidate);
         }
 

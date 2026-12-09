@@ -19,7 +19,7 @@ The rules for all of them:
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), marked. Admins only (403 otherwise). |
 | `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
-| `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder): `{ "address": "/docs/usage/viewing-and-editing.md" }`, or 404 if it leads nowhere. The page goes there itself. |
+| `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder), or 404 if it leads nowhere: `address` and `path` (`/docs/usage/viewing-and-editing.md`), and `results`, what its last part matches, best first (each with `address`, `path`, `completion` (what Tab puts in the field: the path, with a `/` after a directory that can be gone into), `name`, `shownName`, `icon`, `passwordLocked`), at most 100 (`more` says whether there are more). Ending with `/`, the results are everything in the directory reached. Ending with `..` or `.`, or with `/` after an empty directory, the one result is the directory it goes to. The page lists them and goes there itself. |
 
 ## Changing entries
 

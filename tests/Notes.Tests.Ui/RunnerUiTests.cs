@@ -57,6 +57,59 @@ public sealed class RunnerUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
     }
 
     [Fact]
+    public async Task What_the_query_matches_is_listed_and_the_arrow_keys_choose_where_Enter_goes()
+    {
+        _ = Tree.File("docs/runner/beta.md", "beta");
+        _ = Tree.File("docs/runner/alpha.md", "alpha");
+
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.PressSequentiallyAsync("run/.md");
+
+        // In the listing's order (the largest name first), the first chosen
+        ILocator results = Page.Locator("#runner-results .runner-result");
+        await Expect(results).ToHaveCountAsync(2);
+        await Expect(results.Nth(0)).ToHaveAttributeAsync("href", "/docs/runner/beta.md");
+        await Expect(results.Nth(0)).ToHaveAttributeAsync("aria-selected", "true");
+
+        await Input.PressAsync("ArrowDown");
+        await Expect(results.Nth(1)).ToHaveAttributeAsync("aria-selected", "true");
+        await Input.PressAsync("Enter");
+
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs/runner/alpha\\.md$"));
+    }
+
+    [Fact]
+    public async Task Tab_puts_the_path_of_the_chosen_result_in_the_field()
+    {
+        _ = Tree.File("docs/runner/inner/x.md", "x");
+
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.PressSequentiallyAsync("run");
+        await Expect(Page.Locator("#runner-results .runner-result")).ToHaveCountAsync(1);
+        await Input.PressAsync("Tab");
+
+        // A directory gets a slash after it, which lists what is in it
+        await Expect(Input).ToHaveValueAsync("/docs/runner/");
+        await Expect(Input).ToBeFocusedAsync();
+        await Expect(Page.Locator("#runner-results .runner-result").First).ToHaveAttributeAsync("href", "/docs/runner/inner");
+    }
+
+    [Fact]
+    public async Task Clicking_a_result_goes_there()
+    {
+        _ = Tree.File("docs/runner/one.md", "one");
+
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.PressSequentiallyAsync("run/one");
+        await Page.Locator("#runner-results .runner-result").First.ClickAsync();
+
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs/runner/one\\.md$"));
+    }
+
+    [Fact]
     public async Task It_is_not_offered_in_an_earlier_state()
     {
         App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Idle);

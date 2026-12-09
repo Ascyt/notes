@@ -28,12 +28,13 @@ An entry with a lock can be seen but not opened: its name is visible, but what i
 
 ## The runner
 
-Space, on the page of a directory or a file, opens a field at the top of the page: the *runner*, which goes to another entry by typing a part of each name instead of clicking through the directories. There is no button for it; holding Right Ctrl says so where it opens. Enter goes where the query leads, Escape (or clicking elsewhere) closes it, and a query that leads nowhere says so under the field.
+Space, on the page of a directory or a file, opens a field at the top of the page: the *runner*, which goes to another entry by typing a part of each name instead of clicking through the directories. There is no button for it; holding Right Ctrl says so where it opens. While a query is typed, the field lists under it what its last part matches, best first, below the folder they are in (each part before it taking its best match); a Markdown file shows its title, with its file name next to it. The first is chosen; the arrow keys choose another. Enter (or a click) goes to the chosen one, Tab puts its path in the field to go on typing from there, with a `/` after a directory, which lists what is in it at once (`doc` becomes `/docs/`; not after one a password locks), Escape (or clicking elsewhere) closes the runner, and a query that leads nowhere says so under the field. At most 100 are listed.
 
 A query is read like a path in a shell, from the directory of the page (for a file, its folder):
 
 - The parts between the `/` are matched one by one: `doc/us/view` from the root goes to `docs/usage/viewing-and-editing.md`.
 - `..` goes up a directory (not above the root), `.` stays, and a query that starts with `/` starts at the root.
+- A query that ends with `/` lists everything in the directory it reached, in the order of the listing (`docs/` lists what is in `docs`; Enter goes to the first of it). `/` alone is the root itself.
 - Each part takes the first entry that matches by the first of these rules that matches anything, case ignored: the whole name; the start of the name the listing shows (a Markdown file's title, otherwise its name); the start of the file name; the shown name containing it; the file name containing it. Within a rule, directories come before files and files before media, each in the order of the listing (so `d` takes `drop` before `docs`). Before the last part, only directories count.
 - Only what the listing shows counts. The last part may also be an entry a password locks (going there asks for its password); nothing in a zipped archived directory is matched, as what is in it isn't there until it is unzipped.
 

@@ -9,16 +9,22 @@ namespace Notes.Tests.Integration;
 /// </summary>
 public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
 {
-    private sealed record RunnerAnswer(string Address);
+    private sealed record RunnerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked);
+
+    private sealed record RunnerAnswer(string Address, string Path, RunnerEntry[] Results, bool More);
 
     /// <summary>The address the query leads to from the page, or null where it leads nowhere (404).</summary>
     private async Task<string?> RunAsync(TestUser user, string page, string query)
+        => (await AnswerAsync(user, page, query))?.Address;
+
+    /// <summary>The whole answer to the query from the page, or null where it leads nowhere (404).</summary>
+    private async Task<RunnerAnswer?> AnswerAsync(TestUser user, string page, string query)
     {
         HttpResponseMessage response = await Client.GetAsync(user, page + "?runner=" + Uri.EscapeDataString(query));
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
         await AssertStatus(HttpStatusCode.OK, response);
-        return (await response.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation))!.Address;
+        return await response.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation);
     }
 
     [Theory]
@@ -33,7 +39,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     [InlineData("/docs/nested", "/", "/")]
     [InlineData("/docs", "../../../..", "/")]
     [InlineData("/docs", "./nested/.", "/docs/nested")]
-    [InlineData("/", "//docs///nested//", "/docs/nested")]
+    [InlineData("/", "//docs///nested", "/docs/nested")]
     // The first of the listing: drop comes before docs (by name, descending)
     [InlineData("/", "d", "/drop")]
     public async Task A_query_is_followed_like_a_path(string page, string query, string expected)
@@ -106,6 +112,100 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
         HttpResponseMessage unlocked = await WithPasswordAsync(Users.Alice, HttpMethod.Get, "/?runner=safe/ins", SafePassword);
         await AssertStatus(HttpStatusCode.OK, unlocked);
         Assert.Equal("/safe/inside.md", (await unlocked.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation))!.Address);
+    }
+
+    [Fact]
+    public async Task The_results_are_what_the_last_part_matches_best_first()
+    {
+        Tree.File("run/b-alpha.txt", "x");
+        Tree.File("run/alp.png", "x");
+        Tree.File("run/x.md", "# Alpha title\ntext");
+        Tree.File("run/alpha/inner.md", "x");
+        Tree.File("run/other.md", "x");
+
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "ru/alp"))!;
+
+        // The starts of the shown names first (directories, files, media), then where they only contain it
+        Assert.Equal(["/run/alpha", "/run/x.md", "/run/alp.png", "/run/b-alpha.txt"], answer.Results.Select(entry => entry.Path));
+        Assert.Equal(answer.Results[0].Address, answer.Address);
+        Assert.Equal(("x.md", "Alpha title"), (answer.Results[1].Name, answer.Results[1].ShownName));
+        // Tab puts a slash after a directory, not after a file
+        Assert.Equal(("/run/alpha/", "/run/x.md"), (answer.Results[0].Completion, answer.Results[1].Completion));
+        Assert.Equal(("alpha", "alpha"), (answer.Results[0].Name, answer.Results[0].ShownName));
+        Assert.NotEqual(answer.Results[0].Icon, answer.Results[1].Icon);
+        Assert.False(answer.More);
+    }
+
+    [Theory]
+    [InlineData("/docs/nested", "..", "/docs", "docs")]
+    [InlineData("/docs/nested", "/", "/", "/")]
+    [InlineData("/docs", ".", "/docs", "docs")]
+    public async Task Where_nothing_is_matched_the_directory_it_goes_to_is_the_result(string page, string query, string path, string name)
+    {
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, page, query))!;
+
+        RunnerEntry result = Assert.Single(answer.Results);
+        Assert.Equal((path, name, answer.Address), (result.Path, result.Name, result.Address));
+    }
+
+    [Theory]
+    [InlineData("/", "ru/")]
+    [InlineData("/run", "./")]
+    [InlineData("/run/alpha", "..//")]
+    public async Task A_trailing_slash_lists_what_is_in_the_directory(string page, string query)
+    {
+        Tree.File("run/b.txt", "x");
+        Tree.File("run/a.png", "x");
+        Tree.File("run/z.md", "# Title\ntext");
+        Tree.File("run/alpha/inner.md", "x");
+
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, page, query))!;
+
+        // All of it, as the listing has it: directories, files, media, the largest name first
+        Assert.Equal(["/run/alpha", "/run/z.md", "/run/b.txt", "/run/a.png"], answer.Results.Select(entry => entry.Path));
+        Assert.Equal("/run/alpha", answer.Address);
+    }
+
+    [Fact]
+    public async Task A_trailing_slash_after_an_empty_directory_goes_to_it()
+    {
+        _ = Tree.Dir("run/empty");
+
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "run/empty/"))!;
+
+        Assert.Equal("/run/empty", Assert.Single(answer.Results).Path);
+    }
+
+    [Fact]
+    public async Task A_trailing_slash_after_a_file_leads_nowhere()
+    {
+        Tree.File("run/only.md", "x");
+
+        Assert.Null(await AnswerAsync(Users.Alice, "/", "run/only.md/"));
+    }
+
+    [Fact]
+    public async Task Results_a_password_locks_are_marked()
+    {
+        RunnerEntry locked = (await AnswerAsync(Users.Alice, "/", "saf"))!.Results[0];
+        Assert.True(locked.PasswordLocked);
+        // Nothing in it is listed without the password: Tab puts no slash after it
+        Assert.Equal("/safe", locked.Completion);
+        Assert.False((await AnswerAsync(Users.Alice, "/", "docs"))!.Results[0].PasswordLocked);
+    }
+
+    [Fact]
+    public async Task Only_the_first_hundred_results_are_listed()
+    {
+        for (int i = 0; i < 101; i++)
+            Tree.File($"many/f{i:000}.txt", "x");
+
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "many/f"))!;
+
+        Assert.Equal(100, answer.Results.Length);
+        Assert.True(answer.More);
+        // The listing's order: the largest name first
+        Assert.Equal("/many/f100.txt", answer.Results[0].Path);
     }
 
     [Theory]

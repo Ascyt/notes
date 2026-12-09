@@ -1,15 +1,21 @@
 @model Notes.Features.Runner._Runner
 @inject Notes.Features.Runner.RunnerTexts Texts
 @* Over the top of the page, out of the way until Space opens it (_Runner.ts). Nothing on the page opens it but the shortcut, which the hint
-   says while the hint key is held. *@
+   says while the hint key is held. Where the query leads is listed under the field while it is typed. *@
 <div id="runner-hint" class="runner-hint" key="Space">@Texts.OpenHint</div>
 <form id="runner" class="runner" role="search" autocomplete="off" hidden>
     <div class="runner-box">
         <input id="runner-input" class="form-control" type="text" spellcheck="false" placeholder="@Texts.Placeholder"
-               aria-label="@Texts.Label" title="@Texts.Label" aria-describedby="runner-message"/>
+               aria-label="@Texts.Label" title="@Texts.Label" aria-describedby="runner-message"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="runner-results"/>
         <span id="runner-busy" class="spinner-border spinner-border-sm text-secondary runner-busy" role="status" hidden></span>
     </div>
     <div id="runner-message" class="runner-message small text-danger" aria-live="polite" hidden></div>
+    <div id="runner-panel" class="runner-panel" hidden>
+        <div id="runner-folder" class="runner-folder small text-secondary"></div>
+        <div id="runner-results" class="runner-results list-group list-group-flush" role="listbox" aria-label="@Texts.Results"></div>
+        <div id="runner-more" class="runner-folder small text-secondary" hidden>@Texts.More</div>
+    </div>
 </form>
 <script-texts id="runner-texts" texts="@Texts"/>
 <script component-asset="@Notes.Features.Runner._Runner.Script"></script>

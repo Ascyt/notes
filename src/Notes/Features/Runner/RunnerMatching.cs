@@ -14,7 +14,9 @@ public enum RunnerEntryGroup
 /// <param name="Group">Which group of the listing it is in.</param>
 /// <param name="VirtualPath">Its virtual path.</param>
 /// <param name="CanGoInto">Whether the runner can go on below it: a directory that can be opened, with what is in it on disk.</param>
-public sealed record RunnerCandidate(string Name, string? DisplayName, RunnerEntryGroup Group, string VirtualPath, bool CanGoInto)
+/// <param name="PasswordLocked">Whether a password locks it for the user (going there asks for it).</param>
+public sealed record RunnerCandidate(string Name, string? DisplayName, RunnerEntryGroup Group, string VirtualPath, bool CanGoInto,
+    bool PasswordLocked = false)
 {
     /// <summary>The name the listing shows: the display name, or the name itself where there is none (a directory, say).</summary>
     public string ShownName => DisplayName ?? Name;
