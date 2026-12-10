@@ -13,6 +13,8 @@ Every value is checked where it comes in, against a rule that says what it may b
 | Bodies of requests (text of a file, chunks of an upload, JSON, a configuration) | Logged-in users (the antiforgery token is checked for every `POST` and `DELETE`) | The feature's handler (see [Bodies](#bodies)) |
 | Contents of the notes (Markdown, images) | Whoever may change a note, read by everyone who may read it | `MarkdownRenderer`, `ImageForBrowser` (see [Contents of the notes](#contents-of-the-notes)) |
 | `.config.json` files | Admins (through the editor) and whoever can write to the folder on the server | `ConfigParser` |
+| A user's preferences (`_/users/<id>/preferences.json`) | The user (`?preferences`, `/_/Account`) and whoever can write to the folder on the server | The parser of the preferences, with the same rules for options as in a configuration (see [Bodies](#bodies)) |
+| Local preferences | The browser, and whoever controls it | The page's scripts, with the same rules; nothing of them reaches the server |
 | Cookies and headers | Anyone | ASP.NET (see [Cookies and headers](#cookies-and-headers)) |
 | What Keycloak says about a user (id, name, groups, roles) | Keycloak, signed | The OIDC handler; the id is only used as a folder name if it is safe (see [Users](#users)) |
 | The settings of the app (`appsettings.json`, the environment) | The admin of the server | Checked when the app starts: a setting that makes no sense stops it |
@@ -36,6 +38,7 @@ A name that a user gives (an upload, a rename) has to keep more rules (`NewNames
 - none of `< > : " | ? *` (which Windows doesn't allow), on every system;
 - no control characters (line breaks, tabs, …) and no invisible formatting characters, such as the marks that turn the direction of the text around (with U+202E in it, `photo<U+202E>gpj.exe` is shown as `photoexe.jpg`), zero-width spaces, line and paragraph separators. The zero-width joiner is allowed, as emoji are made of it;
 - not a name Windows keeps for devices (`CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`), also not with an extension (`nul.txt`);
+- not a keyword of a [redirect](../preferences/redirects.md#redirects-and-names) in the directory it goes into, of its configuration or of the user's own preferences (checked with the path the entry gets, as below);
 - at the root of the notes, not a name an address of the app takes (`AppAddresses.NewEntryRefusal`: `_content`, and the first name of `Config:AppPath`, or with an empty one the names of its pages, such as `Login`); this is checked with the path the entry gets, also for what is copied or moved there;
 - the rules of every name above.
 
@@ -55,7 +58,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
-| `edit`, `raw`, `thumbnail`, `download`, `config`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
+| `edit`, `raw`, `thumbnail`, `download`, `config`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
 | `upload` | `start`, or an id the server made (a GUID) | 400 |
@@ -73,6 +76,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `before` | A time in ISO 8601 with a time zone (`2026-11-11T13:30:00Z`), not in the future | A redirect to now with the reason; 400 for `?commits` |
 | `commit` | The full id of a commit: 40 hexadecimal digits (upper case is accepted). It is compared with the ids of the history, never handed to git as a revision (`HEAD~1` and the like mean nothing) | A redirect to now with the reason; 400 for `?commits` |
 | `page` (of `?commits`) | A whole number from 1 | Taken as 1 |
+| Options (`GET`: `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`; see [URL parameters](../preferences/layers.md#url-parameters)) | A value the option takes, as in [The options](../preferences/options.md), `null` for automatic; not one that differs from a forced option | 400 with the reason (a `lock` that differs from a forced lock the user may not be told of is ignored) |
 | `returnUrl` (of `/_/Login`) | A local address (`Url.IsLocalUrl`) | The root: the login never leads to another site |
 
 Parameters the page doesn't know are ignored. What each parameter does is in [URL parameters](url-parameters.md).
@@ -89,6 +93,10 @@ Parameters the page doesn't know are ignored. What each parameter does is in [UR
 | Version of the selection | `POST /dir?transfer=…` | JSON `{ "version": <number> }`. A transfer only runs if it is the version the user's selection has. |
 | How to make an archive | `POST /entry?archive=directory\|selection` | JSON `{ "format": "7z"\|"zip", "compression": "store"\|"min"\|"medium"\|"high"\|"max", "password": "…", "version": <number> }`, at most 4 KiB (the version only for the selection, see above). `store` only with `zip`, `min` only with `7z` (the 7z writer always compresses). The password is optional (missing or empty: none), at most 256 characters, without control characters; see [Passwords of archives](#passwords-of-archives). Anything else is refused with 400. |
 | A configuration | `POST /entry?config` | At most 1 MiB of text, in UTF-8 (400 otherwise, not replaced), parsed completely by `ConfigParser` (strict JSON with comments: unknown or repeated properties, wrong types and misspelled principals are errors; a principal is at most 256 characters) before anything is written. |
+| The preferences of an entry | `POST /entry?preferences` | At most 64 KiB of text, in UTF-8 (400 otherwise), parsed completely before anything is written: strict JSON with comments, `inherit` and the [options](../preferences/options.md) only, each with a value it may have (unknown or repeated properties, wrong types, a value that isn't allowed and an option that can't be set for this entry are errors). Saved into the user's preferences as the block of that path; `{}` removes the block. |
+| A user's preferences | `POST /_/Account` | At most 1 MiB of text, in UTF-8, parsed completely as above: `version`, `profile` (`displayName` with the rules of an option's `displayName` but at most 64 characters, `color` `#rrggbb` or `null`), and `entries`, at most 10,000, each a path from the root (each name one that could be looked up, at most `Config:Limits:MaxPathBytes`), unique ignoring case, with `inherit` and `options` as above. A version newer than the app's is refused. |
+
+The options themselves (in a configuration or in a user's preferences) are checked as [The options](../preferences/options.md#values) says: a display name of at most 255 characters without control or invisible characters, formats of new names that give a valid name, and for [redirects](../preferences/redirects.md#keywords-and-targets) keywords that are names, unique ignoring case, at most 1,000 in one block, and targets that are paths of names or `http`, `https` or `mailto` addresses of at most 2048 characters. A display name, a keyword and an external target are always put into a page as text or as an escaped attribute, never as markup; an external target only into a link and the `Location` header.
 
 ### Passwords of archives
 
@@ -125,7 +133,7 @@ A note is written by whoever may change it and read by everyone who may read it,
 
 ## Users
 
-The id of a user (Keycloak's `sub`) names the folder of their unfinished uploads. It is used as it is only if it is made of letters, digits and `-` and is at most 64 characters (as Keycloak's are); otherwise the folder is named after a hash of it. Names, groups and roles are only compared with the configuration, never used as paths or markup without escaping.
+The id of a user (Keycloak's `sub`) names the folder of their unfinished uploads, and that of their preferences (`_/users/<id>`). It is used as it is only if it is made of letters, digits and `-` and is at most 64 characters (as Keycloak's are); otherwise the folder is named after a hash of it. Names, groups and roles are only compared with the configuration, never used as paths or markup without escaping.
 
 ## Limits
 
@@ -147,6 +155,9 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | Archives being made | One at a time for each user (409 for another); for everyone together half the processors, the others wait. The compression of a 7z takes up to about 400 MB of memory (Max) while it runs | `PreparedArchives`, `ArchiveWriter` |
 | Archives kept to be downloaded | 5 for each user (a new one deletes the oldest); each is deleted an hour after it was made | `PreparedArchives`, `ClearStaleArchivesJob` |
 | A configuration | 1 MiB of text; a principal 256 characters | `ConfigParser`, `Principal` |
+| The preferences of an entry | 64 KiB of text | |
+| A user's preferences | 1 MiB of text; 10,000 paths; a display name of 64 characters | |
+| Options | A display name of 255 characters; 1,000 redirects in one block, a target of 2048 characters | |
 | An image that is converted | `Config:Limits:MaxConvertedImageBytes` (256 MiB), `MaxConvertedImagePixels` (200 million), 30,000 pixels on a side | `ImageForBrowser` |
 
 How much disk space all users together may take is not limited by the app: that is the job of the disk (or a quota of the server).
@@ -186,5 +197,10 @@ Requests run at the same time, and a check is only worth something if what it ch
 | The query, repeated parameters, one action per request | `src/Notes/Pages/Index.cshtml.cs`, `src/Notes/Features/EntryActions/EntryActions.cs` |
 | Headers of every answer | `src/Notes/Extensions/SecurityHeaders.cs` |
 | The options and password of an archive | `src/Notes/Features/Components/Archive/ArchiveOptions.cs`, `ArchiveHandler.cs` |
+| Options: their values, a block of them, redirects' keywords and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
+| Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
+| A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
+| The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |
+| The browser's own preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
 | Names in any case | `EntryLocations.IsFree` (`src/Notes/Features/Bridges/EntryLocations.cs`) |
-| The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs` |
+| The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs`, `AddressOptionsTests.cs`, `PreferencesPageTests.cs`; `tests/Notes.Tests.Unit/OptionsParserTests.cs`, `UserPreferencesTests.cs` |

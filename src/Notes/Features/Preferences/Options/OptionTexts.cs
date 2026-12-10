@@ -1,0 +1,120 @@
+namespace Notes.Features.Preferences.Options;
+
+/// <summary>
+/// The texts of options: what is wrong with a block of them (<see cref="OptionsParser"/>), and what each one means (the comments of the
+/// preferences page and the schema of the editors). Also what is wrong with JSON in general, which every file that holds options shares:
+/// <see cref="Configuration.ConfigTexts"/> derives from this class, so a site that replaces it words the options of a configuration too. A site
+/// with texts of its own derives from this class and registers it in place of this one. An error starts with where it is
+/// (<c>options.lock</c>), which is passed in as it is, as are the names of the options.
+/// </summary>
+public class OptionTexts
+{
+    /// <summary>The texts of the app itself, for what has none of the site's at hand.</summary>
+    public static OptionTexts Default { get; } = new();
+
+    // What is wrong with JSON
+
+    public virtual string NotABoolean(string where) => $"{where}: must be true or false.";
+    public virtual string NotAnArray(string where) => $"{where}: must be an array.";
+    /// <summary>Where is "" for the whole text.</summary>
+    public virtual string NotAnObject(string where) => where == "" ? "The text must be an object." : $"{where}: must be an object.";
+    public virtual string NotAString(string where) => $"{where}: must be a string.";
+    public virtual string Empty => "The text is empty.";
+    public virtual string TooLong => "The text is too long.";
+    public virtual string NotJson(int line, long column, string why) => $"Not valid JSON (line {line}, column {column}): {why}";
+    public virtual string NotJsonAnywhere(string why) => $"Not valid JSON: {why}";
+
+    public virtual string UnknownProperty(string where, IEnumerable<string> allowed)
+        => $"{where}: unknown property. Allowed here: {string.Join(", ", allowed)}.";
+
+    public virtual string Repeated(string where) => $"{where}: is there more than once.";
+    public virtual string Required(string where) => $"{where}: is required.";
+
+    // What is wrong with an option
+
+    public virtual string NotOneOf(string where, IEnumerable<string> values)
+        => $"{where}: must be one of {string.Join(", ", values.Select(value => $"\"{value}\""))}, or null.";
+
+    public virtual string NotABooleanOrNull(string where) => $"{where}: must be true, false or null.";
+
+    public virtual string NotANumberInSteps(string where, int min, int max, int step)
+        => step == 1 ? $"{where}: must be a whole number from {min} to {max}, or null."
+            : $"{where}: must be a number from {min} to {max} in steps of {step}, or null.";
+
+    public virtual string NotADisplayName(string where, int maxLength)
+        => $"{where}: must be a text of at most {maxLength} characters, not only spaces, without control or invisible characters; or null.";
+
+    public virtual string NotANameFormat(string where)
+        => $"{where}: must be the name of a new entry, with {{yyyy}} {{yy}} {{MM}} {{dd}} {{HH}} {{mm}} {{ss}} for the time it is made ({{{{ and }}}} "
+           + "for a brace); or null.";
+
+    /// <summary>An option that the place can't have: one that isn't set locally, in the address, or a file's <c>redirects</c>.</summary>
+    public virtual string NotHere(string where) => $"{where}: can't be set here.";
+
+    public virtual string NotARedirectKeyword(string where) => $"{where}: is not a name an entry can have, so it can't be a keyword.";
+    public virtual string RedirectKeywordTwice(string where) => $"{where}: is a keyword of this block already (case is ignored).";
+    public virtual string TooManyRedirects(string where, int max) => $"{where}: has more than {max} redirects.";
+
+    public virtual string NotARedirect(string where)
+        => $"{where}: must be the target, {{ \"to\": target, \"listed\": true or false }}, or null.";
+
+    public virtual string NotARedirectTarget(string where, int maxLength)
+        => $"{where}: must be a path from the root (\"/a/b\"), a path from this directory (\"b\", \"../c\"), or an http, https or mailto address "
+           + $"of at most {maxLength} characters without spaces.";
+
+    public virtual string TargetPathTooLong(string where) => $"{where}: the path is too long.";
+
+    // What is wrong with an option in the address
+
+    public virtual string NotAnOptionInAddress(string parameter) => $"{parameter}: can't be set in the address.";
+
+    public virtual string ForcedInAddress(string parameter)
+        => $"{parameter}: the configuration sets this option for everyone, so the address can't set it otherwise.";
+
+    // What each option means (the comment above it, and the values next to it)
+
+    /// <summary>What the option (<c>lock</c>, <c>ordering.by</c>, …, also <c>inherit</c>, <c>ordering</c> and <c>redirects</c>) does.</summary>
+    public virtual string Description(string option) => option switch
+    {
+        "inherit" => "Whether the options of the directories above count for this entry.",
+        "displayName" => "Shown in place of the name: in the listing, the runner and the title of the tab. This entry only.",
+        "pinned" => "Listed under \"Pinned\", at the top of the listing of its directory. This entry only.",
+        "lock" => "Freezes, closes or hides the entry and everything in it, admins included. Its configuration stays editable.",
+        "newFileName" => "Name of a new file created in the directory.",
+        "newFolderName" => "Name of a new directory created in the directory.",
+        "ordering" => "Order of the listing. Directories, files and media are always listed apart, in that order.",
+        "ordering.by" => "What the listing is ordered by.",
+        "ordering.direction" => "Ascending or descending.",
+        "downloadArchive" => "What the download dialog starts with.",
+        "downloadArchive.filetype" => "The format of the archive.",
+        "downloadArchive.compressionLevel" => "How much it is compressed.",
+        "autoSave" => "Saves a file while it is typed in.",
+        "openMarkdownIn" => "What a Markdown file opens in from the listing.",
+        "editor" => "The editor of text files.",
+        "zoom" => "Size of the text in the editors, in percent.",
+        "theme" => "Light or dark.",
+        "redirects" => "Keywords in this directory that lead elsewhere. What is in the directory only.",
+        _ => ""
+    };
+
+    /// <summary>The values the option takes, as written next to it.</summary>
+    public virtual string Values(string option) => option switch
+    {
+        "inherit" => "true | false",
+        "displayName" => "text | null: the Markdown title, else the name",
+        "pinned" => "true | false",
+        "lock" => "null: not locked | \"readonly\" | \"locked\" | \"hidden\"",
+        "newFileName" or "newFolderName" => "text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}",
+        "ordering.by" => "\"name\" | \"title\" | \"modified\" | \"created\" | \"size\" | \"type\"",
+        "ordering.direction" => "\"asc\" | \"desc\"",
+        "downloadArchive.filetype" => "\"7z\" | \"zip\"",
+        "downloadArchive.compressionLevel" => "0: none (zip) or least (7z) | 1 | 2 | 3: most",
+        "autoSave" => "true | false",
+        "openMarkdownIn" => "\"preview\" | \"editor\"",
+        "editor" => "null: simple on phones, else code | \"code\" | \"simple\"",
+        "zoom" => "50 to 200, in steps of 10",
+        "theme" => "null: as the system | \"light\" | \"dark\"",
+        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"listed\": true } }",
+        _ => ""
+    };
+}

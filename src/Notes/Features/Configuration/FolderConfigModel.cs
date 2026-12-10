@@ -1,5 +1,6 @@
 using Notes.Features.Components.Archive;
 using Notes.Features.Permissions;
+using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
 
@@ -14,6 +15,12 @@ public sealed record FileEntry(string Name, PermsBlock Perms, string? PasswordHa
 
     /// <summary>Why unzipping it failed, or null. It stays a file then.</summary>
     public string? UnzipError { get; init; }
+
+    /// <summary>The file's own <c>options</c> (docs/preferences/layers.md); <c>{}</c> where it has none.</summary>
+    public OptionsBlock Options { get; init; } = OptionsBlock.Empty;
+
+    /// <summary>The file's own <c>forcedOptions</c>; <c>{}</c> where it has none.</summary>
+    public OptionsBlock ForcedOptions { get; init; } = OptionsBlock.Empty;
 }
 
 /// <summary>
@@ -42,9 +49,15 @@ public sealed record ArchiveSettings(bool Enabled, ArchiveFormat Format, Archive
 /// Whether the folder is kept in an archive, as its own configuration says; null if it doesn't say (<c>"archive": null</c>, or none): not
 /// archived, unless a folder above archives it (<c>onLowestLevel</c>). Only <see cref="ZippedFolders.ArchiveSettingsResolver"/> tells which.
 /// </param>
+/// <param name="Options">The folder's <c>options</c> (docs/preferences/layers.md); <c>{}</c> where it has none.</param>
+/// <param name="ForcedOptions">The folder's <c>forcedOptions</c>; <c>{}</c> where it has none.</param>
 public sealed class FolderConfig(PermsBlock perms, bool gitignore, IReadOnlyList<FileEntry> files, string? passwordHash = null,
-    ArchiveSettings? archive = null)
+    ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null)
 {
+    public OptionsBlock Options { get; } = options ?? OptionsBlock.Empty;
+
+    public OptionsBlock ForcedOptions { get; } = forcedOptions ?? OptionsBlock.Empty;
+
     /// <summary>The <c>archive</c> block as written, or null if there is none (or it is null).</summary>
     public ArchiveSettings? OwnArchive { get; } = archive;
 

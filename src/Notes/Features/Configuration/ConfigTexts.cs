@@ -1,5 +1,6 @@
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
+using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
 
@@ -8,31 +9,21 @@ namespace Notes.Features.Configuration;
 /// (<see cref="ConfigParser"/>, <see cref="Migrations.ConfigMigrator"/>, <see cref="Principal"/>), what saving it says
 /// (<see cref="ConfigHandler"/>), and what each setting means in the editor (<see cref="ConfigSchema"/>). A site with texts of its own
 /// derives from this class and registers it in place of this one, as for <see cref="Components.Toolbar.ToolbarTexts"/>. An error starts
-/// with where it is in the file (<c>perms.rwAllow</c>), which is passed in as it is, as are the names of the settings.
+/// with where it is in the file (<c>perms.rwAllow</c>), which is passed in as it is, as are the names of the settings. What is wrong with JSON
+/// in general, and with the options of a configuration, is in <see cref="OptionTexts"/>, which this class derives from.
 /// </summary>
-public class ConfigTexts
+public class ConfigTexts : OptionTexts
 {
     /// <summary>The texts of the app itself, for what has none of the site's at hand (the parsing of a configuration for its value only).</summary>
-    public static ConfigTexts Default { get; } = new();
+    public static new ConfigTexts Default { get; } = new();
 
     // What is wrong with a configuration
 
     public virtual string NotAVersion(string where) => $"{where}: must be a version like \"1.0.0\" (major.minor.patch).";
-    public virtual string NotABoolean(string where) => $"{where}: must be true or false.";
-    public virtual string NotAnArray(string where) => $"{where}: must be an array.";
     /// <summary>Where is "" for the whole configuration.</summary>
-    public virtual string NotAnObject(string where) => where == "" ? "The configuration must be an object." : $"{where}: must be an object.";
-    public virtual string NotAString(string where) => $"{where}: must be a string.";
-    public virtual string Empty => "The configuration is empty.";
-    public virtual string TooLong => "The configuration is too long.";
-    public virtual string NotJson(int line, long column, string why) => $"Not valid JSON (line {line}, column {column}): {why}";
-    public virtual string NotJsonAnywhere(string why) => $"Not valid JSON: {why}";
-
-    public virtual string UnknownProperty(string where, IEnumerable<string> allowed)
-        => $"{where}: unknown property. Allowed here: {string.Join(", ", allowed)}.";
-
-    public virtual string Repeated(string where) => $"{where}: is there more than once.";
-    public virtual string Required(string where) => $"{where}: is required.";
+    public override string NotAnObject(string where) => where == "" ? "The configuration must be an object." : base.NotAnObject(where);
+    public override string Empty => "The configuration is empty.";
+    public override string TooLong => "The configuration is too long.";
     public virtual string NotAFileName(string where, string name) => $"{where}: '{name}' is not a name a file can have.";
     public virtual string FileTwice(string where, string name) => $"{where}: '{name}' is there more than once.";
     public virtual string NoSuchFile(string where, string name) => $"{where}: there is no file '{name}' in this folder.";
@@ -195,6 +186,12 @@ public class ConfigTexts
            + "archives are encrypted with this folder's password. Default false.";
     public virtual string SchemaArchiveOnLowestLevel
         => "Archives only the lowest folders below (those that hold files) with these settings, instead of this one. Default false.";
+
+    public virtual string SchemaOptions
+        => "Options of this entry and of what is in it, for everyone who doesn't set otherwise in their preferences. The sliders button "
+           + "(P) shows every option, its value and what it means.";
+
+    public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
 
     public virtual string SchemaFiles => "The files of this folder, which the app keeps up to date. A file without an entry has the settings of the folder.";
     public virtual string SchemaFileName => "The name of the file.";

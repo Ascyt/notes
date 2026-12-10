@@ -1,11 +1,14 @@
 // The editor of the configuration of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
-// about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from.
+// about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The account
+// page (Account.cshtml) edits a user's preferences with it too, saving them to an address of its own.
 (function () {
     interface ConfigEditorOptions {
         monacoPath: string;
         contents: string;
         defaultContents: string;
         schema: string;
+        /** Where Save sends the text; the configuration of the page's entry if not given. */
+        saveUrl?: string;
     }
 
     const options: ConfigEditorOptions = JSON.parse(document.getElementById('config-editor-options')!.textContent!);
@@ -69,7 +72,7 @@
             const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
             let response: Response | undefined; // undefined: the server wasn't reached
             try {
-                response = await fetch(window.location.pathname + '?config', {
+                response = await fetch(options.saveUrl ?? window.location.pathname + '?config', {
                     method: 'POST',
                     headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8' },
                     body: window.editor.getValue()

@@ -13,13 +13,22 @@ The rules for all of them:
 | Parameter | On | Does |
 |---|---|---|
 | `edit` | Markdown file | The editor instead of the rendered file (the source, read-only, where it may not be changed). |
-| `autosave=true\|false` | File, *page* | Auto-save on or off for this page only, instead of the choice kept in the browser (on, unless turned off). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
+| `autosave=true\|false` | File | The option `autoSave` for this page only (see [Options](#options) below). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
 | `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
-| `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), marked. Admins only (403 otherwise). |
+| `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), and those a [lock](../preferences/locks.md) hides, marked. Admins only (403 otherwise). |
+| `preferences` | Entry, *action* | Its [preferences](../preferences/editing.md): the page (`GET`), saving the user's own for its path (`POST`). |
 | `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
 | `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder), or 404 if it leads nowhere: `address` and `path` (`/docs/usage/viewing-and-editing.md`), and `results`, what its last part matches, best first (each with `address`, `path`, `completion` (what Tab puts in the field: the path, with a `/` after a directory that can be gone into), `name`, `shownName`, `icon`, `passwordLocked`), at most 100 (`more` says whether there are more). Ending with `/`, the results are everything in the directory reached. Ending with `..` or `.`, or with `/` after an empty directory, the one result is the directory it goes to. The page lists them and goes there itself. |
+
+## Options
+
+Some [options](../preferences/options.md) can be set for one page, by their name (`?theme=light`, `?ordering.by=modified`): `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`. They come after a forced option and before everything else:
+
+> forced option > URL parameter > local preference > user preference > option > inferred > default
+
+A value the option doesn't take is refused with 400, and so is one that differs from a forced option (`lock` aside, where the user may not be told of the lock: it is then ignored). They are read on `GET` only, and the page's links don't carry them. `lock` on a `GET` is this option; on a `POST` it is the action that locks passwords again (see [Passwords](#passwords)). How they work is in [URL parameters](../preferences/layers.md#url-parameters) of the preferences.
 
 ## Changing entries
 
@@ -50,7 +59,7 @@ The rules for all of them:
 | Parameter | On | Does |
 |---|---|---|
 | `unlock` | Entry, *action* | Unlocks it with the password in the body. |
-| `lock` | Entry, *action* | Locks it again for this browser. |
+| `lock` (`POST`) | Entry, *action* | Locks it again for this browser. (On a `GET`, `lock` is the [option](#options).) |
 
 ## The history
 
@@ -69,3 +78,8 @@ See the [history specification](history-specification.md#the-address).
 |---|---|---|
 | `/_/Login` | `returnUrl` | Where to go after logging in (an address of this site only). |
 | `/_/Live` | `page`, `path` | The [live connection](live-connection.md) of a page: the page's random id, and the entry it has open. |
+| `/_/Account` | — | The [account page](../preferences/editing.md#the-account-page): the user's preferences (`GET`), saving them (`POST`). |
+
+## Redirects
+
+Any address of the notes may have a [redirect](../preferences/redirects.md) in it, which is followed before anything else, for `GET` and `HEAD`: the query goes along to a target in the notes (a page answered at once, anything else with a 302), and is dropped for another site (a 302).

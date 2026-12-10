@@ -88,7 +88,8 @@ public sealed class ArchiveConfigTests
 
         Assert.Null(result.Error);
         Assert.Contains("// mine", result.Text);
-        Assert.Matches(@"""password"": null,\n(    //[^\n]*\n)+    ""archive"": \{[^\n]*\},\n    ""files""", result.Text);
+        // (The options of 1.8.0 come after it)
+        Assert.Matches(@"""password"": null,\n(    //[^\n]*\n)+    ""archive"": \{[^\n]*\},\n(    //[^\n]*\n)+    ""options"": \{\},\n", result.Text);
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
         Assert.False(parsed.Value!.Archive.Enabled);

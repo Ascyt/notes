@@ -1,0 +1,40 @@
+# Editing preferences
+
+> **Order:** forced option > URL parameter > local preference > user preference > option > inferred > default
+
+## The preferences of an entry
+
+The sliders button in the toolbar of every directory and file (P) opens the preferences of that entry (`?preferences`), for everyone, logged in or not. It isn't there in earlier states. The page has two editors side by side (one above the other on a phone):
+
+- **Left: what the user set for this entry.** Logged in, a switch above it chooses between their **user** preferences (shown first) and the **local** preferences of this browser; without logging in, only local ones. It shows the block of this path, `{}` where nothing is set: its `options`, and `inherit` where it is set. Save checks it completely and saves it; Reset puts `{}` into the editor (nothing changes until Save). Local preferences may only have the options that may be set locally (see [The options](options.md#where-each-can-be-set)); saving refuses the others, with the reason.
+- **Right: what applies.** Read-only, every option there is, with the value that applies to this entry, as the server and the browser together work it out (see [Where options are set](layers.md)). Each option has a comment above it that says what it does, and one next to its value with the values it takes, as in [The options](options.md).
+
+For a directory, the options that are about it alone (*entry only*: its display name, whether it is pinned) apply to the directory itself, and the others to it and what is in it. The page says which.
+
+### Where a value comes from
+
+In the right editor, each value is colored by the layer it comes from, and hovering it says which. The layers are called, in the order they come:
+
+1. **Forced configuration**: `forcedOptions` of a configuration.
+2. **Address parameter**: where the preferences page was opened with [URL parameters](layers.md#url-parameters), which it then shows like any other page would.
+3. **Saved in this browser**: the local preferences.
+4. **Your preferences**: the user's own, on the server.
+5. **Configuration**: `options` of a configuration.
+6. **Inferred from environment**: where the value is left to the app (nothing sets it, or the layer that decides sets it to `null`) and the app can tell it: the system's theme for `theme`, the simple editor for `editor` on a phone (a touch screen narrower than 768 pixels) and the code editor elsewhere, the Markdown title for the `displayName` of a `.md` file. Hovering it also says which layer set it to automatic, where one did.
+7. **Default**: the option's own default, where the value is left to the app and nothing can be inferred.
+
+The colors are the same in both themes, apart from their brightness. The **View legend** button above the editor opens a dialog that explains them: each layer with its color and what it is, from the top down, that the first layer that sets an option decides and those below it don't count, how a value set for a directory counts for what is in it (unless `inherit` is `false`), and what `null` (automatic) means.
+
+For admins, a value from the configuration also says which configuration it is (`/work`, or the entry of a file), and links to its editor. Nobody else is told which directory's configuration it is: that is about how the site is set up (see [principle 4](../development/principles.md#4-nothing-about-how-the-site-is-run-is-shown-to-users)), so they only learn that the configuration sets it.
+
+## The account page
+
+Clicking the user name in the navbar (Alt+U) opens the account page (`/_/Account`), for logged-in users only. It has:
+
+- **The preferences**: the user's whole `preferences.json` (see [A user's preferences](layers.md#a-users-preferences)), their profile and the options of every path, in an editor, as admins edit a configuration. Save checks it completely first; Reset puts an empty file in the editor (nothing changes until Save). This is where an entry that the user hid with their own lock is shown again, and where paths that no longer exist are tidied up.
+- **Reset local preferences**: forgets the local preferences of this browser, those the page saved by itself too (the theme, the editor, the zoom, the choice of the download dialog), after asking first.
+- **Log out**, as the navbar had it (Alt+Shift+L).
+
+## The editors of these pages
+
+The preferences of an entry, the account page and the [configuration](../administration/configuration.md#editing) all open in the code editor (Monaco), whatever the `editor` option says, as only it can show the colors, comments and tooltips of what applies. The phone icon of the toolbar switches each editor to the simple editor, which works on phones; a message says that it can't show the colors, highlighting and tooltips. The keyboard icon switches back. The choice is for that page only: these pages open in the code editor again next time. They share the zoom with the editors of files.

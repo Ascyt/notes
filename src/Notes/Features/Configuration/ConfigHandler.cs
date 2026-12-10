@@ -88,7 +88,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         string? sent;
         try
         {
-            sent = await ReadBodyAsync(request.Body);
+            sent = await BodyText.ReadAsync(request.Body, ConfigParser.MaxLength);
         }
         catch (DecoderFallbackException)
         {
@@ -145,7 +145,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
 
         text = migrated.Text;
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, files, texts, allowsPlainPasswords: true);
+        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, files, texts, allowsPlainPasswords: true,
+            maxPathBytes: config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
             return Failed(StatusCodes.Status400BadRequest, parsed.ErrorText);
 
@@ -395,23 +396,4 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     private static ObjectResult Failed(int statusCode, string message)
         => new(message) { StatusCode = statusCode };
 
-    /// <summary>
-    /// The body as text, or null if it is longer than any configuration may be. Throws <see cref="DecoderFallbackException"/> if it isn't
-    /// UTF-8: it is refused, not read with U+FFFD in place of what doesn't fit.
-    /// </summary>
-    private static async Task<string?> ReadBodyAsync(Stream body)
-    {
-        using StreamReader reader = new(body, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true));
-        StringBuilder text = new();
-        char[] buffer = new char[8192];
-        int read;
-        while ((read = await reader.ReadAsync(buffer)) > 0)
-        {
-            _ = text.Append(buffer, 0, read);
-            if (text.Length > ConfigParser.MaxLength)
-                return null;
-        }
-
-        return text.ToString();
-    }
 }

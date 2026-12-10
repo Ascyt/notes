@@ -46,5 +46,5 @@ public interface ITextConfigMigration : IConfigMigration
 public static class ConfigMigrations
 {
     public static IReadOnlyList<IConfigMigration> All { get; } = [new AddGitignore(), new AddNoPassword(), new AddDisabledArchive(),
-        new AddDefaultListed()];
+        new AddDefaultListed(), new AddNoOptions()];
 }

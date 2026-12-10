@@ -41,7 +41,7 @@ Holding Alt shows the pencil right where the mouse is, as long as it is over tex
 
 ## The editors
 
-Every text file can be edited in the browser. There are two editors, and the choice between them is kept in the browser:
+Every text file can be edited in the browser. There are two editors; the choice between them is the option `editor` (see [The options](../preferences/options.md)), the simple editor on phones unless something sets otherwise, and switching keeps the choice in the browser:
 
 - The **code editor** (Monaco, the editor of Visual Studio Code), with highlighting, search and everything else of a code editor.
 - The **simple editor**, a plain text field, which works better on phones.
@@ -58,7 +58,7 @@ In the code editor, Ctrl+G goes to a line: `42`, `42:7` (with the column), or `+
 
 A file opens where it was scrolled to the last time it was left, as it is kept in the browser: the rendered view, the code editor and the simple editor share it, kept as the line of the text at the top, so each of them opens at the same part of the text whichever was scrolled last. Switching between the two editors keeps it too. Reloading the page starts at the top again.
 
-The magnifying glass icons (or Alt+Plus and Alt+Minus) make the text of the editor larger and smaller; inside the editor, Ctrl+Plus, Ctrl+Minus and Ctrl+scrolling do the same, and Ctrl+0 goes back to the usual size. Both editors share the zoom, and it is kept in the browser.
+The magnifying glass icons (or Alt+Plus and Alt+Minus) make the text of the editor larger and smaller; inside the editor, Ctrl+Plus, Ctrl+Minus and Ctrl+scrolling do the same, and Ctrl+0 goes back to the usual size. Both editors share the zoom, and it is kept in the browser, as a local preference (the option `zoom`, see [The options](../preferences/options.md)).
 
 A file that may be read but not changed opens in the editor as read-only, and the Save icon says why it can't be used.
 
@@ -82,6 +82,6 @@ The download icon (or Alt+PageDown) downloads the file. For a directory it downl
 - **Compression:** None (store) for a zip or Min for a 7z, then Medium, High or Max. The higher, the smaller the archive and the longer it takes to make.
 - **Password:** optional. With one, the archive is encrypted (AES-256); a 7z hides the names of the files inside too, a zip can't.
 
-The format and compression are remembered for the next time in this browser, the password never is. The archive is made on the server while the page is covered, with a bar that shows how far it got (the page can't be left meanwhile; closing it anyway cancels the archive after a minute), and then downloaded; entries without read access are left out, and a message says so. It is kept on the server for an hour, then deleted.
+The format and compression start as the option `downloadArchive` sets them (see [The options](../preferences/options.md)); what is chosen is kept in this browser as a local preference for the next time, the password never is. The archive is made on the server while the page is covered, with a bar that shows how far it got (the page can't be left meanwhile; closing it anyway cancels the archive after a minute), and then downloaded; entries without read access are left out, and a message says so. It is kept on the server for an hour, then deleted.
 
 Without logging in, and in an earlier state, a directory is downloaded as a zip right away, without the dialog.

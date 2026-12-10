@@ -15,6 +15,8 @@ public sealed class RequestProtectionTests(NotesAppFactory app) : IntegrationTes
         { "POST", "/?selection=add", """{ "paths": ["docs/a.md"] }""" },
         { "POST", "/docs?transfer=delete", """{ "version": 0 }""" },
         { "POST", "/docs?config", """{ "perms": { "inherit": false, "rwAllow": ["u:mallory"] }, "files": [] }""" },
+        { "POST", "/docs?preferences", """{ "theme": "dark" }""" },
+        { "POST", "/_/Account", """{ "version": "1.0.0", "profile": { "displayName": "Mallory" } }""" },
         { "POST", "/_/Logout", null }
     };
 

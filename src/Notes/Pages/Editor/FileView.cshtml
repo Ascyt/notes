@@ -61,6 +61,8 @@
     // and the download
     if (Model.CanConfigure)
         toolbarButtons.Add(Buttons.Config(isFile: true));
+    if (!Model.ShowsEarlierState)
+        toolbarButtons.Add(Buttons.Preferences());
     if (Model.HistoryButton.IsShown)
     {
         toolbarButtons.Add(Buttons.Commits(Model.HistoryButton.DisabledReason));

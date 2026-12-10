@@ -1,0 +1,168 @@
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+using Notes.Features.Auth;
+using Notes.Features.Bridges;
+using Notes.Features.EntryActions;
+using Notes.Features.Helpers;
+using Notes.Features.Markdown.Titles;
+using Notes.Features.Preferences.Options;
+using Notes.Features.Preferences.Resolution;
+using Notes.Features.Preferences.Users;
+using Notes.Pages.Preferences;
+
+namespace Notes.Features.Preferences.Editing;
+
+/// <summary>
+/// The preferences of an entry (docs/preferences/editing.md): the page (<see cref="CreateView"/>, which the page of the entry shows for
+/// <c>?preferences</c>) and saving the user's own block for its path (POST).
+/// </summary>
+/// <remarks>
+/// Only the POST is an action: the GET is another view of the entry, as for the configuration. Anyone who may know of the entry may see it;
+/// only a logged-in user saves, and only into their own preferences.
+/// </remarks>
+public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver resolver, UserPreferencesStore store,
+    AccessTree tree, MarkdownTitleIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config)
+    : IEntryPostAction
+{
+    public const string PreferencesParameter = "preferences";
+
+    /// <summary>The most text the block of one path may have.</summary>
+    public const int MaxLength = 64 * 1024;
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, IndentSize = 4, NewLine = "\n" };
+
+    public string Parameter => PreferencesParameter;
+    public AccessNeeded Needs => AccessNeeded.Known;
+
+    public PreferencesView CreateView(HttpContext context, string virtualPath, string physicalPath)
+    {
+        bool isDirectory = Directory.Exists(physicalPath);
+        string? userId = UserIdOf(context.User);
+
+        // A file that isn't valid counts for nothing, and isn't changed here: what is in it would be lost (the account page fixes it)
+        string? warning = null;
+        string own = "";
+        if (userId is not null)
+        {
+            UserPreferencesState state = store.Get(userId);
+            if (state.Preferences is { } preferences)
+                own = TextOf(preferences.OptionsOf(virtualPath));
+            else
+                warning = texts.SavedIsInvalid + "\n" + string.Join("\n", state.Errors);
+        }
+
+        OptionsPlace place = isDirectory ? OptionsPlace.Directory : OptionsPlace.File;
+        return new PreferencesView
+        {
+            VirtualPath = virtualPath,
+            IsFile = !isDirectory,
+            IsLoggedIn = userId is not null,
+            Warning = warning,
+            Options = new PreferencesPageOptions(
+                MonacoPath: "",
+                IsLoggedIn: userId is not null,
+                CanSaveOwn: userId is not null && warning is null,
+                OwnContents: own,
+                UserSchema: OptionsSchema.Of(place, texts, viewTexts.UserLayer),
+                LocalSchema: OptionsSchema.Of(OptionsPlace.Local, texts, viewTexts.LocalLayer),
+                EntryPath: "/" + virtualPath,
+                Paths: [.. resolver.PathsOf(physicalPath, isDirectory).Select(path => "/" + path)],
+                Applies: AppliesTo(context.User, physicalPath, isDirectory))
+        };
+    }
+
+    /// <summary>Saves the block in the body as the user's own for the entry's path. Answers with it as saved, and with what applies now.</summary>
+    public async Task<IActionResult> PostAsync(EntryRequest request)
+    {
+        HttpContext context = request.Context;
+        if (UserIdOf(context.User) is not { } userId)
+            return Failed(StatusCodes.Status403Forbidden, viewTexts.NotLoggedIn);
+
+        string? sent;
+        try
+        {
+            sent = await BodyText.ReadAsync(context.Request.Body, MaxLength);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Failed(StatusCodes.Status400BadRequest, texts.NotUtf8);
+        }
+        if (sent is null)
+            return Failed(StatusCodes.Status413PayloadTooLarge, texts.TooLong);
+
+        // Checked completely before anything is written
+        bool isDirectory = Directory.Exists(request.PhysicalPath);
+        List<string> errors = [];
+        OptionsBlock? block = null;
+        using (JsonDocument? document = StrictJson.Open(sent, MaxLength, texts, errors))
+        {
+            if (document is not null)
+                block = OptionsParser.Parse(document.RootElement, "", isDirectory ? OptionsPlace.Directory : OptionsPlace.File, texts, errors,
+                    config.Limits.MaxPathBytes);
+        }
+        if (block is null || errors.Count > 0)
+            return Failed(StatusCodes.Status400BadRequest, string.Join("\n", errors));
+
+        if (!store.SetEntry(userId, request.VirtualPath, block))
+            return Failed(StatusCodes.Status409Conflict, texts.SavedIsInvalid);
+
+        return new JsonResult(new { text = TextOf(block), applies = AppliesTo(context.User, request.PhysicalPath, isDirectory) });
+    }
+
+    /// <summary>Every option as it applies to the entry for the user, as the server decides it.</summary>
+    private AppliedOptions AppliesTo(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+    {
+        ResolvedOptions resolved = entryOptions.For(user, physicalPath, isDirectory);
+        // Which directory's configuration sets a value is about how the site is set up: for admins only
+        bool isAdmin = tree.CanManageConfiguration(user);
+        // A title is what is in the file: only for those who may read it, as the listing has it
+        string? title = !isDirectory && tree.CanOpen(user, physicalPath) ? titles.TitleOf(physicalPath) : null;
+
+        List<AppliedSetting> settings = [];
+        foreach (OptionSetting setting in OptionSettings.All)
+        {
+            ResolvedSetting applied = resolved[setting.Name];
+            settings.Add(new AppliedSetting(
+                Name: setting.Name,
+                Description: texts.Description(setting.Name),
+                ParentDescription: setting.Parent is { } parent ? texts.Description(parent) : null,
+                Values: texts.Values(setting.Name),
+                Value: applied.Value?.DeepClone(),
+                Inferred: applied.Automatic && setting.Name == OptionSettings.DisplayName && title is not null ? JsonValue.Create(title) : null,
+                Source: applied.Source.ToString().ToLowerInvariant(),
+                Automatic: applied.Automatic,
+                ConfigDirectory: isAdmin && applied.ConfigDirectory is { } directory ? "/" + directory : null,
+                Locally: setting.Locally,
+                EntryOnly: setting.Kind == OptionKind.EntryOnly,
+                Default: setting.Default?.DeepClone(),
+                Type: JsonNamingPolicy.CamelCase.ConvertName(setting.Type.ToString()),
+                Choices: setting.Choices,
+                Min: setting.Min,
+                Max: setting.Max,
+                Step: setting.Step));
+        }
+
+        // The keywords are about what is in a directory: a file has none
+        List<AppliedRedirect>? redirects = isDirectory
+            ? [.. entryOptions.RedirectsOf(user, physicalPath).Values
+                .OrderBy(redirect => redirect.Keyword, StringComparer.OrdinalIgnoreCase)
+                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.Listed,
+                    redirect.Source.ToString().ToLowerInvariant()))]
+            : null;
+        return new AppliedOptions(settings, redirects, texts.Description(OptionSettings.Redirects), texts.Values(OptionSettings.Redirects));
+    }
+
+    /// <summary>A block as the editor shows it: <c>inherit</c> where it is set, then the options.</summary>
+    private static string TextOf(OptionsBlock? block)
+    {
+        JsonObject json = block is null ? [] : OptionsJson.ToJson(block);
+        return json.Count == 0 ? "{}" : json.ToJsonString(Indented);
+    }
+
+    private static string? UserIdOf(ClaimsPrincipal user) => user.FindFirst(UserClaims.UserId)?.Value;
+
+    private static ObjectResult Failed(int statusCode, string message) => new(message) { StatusCode = statusCode };
+}

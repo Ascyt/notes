@@ -9,6 +9,7 @@ public class AuthTexts
 {
     public virtual string LogIn => "Log in";
     public virtual string LogOut => "Log out";
+    public virtual string Account => "Your account and preferences";
     public virtual string KillSwitch => "Kill switch";
 
     /// <summary>Next to the name of a user an admin locked (<see cref="Locking.LockedUsers"/>), with <see cref="LockedHint"/> as its tooltip.</summary>

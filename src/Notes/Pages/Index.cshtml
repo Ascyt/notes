@@ -34,6 +34,10 @@ else if (Model.ConfigEditor is not null)
 {
     <partial name="/Pages/ConfigEditor/ConfigEditorView.cshtml" model="Model.ConfigEditor"/>
 }
+else if (Model.Preferences is not null)
+{
+    <partial name="/Pages/Preferences/PreferencesView.cshtml" model="Model.Preferences"/>
+}
 else if (Model.Directory is { CanBrowse: false })
 {
     @* The root page, for someone who may not read the root: all there is for them is the way in *@

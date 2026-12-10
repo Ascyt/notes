@@ -14,6 +14,7 @@ The whole setup (Cloudflare tunnel, Keycloak, the first admin) is in [Deployment
 ## Documentation
 
 - [Using the app](docs/usage.md): browsing, viewing and editing files, organizing them, the keyboard.
+- [Preferences](docs/preferences.md): options for directories and files (order, display names, locks, redirects, editor, theme), set in the configuration or by each user.
 - [Administration](docs/administration.md): deployment, sessions, permissions, the kill switch.
 - [Development](docs/development.md): the principles of this repository, how the app is put together, running it locally, the tests, and the security specification.
 

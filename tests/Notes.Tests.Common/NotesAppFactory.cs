@@ -57,6 +57,10 @@ public class NotesAppFactory : WebApplicationFactory<Program>
     public void ConfigsChangedOnDisk()
         => _host?.Services.GetRequiredService<Notes.Features.Configuration.FolderConfigStore>().Rescan();
 
+    /// <summary>The users' preferences on disk were changed or removed by a test: the app reads all of them again (as a soft restart would).</summary>
+    public void PreferencesChangedOnDisk()
+        => _host?.Services.GetRequiredService<Notes.Features.Preferences.Users.UserPreferencesStore>().LoadAll();
+
     /// <summary>A test wrote markdown files on disk, as someone on the server would: the app reads their titles at once (as its background job would).</summary>
     public void MarkdownChangedOnDisk()
         => _host?.Services.GetRequiredService<Notes.Features.Markdown.Titles.MarkdownTitleIndex>().WalkAll();
@@ -135,6 +139,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
             File.Delete(file);
         ConfigsChangedOnDisk();
         MarkdownChangedOnDisk();
+        PreferencesChangedOnDisk();
     }
 
     /// <summary>

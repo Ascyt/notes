@@ -6,7 +6,9 @@
     {
         <li class="nav-item">
             <span class="navbar-text">
-                <i class="@(Model.IsAdmin ? "fa-solid fa-user-gear" : "fa-regular fa-user")"></i> @Model.UserName
+                @* The way to the account page: the user's preferences, logging out *@
+                <a class="text-reset text-decoration-none" asp-page="/App/Account" key="!u" title="@Texts.Account"><i
+                    class="@(Model.IsAdmin ? "fa-solid fa-user-gear" : "fa-regular fa-user")"></i> @Model.UserName</a>
                 @* An admin locked the user (kept up to date by _OpenTabs.ts) *@
                 <span id="user-locked-badge" class="badge text-bg-warning" title="@Texts.LockedHint" hidden="@(!Model.IsLocked)">
                     <i class="fa-solid fa-lock"></i> @Texts.Locked

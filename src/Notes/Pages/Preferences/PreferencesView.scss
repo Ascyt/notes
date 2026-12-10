@@ -1,0 +1,42 @@
+// The preferences of an entry (PreferencesView.cshtml)
+
+#preferences-page .preferences-editor {
+  height: 65vh;
+  border: 1px solid var(--bs-border-color);
+}
+
+// What the server says is wrong, line by line
+#preferences-warning,
+#preferences-errors {
+  white-space: pre-line;
+}
+
+// The legend: the layers as a numbered list from the one that comes first, along a line that shows the order
+#preferences-legend .preferences-legend-layers {
+  padding-left: 1.75rem;
+  border-left: 2px solid var(--bs-border-color);
+
+  .preferences-legend-layer + .preferences-legend-layer {
+    margin-top: 0.5rem;
+  }
+}
+
+// Where a value of the right editor comes from: the same colors in both themes, only brighter in the dark one. The editor marks the value
+// (Monaco's decorations), the legend has a square of each.
+.preference-from-forced { color: #b02a37 !important; font-weight: bold; }
+.preference-from-address { color: #8a5a00 !important; }
+.preference-from-local { color: #6f42c1 !important; }
+.preference-from-user { color: #0a58ca !important; }
+.preference-from-options { color: #146c43 !important; }
+.preference-from-inferred { color: #087990 !important; font-style: italic; }
+.preference-from-default { color: #6c757d !important; }
+
+[data-bs-theme="dark"] {
+  .preference-from-forced { color: #f1737d !important; }
+  .preference-from-address { color: #ffc657 !important; }
+  .preference-from-local { color: #b794f6 !important; }
+  .preference-from-user { color: #6ea8fe !important; }
+  .preference-from-options { color: #75d4a3 !important; }
+  .preference-from-inferred { color: #6edff6 !important; }
+  .preference-from-default { color: #adb5bd !important; }
+}

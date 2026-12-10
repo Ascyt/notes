@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
@@ -335,13 +334,7 @@ public sealed class UploadService(EntryLocations locations, IPathService path, E
     private string GlobalDirectory => locations.Root.DataDirectory;
 
     private string UserTempDirectory(string userId)
-        => Path.Combine(GlobalDirectory, "temp", "user", UserFolderName(userId));
-
-    /// <summary>The user id itself if it is safe to use as a folder name (Keycloak ids are), otherwise a hash of it.</summary>
-    private static string UserFolderName(string userId)
-        => userId.Length is > 0 and <= 64 && userId.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
-            ? userId
-            : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(userId)));
+        => Path.Combine(GlobalDirectory, "temp", "user", UserFolders.NameOf(userId));
 
     /// <summary>Copies at most <paramref name="maxBytes"/>; false if the source has more (what was copied is then of no use).</summary>
     private static async Task<bool> CopyAtMostAsync(Stream source, Stream destination, long maxBytes)

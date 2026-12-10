@@ -1,0 +1,146 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Notes.Features.Configuration;
+using Notes.Features.Preferences;
+using Notes.Features.Preferences.Options;
+using Notes.Features.Preferences.Users;
+
+namespace Notes.Tests.Unit;
+
+/// <summary>A user's <c>preferences.json</c> (docs/preferences/layers.md, A user's preferences): what it may say, and how the store keeps it.</summary>
+public sealed class UserPreferencesTests : IDisposable
+{
+    private readonly TempNotes _notes = new();
+    private readonly UserPreferencesStore _store;
+
+    public UserPreferencesTests()
+        => _store = new UserPreferencesStore(_notes.Locations, _notes.Config, PreferencesTexts.Default, NullLogger<UserPreferencesStore>.Instance);
+
+    public void Dispose() => _notes.Dispose();
+
+    private static ParseResult<UserPreferences> Parse(string text) => UserPreferencesParser.Parse(text, PreferencesTexts.Default, 2048);
+
+    private string FileOf(string userId) => Path.Combine(_notes.Root, "_", "users", userId, UserPreferencesStore.FileName);
+
+    [Fact]
+    public void The_example_of_the_documentation_is_valid()
+    {
+        ParseResult<UserPreferences> parsed = Parse("""
+            {
+                "version": "1.0.0",
+                // About the user themselves, shown to others.
+                "profile": { "displayName": "Alice", "color": "#3B82F6" },
+                "entries": [
+                    { "path": "/", "options": { "theme": "dark", "autoSave": false } },
+                    { "path": "/work", "options": { "ordering": { "by": "modified" } } },
+                    { "path": "/work/archive", "options": { "lock": "hidden" } },
+                    { "path": "/work/plan.md", "options": { "pinned": true, "displayName": "Plan" } },
+                    { "path": "/projects", "inherit": false, "options": {} }
+                ]
+            }
+            """);
+
+        Assert.True(parsed.IsValid, parsed.ErrorText);
+        UserPreferences preferences = parsed.Value!;
+        Assert.Equal("Alice", preferences.Profile.DisplayName);
+        Assert.Equal("#3b82f6", preferences.Profile.Color);
+        Assert.Equal("dark", preferences.OptionsOf("")!.Settings[OptionSettings.Theme]!.GetValue<string>());
+        Assert.NotNull(preferences.OptionsOf("WORK/Plan.md"));
+        Assert.False(preferences.OptionsOf("projects")!.Inherit);
+        Assert.Null(preferences.OptionsOf("elsewhere"));
+    }
+
+    [Theory]
+    [InlineData("""{ "entries": [] }""")]
+    [InlineData("""{ "version": "2.0.0" }""")]
+    [InlineData("""{ "version": "1.0" }""")]
+    [InlineData("""{ "version": "1.0.0", "other": 1 }""")]
+    [InlineData("""{ "version": "1.0.0", "profile": { "color": "blue" } }""")]
+    [InlineData("""{ "version": "1.0.0", "profile": { "displayName": "" } }""")]
+    [InlineData("""{ "version": "1.0.0", "profile": { "displayName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "work", "options": {} } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/work/../x", "options": {} } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/_/users", "options": {} } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/a", "options": {} }, { "path": "/A", "options": {} } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/a" } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/a", "options": { "inherit": false } } ] }""")]
+    [InlineData("""{ "version": "1.0.0", "entries": [ { "path": "/a", "options": { "lock": "frozen" } } ] }""")]
+    public void Anything_else_is_refused(string text)
+        => Assert.False(Parse(text).IsValid);
+
+    [Fact]
+    public void Setting_an_entry_writes_the_file_and_counts_at_once_and_an_empty_block_removes_it()
+    {
+        OptionsBlock hidden = OptionsBlock.Empty with { Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["lock"] = "hidden" } };
+
+        Assert.True(_store.SetEntry("alice-id", "work/archive", hidden));
+
+        Assert.NotNull(_store.Get("alice-id").Counting.OptionsOf("work/archive"));
+        Assert.True(Parse(File.ReadAllText(FileOf("alice-id"))).IsValid);
+        Assert.True(_store.SetEntry("alice-id", "work/archive", OptionsBlock.Empty));
+        Assert.Null(_store.Get("alice-id").Counting.OptionsOf("work/archive"));
+        Assert.Empty(_store.Get("bob-id").Counting.Entries);
+    }
+
+    [Fact]
+    public void Saving_text_keeps_it_as_it_is_and_refuses_what_is_invalid()
+    {
+        const string text = "{\n    // mine\n    \"version\": \"1.0.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
+
+        Assert.Empty(_store.SaveText("alice-id", text));
+        Assert.Equal(text, File.ReadAllText(FileOf("alice-id")));
+        Assert.NotEmpty(_store.SaveText("alice-id", "{ \"version\": \"1.0.0\", \"entries\": 1 }"));
+        Assert.Equal(text, File.ReadAllText(FileOf("alice-id")));
+    }
+
+    [Fact]
+    public void A_file_changed_by_hand_counts_after_the_rescan_and_an_invalid_one_not_at_all()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(FileOf("alice-id"))!);
+        File.WriteAllText(FileOf("alice-id"), """{ "version": "1.0.0", "entries": [ { "path": "/", "options": { "theme": "dark" } } ] }""");
+        _store.LoadAll();
+        Assert.NotNull(_store.Get("alice-id").Counting.OptionsOf(""));
+
+        File.WriteAllText(FileOf("alice-id"), """{ "version": "1.0.0", "entries": "broken" }""");
+        File.SetLastWriteTimeUtc(FileOf("alice-id"), DateTime.UtcNow.AddMinutes(1));
+        Assert.NotNull(_store.Get("alice-id").Counting.OptionsOf(""));
+        _store.Rescan();
+
+        UserPreferencesState state = _store.Get("alice-id");
+        Assert.Null(state.Preferences);
+        Assert.NotEmpty(state.Errors);
+        Assert.Empty(state.Counting.Entries);
+        // (What it holds would be lost: nothing is changed in it until it is fixed)
+        Assert.False(_store.SetEntry("alice-id", "", OptionsBlock.Empty));
+    }
+
+    [Fact]
+    public void A_user_id_that_isnt_safe_as_a_name_gets_a_folder_named_after_its_hash()
+    {
+        Assert.True(_store.SetEntry("../evil", "", OptionsBlock.Empty with { Inherit = false }));
+
+        Assert.False(File.Exists(Path.Combine(_notes.Root, "_", "evil", UserPreferencesStore.FileName)));
+        Assert.Single(Directory.GetDirectories(Path.Combine(_notes.Root, "_", "users")), folder => Path.GetFileName(folder).Length == 64);
+    }
+
+    [Fact]
+    public void What_the_app_writes_it_reads_again()
+    {
+        OptionsBlock block = OptionsBlock.Empty with
+        {
+            Inherit = false,
+            Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["ordering.by"] = "size", ["displayName"] = null },
+            Redirects = new Dictionary<string, Redirect?>(StringComparer.OrdinalIgnoreCase) { ["a"] = new("/b", Listed: true), ["c"] = null }
+        };
+        UserPreferences preferences = new(new UserProfile("Al", null), [new PreferencesEntry("x/y", block)]);
+
+        ParseResult<UserPreferences> parsed = Parse(UserPreferencesText.Of(preferences));
+
+        Assert.True(parsed.IsValid, parsed.ErrorText);
+        OptionsBlock read = parsed.Value!.OptionsOf("x/y")!;
+        Assert.False(read.Inherit);
+        Assert.Equal("size", read.Settings["ordering.by"]!.GetValue<string>());
+        Assert.True(read.TryGet("displayName", out System.Text.Json.Nodes.JsonNode? automatic) && automatic is null);
+        Assert.Equal(new Redirect("/b", Listed: true), read.Redirects["a"]);
+        Assert.Null(read.Redirects["c"]);
+    }
+}

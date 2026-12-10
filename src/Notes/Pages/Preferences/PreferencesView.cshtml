@@ -1,0 +1,117 @@
+@using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.Toolbar
+@model Notes.Pages.Preferences.PreferencesView
+@inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
+@inject Notes.Features.Components.Breadcrumb.BreadcrumbStarts BreadcrumbStarts
+@inject PreferencesViewTexts Texts
+@inject Notes.Features.Editor.EditorTexts EditorTexts
+@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
+
+@* The preferences of an entry (?preferences, docs/preferences/editing.md): left, what the user set for its path (their own, saved on the
+   server, or this browser's), with Save and a Reset that puts {} into it; right, read only, every option with the value that applies, colored
+   by where it comes from. The script writes the right editor from what the server decided and the browser's own preferences. *@
+
+@{
+    List<ToolbarButton> toolbarButtons =
+    [
+        Buttons.Save(),
+        Buttons.ResetPreferences(),
+        Buttons.ZoomOut(),
+        Buttons.ZoomIn(),
+        Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath))
+    ];
+    // The layers, from the one that comes first, for the legend
+    (string Source, string Label, string Description)[] sources =
+    [
+        ("forced", Texts.SourceForced, Texts.LegendForced),
+        ("address", Texts.SourceAddress, Texts.LegendAddress),
+        ("local", Texts.SourceLocal, Texts.LegendLocal),
+        ("user", Texts.SourceUser, Texts.LegendUser),
+        ("options", Texts.SourceOptions, Texts.LegendOptions),
+        ("inferred", Texts.SourceInferred, Texts.LegendInferred),
+        ("default", Texts.SourceDefault, Texts.LegendDefault)
+    ];
+}
+
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
+{
+    Start = BreadcrumbStarts.Of(Model.VirtualPath),
+    IsFile = Model.IsFile,
+    VirtualPath = Model.VirtualPath,
+    RenameDisabledReason = Texts.RenameDisabled
+}"/>
+<partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
+
+<p class="small text-secondary mb-2">
+    <i class="fa-solid fa-sliders"></i> @Texts.PreferencesOf(Model.IsFile)
+    @if (!Model.IsFile)
+    {
+        <text>@Texts.OfADirectory</text>
+    }
+</p>
+
+@if (Model.Warning is not null)
+{
+    <div id="preferences-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
+}
+<div id="preferences-errors" class="alert alert-danger small d-none" role="alert"></div>
+
+@Html.AntiForgeryToken()
+<div id="preferences-page" class="row g-3">
+    <div class="col-lg-6">
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="fw-semibold">@Texts.OwnTitle</span>
+            @if (Model.IsLoggedIn)
+            {
+                @* Whose preferences the editor has: the user's own (first) or this browser's *@
+                <div class="btn-group btn-group-sm ms-auto" role="group">
+                    <input type="radio" class="btn-check" name="preferences-layer" id="layer-user" value="user" checked>
+                    <label class="btn btn-outline-secondary" for="layer-user"><i class="fa-regular fa-user"></i> @Texts.UserLayer</label>
+                    <input type="radio" class="btn-check" name="preferences-layer" id="layer-local" value="local">
+                    <label class="btn btn-outline-secondary" for="layer-local"><i class="fa-solid fa-laptop"></i> @Texts.LocalLayer</label>
+                </div>
+            }
+            else
+            {
+                <span class="small text-secondary ms-auto"><i class="fa-solid fa-laptop"></i> @Texts.OnlyLocal</span>
+            }
+        </div>
+        <div id="editor" class="preferences-editor" key="Enter"></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="fw-semibold">@Texts.AppliesTitle</span>
+            <button type="button" id="preferences-legend-button" class="btn btn-sm btn-outline-secondary ms-auto" data-bs-toggle="modal"
+                data-bs-target="#preferences-legend">
+                <i class="fa-solid fa-circle-info"></i> @Texts.ViewLegend
+            </button>
+        </div>
+        <div id="applies-editor" class="preferences-editor"></div>
+    </div>
+</div>
+
+@* What the colors of the right editor mean, and how the layers decide, so that they don't need hovering *@
+<modal id="preferences-legend" title="@Texts.LegendTitle" title-icon="fa-solid fa-circle-info" close-label="@Texts.Close" large scrollable>
+    <div class="modal-body">
+        <p>@Texts.LegendIntro</p>
+        <ol class="preferences-legend-layers mb-3">
+            @foreach ((string source, string label, string description) in sources)
+            {
+                <li class="preferences-legend-layer">
+                    <div class="fw-semibold preference-from-@source"><span class="preferences-legend-swatch">■</span> @label</div>
+                    <div class="small">@description</div>
+                </li>
+            }
+        </ol>
+        <p class="small">@Texts.LegendPaths</p>
+        <p class="small mb-0">@Texts.LegendAutomatic</p>
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>
+
+<script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
+<script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>
+<script type="application/json"
+    id="preferences-options">@Json.Serialize(Model.PageOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs")))</script>
+<script-texts id="preferences-texts" texts="@Texts"/>
+<script component-asset="@PreferencesView.Script"></script>

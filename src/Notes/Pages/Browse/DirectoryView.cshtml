@@ -32,6 +32,8 @@
     }
     if (Model.CanConfigure)
         toolbarButtons.Add(Buttons.Config(isFile: false));
+    if (!Model.ShowsEarlierState)
+        toolbarButtons.Add(Buttons.Preferences());
     // (Only an admin may ask for what isn't listed, and only where there is some)
     if (Model.CanConfigure && Model.HasUnlisted && !Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.ShowUnlisted(Model.ShowsUnlisted));

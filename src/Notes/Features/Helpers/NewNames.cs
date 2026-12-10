@@ -83,7 +83,7 @@ public static class NewNames
     /// marks that reverse the direction of the text ("txt.exe" shown as "exe.txt"), zero-width spaces, line and paragraph separators. The
     /// zero-width joiner is allowed, as emoji are made of it.
     /// </summary>
-    private static bool IsInvisibleOrControl(char c)
+    public static bool IsInvisibleOrControl(char c)
         => c != '\u200D' && CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format
             or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 }

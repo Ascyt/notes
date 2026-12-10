@@ -106,7 +106,7 @@ Two tabs of the same user are two pages: each has its own changes, merged as any
 
 ### On or off
 
-Auto-save is **on by default**. Turning it off is kept in the browser (`localStorage`, `notes.autoSave` = `false`), for every file. `?autosave=true` or `false` in the address chooses for that page only (see [URL parameters](url-parameters.md)).
+Auto-save is **on by default**. It is the option `autoSave` (see [The options](../preferences/options.md)): turning it off with the button is kept in the browser as a local preference, for every file, and `?autosave=true` or `false` in the address chooses for that page only (see [URL parameters](url-parameters.md#options)), in the order of the options: forced option > URL parameter > local preference > user preference > option > inferred > default.
 
 ### Saving by hand
 
@@ -162,7 +162,7 @@ An admin sees **Lock** (or **Unlock**) at the group of each user who isn't an ad
 
 ### Who else has an entry open
 
-Each page of an entry is told who else has it open, and the page of a directory also which of its entries other users have open (`EntryViewersLiveUpdates`, message `entryViewers`): `{ here: [ user ], entries: [ { entry, users: [ user ] } ] }`, each user `{ userId, name, editing }`, an entry by its name. `here` is shown in a card at the bottom of the page: "Also here:" with those who look at it, and "Editing here:" with those who edit it live, except in the editor of a file, whose own card ("Also editing:") has them. A folder counts a tab on anything inside it too, and `editing` says that one of the user's tabs there edits its file live. The listing shows up to three names after the entry's name (a pencil at those who edit, the rest as "+n", all of them in the tooltip), in the table and in the media grid; not in a view of an earlier state. It is sent again when a page opens or closes and when one starts or stops editing; the page of a file gets no `entries`.
+Each page of an entry is told who else has it open, and the page of a directory also which of its entries other users have open (`EntryViewersLiveUpdates`, message `entryViewers`): `{ here: [ user ], entries: [ { entry, users: [ user ] } ] }`, each user `{ userId, name, displayName, color, editing }` (`displayName` and `color` from their [profile](../preferences/layers.md#a-users-preferences), shown in place of the name, which is then the tooltip; the color also marks their cursor in a file edited live), an entry by its name. `here` is shown in a card at the bottom of the page: "Also here:" with those who look at it, and "Editing here:" with those who edit it live, except in the editor of a file, whose own card ("Also editing:") has them. A folder counts a tab on anything inside it too, and `editing` says that one of the user's tabs there edits its file live. The listing shows up to three names after the entry's name (a pencil at those who edit, the rest as "+n", all of them in the tooltip), in the table and in the media grid; not in a view of an earlier state. It is sent again when a page opens or closes and when one starts or stops editing; the page of a file gets no `entries`.
 
 A tab counts only where both may see it: its own user may open what it says it has open (so a page can't claim to be where its user couldn't be), and so may the page's user, with every entry from the directory down to it listed for them. The page's own user isn't told of their own tabs (the list of open tabs has those).
 

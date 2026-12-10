@@ -1,5 +1,5 @@
 {
-    "version": "1.7.0",
+    "version": "1.8.0",
     "perms": {
         "inherit": true,
         "listedAllow": ["l"]
@@ -11,6 +11,11 @@
     // true keeps this folder in an archive (_.7z or _.zip in it), unzipped while it is used and zipped again after a while.
     // filetype: "7z" or "zip". compressionLevel: 0 (none; for 7z the least), 1, 2 or 3 (most). encrypted, onLowestLevel: not supported yet.
     "archive": { "enabled": false, "filetype": "7z", "compressionLevel": 2, "encrypted": false, "onLowestLevel": false },
+    // Options of this folder and of what is in it (the order, the names of new entries, a lock, ...). Users may set otherwise for themselves.
+    // The sliders button (P) shows every option, its value and what it means. A file's entry can have options and forcedOptions too.
+    "options": {},
+    // As options, but nobody can set otherwise, admins included.
+    "forcedOptions": {},
     "files": [
         {
             "name": "markdown-cheat-sheet.md",

@@ -145,7 +145,7 @@ Every look at the disk costs, and on a slow disk (a hard drive, a network share)
 
 ### 24. Written for someone new
 
-A feature comes with its documentation in `docs/`, in simple words, so that someone new to the repository can learn what the app is and how it works. The documents form a tree: each topic has an overview (`docs/<topic>.md`) and its details in a folder of the same name (`docs/<topic>/`). The app will show these documents itself, so links between them are relative and stay inside `docs/`, and files elsewhere in the repository are named, not linked.
+A feature comes with its documentation in `docs/`, in simple words, so that someone new to the repository can learn what the app is and how it works. The documents are its specification, and are written first: until the code does all they say, what it doesn't do yet is listed in [Not implemented yet](not-implemented.md), as is any place where the code is found not to match them, so that the documents can always be trusted together with that page. The documents form a tree: each topic has an overview (`docs/<topic>.md`) and its details in a folder of the same name (`docs/<topic>/`). The app will show these documents itself, so links between them are relative and stay inside `docs/`, and files elsewhere in the repository are named, not linked.
 
 Examples help more than descriptions. Pictures of the app come from `docs/screenshots`, which the UI tests take again with every run (see [Tests](tests.md#screenshots)), so they never go out of date; no other screenshots are put into the repository.
 

@@ -51,7 +51,9 @@ public sealed class IndexModel(Config config,
     Features.Components.Upload.UploadedArchiveUnzipper unzipper,
     Features.Configuration.FolderConfigStore configs,
     SelectionStatusReader selectionStatus,
-    Features.Markdown.Titles.MarkdownTitleIndex titles) : PageModel
+    Features.Markdown.Titles.MarkdownTitleIndex titles,
+    Features.Preferences.Resolution.EntryOptions entryOptions,
+    Features.Preferences.Editing.PreferencesHandler preferencesHandler) : PageModel
 {
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
@@ -69,6 +71,9 @@ public sealed class IndexModel(Config config,
 
     /// <summary>The editor of the configuration of the entry (<c>?config</c>), instead of the entry itself.</summary>
     public ConfigEditorView? ConfigEditor { get; private set; }
+
+    /// <summary>The preferences of the entry (<c>?preferences</c>), instead of the entry itself.</summary>
+    public Preferences.PreferencesView? Preferences { get; private set; }
 
     /// <summary>What asks for the password of a locked entry, instead of the entry.</summary>
     public _PasswordPrompt? PasswordPrompt { get; private set; }
@@ -125,10 +130,11 @@ public sealed class IndexModel(Config config,
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
-        // The editor of the configuration is another view of the entry, not an action, but no more than one of them is asked for either
+        // The configuration and the preferences are other views of the entry, not actions, but no more than one of them is asked for either
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
-        if (choice.NamesSeveral || (asksForConfig && choice.Action is not null))
+        bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
+        if (choice.NamesSeveral || ((asksForConfig || asksForPreferences) && choice.Action is not null) || (asksForConfig && asksForPreferences))
             return BadRequest();
 
         // Whether the user may know of it is asked as if no password locked anything: what a password locks is asked for, not hidden. Asked
@@ -145,12 +151,21 @@ public sealed class IndexModel(Config config,
         if (!System.IO.Path.Exists(physicalPath))
             return NotFound();
         PhysicalPath = physicalPath;
+        // The options of the address (?lock=readonly, ?theme=dark) count for this page and what it does, once they are checked
+        if (entryOptions.TakeAddress(HttpContext, PhysicalPath, System.IO.Directory.Exists(PhysicalPath)) is { } refusedOptions)
+            return refusedOptions;
 
         if (asksForConfig)
         {
             if (Refusal(AccessNeeded.ManagesConfiguration, forChange: false) is { } refused)
                 return refused;
             ConfigEditor = configHandler.CreateView(VirtualPath, PhysicalPath);
+            return Page();
+        }
+
+        if (asksForPreferences)
+        {
+            Preferences = preferencesHandler.CreateView(HttpContext, VirtualPath, PhysicalPath);
             return Page();
         }
 

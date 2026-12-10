@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Notes.Features.Configuration.Migrations;
+using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
 
@@ -32,6 +34,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
             ["password"] = Password(isFile: forFile),
             ["passwordHash"] = PasswordHash()
         };
+        AddOptions(properties, forFile ? OptionsPlace.File : OptionsPlace.Directory);
         if (forFile)
             AddUnzip(properties);
 
@@ -42,7 +45,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
                 ["type"] = "string",
                 ["pattern"] = @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
                 ["description"] = texts.SchemaVersion,
-                ["examples"] = new[] { "1.7.0" }
+                ["examples"] = new[] { ConfigVersions.Current.ToString() }
             };
             properties["gitignore"] = new Dictionary<string, object>
             {
@@ -88,7 +91,9 @@ public sealed class ConfigSchema(ConfigTexts texts)
                         ["password"] = Password(isFile: true),
                         ["passwordHash"] = PasswordHash(),
                         [ConfigParser.UnzipPendingKey] = UnzipPending(),
-                        [ConfigParser.UnzipErrorKey] = UnzipError()
+                        [ConfigParser.UnzipErrorKey] = UnzipError(),
+                        [ConfigParser.OptionsKey] = OptionsSchema.Of(OptionsPlace.File, texts, texts.SchemaOptions),
+                        [ConfigParser.ForcedOptionsKey] = OptionsSchema.Of(OptionsPlace.File, texts, texts.SchemaForcedOptions)
                     }
                 }
             };
@@ -119,6 +124,12 @@ public sealed class ConfigSchema(ConfigTexts texts)
 
     private Dictionary<string, object> PasswordHash()
         => new() { ["type"] = "string", ["description"] = texts.SchemaPasswordHash };
+
+    private void AddOptions(Dictionary<string, object> properties, OptionsPlace place)
+    {
+        properties[ConfigParser.OptionsKey] = OptionsSchema.Of(place, texts, texts.SchemaOptions);
+        properties[ConfigParser.ForcedOptionsKey] = OptionsSchema.Of(place, texts, texts.SchemaForcedOptions);
+    }
 
     private void AddUnzip(Dictionary<string, object> properties)
     {

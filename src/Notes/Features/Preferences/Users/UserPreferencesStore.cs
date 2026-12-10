@@ -1,0 +1,165 @@
+using System.Collections.Concurrent;
+using System.Text;
+using Notes.Features.Auth;
+using Notes.Features.Bridges;
+using Notes.Features.Configuration;
+using Notes.Features.Helpers;
+using Notes.Features.Preferences.Options;
+
+namespace Notes.Features.Preferences.Users;
+
+/// <summary>What a user's preferences are.</summary>
+/// <param name="Preferences">What they set; <see cref="UserPreferences.None"/> if there is no file, null if the file is there but not valid.</param>
+/// <param name="Errors">Why the file can't be used; empty if it is valid or there is none.</param>
+public sealed record UserPreferencesState(UserPreferences? Preferences, IReadOnlyList<string> Errors)
+{
+    public static UserPreferencesState Missing { get; } = new(UserPreferences.None, []);
+
+    /// <summary>The preferences that count: none of an invalid file (docs/preferences/layers.md, A user's preferences).</summary>
+    public UserPreferences Counting => Preferences ?? UserPreferences.None;
+}
+
+/// <summary>
+/// Every user's preferences (<c>_/users/&lt;id&gt;/preferences.json</c> in the data of the root), kept in memory: read when the app starts
+/// (<see cref="LoadAll"/>), changed by what the app writes, and read again where the file changed on the server by hand once the rescan (a
+/// background job, <see cref="Rescan"/>) found it. A request never looks at the disk for them.
+/// </summary>
+public sealed class UserPreferencesStore(EntryLocations locations, Config config, PreferencesTexts texts, ILogger<UserPreferencesStore> logger)
+{
+    public const string FileName = "preferences.json";
+
+    private sealed record Loaded(UserPreferencesState State, DateTime LastWriteUtc, long Length);
+
+    /// <summary>By the name of the user's folder (<see cref="UserFolders.NameOf"/>).</summary>
+    private readonly ConcurrentDictionary<string, Loaded> _users = new(StringComparer.Ordinal);
+
+    /// <summary>One at a time per user, so that two changes don't lose one of them.</summary>
+    private readonly ConcurrentDictionary<string, object> _writing = new(StringComparer.Ordinal);
+
+    /// <summary>The folder of all users' preferences.</summary>
+    private string UsersDirectory => Path.Combine(locations.Root.DataDirectory, "users");
+
+    /// <summary>What the user's preferences are now.</summary>
+    public UserPreferencesState Get(string userId)
+        => _users.TryGetValue(UserFolders.NameOf(userId), out Loaded? loaded) ? loaded.State : UserPreferencesState.Missing;
+
+    /// <summary>The text of the user's preferences file, or null if there is none.</summary>
+    public string? ReadText(string userId)
+    {
+        string path = FileOf(UserFolders.NameOf(userId));
+        return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null;
+    }
+
+    /// <summary>Reads every user's preferences again (at the start, and in a soft restart).</summary>
+    public void LoadAll()
+    {
+        HashSet<string> found = new(StringComparer.Ordinal);
+        if (Directory.Exists(UsersDirectory))
+            foreach (DirectoryInfo user in new DirectoryInfo(UsersDirectory).EnumerateDirectories())
+            {
+                FileInfo file = new(Path.Combine(user.FullName, FileName));
+                if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                _ = found.Add(user.Name);
+                _users[user.Name] = Load(file);
+            }
+
+        foreach (string gone in _users.Keys.Where(name => !found.Contains(name)))
+            _ = _users.TryRemove(gone, out _);
+    }
+
+    /// <summary>
+    /// Reads again what changed on disk since it was read (by its time and length), and forgets what is gone: what was changed on the server by
+    /// hand counts from now on.
+    /// </summary>
+    public void Rescan()
+    {
+        HashSet<string> found = new(StringComparer.Ordinal);
+        if (Directory.Exists(UsersDirectory))
+            foreach (DirectoryInfo user in new DirectoryInfo(UsersDirectory).EnumerateDirectories())
+            {
+                FileInfo file = new(Path.Combine(user.FullName, FileName));
+                if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                _ = found.Add(user.Name);
+                lock (_writing.GetOrAdd(user.Name, _ => new object()))
+                {
+                    if (!_users.TryGetValue(user.Name, out Loaded? known) || known.LastWriteUtc != file.LastWriteTimeUtc
+                        || known.Length != file.Length)
+                        _users[user.Name] = Load(file);
+                }
+            }
+
+        foreach (string gone in _users.Keys.Where(name => !found.Contains(name)))
+            lock (_writing.GetOrAdd(gone, _ => new object()))
+                if (!File.Exists(FileOf(gone)))
+                    _ = _users.TryRemove(gone, out _);
+    }
+
+    /// <summary>
+    /// Saves the text as the user's preferences, as it is (with its comments), if it is valid; otherwise nothing changes. Returns what is wrong
+    /// with it, which is empty if it was saved.
+    /// </summary>
+    public IReadOnlyList<string> SaveText(string userId, string text)
+    {
+        ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
+        if (!parsed.IsValid)
+            return parsed.Errors;
+
+        string name = UserFolders.NameOf(userId);
+        lock (_writing.GetOrAdd(name, _ => new object()))
+            Write(name, text, parsed.Value!);
+        return [];
+    }
+
+    /// <summary>
+    /// Sets the user's options for the path ("" for the root) to the block, or removes them for <c>{}</c>, keeping everything else. Refused
+    /// (false) while their file is invalid: what is in it would be lost.
+    /// </summary>
+    public bool SetEntry(string userId, string path, OptionsBlock options)
+    {
+        string name = UserFolders.NameOf(userId);
+        lock (_writing.GetOrAdd(name, _ => new object()))
+        {
+            UserPreferencesState state = _users.TryGetValue(name, out Loaded? loaded) ? loaded.State : UserPreferencesState.Missing;
+            if (state.Preferences is not { } preferences)
+                return false;
+            UserPreferences changed = UserPreferencesText.WithEntry(preferences, path, options);
+            Write(name, UserPreferencesText.Of(changed), changed);
+            return true;
+        }
+    }
+
+    private string FileOf(string userFolder) => Path.Combine(UsersDirectory, userFolder, FileName);
+
+    /// <summary>Writes the file whole (through a temporary file, so it is never half written) and keeps what it holds.</summary>
+    private void Write(string userFolder, string text, UserPreferences preferences)
+    {
+        string path = FileOf(userFolder);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = path + ".tmp";
+        File.WriteAllText(temporary, text, new UTF8Encoding(false));
+        File.Move(temporary, path, overwrite: true);
+        FileInfo written = new(path);
+        _users[userFolder] = new Loaded(new UserPreferencesState(preferences, []), written.LastWriteTimeUtc, written.Length);
+    }
+
+    private Loaded Load(FileInfo file)
+    {
+        string text;
+        try
+        {
+            text = File.ReadAllText(file.FullName, Encoding.UTF8);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(e, "Could not read {path}", file.FullName);
+            return new Loaded(new UserPreferencesState(null, [texts.SavedIsInvalid]), file.LastWriteTimeUtc, file.Length);
+        }
+
+        ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
+        if (!parsed.IsValid)
+            logger.LogWarning("The preferences in {path} are invalid, so none of them count:\n{errors}", file.FullName, parsed.ErrorText);
+        return new Loaded(new UserPreferencesState(parsed.Value, parsed.Errors), file.LastWriteTimeUtc, file.Length);
+    }
+}

@@ -1,0 +1,126 @@
+using System.Text.Json.Nodes;
+
+namespace Notes.Features.Preferences.Options;
+
+// What each option means is specified in docs/preferences/options.md. Keep the two in step.
+
+/// <summary>What an option set on an entry applies to (docs/preferences/layers.md, What an entry passes on).</summary>
+public enum OptionKind
+{
+    /// <summary>The entry, and everything in it that doesn't set it otherwise.</summary>
+    PassedOn,
+
+    /// <summary>Only the entry it is set on: the walk along the path doesn't look for it above the entry's own block.</summary>
+    EntryOnly,
+
+    /// <summary>What is in the directory it is set on; a file's block can't have it.</summary>
+    ContentsOnly
+}
+
+/// <summary>What the values of a setting are, which says how they are checked.</summary>
+public enum OptionValueType
+{
+    Boolean,
+
+    /// <summary>One of <see cref="OptionSetting.Choices"/>.</summary>
+    Choice,
+
+    /// <summary>A whole number from <see cref="OptionSetting.Min"/> to <see cref="OptionSetting.Max"/>, in steps of <see cref="OptionSetting.Step"/>.</summary>
+    Number,
+
+    /// <summary>A text shown in place of a name (<see cref="OptionValues.CheckDisplayName"/>).</summary>
+    DisplayName,
+
+    /// <summary>The name of a new entry with the time put in (<see cref="NewNameFormat"/>).</summary>
+    NameFormat
+}
+
+/// <summary>
+/// One setting of the options: an option with a single value (<c>lock</c>), or one property of an option that is an object
+/// (<c>ordering.by</c>), which is decided on its own. Its name is the one the address uses too. Every setting may be null (automatic).
+/// </summary>
+/// <param name="Default">The value where nothing sets it, and where it is set to null and nothing can be inferred; null if that is "nothing".</param>
+/// <param name="InAddress">Whether a URL parameter may set it (docs/preferences/layers.md, URL parameters).</param>
+/// <param name="Locally">Whether local preferences may set it: only what the page applies itself.</param>
+public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType Type, JsonNode? Default, bool InAddress = false,
+    bool Locally = false)
+{
+    public IReadOnlyList<string> Choices { get; init; } = [];
+    public int Min { get; init; }
+    public int Max { get; init; }
+    public int Step { get; init; } = 1;
+
+    /// <summary>The option it is a property of (<c>ordering</c> for <c>ordering.by</c>), or null if it is an option of its own.</summary>
+    public string? Parent => Name.Contains('.') ? Name[..Name.IndexOf('.')] : null;
+
+    /// <summary>Its name inside its option (<c>by</c> for <c>ordering.by</c>).</summary>
+    public string Property => Name.Contains('.') ? Name[(Name.IndexOf('.') + 1)..] : Name;
+}
+
+/// <summary>Every setting there is, and the names of the options.</summary>
+public static class OptionSettings
+{
+    public const string InheritKey = "inherit";
+    public const string DisplayName = "displayName";
+    public const string Pinned = "pinned";
+    public const string Lock = "lock";
+    public const string NewFileName = "newFileName";
+    public const string NewFolderName = "newFolderName";
+    public const string Ordering = "ordering";
+    public const string OrderingBy = "ordering.by";
+    public const string OrderingDirection = "ordering.direction";
+    public const string DownloadArchive = "downloadArchive";
+    public const string DownloadArchiveFiletype = "downloadArchive.filetype";
+    public const string DownloadArchiveCompressionLevel = "downloadArchive.compressionLevel";
+    public const string AutoSave = "autoSave";
+    public const string OpenMarkdownIn = "openMarkdownIn";
+    public const string Editor = "editor";
+    public const string Zoom = "zoom";
+    public const string Theme = "theme";
+
+    /// <summary>The keywords of the directory, which are decided one by one (<see cref="Redirect"/>), not as a setting.</summary>
+    public const string Redirects = "redirects";
+
+    public const string DefaultNewFileName = "{yyyy}-{MM}-{dd}_{HH}-{mm}.md";
+    public const string DefaultNewFolderName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";
+
+    /// <summary>All settings, in the order the preferences page shows them.</summary>
+    public static IReadOnlyList<OptionSetting> All { get; } =
+    [
+        new(DisplayName, OptionKind.EntryOnly, OptionValueType.DisplayName, null),
+        new(Pinned, OptionKind.EntryOnly, OptionValueType.Boolean, false),
+        new(Lock, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true) { Choices = ["readonly", "locked", "hidden"] },
+        new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName),
+        new(NewFolderName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFolderName),
+        new(OrderingBy, OptionKind.PassedOn, OptionValueType.Choice, "name", InAddress: true)
+            { Choices = ["name", "title", "modified", "created", "size", "type"] },
+        new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true) { Choices = ["asc", "desc"] },
+        new(DownloadArchiveFiletype, OptionKind.PassedOn, OptionValueType.Choice, "7z", InAddress: true, Locally: true)
+            { Choices = ["7z", "zip"] },
+        new(DownloadArchiveCompressionLevel, OptionKind.PassedOn, OptionValueType.Number, 2, InAddress: true, Locally: true)
+            { Min = 0, Max = 3 },
+        new(AutoSave, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true, Locally: true),
+        new(OpenMarkdownIn, OptionKind.PassedOn, OptionValueType.Choice, "preview", InAddress: true) { Choices = ["preview", "editor"] },
+        new(Editor, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["code", "simple"] },
+        new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true) { Min = 50, Max = 200, Step = 10 },
+        new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["light", "dark"] }
+    ];
+
+    private static readonly Dictionary<string, OptionSetting> ByName = All.ToDictionary(setting => setting.Name, StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, OptionSetting> ByNameIgnoringCase
+        = All.ToDictionary(setting => setting.Name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The setting of the name as a block writes it (case counts there, as in all of the JSON), or null.</summary>
+    public static OptionSetting? Find(string name) => ByName.GetValueOrDefault(name);
+
+    /// <summary>The setting of the name as the address writes it (case is ignored: <c>?autosave=</c> is <c>autoSave</c>), or null.</summary>
+    public static OptionSetting? FindIgnoringCase(string name) => ByNameIgnoringCase.GetValueOrDefault(name);
+
+    /// <summary>The names a block may have at its top level, in order: <c>inherit</c>, the options (objects by their own name), and redirects.</summary>
+    public static IReadOnlyList<string> TopLevelNames { get; } =
+        [InheritKey, .. All.Select(setting => setting.Parent ?? setting.Name).Distinct(), Redirects];
+
+    /// <summary>The settings of an option that is an object (<c>ordering</c>), in order; empty for any other name.</summary>
+    public static IReadOnlyList<OptionSetting> PropertiesOf(string option) => [.. All.Where(setting => setting.Parent == option)];
+}

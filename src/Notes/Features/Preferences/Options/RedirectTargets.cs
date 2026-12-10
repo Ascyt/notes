@@ -1,0 +1,66 @@
+using System.Text;
+using Notes.Features.Helpers;
+
+namespace Notes.Features.Preferences.Options;
+
+/// <summary>What a redirect's target is (docs/preferences/redirects.md, Keywords and targets).</summary>
+public enum RedirectTargetKind
+{
+    /// <summary>A path from the root: <c>/catPictures/2026</c>.</summary>
+    FromRoot,
+
+    /// <summary>A path from the directory the keyword is in: <c>longB</c>, <c>../other</c>.</summary>
+    FromDirectory,
+
+    /// <summary>An address of another site: <c>http</c>, <c>https</c> or <c>mailto</c>.</summary>
+    OtherSite
+}
+
+/// <summary>Checks the keywords and targets of redirects.</summary>
+public static class RedirectTargets
+{
+    /// <summary>The longest address of another site, in characters.</summary>
+    public const int MaxExternalLength = 2048;
+
+    /// <summary>The most redirects one block may have.</summary>
+    public const int MaxPerBlock = 1000;
+
+    private static readonly string[] ExternalSchemes = ["http://", "https://", "mailto:"];
+
+    /// <summary>Whether the keyword is one: a name a new entry may have.</summary>
+    public static bool IsKeyword(string keyword) => NewNames.Check(keyword, out _) is null;
+
+    /// <summary>
+    /// What the target is, or null if it isn't one. A path is checked name by name (each one that could be looked up, <c>..</c> only in a path from
+    /// the directory), and against <paramref name="maxPathBytes"/> where it is given.
+    /// </summary>
+    public static RedirectTargetKind? KindOf(string target, int? maxPathBytes = null)
+    {
+        if (ExternalSchemes.Any(scheme => target.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)))
+            return IsExternal(target) ? RedirectTargetKind.OtherSite : null;
+
+        bool fromRoot = target.StartsWith('/');
+        if (maxPathBytes is { } max && Encoding.UTF8.GetByteCount(target) > max)
+            return null;
+        // The root itself
+        if (target == "/")
+            return RedirectTargetKind.FromRoot;
+
+        string[] names = (fromRoot ? target[1..] : target).Split('/');
+        foreach (string name in names)
+            if (!(PathService.IsValid(name) || (!fromRoot && name == "..")))
+                return null;
+        return fromRoot ? RedirectTargetKind.FromRoot : RedirectTargetKind.FromDirectory;
+    }
+
+    /// <summary>
+    /// An address of another site: short enough, without spaces or control characters, and one <see cref="Uri"/> reads as an absolute address
+    /// of its scheme (so <c>javascript:</c> and the like are never one).
+    /// </summary>
+    private static bool IsExternal(string target)
+        => target.Length <= MaxExternalLength
+           && !target.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || NewNames.IsInvisibleOrControl(c))
+           && Uri.TryCreate(target, UriKind.Absolute, out Uri? uri)
+           && uri.Scheme is "http" or "https" or "mailto"
+           && (uri.Scheme == "mailto" || uri.Host.Length > 0);
+}

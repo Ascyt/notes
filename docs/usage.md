@@ -8,3 +8,4 @@ The app shows a folder of notes in the browser: directories and files, with Mark
 - [Viewing and editing files](usage/viewing-and-editing.md): the Markdown preview, the editors, images and other media.
 - [Organizing](usage/organizing.md): creating, uploading, renaming, deleting, downloading, and copying or moving several entries at once.
 - [Keyboard](usage/keyboard.md): how the shortcuts work.
+- [Preferences](preferences.md): how a directory is ordered, display names, pinned entries, locks, redirects, the editor and the theme, for everyone or for oneself.

@@ -60,6 +60,11 @@ public static partial class ConfigText
                         // {{ArchiveComment[0]}}
                         // {{ArchiveComment[1]}}
                         {{DisabledArchive}},
+                        // {{OptionsComment[0]}}
+                        // {{OptionsComment[1]}}
+                        {{NoOptions}},
+                        // {{ForcedOptionsComment}}
+                        {{NoForcedOptions}},
                         // The files of this folder, which the app keeps up to date. A file with "inherit": true and no other lists has the
                         // permissions of the folder; each is listed by its own listedAllow.
                         "files": [
@@ -76,7 +81,12 @@ public static partial class ConfigText
     /// <summary>The text of a single file's configuration (the editor of a file shows this) that was never written.</summary>
     public static string DefaultFileBody()
         => "{\n    \"perms\": {\n        \"inherit\": true,\n        " + DefaultListed + "\n    },\n    // " + PasswordComment("this file")
-           + "\n    \"password\": null\n}\n";
+           + "\n    \"password\": null,\n    // " + FileOptionsComment + "\n    " + NoOptions + ",\n    // " + ForcedOptionsComment + "\n    "
+           + NoForcedOptions + "\n}\n";
+
+    /// <summary>The comment above the <c>options</c> of a single file's configuration.</summary>
+    private const string FileOptionsComment
+        = "Options of this file, for everyone who doesn't set otherwise. The sliders button (P) shows every option, its value and what it means.";
 
     /// <summary>What the comment above <c>"password": null</c> says, so that it is clear from the file alone how one is set.</summary>
     private static string PasswordComment(string protects)
@@ -287,6 +297,27 @@ public static partial class ConfigText
     /// <summary>What a folder that isn't archived says, with every setting at its default (principle 20).</summary>
     private const string DisabledArchive
         = "\"archive\": { \"enabled\": false, \"filetype\": \"7z\", \"compressionLevel\": 2, \"encrypted\": false, \"onLowestLevel\": false }";
+
+    /// <summary>
+    /// The text with <c>"options": {}</c> and <c>"forcedOptions": {}</c> added before <c>files</c>, with their comments, as in <see cref="Default"/>.
+    /// Each is left as it is if it is there already. Unchanged without <c>files</c>.
+    /// </summary>
+    public static string? AddNoOptions(string text)
+        => InsertBeforeFiles(text, [ConfigParser.OptionsKey], OptionsComment, NoOptions) is { } withOptions
+            ? InsertBeforeFiles(withOptions, [ConfigParser.ForcedOptionsKey], [ForcedOptionsComment], NoForcedOptions)
+            : null;
+
+    private const string NoOptions = "\"" + ConfigParser.OptionsKey + "\": {}";
+    private const string NoForcedOptions = "\"" + ConfigParser.ForcedOptionsKey + "\": {}";
+
+    /// <summary>The lines of the comment above <c>options</c>, which says where to see them all (the file doesn't list them).</summary>
+    private static readonly string[] OptionsComment =
+    [
+        "Options of this folder and of what is in it (the order, the names of new entries, a lock, ...). Users may set otherwise for themselves.",
+        "The sliders button (P) shows every option, its value and what it means. A file's entry can have options and forcedOptions too."
+    ];
+
+    private const string ForcedOptionsComment = "As options, but nobody can set otherwise, admins included.";
 
     /// <summary>The lines of the comment above <c>archive</c>.</summary>
     private static readonly string[] ArchiveComment =

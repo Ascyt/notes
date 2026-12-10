@@ -1,0 +1,65 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Notes.Features.Auth;
+using Notes.Features.Bridges;
+using Notes.Features.Preferences.Options;
+using Notes.Features.Preferences.Users;
+
+namespace Notes.Features.Preferences.Resolution;
+
+/// <summary>
+/// The options of entries as they are for a user, in the request that is answered: with their preferences, and with the options of the
+/// address once the page has checked them (<see cref="TakeAddress"/>). Everything that applies an option asks here.
+/// </summary>
+public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore users, EntryLocations locations, OptionTexts texts,
+    IHttpContextAccessor accessor)
+{
+    /// <summary>Where the request keeps the options of its address, once they were checked.</summary>
+    private static readonly object AddressKey = new();
+
+    /// <summary>The preferences of the user that count (none for someone who isn't logged in, or whose file is invalid).</summary>
+    public UserPreferences? PreferencesOf(ClaimsPrincipal user)
+        => user.FindFirst(UserClaims.UserId)?.Value is { } id ? users.Get(id).Counting : null;
+
+    /// <summary>The options of the entry (physical path; need not exist) for the user.</summary>
+    public ResolvedOptions For(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+        => resolver.Resolve(physicalPath, isDirectory, PreferencesOf(user), AddressFor(user));
+
+    /// <summary>The redirects of the directory (physical path) for the user.</summary>
+    public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(ClaimsPrincipal user, string physicalDirectory)
+        => resolver.RedirectsOf(physicalDirectory, PreferencesOf(user));
+
+    /// <summary>
+    /// Reads the options of the address of the page of the entry (a GET; a request of another method never has any) and keeps them for the
+    /// rest of the request. Returns the answer if they can't be used: a value an option doesn't take, or one a forced option sets otherwise
+    /// (400, with the reason). A <c>lock</c> that a forced one sets otherwise is left out instead: the answer would tell of the lock
+    /// (docs/preferences/locks.md, What is told about a lock).
+    /// </summary>
+    public IActionResult? TakeAddress(HttpContext context, string physicalPath, bool isDirectory)
+    {
+        (OptionsBlock? block, string? error) = AddressOptions.Read(context.Request.Query, texts);
+        if (block is null)
+            return new BadRequestObjectResult(error);
+        if (block.IsEmpty)
+            return null;
+
+        Dictionary<string, System.Text.Json.Nodes.JsonNode?> settings = new(block.Settings, StringComparer.Ordinal);
+        foreach (string setting in AddressOptions.AgainstForced(block, resolver.ForcedOf(physicalPath, isDirectory)))
+        {
+            if (setting != OptionSettings.Lock)
+                return new BadRequestObjectResult(texts.ForcedInAddress(NameInQuery(context, setting)));
+            _ = settings.Remove(setting);
+        }
+
+        context.Items[AddressKey] = new AddressBlock(locations.ToVirtualPath(physicalPath), block with { Settings = settings });
+        return null;
+    }
+
+    /// <summary>The options of the address, for the user of the request only (a page made for them).</summary>
+    private AddressBlock? AddressFor(ClaimsPrincipal user)
+        => accessor.HttpContext is { } context && ReferenceEquals(context.User, user) ? context.Items[AddressKey] as AddressBlock : null;
+
+    /// <summary>The setting's parameter as the query writes it (case is ignored there).</summary>
+    private static string NameInQuery(HttpContext context, string setting)
+        => context.Request.Query.Keys.FirstOrDefault(key => string.Equals(key, setting, StringComparison.OrdinalIgnoreCase)) ?? setting;
+}

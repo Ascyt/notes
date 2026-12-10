@@ -4,7 +4,9 @@ What applies to a directory of the notes and the files in it is written down in 
 
 ## Editing
 
-Admins have a gear button below the breadcrumb of every directory and file (leftmost in a directory, right of Save in a file; shortcut `c`). It opens the configuration of that entry at `?config`, in an editor. Save checks the text completely and says what is wrong, and saves it exactly as written (nothing is reformatted). Reset puts the default into the editor (nothing changes until Save). The magnifying glass icons zoom the editor, as in the [editor of a file](../usage/viewing-and-editing.md#the-editors), with which it shares the zoom.
+Admins have a gear button below the breadcrumb of every directory and file (leftmost in a directory, right of Save in a file; shortcut `c`). It opens the configuration of that entry at `?config`, in an editor. Save checks the text completely and says what is wrong, and saves it exactly as written (nothing is reformatted). Reset puts the default into the editor (nothing changes until Save). The magnifying glass icons zoom the editor, as in the [editor of a file](../usage/viewing-and-editing.md#the-editors), with which it shares the zoom. It opens in the code editor; the phone icon switches to the simple editor, for phones, with a message that it shows no highlighting or tooltips (see [The editors of these pages](../preferences/editing.md#the-editors-of-these-pages)).
+
+The configuration of an entry that a [lock](../preferences/locks.md) hides still opens at `?config`, so that the lock can be lifted.
 
 - For a **directory** the editor shows its whole `.config.json`.
 - For a **file** it shows only that file's entry in the `.config.json` of the directory it is in, without the `name`.
@@ -19,7 +21,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.6.0",                       // the version of this format, see "Versions and migrations"
+    "version": "1.8.0",                       // the version of this format, see "Versions and migrations"
     "perms": {                                // required: who may do what, see Permissions
         "inherit": true,                      // required
         "rwAllow":      ["g:team-a"],         // may read and write
@@ -35,8 +37,10 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
     "gitignore": false,                       // required: whether the history leaves this directory out
     "passwordHash": "$2a$12$…",               // optional: the hash of a password that protects the directory, see Passwords
     "archive": { "enabled": false, "filetype": "7z", "compressionLevel": 2, "encrypted": false, "onLowestLevel": false },
+    "options": { "ordering": { "by": "modified" } },   // options users may set otherwise, see Preferences
+    "forcedOptions": { "lock": "readonly" },  // options nobody may set otherwise
     "files": [                                // required: one entry per file, kept up to date by the app
-        { "name": "plan.md", "perms": { "inherit": true } },
+        { "name": "plan.md", "perms": { "inherit": true }, "options": { "pinned": true } },
         { "name": "secret.md", "perms": { "inherit": false, "rwAllow": ["u:alice"] } },
         { "name": "diary.md", "perms": { "inherit": true }, "passwordHash": "$2a$12$…" },
         { "name": "photos.zip", "perms": { "inherit": true }, "unzipPending": true }
@@ -54,6 +58,8 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 - **`unzipPending`** and **`unzipError`** (a file's entry only) are the app's: an uploaded archive that is being unzipped into a directory next to it (see [Organizing](../usage/organizing.md#uploading)), and why that failed. Removing `unzipPending` stops the unzipping (what was unzipped so far is thrown away); removing `unzipError` takes the red mark away. Neither is kept when the file is renamed. Setting `unzipPending` by hand on a `.zip` or `.7z` unzips it once its directory is listed (after the app has found the change: see [Permissions](permissions.md)).
 
 - **`archive`** (directories only) keeps the directory in an archive, `_.7z` or `_.zip` inside it, which is unzipped while it is used and zipped again after a while (see [Archived directories](archived-directories.md)). `enabled` is required in it; the rest have defaults: `filetype` `"7z"` or `"zip"` (default 7z), `compressionLevel` from 0 (none; a 7z, which always compresses, the least) to 3 (most), default 2, `onLowestLevel` (default false) archives only the directories below that hold files, instead of this one. `encrypted` (default false) encrypts the archive with the directory's password, which it then needs ([Encrypted](archived-directories.md#encrypted)). Without `archive`, or with `"archive": null`, a directory is not archived, unless a directory above says `onLowestLevel`; a new configuration has it, with every setting. Setting `enabled` to `false` on an archived directory turns it back into an ordinary one.
+
+- **`options`** and **`forcedOptions`** (of the directory, and optional in a file's entry) set [options](../preferences.md) for the entry and what is in it: how a directory is ordered, what new files are called, a lock, redirects, and the rest. Users may set `options` otherwise for themselves; nobody can set `forcedOptions` otherwise, as the order of the layers says: forced option > URL parameter > local preference > user preference > option > inferred > default. Each has its own `inherit` (default `true`), as `perms` has. A new configuration has both, empty (`{}`): the file doesn't list the options, the preferences page of the entry (P) shows all of them with their values and what they mean. How they are written and decided is in [Where options are set](../preferences/layers.md).
 
 A directory without a `.config.json` says nothing: for each setting, the directory above decides.
 
@@ -78,5 +84,6 @@ The migrations there are:
 | 1.5.0 | `archive` comes in. Every directory gets it, not enabled, with every setting at its default and a comment, before `files` (on the text, so comments stay). |
 | 1.6.0 | `unzipPending` and `unzipError` come in, in the entries of files. They are optional, so files only get the new version. |
 | 1.7.0 | `listedAllow` and `listedDeny` come in (see [Permissions](permissions.md)). Every `perms` block, the directory's and each file's, gets `"listedAllow": ["l"]` (on the text, so comments stay): everything stays listed as it was. |
+| 1.8.0 | `options` and `forcedOptions` come in (see [Preferences](../preferences.md)). Every directory gets both, empty, with the comments a new configuration has, before `files` (on the text, so comments stay): nothing changes. A file's entry doesn't get them; it may have them. |
 
 How a migration is added is in [Migrations of the configuration files](../development/config-migrations.md).

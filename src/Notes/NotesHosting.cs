@@ -25,6 +25,7 @@ using Notes.Features.Live;
 using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
+using Notes.Features.Preferences;
 using Notes.Features.Runner;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.App;
@@ -116,11 +117,13 @@ public static class NotesHosting
         // The texts of the layout and of the pages of the app, the site's to replace (see LayoutTexts)
         services.TryAddSingleton<LayoutTexts>();
         services.TryAddSingleton<AppPageTexts>();
+        services.TryAddSingleton<AccountTexts>();
 
         // The features, each with the actions of the page of the entries that it answers (?download, ?rename=, …)
         _ = services.AddEntryActions();
         _ = services.AddPasswords(config.Passwords);
         _ = services.AddConfiguration();
+        _ = services.AddPreferences();
         _ = services.AddComponents();
         _ = services.AddListing();
         _ = services.AddRunner();
@@ -257,6 +260,10 @@ public static class NotesHosting
         if (migrated > 0)
             StartupSteps.Run(app.Logger, "committing the migrated configuration files to the history",
                 () => history.CommitPending(CommitReason.Migration));
+
+        // Every user's preferences are only ever taken from memory: read once, here
+        StartupSteps.Run(app.Logger, "reading the preferences of the users",
+            () => app.Services.GetRequiredService<Features.Preferences.Users.UserPreferencesStore>().LoadAll());
 
         // What zipping or unzipping an archived folder left when the app stopped is put right (nothing of it is lost), before it is used
         StartupSteps.Run(app.Logger, "putting right what zipping or unzipping archived folders left",

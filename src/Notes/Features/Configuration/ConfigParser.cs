@@ -4,6 +4,7 @@ using Notes.Features.Configuration.Migrations;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
+using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
 
@@ -52,6 +53,10 @@ public static class ConfigParser
     /// <summary>The keys of a file's entry that only say how its unzipping goes, which a rename leaves behind.</summary>
     public static readonly string[] UnzipKeys = [UnzipPendingKey, UnzipErrorKey];
 
+    /// <summary>The options of the folder or file, and those nobody can set otherwise (docs/preferences/layers.md).</summary>
+    public const string OptionsKey = "options";
+    public const string ForcedOptionsKey = "forcedOptions";
+
     public const string ArchiveKey = "archive";
     public const string ArchiveEnabledKey = "enabled";
     public const string ArchiveFiletypeKey = "filetype";
@@ -79,13 +84,6 @@ public static class ConfigParser
     /// </summary>
     private static readonly string[] NoAnonymousKeys = ["rwAllow", "cdAllow", "cdCreateOnly"];
 
-    private static readonly JsonDocumentOptions DocumentOptions = new()
-    {
-        CommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = false,
-        MaxDepth = 16
-    };
-
     /// <summary>
     /// Reads the configuration of a folder: <c>{ "version": "...", "perms": {...}, "gitignore": false, "files": [ { "name": "...", "perms":
     /// {...} } ] }</c>.
@@ -101,8 +99,11 @@ public static class ConfigParser
     /// Whether a <c>password</c> may be there (as typed into the editor, which saving replaces with its hash). In a file that was saved it is
     /// an error: it was written there by hand, and only its hash may be kept.
     /// </param>
+    /// <param name="maxPathBytes">
+    /// The longest path a redirect may lead to (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
+    /// </param>
     public static ParseResult<FolderConfig> ParseFolder(string text, IReadOnlySet<string>? existingFiles, ConfigTexts? texts = null,
-        bool allowsPlainPasswords = false)
+        bool allowsPlainPasswords = false, int? maxPathBytes = null)
     {
         Problems errors = new(texts ?? ConfigTexts.Default);
         using JsonDocument? document = Open(text, errors);
@@ -110,7 +111,7 @@ public static class ConfigParser
             return ParseResult<FolderConfig>.Failed(errors);
 
         Dictionary<string, JsonElement>? root = ReadObject(document.RootElement, "",
-            [VersionKey, PermsKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, FilesKey],
+            [VersionKey, PermsKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, OptionsKey, ForcedOptionsKey, FilesKey],
             required: [PermsKey, GitignoreKey, FilesKey], errors);
         if (root is null)
             return ParseResult<FolderConfig>.Failed(errors);
@@ -135,6 +136,7 @@ public static class ConfigParser
                            || (root.TryGetValue(PasswordKey, out JsonElement plain) && plain.ValueKind == JsonValueKind.String);
         if (archive is { Enabled: true, Encrypted: true } && !hasPassword)
             errors.Add(errors.Texts.EncryptedNeedsPassword(ArchiveKey + "." + ArchiveEncryptedKey, PasswordKey));
+        (OptionsBlock? options, OptionsBlock? forcedOptions) = ParseOptions(root, "", OptionsPlace.Directory, errors, maxPathBytes);
         List<FileEntry> files = [];
         HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
 
@@ -147,7 +149,8 @@ public static class ConfigParser
             {
                 string path = $"{FilesKey}[{index++}]";
                 Dictionary<string, JsonElement>? entry = ReadObject(element, path,
-                    [NameKey, PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey], required: [NameKey, PermsKey], errors);
+                    [NameKey, PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey],
+                    required: [NameKey, PermsKey], errors);
                 if (entry is null)
                     continue;
 
@@ -155,14 +158,34 @@ public static class ConfigParser
                 PermsBlock? entryPerms = ParsePerms(entry[PermsKey], path + "." + PermsKey, errors);
                 string? entryPasswordHash = ParsePassword(entry, path, allowsPlainPasswords, errors);
                 (bool unzipPending, string? unzipError) = ParseUnzip(entry, path, errors);
-                if (name is not null && entryPerms is not null)
-                    files.Add(new FileEntry(name, entryPerms, entryPasswordHash) { UnzipPending = unzipPending, UnzipError = unzipError });
+                (OptionsBlock? entryOptions, OptionsBlock? entryForced) = ParseOptions(entry, path, OptionsPlace.File, errors, maxPathBytes);
+                if (name is not null && entryPerms is not null && entryOptions is not null && entryForced is not null)
+                    files.Add(new FileEntry(name, entryPerms, entryPasswordHash)
+                    {
+                        UnzipPending = unzipPending, UnzipError = unzipError, Options = entryOptions, ForcedOptions = entryForced
+                    });
             }
         }
 
-        return errors.Count > 0 || perms is null || archive is null
+        return errors.Count > 0 || perms is null || archive is null || options is null || forcedOptions is null
             ? ParseResult<FolderConfig>.Failed(errors)
-            : ParseResult<FolderConfig>.Ok(new FolderConfig(perms, gitignore, files, passwordHash, archiveIsSet ? archive : null));
+            : ParseResult<FolderConfig>.Ok(new FolderConfig(perms, gitignore, files, passwordHash, archiveIsSet ? archive : null, options,
+                forcedOptions));
+    }
+
+    /// <summary>
+    /// The <c>options</c> and <c>forcedOptions</c> of an object (the root, a file's entry); <c>{}</c> where one isn't there (every file the app
+    /// writes has them, principle 20). Null for one that isn't valid.
+    /// </summary>
+    private static (OptionsBlock? Options, OptionsBlock? Forced) ParseOptions(Dictionary<string, JsonElement> properties, string path,
+        OptionsPlace place, Problems errors, int? maxPathBytes)
+    {
+        OptionsBlock? Parse(string key)
+            => properties.TryGetValue(key, out JsonElement element)
+                ? OptionsParser.Parse(element, StrictJson.Join(path, key), place, errors.Texts, errors, maxPathBytes)
+                : OptionsBlock.Empty;
+
+        return (Parse(OptionsKey), Parse(ForcedOptionsKey));
     }
 
     /// <summary>
@@ -293,12 +316,13 @@ public static class ConfigParser
             return ParseResult<PermsBlock>.Failed(errors);
 
         Dictionary<string, JsonElement>? root = ReadObject(document.RootElement, "",
-            [PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey], required: [PermsKey], errors);
+            [PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey], required: [PermsKey], errors);
         PermsBlock? perms = root is null ? null : ParsePerms(root[PermsKey], PermsKey, errors);
         if (root is not null)
         {
             _ = ParsePassword(root, "", allowsPlainPasswords, errors);
             _ = ParseUnzip(root, "", errors);
+            _ = ParseOptions(root, "", OptionsPlace.File, errors, maxPathBytes: null);
         }
 
         return errors.Count > 0 || perms is null
@@ -307,73 +331,12 @@ public static class ConfigParser
     }
 
     private static JsonDocument? Open(string text, Problems errors)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            errors.Add(errors.Texts.Empty);
-            return null;
-        }
+        => StrictJson.Open(text, MaxLength, errors.Texts, errors);
 
-        if (text.Length > MaxLength)
-        {
-            errors.Add(errors.Texts.TooLong);
-            return null;
-        }
-
-        try
-        {
-            return JsonDocument.Parse(text, DocumentOptions);
-        }
-        catch (JsonException e)
-        {
-            // The message is meant for programmers: it says where on its own, and tells to change options that are not the user's to change
-            string message = e.Message.Split(" LineNumber:")[0].Split(" Path:")[0].Replace(" Change the reader options.", "")
-                .Replace(", when isFinalBlock is true", "");
-            errors.Add(e.LineNumber is { } line
-                ? errors.Texts.NotJson((int)line + 1, (e.BytePositionInLine ?? 0) + 1, message)
-                : errors.Texts.NotJsonAnywhere(message));
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// The properties of the object by name. Reports (and returns null for) anything but an object, and a property that is not allowed, is
-    /// there twice or is missing although required. Comments between the properties are not part of the value, they are skipped.
-    /// </summary>
+    /// <summary>See <see cref="StrictJson.ReadObject"/>.</summary>
     private static Dictionary<string, JsonElement>? ReadObject(JsonElement element, string path, string[] allowed, string[] required,
         Problems errors)
-    {
-        if (element.ValueKind != JsonValueKind.Object)
-        {
-            errors.Add(errors.Texts.NotAnObject(path));
-            return null;
-        }
-
-        Dictionary<string, JsonElement> properties = new(StringComparer.Ordinal);
-        bool valid = true;
-        foreach (JsonProperty property in element.EnumerateObject())
-        {
-            string propertyPath = path == "" ? property.Name : path + "." + property.Name;
-            if (!allowed.Contains(property.Name))
-            {
-                errors.Add(errors.Texts.UnknownProperty(propertyPath, allowed));
-                valid = false;
-            }
-            else if (!properties.TryAdd(property.Name, property.Value))
-            {
-                errors.Add(errors.Texts.Repeated(propertyPath));
-                valid = false;
-            }
-        }
-
-        foreach (string key in required.Where(key => !properties.ContainsKey(key)))
-        {
-            errors.Add(errors.Texts.Required(path == "" ? key : path + "." + key));
-            valid = false;
-        }
-
-        return valid ? properties : null;
-    }
+        => StrictJson.ReadObject(element, path, allowed, required, errors.Texts, errors);
 
     private static string? ParseName(JsonElement element, string path, HashSet<string> names, IReadOnlySet<string>? existingFiles,
         Problems errors)

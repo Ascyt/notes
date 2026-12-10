@@ -45,6 +45,8 @@ So `inherit: true` with empty lists means "as above", and `inherit: false` with 
 
 `inherit` only decides where an entry's own permissions come from: it looks *up*, never down. A folder with `inherit: false` still passes its permissions on to its files and subfolders; each of them decides with its own `inherit` whether to take them. For `/a/b`: with `inherit: true`, `b` has what `a` has (whatever `a`'s `inherit` is), plus or minus `b`'s own lists; with `inherit: false`, `b` has only its own lists. A directory without a `.config.json` counts as `inherit: true` with empty lists.
 
+**A [lock](../preferences/locks.md)** (the option `lock`, in the same configuration or in a user's preferences) can take away more on top of what the permissions give, also from admins: it freezes, closes or hides an entry. It never gives anything.
+
 **A `.config.json` changed on the server by hand** (added, edited or deleted) counts once the app has found it, which its [background job](jobs.md) does every 10 minutes by default: the app doesn't look at the disk for every request. What is saved in the app counts at once.
 
 **An invalid `.config.json`** (edited by hand, say) is never guessed at: until it is fixed, everyone but admins has no access to anything it applies to (the directory and, through inheritance, everything under it). The editor says what is wrong.

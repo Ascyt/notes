@@ -27,6 +27,8 @@ interface MonacoDecoration {
     range: MonacoRange;
     options: {
         className?: string;
+        /** A class on the text itself (to color it), where className is on a box behind it. */
+        inlineClassName?: string;
         hoverMessage?: { value: string };
         /** monaco.editor.TrackedRangeStickiness */
         stickiness?: number;

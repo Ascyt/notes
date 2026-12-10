@@ -124,6 +124,21 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "config-button", Icon: "fa-solid fa-gear", Label: texts.EditConfiguration(isFile), Key: "c", Href: "?config");
 
     /// <summary>
+    /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
+    /// states, which have no options.
+    /// </summary>
+    public ToolbarButton Preferences()
+        => new(Id: "preferences-button", Icon: "fa-solid fa-sliders", Label: texts.Preferences, Key: "p", Href: "?preferences");
+
+    /// <summary>Puts <c>{}</c> into the editor of the preferences of an entry (it is only saved by Save).</summary>
+    public ToolbarButton ResetPreferences()
+        => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetPreferences, Key: "^!r");
+
+    /// <summary>Puts preferences that set nothing into the editor of the account page (it is only saved by Save).</summary>
+    public ToolbarButton ResetAccountPreferences()
+        => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetAccountPreferences, Key: "^!r");
+
+    /// <summary>
     /// Opens the choice of an earlier state to look at (_HistoryModal). Only for those who may see the history of the entry, and for admins,
     /// who see it disabled where the configuration leaves the entry out of the history: for everyone else there are no earlier states.
     /// </summary>

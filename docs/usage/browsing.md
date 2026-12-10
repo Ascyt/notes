@@ -2,9 +2,9 @@
 
 ## Directories
 
-A directory shows its subdirectories first, then its files, each in reverse order of their names: new entries are named after the date and time they were made (see [Organizing](organizing.md#creating)), so the newest come first. Every entry has a number, which is also its [shortcut](keyboard.md). The numbers of a group have leading zeroes up to the digits of its largest one (`01` to `12`), so that the names start at the same place.
+A directory shows its subdirectories first, then its files, each in reverse order of their names: new entries are named after the date and time they were made (see [Organizing](organizing.md#creating)), so the newest come first. Another order, entries pinned at the top, display names and listed redirects are [options](../preferences/listing.md) of the directory. Every entry has a number, which is also its [shortcut](keyboard.md). The numbers of a group have leading zeroes up to the digits of its largest one (`01` to `12`), so that the names start at the same place.
 
-A Markdown file is shown in the listing by its title, the text of its first `# Heading`; one without such a heading by its file name. The titles are read when the app starts and kept up to date as files are saved, uploaded, renamed or copied; one changed on the server by hand shows its new title once a [background job](../administration/jobs.md) looked (every 10 minutes). The order and the address stay those of the file name, which hovering the title shows, and holding Right Ctrl shows in place of the titles. The breadcrumb of the file's page and earlier states always show the file name. Clicking a Markdown file with Alt held opens it in the editor (`?edit`) rather than rendered; with Ctrl too, or with the middle button, in a new tab. The title of the browser's tab is the file's title (or the entry's name), the directory it is in and the title of the site: `File • docs/notes • Notes`. Where the entry isn't shown in its usual view (a directory's listing, a Markdown file rendered, any other file as it opens), the title starts with how it is shown: `Editing: File • docs/notes • Notes`, `Source:` (a Markdown file's source, read-only), `Configuration:`, `Locked:` (the password is asked for), and for an earlier state its time in the browser's time zone (`Changes` before it for the changes of a commit).
+An entry with a [display name](../preferences/listing.md#display-names) is shown by it. Otherwise a Markdown file is shown in the listing by its title, the text of its first `# Heading`; one without such a heading by its file name. The titles are read when the app starts and kept up to date as files are saved, uploaded, renamed or copied; one changed on the server by hand shows its new title once a [background job](../administration/jobs.md) looked (every 10 minutes). The order and the address stay those of the file name, which hovering the title shows, and holding Right Ctrl shows in place of the titles. The breadcrumb of the file's page and earlier states always show the file name. Clicking a Markdown file with Alt held opens it in the editor (`?edit`) rather than rendered; with Ctrl too, or with the middle button, in a new tab. The title of the browser's tab is the file's title (or the entry's name), the directory it is in and the title of the site: `File • docs/notes • Notes`. Where the entry isn't shown in its usual view (a directory's listing, a Markdown file rendered, any other file as it opens), the title starts with how it is shown: `Editing: File • docs/notes • Notes`, `Source:` (a Markdown file's source, read-only), `Configuration:`, `Locked:` (the password is asked for), and for an earlier state its time in the browser's time zone (`Changes` before it for the changes of a commit).
 
 Images, videos and audio files are listed apart from the other files, under **Media**, as a grid of tiles in the same order: a small picture of each image, the first frame of each video (marked with a play icon), and the icon of its kind for audio. Until a picture has loaded, its tile shows the icon of its kind too, as does the breadcrumb of a media file. The grid is only there if the directory has any. The name below a picture opens it, as does Alt with the number; clicking the picture (or the box in its corner, or Alt+Shift with the number) selects it. PDFs stay with the files. A picture that can't be made (a file that isn't the image its name says, or one too large) shows an icon instead.
 
@@ -24,7 +24,7 @@ Every bar of these (zipping, unzipping, making an archive to download, unzipping
 
 A directory with a zipper after its name is kept in an archive (see [Archived directories](../administration/archived-directories.md)): it is used like any other. A solid blue zipper means it is zipped now, and going into it takes a moment, which the page shows with a bar; a gray outline means it is unzipped. A bar after the outline means it is being zipped; going into it then stops that, and takes no longer than usual. An encrypted one has a shield instead: whole and yellow while it is zipped, halved and gray while it is unzipped, with a yellow bar while it is being zipped (also while its password is locked again, as the lock button zips it); its lock, if it has a password of its own, comes before it, as for any entry with a password. The zipper (or shield) is also in the breadcrumb. While one is unzipped, a blue zipper next to the account (Alt+L, when there is nothing to lock) zips them at once.
 
-An entry with a lock can be seen but not opened: its name is visible, but what is in it isn't, for lack of permission. Hovering it says so.
+An entry with a lock can be seen but not opened: its name is visible, but what is in it isn't, for lack of permission. Hovering it says so. An entry closed by the option `lock` has a lock of its own, which says so too (see [Locks](../preferences/locks.md)).
 
 ## The runner
 
@@ -81,6 +81,8 @@ Every file and directory has an address that is its path, for example `/projects
 
 Different views of the same file share its address and only add to it: `?edit` for the editor, `?raw` for a media file on its own, `?thumbnail` for the small picture of an image, `?download` to download it. The pages of the app that aren't notes start with `/_/`, for example `/_/About`.
 
+An address can also be a [redirect](../preferences/redirects.md): a short keyword that leads to another address of the notes, or to another site. The address bar then shows where it led, and a message says from where.
+
 ![The page for an address that leads nowhere](../screenshots/error-desktop.png)
 
 ## Passwords
@@ -93,8 +95,18 @@ Without logging in, only what is open to everyone can be seen, and nothing can b
 
 ![A directory without logging in](../screenshots/not-logged-in-desktop.png)
 
+Once logged in, the user name in the navbar (Alt+U) opens the account page, with the user's [preferences](../preferences/editing.md#the-account-page) and logging out.
+
 Logging in happens on the login page of the site (Keycloak). With "Remember me" ticked there, the session lasts for days and survives closing the browser; without it, it ends with the browser or after half an hour without use (see [Sessions](../administration/sessions.md)). When a session ends while the app is open, the next page says so.
 
 ## Light and dark
 
-The app follows the theme of the system. The button with the moon or sun at the top switches between light and dark, and the choice is kept in the browser.
+The app follows the theme of the system. The button with the moon or sun at the top switches between light and dark, and the choice is kept in the browser, as a local preference. The theme is an option like any other (`theme`, see [The options](../preferences/options.md)): a user's preferences can set it too, for every browser they log in from.
+
+## Preferences
+
+The sliders icon in the toolbar (P) opens the preferences of the directory or file: what was set for it, and every option with the value that applies (see [Preferences](../preferences.md)). Where an option is set in several places, the first of these decides:
+
+> forced option > URL parameter > local preference > user preference > option > inferred > default
+
+So a link can set some options for the page it opens, such as `?lock=readonly` to open a file read-only, or `?theme=light`.

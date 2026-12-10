@@ -3,6 +3,7 @@
 How the app is built and how to work on it.
 
 - [Principles](development/principles.md): the rules every change follows. The place to start.
+- [Not implemented yet](development/not-implemented.md): what the documents specify that the code doesn't do yet, and where the two are known to differ.
 - [Running locally](development/running-locally.md): starting the app on a development machine.
 - [Migrations of the configuration files](development/config-migrations.md): changing the format of `.config.json` without breaking existing files.
 - [Tests](development/tests.md): what is tested where, how to run the tests, and the screenshots they take.
