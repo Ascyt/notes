@@ -38,6 +38,10 @@ public enum EntryLock
 /// </param>
 public sealed record ResolvedSetting(string Name, JsonNode? Value, OptionSource Source, bool Automatic, string? ConfigDirectory = null);
 
+/// <summary>The options of an entry itself (<see cref="OptionResolver.ResolveEntryOnly"/>).</summary>
+/// <param name="DisplayName">The display name that is set, or null where it is automatic (the Markdown title, else the name).</param>
+public sealed record EntryOnlyOptions(string? DisplayName, bool Pinned);
+
 /// <summary>A keyword of a directory, and where it comes from.</summary>
 public sealed record ResolvedRedirect(string Keyword, Redirect Redirect, OptionSource Source);
 

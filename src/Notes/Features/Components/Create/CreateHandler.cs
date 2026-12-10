@@ -6,16 +6,18 @@ using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.Preferences.Options;
+using Notes.Features.Preferences.Resolution;
 
 namespace Notes.Features.Components.Create;
 
 /// <summary>
-/// Answers <c>?create=file</c> and <c>?create=directory</c>: makes a timestamp-named entry in the directory and redirects to it (a file to its
-/// editor).
+/// Answers <c>?create=file</c> and <c>?create=directory</c>: makes an entry in the directory, named by its <c>newFileName</c> or
+/// <c>newFolderName</c> with the time put in (docs/preferences/listing.md), and redirects to it (a file to its editor).
 /// </summary>
 public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
-    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives) : IEntryPostAction
+    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, EntryOptions entryOptions) : IEntryPostAction
 {
     public const string CreateParameter = "create";
 
@@ -29,8 +31,14 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             return new BadRequestObjectResult(entryTexts.InvalidRequest);
 
         bool isFile = create == "file";
-        string baseName = time.GetLocalNow().ToString("yyyy-MM-dd_HH-mm");
-        string extension = isFile ? ".md" : "";
+        // The format was checked where it was set (with any time, as the placeholders are digits only)
+        ResolvedOptions options = entryOptions.For(user, physicalDirectory, isDirectory: true);
+        string format = isFile ? options.NewFileName : options.NewFolderName;
+        if (NewNameFormat.Apply(format, time.GetLocalNow()) is not { } formatted || NewNames.Check(formatted, out string newName) is not null)
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+        // A taken name gets a number before a file's extension (a directory has none: its dots are part of its name)
+        string extension = isFile ? Path.GetExtension(newName) : "";
+        string baseName = newName[..^extension.Length];
 
         // (The directory, with what is made in it and its configuration, which gets an entry for a new file)
         using (await entryLocks.EnterAsync(physicalDirectory))
@@ -48,6 +56,9 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             string name = baseName + extension;
             for (int n = 1; !locations.IsFree(Path.Combine(physicalDirectory, name)); n++)
                 name = $"{baseName}_{n}{extension}";
+            // (The number may make it too long)
+            if (NewNames.Check(name, out _) is { } problem)
+                return new BadRequestObjectResult(nameTexts.Problem(problem));
 
             string newPhysicalPath = Path.Combine(physicalDirectory, name);
             if (!tree.GetAccess(user, newPhysicalPath).CanCreate)

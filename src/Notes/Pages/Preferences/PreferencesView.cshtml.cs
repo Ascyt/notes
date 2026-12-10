@@ -16,9 +16,10 @@ namespace Notes.Pages.Preferences;
 /// <param name="ConfigDirectory">For admins, the virtual path of the configuration that sets it; null otherwise.</param>
 /// <param name="Locally">Whether the browser's own preferences may set it.</param>
 /// <param name="EntryOnly">Whether only the entry's own block counts (displayName, pinned).</param>
+/// <param name="Implemented">Whether anything applies it yet: the page says of the others that they aren't implemented yet.</param>
 /// <param name="Type">How its value is checked: boolean, choice, number, displayName or nameFormat.</param>
 public sealed record AppliedSetting(string Name, string Description, string? ParentDescription, string Values, JsonNode? Value,
-    JsonNode? Inferred, string Source, bool Automatic, string? ConfigDirectory, bool Locally, bool EntryOnly, JsonNode? Default, string Type, IReadOnlyList<string> Choices,
+    JsonNode? Inferred, string Source, bool Automatic, string? ConfigDirectory, bool Locally, bool EntryOnly, bool Implemented, JsonNode? Default, string Type, IReadOnlyList<string> Choices,
     int Min, int Max, int Step);
 
 /// <summary>A keyword of a directory as it applies, and the layer it comes from.</summary>
@@ -26,8 +27,9 @@ public sealed record AppliedRedirect(string Keyword, string To, bool Listed, str
 
 /// <summary>Everything that applies to the entry, as the server decides it.</summary>
 /// <param name="Redirects">The keywords of a directory; null for a file, which has none.</param>
+/// <param name="RedirectsImplemented">Whether anything applies the redirects yet.</param>
 public sealed record AppliedOptions(IReadOnlyList<AppliedSetting> Settings, IReadOnlyList<AppliedRedirect>? Redirects,
-    string RedirectsDescription, string RedirectsValues);
+    string RedirectsDescription, string RedirectsValues, bool RedirectsImplemented);
 
 /// <summary>What the page's script (PreferencesView.ts) is told.</summary>
 /// <param name="MonacoPath">Where Monaco is served from.</param>

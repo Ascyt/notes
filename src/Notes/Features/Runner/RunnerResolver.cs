@@ -2,8 +2,7 @@ using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
-using Notes.Features.Markdown.Titles;
-using Notes.Features.Media;
+using Notes.Features.Listing;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.Browse;
@@ -27,7 +26,7 @@ public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandi
 /// disk until it is unzipped.
 /// </summary>
 public sealed class RunnerResolver(EntryLocations locations, IPathService path, AccessTree tree, PasswordLocks passwords,
-    ArchivedFolders archives, MarkdownTitleIndex titles)
+    ArchivedFolders archives, ListingArranger arranger)
 {
     /// <summary>Hidden and system entries are entries like any other (as in the listing).</summary>
     private static readonly EnumerationOptions ListOptions = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
@@ -76,8 +75,8 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
     }
 
     /// <summary>
-    /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each by name, the newest of dated
-    /// names first), or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
+    /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each in the order of the listing,
+    /// the pinned first, see <see cref="ListingArranger"/>), by their display names, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
     /// </summary>
     private List<RunnerCandidate>? CandidatesIn(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
     {
@@ -85,12 +84,10 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             || !tree.GetAccess(user, physicalDirectory, isDirectory: true).CanRead)
             return null;
 
-        List<RunnerCandidate> directories = [];
-        List<RunnerCandidate> files = [];
-        List<RunnerCandidate> media = [];
+        List<(RunnerCandidate Candidate, ListedLook Look, FileSystemInfo Info)> found = [];
         // As the listing has them: with the bridges mounted here, without what the site doesn't show, the app's data or the configuration file
-        IEnumerable<ChildEntry> children = MediaEntries.InListingOrder(locations.ListDirectory(new DirectoryInfo(physicalDirectory), ListOptions)
-            .Where(child => tree.IsExposed(child.Entry.FullName)), child => child.Name);
+        IEnumerable<ChildEntry> children = locations.ListDirectory(new DirectoryInfo(physicalDirectory), ListOptions)
+            .Where(child => tree.IsExposed(child.Entry.FullName));
         foreach (ChildEntry child in children)
         {
             bool isDirectory = child.Entry is DirectoryInfo;
@@ -109,13 +106,20 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
 
             // An archived folder that isn't unzipped has nothing in it on disk to match
             bool canGoInto = isDirectory && canOpen && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
-            RunnerCandidate candidate = new(child.Name, canOpen && !isDirectory ? titles.TitleOf(physicalPath) : null,
+            ListedLook look = arranger.LookOf(user, physicalPath, isDirectory, canOpen);
+            RunnerCandidate candidate = new(child.Name, look.DisplayName,
                 isDirectory ? RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
                 ChildPath(virtualDirectory, child.Name), canGoInto, PasswordLocked: !canOpen);
-            (isDirectory ? directories : candidate.Group == RunnerEntryGroup.Media ? media : files).Add(candidate);
+            found.Add((candidate, look, child.Entry));
         }
 
-        return [.. directories, .. files, .. media];
+        // Each kind in the order of the listing, the pinned first
+        ListingOrder order = arranger.OrderOf(user, physicalDirectory);
+        return [.. new[] { RunnerEntryGroup.Directory, RunnerEntryGroup.File, RunnerEntryGroup.Media }.SelectMany(group => ListingArranger.PinnedFirst(
+            found.Where(entry => entry.Candidate.Group == group), entry => entry.Look.Pinned,
+            entry => new OrderedEntry(entry.Candidate.Name, entry.Candidate.ShownName, group == RunnerEntryGroup.Directory, !entry.Candidate.PasswordLocked,
+                entry.Info),
+            order).Select(entry => entry.Candidate))];
     }
 
     /// <summary>Whether the user could read the entry but for a password (as the listing tells a lock of a password from one of the permissions).</summary>

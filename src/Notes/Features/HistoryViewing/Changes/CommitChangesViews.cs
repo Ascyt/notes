@@ -6,6 +6,7 @@ using Notes.Features.Editor;
 using Notes.Features.Helpers;
 using Notes.Features.HistoryViewing.States;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Listing;
 using Notes.Features.Media;
 using Notes.Pages.Browse;
 
@@ -13,7 +14,7 @@ namespace Notes.Features.HistoryViewing.Changes;
 
 /// <summary>The pages of the changes of a commit (<c>?commit=&amp;changes</c>): what it changed in a directory, or the two sides of a file.</summary>
 public sealed class CommitChangesViews(Config config, EntryLocations locations, IPathService path, AccessTree tree, CommitChanges changes,
-    EarlierStateViews views, ToolbarButtons buttons, HistoryTexts texts)
+    EarlierStateViews views, ToolbarButtons buttons, HistoryTexts texts, ListingArranger arranger)
 {
     /// <param name="addressOfNow">The address of the entry as it is now, which the sidebar leads back to.</param>
     public DirectoryView CreateDirectoryView(ClaimsPrincipal user, string virtualPath, ShowChangesOfCommit shown, string addressOfNow)
@@ -35,7 +36,7 @@ public sealed class CommitChangesViews(Config config, EntryLocations locations, 
         // What can't be opened is a directory without history, which is shown as in a listing
         directory.InitFromEarlierState(texts.CantBeChanged, changes.ListChangesOfDirectory(user, gitPath, shown.State, shown.Previous).Select(changed => (
             new ListedEntry(changed.PhysicalPath, changed.CanBeOpened ? ListedKind.Open : ListedKind.NoHistory, changed.ExistsNow, changed.Mark),
-            changed.IsDirectory)));
+            changed.IsDirectory)), arranger.OrderOf(user, shown.PhysicalPath));
         return directory;
     }
 

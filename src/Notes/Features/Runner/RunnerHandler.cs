@@ -12,7 +12,8 @@ namespace Notes.Features.Runner;
 /// answer is JSON (<see cref="RunnerAnswer"/>): the address to go to, and what the last part matches, best first, which the page lists under the
 /// field while it is typed; or 404 if it leads nowhere. The page goes there itself. See <see cref="RunnerResolver"/> for how a query is followed.
 /// </summary>
-public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locations, IPathService path, LimitsConfig limits) : IEntryGetAction
+public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locations, IPathService path, LimitsConfig limits,
+    Listing.ListingArranger arranger) : IEntryGetAction
 {
     public const string RunnerParameter = "runner";
 
@@ -40,12 +41,21 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
         IEnumerable<RunnerAnswerEntry> results = result.Matches.Count == 0
             ? [new RunnerAnswerEntry(AddressOf(found), PathOf(found), CompletionOf(found, canGoInto: true), NameOf(found), NameOf(found),
                 EntryIcons.Directory, PasswordLocked: false)]
-            : result.Matches.Take(MaxResults).Select(match => new RunnerAnswerEntry(AddressOf(match.VirtualPath), PathOf(match.VirtualPath),
+            : result.Matches.Take(MaxResults).Select(match => new RunnerAnswerEntry(LinkOf(request, match), PathOf(match.VirtualPath),
                 CompletionOf(match.VirtualPath, match.CanGoInto), match.Name, match.ShownName,
                 match.Group == RunnerEntryGroup.Directory ? EntryIcons.Directory : EntryIcons.OfFile(match.Name), match.PasswordLocked));
-        RunnerAnswer answer = new(AddressOf(found), PathOf(found), [.. results], result.Matches.Count > MaxResults);
+        // (Where it goes is the first match, as its link has it)
+        RunnerAnswer answer = new(result.Matches.Count == 0 ? AddressOf(found) : LinkOf(request, result.Matches[0]), PathOf(found), [.. results],
+            result.Matches.Count > MaxResults);
         return Task.FromResult<IActionResult>(new JsonResult(answer));
     }
+
+    /// <summary>The address of a match as the listing links it: a Markdown file to its editor where <c>openMarkdownIn</c> says so.</summary>
+    private string LinkOf(EntryRequest request, RunnerCandidate match)
+        => match.Group != RunnerEntryGroup.Directory && !match.PasswordLocked && path.ToPhysicalPath(match.VirtualPath) is { } physicalPath
+           && arranger.OpensInEditor(request.User, physicalPath)
+            ? AddressOf(match.VirtualPath) + "?edit"
+            : AddressOf(match.VirtualPath);
 
     private static string NameOf(string virtualPath) => virtualPath == "" ? "/" : virtualPath[(virtualPath.LastIndexOf('/') + 1)..];
 

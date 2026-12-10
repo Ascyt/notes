@@ -51,7 +51,7 @@ public sealed class IndexModel(Config config,
     Features.Components.Upload.UploadedArchiveUnzipper unzipper,
     Features.Configuration.FolderConfigStore configs,
     SelectionStatusReader selectionStatus,
-    Features.Markdown.Titles.MarkdownTitleIndex titles,
+    Features.Listing.ListingArranger arranger,
     Features.Preferences.Resolution.EntryOptions entryOptions,
     Features.Preferences.Editing.PreferencesHandler preferencesHandler) : PageModel
 {
@@ -64,6 +64,9 @@ public sealed class IndexModel(Config config,
     public string VirtualPath { get; private set; } = "";
     public string PhysicalPath { get; private set; } = "";
     public DirectoryView? Directory { get; private set; }
+
+    /// <summary>The display name of the entry as it is now (in the title of the tab), or null where it has none set.</summary>
+    public string? DisplayName { get; private set; }
     public new FileView? File { get; private set; }
 
     /// <summary>The changes of a commit to a file (<c>?commit=&amp;changes</c>), instead of the file.</summary>
@@ -191,6 +194,8 @@ public sealed class IndexModel(Config config,
 
         EarlierStateMessage = EarlierStateNotice.Take(HttpContext) is { } notice ? historyTexts.Notice(notice) : null;
         bool isDirectory = System.IO.Directory.Exists(PhysicalPath);
+        // (The root has no name of its own to show another in place of)
+        DisplayName = VirtualPath == "" ? null : entryOptions.EntryOnlyFor(User, PhysicalPath, isDirectory).DisplayName;
         HistoryButtonState historyButton = historyButtons.For(User, PhysicalPath, access, isDirectory);
         // The toolbar's lock (its own password is unlocked) and zip (it is an archived folder, unzipped now): an archived folder's password
         // is that of the folder, while the request has its unzipped copy, so they are compared as the folders they stand for
@@ -215,7 +220,7 @@ public sealed class IndexModel(Config config,
                 Archives = archivedFolders,
                 Unzipper = unzipper,
                 Configs = configs,
-                Titles = titles,
+                Arranger = arranger,
                 CanConfigure = tree.CanManageConfiguration(User),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
@@ -238,13 +243,14 @@ public sealed class IndexModel(Config config,
                 CanWrite = access.CanWrite,
                 CanConfigure = tree.CanManageConfiguration(User),
                 MediaNeighbours = MediaEntries.IsMedia(locations.NameOf(PhysicalPath)) ? MediaEntries.NeighboursNow(User, PhysicalPath,
-                    locations, tree, path) : null,
+                    locations, tree, path, arranger) : null,
                 HistoryButton = historyButton,
                 EditRequested = Request.Query.ContainsKey("edit"),
                 LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
                 SiteHost = Request.Host.Host,
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),
+                NewFileName = entryOptions.For(User, PhysicalPath, isDirectory: false).NewFileName,
                 RenameDeniedReason = tree.RenameDeniedReason(User, PhysicalPath, deleteDeniedReason),
                 OwnPasswordUnlocked = ownPasswordUnlocked,
                 // (Selections are kept under the user's id, so only someone logged in has the box)

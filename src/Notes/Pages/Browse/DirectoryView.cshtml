@@ -13,8 +13,8 @@
 @inject ListingTexts Texts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 
-@* The page of a directory: its breadcrumb and toolbar, then what is in it, in three groups (directories, files, media), and what is
-   done with them (upload, the selection). *@
+@* The page of a directory: its breadcrumb and toolbar, then what is in it, in up to four groups (pinned, directories, files, media), and what
+   is done with them (upload, the selection). *@
 
 @{
     // Whoever can't change anything isn't offered the buttons that do (create, upload), instead of seeing them disabled.
@@ -70,9 +70,18 @@
 }
 
 <div>
-    @if (!Model.ShowsDirectories && !Model.ShowsFiles && Model.Media.Length == 0)
+    @if (Model.IsEmpty)
     {
         <p id="empty-directory" class="small text-secondary fst-italic mb-0">@Texts.Empty</p>
+    }
+    @if (Model.HasPinned)
+    {
+        <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="new _EntryGroup
+        {
+            Kind = EntryGroupKind.Pinned,
+            Listing = Model,
+            IsLast = !Model.ShowsDirectories && !Model.ShowsFiles && Model.Media.Length == 0
+        }"/>
     }
     @* An empty group is only its button that adds to it; with nothing to add either, it is left out *@
     @if (Model.ShowsDirectories)
@@ -92,6 +101,9 @@
             Listing = Model,
             IsLast = Model.Media.Length == 0
         }"/>
+    }
+    @if (Model.ShowsFiles || Model.PinnedFiles.Length > 0)
+    {
         <script component-asset="@_EntryGroup.Script"></script>
     }
     @if (Model.Media.Length > 0)
@@ -123,7 +135,7 @@
 }
 
 @* The bars of uploaded archives that are being unzipped, kept up to date (also where nothing may be uploaded: whoever uploaded may still be at it) *@
-@if (Model.Files.Any(file => file.UnzipProgress is not null))
+@if (Model.Files.Concat(Model.PinnedFiles).Any(file => file.UnzipProgress is not null))
 {
     <script-texts id="unzip-mark-texts" texts="@UploadTexts"/>
     <script component-asset="@Notes.Features.Components.Upload._UnzipMark.Script"></script>

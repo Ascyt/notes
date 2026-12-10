@@ -1,0 +1,47 @@
+using System.Security.Claims;
+using Notes.Features.Markdown.Titles;
+using Notes.Features.Preferences.Options;
+using Notes.Features.Preferences.Resolution;
+
+namespace Notes.Features.Listing;
+
+/// <summary>What a listing shows of an entry beyond its name: the name it is shown by, and whether it is pinned.</summary>
+/// <param name="DisplayName">Its display name, or its Markdown title; null where it is shown by its name.</param>
+public sealed record ListedLook(string? DisplayName, bool Pinned);
+
+/// <summary>
+/// How the entries of a directory are shown and ordered for a user (docs/preferences/listing.md), for everything that goes by the listing: the
+/// listing itself, the runner, the arrows between media.
+/// </summary>
+public sealed class ListingArranger(EntryOptions options, MarkdownTitleIndex titles)
+{
+    /// <summary>
+    /// The display name and pin of the entry (physical path). One the user may not read is shown by its name, whatever its display name: like a
+    /// Markdown title, a display name is more than the name and kind.
+    /// </summary>
+    public ListedLook LookOf(ClaimsPrincipal user, string physicalPath, bool isDirectory, bool canRead)
+    {
+        EntryOnlyOptions own = options.EntryOnlyFor(user, physicalPath, isDirectory);
+        string? displayName = !canRead ? null : own.DisplayName ?? (isDirectory ? null : titles.TitleOf(physicalPath));
+        return new ListedLook(displayName, own.Pinned);
+    }
+
+    /// <summary>
+    /// Whether a link to the file (physical path) leads to its editor (<c>?edit</c>) rather than its rendered view: a Markdown file whose
+    /// <c>openMarkdownIn</c> is <c>editor</c>. Alt and a click on it opens the other one.
+    /// </summary>
+    public bool OpensInEditor(ClaimsPrincipal user, string physicalPath)
+        => MarkdownTitles.IsMarkdown(physicalPath)
+           && options.SettingFor(user, physicalPath, isDirectory: false, OptionSettings.OpenMarkdownIn).Value?.GetValue<string>() == "editor";
+
+    /// <summary>The order of the directory's listing (physical path) for the user, with the options of the page's address.</summary>
+    public ListingOrder OrderOf(ClaimsPrincipal user, string physicalDirectory)
+        => ListingOrder.Of(options.For(user, physicalDirectory, isDirectory: true));
+
+    /// <summary>One kind of entries (directories, files or media) in the order of the listing: the pinned first, each part in the order.</summary>
+    public static IEnumerable<T> PinnedFirst<T>(IEnumerable<T> entries, Func<T, bool> isPinned, Func<T, OrderedEntry> keyOf, ListingOrder order)
+    {
+        List<T> all = [.. entries];
+        return order.Apply(all.Where(isPinned), keyOf).Concat(order.Apply(all.Where(entry => !isPinned(entry)), keyOf));
+    }
+}

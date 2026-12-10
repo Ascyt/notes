@@ -50,6 +50,12 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
     public int Max { get; init; }
     public int Step { get; init; } = 1;
 
+    /// <summary>
+    /// Whether anything applies it yet. The preferences page says of the others that they aren't implemented yet; keep it in step with
+    /// docs/development/not-implemented.md.
+    /// </summary>
+    public bool IsImplemented { get; init; }
+
     /// <summary>The option it is a property of (<c>ordering</c> for <c>ordering.by</c>), or null if it is an option of its own.</summary>
     public string? Parent => Name.Contains('.') ? Name[..Name.IndexOf('.')] : null;
 
@@ -81,26 +87,31 @@ public static class OptionSettings
     /// <summary>The keywords of the directory, which are decided one by one (<see cref="Redirect"/>), not as a setting.</summary>
     public const string Redirects = "redirects";
 
+    /// <summary>Whether anything applies the redirects yet (see <see cref="OptionSetting.IsImplemented"/>).</summary>
+    public const bool RedirectsImplemented = false;
+
     public const string DefaultNewFileName = "{yyyy}-{MM}-{dd}_{HH}-{mm}.md";
     public const string DefaultNewFolderName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";
 
     /// <summary>All settings, in the order the preferences page shows them.</summary>
     public static IReadOnlyList<OptionSetting> All { get; } =
     [
-        new(DisplayName, OptionKind.EntryOnly, OptionValueType.DisplayName, null),
-        new(Pinned, OptionKind.EntryOnly, OptionValueType.Boolean, false),
+        new(DisplayName, OptionKind.EntryOnly, OptionValueType.DisplayName, null) { IsImplemented = true },
+        new(Pinned, OptionKind.EntryOnly, OptionValueType.Boolean, false) { IsImplemented = true },
         new(Lock, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true) { Choices = ["readonly", "locked", "hidden"] },
-        new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName),
-        new(NewFolderName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFolderName),
+        new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName) { IsImplemented = true },
+        new(NewFolderName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFolderName) { IsImplemented = true },
         new(OrderingBy, OptionKind.PassedOn, OptionValueType.Choice, "name", InAddress: true)
-            { Choices = ["name", "title", "modified", "created", "size", "type"] },
-        new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true) { Choices = ["asc", "desc"] },
+            { Choices = ["name", "title", "modified", "created", "size", "type"], IsImplemented = true },
+        new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true)
+            { Choices = ["asc", "desc"], IsImplemented = true },
         new(DownloadArchiveFiletype, OptionKind.PassedOn, OptionValueType.Choice, "7z", InAddress: true, Locally: true)
             { Choices = ["7z", "zip"] },
         new(DownloadArchiveCompressionLevel, OptionKind.PassedOn, OptionValueType.Number, 2, InAddress: true, Locally: true)
             { Min = 0, Max = 3 },
         new(AutoSave, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true, Locally: true),
-        new(OpenMarkdownIn, OptionKind.PassedOn, OptionValueType.Choice, "preview", InAddress: true) { Choices = ["preview", "editor"] },
+        new(OpenMarkdownIn, OptionKind.PassedOn, OptionValueType.Choice, "preview", InAddress: true)
+            { Choices = ["preview", "editor"], IsImplemented = true },
         new(Editor, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["code", "simple"] },
         new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true) { Min = 50, Max = 200, Step = 10 },
         new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["light", "dark"] }

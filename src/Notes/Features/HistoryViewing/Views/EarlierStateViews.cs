@@ -8,6 +8,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.States;
+using Notes.Features.Listing;
 using Notes.Pages.Browse;
 using Notes.Pages.Editor;
 
@@ -18,7 +19,7 @@ namespace Notes.Features.HistoryViewing.Views;
 /// </summary>
 public sealed class EarlierStateViews(Config config, EntryLocations locations, IPathService path, AccessTree tree,
     EarlierStatePermissions permissions, EarlierStateCommits commits,
-    CommitChanges changes, ToolbarButtons buttons, HistoryTexts texts)
+    CommitChanges changes, ToolbarButtons buttons, HistoryTexts texts, ListingArranger arranger)
 {
     /// <summary>Why nothing can be changed in an earlier state, which the controls that would change something say.</summary>
 
@@ -44,7 +45,7 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
                 EarlierListingKind.Locked => ListedKind.Locked,
                 _ => ListedKind.NoHistory
             }, listed.ExistsNow),
-            listed.Entry.IsDirectory)));
+            listed.Entry.IsDirectory)), arranger.OrderOf(user, shown.PhysicalPath));
         return directory;
     }
 
@@ -84,8 +85,11 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
         if (shown.State.FindEntry(parentGitPath) is not { IsDirectory: true } parent)
             return MediaNeighbours.None;
 
-        IEnumerable<(string, string)> openable = permissions.ListDirectoryAsItWas(user, parent, shown.State)
-            .Where(listed => listed.Kind == EarlierListingKind.Link && !listed.Entry.IsDirectory && MediaEntries.IsMedia(listed.Entry.Name))
+        // In the order of the directory's listing as it is now, by what the history knows (see DirectoryView.Order)
+        ListingOrder order = locations.ParentOf(shown.PhysicalPath) is { } directoryNow ? arranger.OrderOf(user, directoryNow) : ListingOrder.Default;
+        IEnumerable<(string, string)> openable = order.Apply(permissions.ListDirectoryAsItWas(user, parent, shown.State)
+                .Where(listed => listed.Kind == EarlierListingKind.Link && !listed.Entry.IsDirectory && MediaEntries.IsMedia(listed.Entry.Name)),
+                listed => new OrderedEntry(listed.Entry.Name, listed.Entry.Name, IsDirectory: false, CanRead: true, Info: null))
             .Select(listed => (listed.Entry.Name, VirtualPaths.ToAddress(path.ToVirtualPath(listed.PhysicalPath))));
         return MediaEntries.NeighboursOf(shown.Entry.Name, openable);
     }

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
+using Notes.Features.Listing;
 using Notes.Features.Media;
 
 namespace Notes.Pages.Browse;
@@ -14,7 +15,7 @@ public sealed record MediaNeighbours(string? Previous, string? Next)
 
 /// <summary>
 /// The files a listing shows as tiles (images, videos and audio) in a grid of their own, instead of among the other files, and the way from one to
-/// the next. They are in the same order as the files (by name, the newest of dated names first).
+/// the next, in the order of the listing (the pinned first, see <see cref="ListingArranger"/>).
 /// </summary>
 public static class MediaEntries
 {
@@ -32,18 +33,13 @@ public static class MediaEntries
         _ => "fa-regular fa-file"
     };
 
-    /// <summary>The order of a listing: by name, descending, so that names that start with a date have the newest first.</summary>
-    public static IOrderedEnumerable<T> InListingOrder<T>(IEnumerable<T> entries, Func<T, string> nameOf)
-        => entries.OrderByDescending(nameOf, StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
     /// The neighbours of the file named <paramref name="name"/> among the media of its directory that can be opened (<paramref
-    /// name="openableMedia"/>,
-    /// as name and address, in any order). A file that isn't among them has none.
+    /// name="openableMedia"/>, as name and address, in the order of the listing). A file that isn't among them has none.
     /// </summary>
     public static MediaNeighbours NeighboursOf(string name, IEnumerable<(string Name, string Address)> openableMedia)
     {
-        (string Name, string Address)[] ordered = [.. InListingOrder(openableMedia, media => media.Name)];
+        (string Name, string Address)[] ordered = [.. openableMedia];
         int index = Array.FindIndex(ordered, media => string.Equals(media.Name, name, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
             return MediaNeighbours.None;
@@ -55,17 +51,23 @@ public static class MediaEntries
     /// directory has them). One that isn't listed has none.
     /// </summary>
     public static MediaNeighbours NeighboursNow(ClaimsPrincipal user, string physicalPath, EntryLocations locations, AccessTree tree,
-        IPathService path)
+        IPathService path, ListingArranger arranger)
     {
         string name = locations.NameOf(physicalPath);
         if (!IsMedia(name) || Path.GetDirectoryName(physicalPath) is not { } directory)
             return MediaNeighbours.None;
 
-        IEnumerable<(string, string)> openable = locations.ListDirectory(new DirectoryInfo(directory), ListOptions)
+        // (All of them may be read, so each is ordered by what the order says)
+        var openable = locations.ListDirectory(new DirectoryInfo(directory), ListOptions)
             .Where(child => child.Entry is FileInfo && IsMedia(child.Name)
                 && tree.GetAccess(user, child.Entry.FullName, isDirectory: false) is { CanRead: true, Listed: true })
-            .Select(child => (child.Name, VirtualPaths.ToAddress(path.ToVirtualPath(child.Entry.FullName))));
-        return NeighboursOf(name, openable);
+            .Select(child => (Child: child, Look: arranger.LookOf(user, child.Entry.FullName, isDirectory: false, canRead: true)));
+        IEnumerable<(string, string)> ordered = ListingArranger.PinnedFirst(openable, media => media.Look.Pinned,
+                media => new OrderedEntry(media.Child.Name, media.Look.DisplayName ?? media.Child.Name, IsDirectory: false, CanRead: true,
+                    media.Child.Entry),
+                arranger.OrderOf(user, directory))
+            .Select(media => (media.Child.Name, VirtualPaths.ToAddress(path.ToVirtualPath(media.Child.Entry.FullName))));
+        return NeighboursOf(name, ordered);
     }
 
     /// <summary>Hidden and system entries are entries like any other (as in the listing).</summary>

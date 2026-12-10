@@ -11,6 +11,7 @@ public static class ListingServices
     public static IServiceCollection AddListing(this IServiceCollection services)
     {
         services.TryAddSingleton<ListingTexts>();
+        _ = services.AddSingleton<Features.Listing.ListingArranger>();
         return services.AddComponentStyles(DirectoryView.Styles, _EntryGroup.Styles, _MediaGroup.Styles);
     }
 }

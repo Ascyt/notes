@@ -15,6 +15,8 @@
         configDirectory: string | null;
         locally: boolean;
         entryOnly: boolean;
+        /** Whether anything applies it yet. */
+        implemented: boolean;
         default: unknown;
         type: string;
         choices: string[];
@@ -36,6 +38,7 @@
         redirects: AppliedRedirect[] | null;
         redirectsDescription: string;
         redirectsValues: string;
+        redirectsImplemented: boolean;
     }
 
     interface PreferencesPageOptions {
@@ -365,25 +368,31 @@
             });
         }
 
+        // The comment above an option, which says first where nothing applies it yet
+        function describe(description: string, implemented: boolean): string {
+            return implemented ? description : texts.notImplementedYet + ' ' + description;
+        }
+
         const hasRedirects = applies.redirects !== null;
         items.forEach(function (item, index) {
             const comma = index < items.length - 1 || hasRedirects;
             if ('setting' in item) {
-                lines.push('    // ' + item.setting.description);
+                lines.push('    // ' + describe(item.setting.description, item.setting.implemented));
                 addValue('    ', item.setting.name, item.setting, comma);
                 return;
             }
-            lines.push('    // ' + item.description);
+            lines.push('    // ' + describe(item.description, item.properties.some(property => property.implemented)));
             lines.push('    ' + JSON.stringify(item.parent) + ': {');
             item.properties.forEach(function (property, propertyIndex) {
-                lines.push('        // ' + property.description);
+                // (Where none of them is, the object's comment says so already)
+                lines.push('        // ' + describe(property.description, property.implemented || item.properties.every(p => !p.implemented)));
                 addValue('        ', property.name.slice(item.parent.length + 1), property, propertyIndex < item.properties.length - 1);
             });
             lines.push('    }' + (comma ? ',' : ''));
         });
 
         if (applies.redirects !== null) {
-            lines.push('    // ' + applies.redirectsDescription);
+            lines.push('    // ' + describe(applies.redirectsDescription, applies.redirectsImplemented));
             if (applies.redirects.length === 0)
                 lines.push('    "redirects": {}   // ' + applies.redirectsValues);
             else {

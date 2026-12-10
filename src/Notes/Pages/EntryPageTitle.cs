@@ -12,9 +12,9 @@ public static class EntryPageTitle
     public static string Of(IndexModel page, LayoutTexts texts, string siteTitle)
         => texts.PageTitle(NameOf(page), DirectoryOf(page.VirtualPath), siteTitle, StateOf(page, texts));
 
-    /// <summary>A markdown file's title where it has one, the entry's name otherwise; nothing at the root.</summary>
+    /// <summary>The entry's display name, a markdown file's title, or the entry's name, the first it has; nothing at the root.</summary>
     private static string? NameOf(IndexModel page)
-        => page.File?.Title ?? (page.VirtualPath.Length == 0 ? null : page.VirtualPath[(page.VirtualPath.LastIndexOf('/') + 1)..]);
+        => page.DisplayName ?? page.File?.Title ?? (page.VirtualPath.Length == 0 ? null : page.VirtualPath[(page.VirtualPath.LastIndexOf('/') + 1)..]);
 
     /// <summary>Nothing for the root and what is right in it.</summary>
     private static string? DirectoryOf(string virtualPath)

@@ -66,6 +66,6 @@ Under Pinned, entries are rows, as files are (also media), with directories firs
 | `{mm}` | The minute, two digits | `05` |
 | `{ss}` | The second, two digits | `30` |
 
-`{{` and `}}` are a brace. The time is the server's local time, as now. A name that is taken gets the next number, as now (`2026-12-09_14-05 (1).md`). An image pasted into the editor is named by `newFileName`, with its extension in place of the one `newFileName` has.
+`{{` and `}}` are a brace. The time is the server's local time, as now. A name that is taken gets the next number before a file's extension, as now (`2026-12-09_14-05_1.md`; a directory's dots are part of its name, so the number goes at its end). An image pasted into the editor is named by `newFileName` of the Markdown file, with its extension in place of the one `newFileName` has, at the browser's time, as before.
 
 The defaults, `{yyyy}-{MM}-{dd}_{HH}-{mm}.md` and `{yyyy}-{MM}-{dd}_{HH}-{mm}`, are the names new entries have now. As they go from the largest unit to the smallest, the order by name is the order by time: another format (`{dd}.{MM}.{yyyy}`) loses that, which `"ordering": { "by": "created" }` makes up for.

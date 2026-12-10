@@ -17,9 +17,10 @@ public class _MediaGroup : PageModel
     /// <summary>The listing the group is part of: its entries, and what may be done with them.</summary>
     public DirectoryView Listing { get; init; } = null!;
 
-    /// <summary>The tile of a media file of the grid.</summary>
+    /// <summary>The tile of a media file of the grid (<paramref name="index"/> in it): numbered after the pinned media.</summary>
     public _MediaTile Tile(ListedEntry entry, int index)
     {
+        index += Listing.PinnedMedia.Length;
         string virtualPath = Listing.ToVirtualPath(entry.Path);
         string name = Listing.NameOf(entry.Path);
         MediaKind kind = MediaTypes.KindOf(name);
@@ -44,7 +45,8 @@ public class _MediaGroup : PageModel
                 MediaKind.Video => VirtualPaths.ToAddress(virtualPath) + "?raw" + state + "#t=0.5",
                 _ => null
             },
-            Number = DirectoryView.NumberText(index, Listing.Media.Length),
+            Number = DirectoryView.NumberText(index, Listing.CountOf(EntryType.Media)),
+            DisplayName = entry.DisplayName,
             OpenKey = entry.CanOpen || leadsToNow ? DirectoryView.NumberKey(index, "!") : null,
             SelectKey = DirectoryView.NumberKey(index, "!+"),
             Href = entry.CanOpen || leadsToNow ? VirtualPaths.ToAddress(virtualPath) : null,

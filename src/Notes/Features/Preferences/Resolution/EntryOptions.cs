@@ -25,6 +25,14 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public ResolvedOptions For(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => resolver.Resolve(physicalPath, isDirectory, PreferencesOf(user), AddressFor(user));
 
+    /// <summary>One setting of the entry (physical path; need not exist) for the user, for what asks for many entries.</summary>
+    public ResolvedSetting SettingFor(ClaimsPrincipal user, string physicalPath, bool isDirectory, string setting)
+        => resolver.ResolveOne(physicalPath, isDirectory, setting, PreferencesOf(user), AddressFor(user));
+
+    /// <summary>The options of the entry itself (its display name, whether it is pinned) for the user.</summary>
+    public EntryOnlyOptions EntryOnlyFor(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+        => resolver.ResolveEntryOnly(physicalPath, isDirectory, PreferencesOf(user));
+
     /// <summary>The redirects of the directory (physical path) for the user.</summary>
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(ClaimsPrincipal user, string physicalDirectory)
         => resolver.RedirectsOf(physicalDirectory, PreferencesOf(user));

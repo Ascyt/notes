@@ -9,6 +9,7 @@
     const texts = textsOf('insert-media-texts');
     const CHUNK_SIZE = Number(modalElement.dataset.chunkSize);
     const DEFAULT_FOLDER = modalElement.dataset.defaultFolder!;
+    const NEW_FILE_NAME = modalElement.dataset.newFileName!;
     // The names of the directories the markdown file is in, from the root
     const fileDirectory = modalElement.dataset.filePath!.split('/').filter(Boolean).slice(0, -1);
 
@@ -34,14 +35,23 @@
 
     const pad = (number: number) => String(number).padStart(2, '0');
 
-    // What a pasted image is called by the browser ("image.png") says nothing, so it is named after the time, as new notes are
+    // The name newFileName gives at the time (NewNameFormat.Apply on the server, which checked the format): {yyyy} and the others are
+    // replaced, {{ and }} are a brace
+    function applyNameFormat(format: string, time: Date): string {
+        const parts: Record<string, string> = {
+            yyyy: String(time.getFullYear()), yy: pad(time.getFullYear() % 100), MM: pad(time.getMonth() + 1), dd: pad(time.getDate()),
+            HH: pad(time.getHours()), mm: pad(time.getMinutes()), ss: pad(time.getSeconds())
+        };
+        return format.replace(/\{\{|\}\}|\{(\w+)\}/g, (match, name: string | undefined) => name === undefined ? match[0] : parts[name] ?? match);
+    }
+
+    // What a pasted image is called by the browser ("image.png") says nothing, so it is named as new files are (newFileName), with its own
+    // extension in place of theirs
     function nameFor(file: File, isPasted: boolean): string {
         const extension = /\.[^./]+$/.exec(file.name)?.[0] ?? (file.type.includes('/') ? '.' + file.type.split('/')[1].split('+')[0] : '');
         if (!isPasted || (file.name && !/^image\.\w+$/i.test(file.name)))
             return file.name || 'file' + extension;
-        const now = new Date();
-        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`
-            + extension;
+        return applyNameFormat(NEW_FILE_NAME, new Date()).replace(/\.[^.]+$/, '') + extension;
     }
 
     // Another file keeps the folder that is in the field, with the new name

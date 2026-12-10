@@ -208,5 +208,5 @@
 <script component-asset="@FileView.Script"></script>
 @if (Model.IsMarkdown && Model.CanWrite)
 {
-    <partial name="/Features/Editor/InsertMedia/_InsertMedia.cshtml" model="new _InsertMedia { FileVirtualPath = Model.VirtualPath }"/>
+    <partial name="/Features/Editor/InsertMedia/_InsertMedia.cshtml" model="new _InsertMedia { FileVirtualPath = Model.VirtualPath, NewFileName = Model.NewFileName }"/>
 }

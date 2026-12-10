@@ -10,6 +10,7 @@ public class ListingTexts
     /// <summary>In place of the listing, for a directory with nothing in it (and nothing to add).</summary>
     public virtual string Empty => "Empty";
 
+    public virtual string Pinned => "Pinned";
     public virtual string Directories => "Directories";
     public virtual string Files => "Files";
     public virtual string Media => "Media";

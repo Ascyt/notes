@@ -106,6 +106,12 @@ public class FileView : PageModel
     /// </summary>
     public string? InsertMediaDeniedReason { get; init; }
 
+    /// <summary>
+    /// What a pasted image is named by (<c>newFileName</c> of the file, docs/preferences/listing.md), with the image's extension in place of its
+    /// own.
+    /// </summary>
+    public string NewFileName { get; init; } = Features.Preferences.Options.OptionSettings.DefaultNewFileName;
+
     /// <summary>Why the user can't rename the file, or null if they can.</summary>
     public string? RenameDeniedReason { get; init; }
 

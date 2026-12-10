@@ -1,11 +1,16 @@
-// The tables of the directories and files of a listing (_EntryGroup.cshtml): Alt and a click (or Alt+Enter) on a file that opens rendered
-// (data-has-editor="true", a markdown file) opens it in its editor instead (?edit), with Ctrl or the middle button in a new tab. Without this, the
-// browser would download the file on Alt and a click.
+// The tables of a listing (_EntryGroup.cshtml): Alt and a click (or Alt+Enter) on a markdown file (data-has-editor="true") opens it in the other
+// of its views: in its editor (?edit) where its link leads to its rendered view, and the other way round where openMarkdownIn has the link lead to
+// the editor (data-opens-in-editor="true"); with Ctrl or the middle button in a new tab. Without this, the browser would download the file on Alt
+// and a click.
 (function () {
-    // The address of the link with ?edit added to what it already asks for (an earlier state: ?before=…)
+    // The address of the link with ?edit added to what it already asks for (an earlier state: ?before=…), or taken out of it
     function editAddressOf(link: HTMLAnchorElement): string {
         const href = link.getAttribute('href')!;
-        return href + (href.includes('?') ? '&' : '?') + 'edit';
+        if (link.dataset.opensInEditor !== 'true')
+            return href + (href.includes('?') ? '&' : '?') + 'edit';
+        const url = new URL(href, window.location.href);
+        url.searchParams.delete('edit');
+        return url.pathname + url.search + url.hash;
     }
 
     function linkOf(e: MouseEvent): HTMLAnchorElement | null {

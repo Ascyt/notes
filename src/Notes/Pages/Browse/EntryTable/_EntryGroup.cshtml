@@ -6,41 +6,47 @@
 @* The parts of a cell follow each other without space between them (the box, the number, the icon), so their tags break between
    attributes rather than between tags *@
 <table id="@(Model.Group)-group" class="table entry-table @(Model.IsLast ? "mb-0" : "")">
-    @if (Model.Entries.Length > 0)
+    @{
+        IReadOnlyList<EntryRow> rows = Model.Rows;
+    }
+    @if (rows.Count > 0)
     {
         <thead>
         <tr>
             <th class="fw-normal small text-secondary">
-                @if (Model.Listing.CanSelect)
+                @* Pinned entries are selected with the others of their kind, by the boxes above those *@
+                @if (Model.Listing.CanSelect && !Model.IsPinned)
                 {
                     <input type="checkbox" class="form-check-input entry-select-all" data-group="@Model.Group" key="@Model.SelectAllKey"
-                        aria-label="@(Model.IsDirectories ? Texts.SelectAllDirectories : Texts.SelectAllFiles)"/>
-                }@(Model.IsDirectories ? Texts.Directories : Texts.Files)
+                        aria-label="@(Model.Kind == EntryGroupKind.Directories ? Texts.SelectAllDirectories : Texts.SelectAllFiles)"/>
+                }@(Model.Kind switch { EntryGroupKind.Pinned => Texts.Pinned, EntryGroupKind.Directories => Texts.Directories, _ => Texts.Files })
             </th>
         </tr>
         </thead>
     }
     <tbody>
-    @for (int i = 0; i < Model.Entries.Length; i++)
+    @foreach (EntryRow row in rows)
     {
-        ListedEntry entry = Model.Entries[i];
+        ListedEntry entry = row.Entry;
         if (!entry.CanOpen)
         {
-            <partial name="/Pages/Browse/EntryTable/_UnopenableEntry.cshtml" model="Model.UnopenableRow(entry, i)"/>
+            <partial name="/Pages/Browse/EntryTable/_UnopenableEntry.cshtml" model="Model.UnopenableRow(row)"/>
             continue;
         }
         string virtualPath = Model.Listing.ToVirtualPath(entry.Path);
         string name = Model.Listing.NameOf(entry.Path);
-        @* A markdown file is shown by its title, with its file name as the tooltip, and in its place while Right Ctrl is held (key-held-text) *@
+        @* An entry with a display name (or a markdown file with a title) is shown by it, with its name as the tooltip, and in its place while
+           Right Ctrl is held (key-held-text) *@
         string shownName = entry.DisplayName ?? name;
         bool isSelected = Model.Listing.IsSelected(virtualPath);
         @* The row can be selected by clicking anywhere on it but the link; Ctrl plus the shortcut of its link selects it as well *@
-        <tr class="entry-row @(isSelected ? "table-active" : "")" data-group="@Model.Group" data-path="@virtualPath">
+        <tr class="entry-row @(isSelected ? "table-active" : "")" data-group="@_EntryGroup.SelectionGroupOf(row)" data-path="@virtualPath">
             <td>@if (Model.Listing.CanSelect)
-                {<input type="checkbox" class="form-check-input entry-select" key="@Model.SelectKey(i)" aria-label="@Texts.Select(shownName)"
-                    checked="@isSelected"/>}<span class="entry-index">@Model.Number(i)</span><i class="@Model.IconOf(entry)"></i>
-                <a class="@_EntryGroup.LinkDecoration(entry)" href="@VirtualPaths.ToAddress(virtualPath)" key="@Model.OpenKey(i)"
-                    key-anchor="i" data-has-editor="@(Model.HasEditor(entry) ? "true" : "false")" title="@(entry.DisplayName is null ? null : name)"
+                {<input type="checkbox" class="form-check-input entry-select" key="@_EntryGroup.SelectKey(row)" aria-label="@Texts.Select(shownName)"
+                    checked="@isSelected"/>}<span class="entry-index">@Model.Number(row)</span><i class="@Model.IconOf(row)"></i>
+                <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)"
+                    key-anchor="i" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
+                    data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.DisplayName is null ? null : name)"
                     key-held-text="@(entry.DisplayName is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)
                 {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (entry.IsUnlocked)
                 {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (entry.Archived is { } archived)
@@ -53,15 +59,15 @@
                 {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}</td>
         </tr>
     }
-    @if (!Model.Listing.IsReadOnly)
+    @if (!Model.Listing.IsReadOnly && !Model.IsPinned)
     {
         <tr>
             <td>
                 <partial name="/Features/Components/Create/_CreateButton.cshtml" model="new _CreateButton
                 {
-                    IsFile = !Model.IsDirectories,
+                    IsFile = Model.Kind == EntryGroupKind.Files,
                     DisabledReason = Model.Listing.CreateDeniedReason,
-                    ShowsLabel = Model.Entries.Length == 0
+                    ShowsLabel = rows.Count == 0
                 }"/>
             </td>
         </tr>

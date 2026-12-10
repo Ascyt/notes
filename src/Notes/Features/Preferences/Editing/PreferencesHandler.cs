@@ -137,6 +137,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 ConfigDirectory: isAdmin && applied.ConfigDirectory is { } directory ? "/" + directory : null,
                 Locally: setting.Locally,
                 EntryOnly: setting.Kind == OptionKind.EntryOnly,
+                Implemented: setting.IsImplemented,
                 Default: setting.Default?.DeepClone(),
                 Type: JsonNamingPolicy.CamelCase.ConvertName(setting.Type.ToString()),
                 Choices: setting.Choices,
@@ -152,7 +153,8 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.Listed,
                     redirect.Source.ToString().ToLowerInvariant()))]
             : null;
-        return new AppliedOptions(settings, redirects, texts.Description(OptionSettings.Redirects), texts.Values(OptionSettings.Redirects));
+        return new AppliedOptions(settings, redirects, texts.Description(OptionSettings.Redirects), texts.Values(OptionSettings.Redirects),
+            OptionSettings.RedirectsImplemented);
     }
 
     /// <summary>A block as the editor shows it: <c>inherit</c> where it is set, then the options.</summary>

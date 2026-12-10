@@ -35,6 +35,23 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
         return new ResolvedOptions(settings);
     }
 
+    /// <summary>One setting of the entry, decided as <see cref="Resolve"/> does, without deciding the others.</summary>
+    public ResolvedSetting ResolveOne(string physicalPath, bool isDirectory, string setting, UserPreferences? user, AddressBlock? address = null)
+        => Decide(OptionSettings.Find(setting) ?? throw new ArgumentException($"Unknown setting {setting}.", nameof(setting)),
+            StepsOf(physicalPath, isDirectory), user, address);
+
+    /// <summary>
+    /// Only the options of the entry itself (<see cref="OptionKind.EntryOnly"/>: its display name, whether it is pinned), which need nothing
+    /// but its own blocks: what a listing asks of each of its entries. The address can't set them.
+    /// </summary>
+    public EntryOnlyOptions ResolveEntryOnly(string physicalPath, bool isDirectory, UserPreferences? user)
+    {
+        List<Step> steps = StepsOf(physicalPath, isDirectory, ownOnly: true);
+        ResolvedSetting displayName = Decide(OptionSettings.Find(OptionSettings.DisplayName)!, steps, user, address: null);
+        ResolvedSetting pinned = Decide(OptionSettings.Find(OptionSettings.Pinned)!, steps, user, address: null);
+        return new EntryOnlyOptions(displayName.Value?.GetValue<string>(), pinned.Value?.GetValue<bool>() == true);
+    }
+
     /// <summary>
     /// What the forced options of the entry say about each setting they set (and only those), for checking the options of an address against.
     /// </summary>
@@ -135,7 +152,8 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
     /// The way from the entry to the root: first the entry's own blocks (a file's entry in its folder's configuration, a directory's own
     /// configuration), then each folder above it, across the bridges. A folder whose configuration isn't valid adds no blocks.
     /// </summary>
-    private List<Step> StepsOf(string physicalPath, bool isDirectory)
+    /// <param name="ownOnly">Only the entry's own blocks, for the options of the entry only.</param>
+    private List<Step> StepsOf(string physicalPath, bool isDirectory, bool ownOnly = false)
     {
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
         List<Step> steps = [];
@@ -147,6 +165,8 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
             // (Its configuration is the file's own entry, which its own editor shows)
             string virtualPath = locations.ToVirtualPath(path);
             steps.Add(new Step(virtualPath, virtualPath, entry?.ForcedOptions, entry?.Options));
+            if (ownOnly)
+                return steps;
         }
 
         while (folder is not null)
@@ -154,7 +174,7 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
             FolderConfig? config = configs.Get(folder).Config;
             string folderPath = locations.ToVirtualPath(folder);
             steps.Add(new Step(folderPath, folderPath, config?.ForcedOptions, config?.Options));
-            folder = locations.ParentOf(folder);
+            folder = ownOnly ? null : locations.ParentOf(folder);
         }
 
         return steps;

@@ -13,6 +13,7 @@ using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.States;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Listing;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
 
@@ -45,10 +46,19 @@ public enum ListedKind
 public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = true, ChangeMark? Mark = null)
 {
     /// <summary>
-    /// The name it is shown with in place of its own, or null for its own: the title of a markdown file (<see cref="MarkdownTitles"/>). Only
-    /// for an entry that can be opened, as the title is part of what is in it.
+    /// The name it is shown with in place of its own, or null for its own: its display name, or the title of a markdown file (<see
+    /// cref="MarkdownTitles"/>). Only for an entry that can be opened, as either is more than its name and kind.
     /// </summary>
     public string? DisplayName { get; init; }
+
+    /// <summary>Whether it is pinned: listed under Pinned, at the top of the listing (as it is now only).</summary>
+    public bool IsPinned { get; init; }
+
+    /// <summary>
+    /// Whether its link leads to its editor (<c>?edit</c>) rather than its rendered view: a Markdown file whose <c>openMarkdownIn</c> is
+    /// <c>editor</c> (as it is now only).
+    /// </summary>
+    public bool OpensInEditor { get; init; }
 
     /// <summary>
     /// Whether it has a password of its own that is unlocked, which an open lock after its name shows. Only for an entry that can be opened (as
@@ -86,9 +96,20 @@ public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = 
     public bool CanOpen => Kind == ListedKind.Open;
 }
 
+/// <summary>The kinds of entries a listing has, each a part of its own, ordered on its own, with numbers and shortcuts of its own.</summary>
+public enum EntryType
+{
+    Directory,
+    File,
+
+    /// <summary>The images, videos and audio (<see cref="MediaEntries"/>), shown as a grid.</summary>
+    Media
+}
+
 /// <summary>
-/// The listing of a directory (<c>DirectoryView.cshtml</c>), with its parts: the groups of directories and files
-/// (<see cref="EntryTable._EntryGroup"/>), the grid of the media (<see cref="MediaGrid._MediaGroup"/>).
+/// The listing of a directory (<c>DirectoryView.cshtml</c>), with its parts: the pinned entries, the groups of directories and files
+/// (<see cref="EntryTable._EntryGroup"/>), the grid of the media (<see cref="MediaGrid._MediaGroup"/>). Each kind is numbered through: its
+/// pinned entries first, then the others.
 /// </summary>
 public class DirectoryView(EntryLocations locations, IPathService path, AccessTree tree) : PageModel
 {
@@ -113,6 +134,35 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The images and videos (<see cref="MediaEntries"/>), chosen like the files, which are shown in a grid of their own.</summary>
     public ListedEntry[] Media { get; private set; } = [];
 
+    /// <summary>The pinned directories, which are listed under Pinned instead of with the others (none in an earlier state).</summary>
+    public ListedEntry[] PinnedDirectories { get; private set; } = [];
+
+    /// <summary>The pinned files, as <see cref="PinnedDirectories"/>.</summary>
+    public ListedEntry[] PinnedFiles { get; private set; } = [];
+
+    /// <summary>The pinned media, as <see cref="PinnedDirectories"/>, listed as rows.</summary>
+    public ListedEntry[] PinnedMedia { get; private set; } = [];
+
+    public bool HasPinned => PinnedDirectories.Length + PinnedFiles.Length + PinnedMedia.Length > 0;
+
+    /// <summary>The entries of the kind that aren't pinned (in their own part of the listing).</summary>
+    public ListedEntry[] UnpinnedOf(EntryType type) => type switch
+    {
+        EntryType.Directory => Directories,
+        EntryType.File => Files,
+        _ => Media
+    };
+
+    public ListedEntry[] PinnedOf(EntryType type) => type switch
+    {
+        EntryType.Directory => PinnedDirectories,
+        EntryType.File => PinnedFiles,
+        _ => PinnedMedia
+    };
+
+    /// <summary>How many of the kind there are, pinned or not, which is what their numbers count to.</summary>
+    public int CountOf(EntryType type) => PinnedOf(type).Length + UnpinnedOf(type).Length;
+
     /// <summary>Whether the user may see what is in the directory; without it the listing stays empty.</summary>
     public bool CanBrowse { get; init; }
 
@@ -127,8 +177,14 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
     public Features.Configuration.FolderConfigStore? Configs { get; init; }
 
-    /// <summary>The titles of the markdown files, which they are shown with, for the directory as it is now.</summary>
-    public MarkdownTitleIndex? Titles { get; init; }
+    /// <summary>The display names, pins and order of the entries, for the directory as it is now.</summary>
+    public ListingArranger? Arranger { get; init; }
+
+    /// <summary>
+    /// The order of the listing. For an earlier state it is the directory's as it is now, by what the history knows of its entries: their
+    /// names, and their types.
+    /// </summary>
+    public ListingOrder Order { get; private set; } = ListingOrder.Default;
 
     /// <summary>How an entry of the directory as it is now is shown, by what the user may do with it.</summary>
     private ListedKind KindOf(string physicalPath, bool isDirectory)
@@ -228,6 +284,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>Whether the group of files is there (as <see cref="ShowsDirectories"/>).</summary>
     public bool ShowsFiles => Files.Length > 0 || !IsReadOnly;
 
+    /// <summary>Whether there is nothing to show at all.</summary>
+    public bool IsEmpty => !HasPinned && !ShowsDirectories && !ShowsFiles && Media.Length == 0;
+
     /// <summary>What the user has selected (anywhere) when the page is made.</summary>
     public SelectionSnapshot Selection { get; init; } = SelectionSnapshot.Empty;
 
@@ -281,8 +340,13 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
                 : null;
             // The lock only says whether its own password is unlocked; whether it is encrypted is the archive's mark (a folder can be
             // encrypted with the password of an onLowestLevel folder above, and locked for one browser while it is unzipped for another)
+            // A display name only for what may be read; a pin for anything listed
+            ListedLook look = Arranger?.LookOf(Viewer, entry, isDirectory, canRead: kind == ListedKind.Open) ?? new ListedLook(null, false);
             ListedEntry listed = new(entry, kind)
             {
+                DisplayName = look.DisplayName,
+                IsPinned = look.Pinned,
+                OpensInEditor = !isDirectory && kind == ListedKind.Open && Arranger?.OpensInEditor(Viewer, entry) == true,
                 IsUnlocked = kind == ListedKind.Open && Passwords?.HasOwnPassword(entry, isDirectory) == true,
                 Archived = archived,
                 ArchiveEncrypted = archived is not null && Archives?.IsEncrypted(entry) == true,
@@ -307,20 +371,21 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         ChildEntry[] children = [.. locations.ListDirectory(new DirectoryInfo(PhysicalPath), ListOptions).Where(child
             => tree.IsExposed(child.Entry.FullName))];
         ListedEntry[] directories = [..children.Where(child => child.Entry is DirectoryInfo && child.Name != PathService.ReservedName)
-            .OrderByDescending(child => child.Name, StringComparer.OrdinalIgnoreCase)
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: true))];
         // The configuration file is not an entry: it is changed through the configuration page, and never listed
-        ListedEntry[] files = [..MediaEntries.InListingOrder(children.Where(child => child.Entry is FileInfo && !string.Equals(child.Name,
-            PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)), child => child.Name)
+        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !string.Equals(child.Name,
+                PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: false))];
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);
-        Directories = [.. directories.Where(IsShown)];
-        SplitOffMedia([.. files.Where(IsShown)]);
-        // Markdown files are shown by their titles (as the index knows them), which only those who may read them see; the order stays that of
-        // the file names
-        Files = [.. Files.Select(file => file.CanOpen ? file with { DisplayName = Titles?.TitleOf(file.Path) } : file)];
+
+        // Ordered by what the disk knows of them, which the listing read anyway
+        Dictionary<string, FileSystemInfo> infos = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ChildEntry child in children)
+            _ = infos.TryAdd(child.Entry.FullName, child.Entry);
+        Order = Arranger?.OrderOf(Viewer, PhysicalPath) ?? ListingOrder.Default;
+        Arrange([.. directories.Where(IsShown)], [.. files.Where(IsShown)], infos.GetValueOrDefault);
 
         if (IsRoot)
             DeleteDeniedReason = "The root directory can't be deleted.";
@@ -338,19 +403,42 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// shown. Nothing in it can be changed.
     /// </summary>
     /// <param name="cantBeChanged">Why nothing of it can be changed (see <see cref="Features.HistoryViewing.HistoryTexts.CantBeChanged"/>).</param>
-    public void InitFromEarlierState(string cantBeChanged, IEnumerable<(ListedEntry Entry, bool IsDirectory)> entries)
+    /// <param name="order">The order of the directory as it is now (<see cref="Order"/>).</param>
+    public void InitFromEarlierState(string cantBeChanged, IEnumerable<(ListedEntry Entry, bool IsDirectory)> entries, ListingOrder order)
     {
-        (ListedEntry Entry, bool IsDirectory)[] all = [.. entries.OrderByDescending(listed => NameOf(listed.Entry.Path),
-            StringComparer.OrdinalIgnoreCase)];
-        Directories = [.. all.Where(listed => listed.IsDirectory).Select(listed => listed.Entry)];
-        SplitOffMedia([.. all.Where(listed => !listed.IsDirectory).Select(listed => listed.Entry)]);
+        (ListedEntry Entry, bool IsDirectory)[] all = [.. entries];
+        Order = order;
+        // (Nothing is pinned in an earlier state, and the history knows no dates or sizes: those orders go by name)
+        Arrange([.. all.Where(listed => listed.IsDirectory).Select(listed => listed.Entry)],
+            [.. all.Where(listed => !listed.IsDirectory).Select(listed => listed.Entry)], _ => null);
         DeleteDeniedReason = RenameDeniedReason = CreateDeniedReason = cantBeChanged;
     }
 
-    private void SplitOffMedia(ListedEntry[] files)
+    /// <summary>
+    /// Puts the entries into the parts of the listing (the pinned of each kind, the directories, the files, the media), each in <see
+    /// cref="Order"/>.
+    /// </summary>
+    /// <param name="infoOf">What the disk knows of an entry (physical path), or null where it isn't known.</param>
+    private void Arrange(ListedEntry[] directories, ListedEntry[] files, Func<string, FileSystemInfo?> infoOf)
     {
-        Files = [.. files.Where(file => !MediaEntries.IsMedia(NameOf(file.Path)))];
-        Media = [.. files.Where(file => MediaEntries.IsMedia(NameOf(file.Path)))];
+        // Only what may be read is ordered by more than its name (ListingOrder.Apply)
+        OrderedEntry KeyOf(ListedEntry entry, bool isDirectory)
+        {
+            string name = NameOf(entry.Path);
+            return new OrderedEntry(name, entry.DisplayName ?? name, isDirectory, entry.Kind is not (ListedKind.Locked or ListedKind.PasswordLocked),
+                infoOf(entry.Path));
+        }
+
+        (ListedEntry[] Pinned, ListedEntry[] Others) Split(IEnumerable<ListedEntry> entries, bool isDirectory)
+        {
+            ListedEntry[] all = [.. entries];
+            return ([.. Order.Apply(all.Where(entry => entry.IsPinned), entry => KeyOf(entry, isDirectory))],
+                [.. Order.Apply(all.Where(entry => !entry.IsPinned), entry => KeyOf(entry, isDirectory))]);
+        }
+
+        (PinnedDirectories, Directories) = Split(directories, isDirectory: true);
+        (PinnedFiles, Files) = Split(files.Where(file => !MediaEntries.IsMedia(NameOf(file.Path))), isDirectory: false);
+        (PinnedMedia, Media) = Split(files.Where(file => MediaEntries.IsMedia(NameOf(file.Path))), isDirectory: false);
     }
 
     /// <summary>

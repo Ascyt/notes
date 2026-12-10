@@ -342,7 +342,7 @@ What the history does never decides whether an operation is allowed, and never f
 | Resolving every request to a known entry, and the access each action needs | `src/Notes/Pages/Index.cshtml.cs`, `src/Notes/Features/EntryActions/IEntryAction.cs` |
 | What the site shows, and the addresses and names of the app's own pages | `src/Notes/Features/Addresses` (`ExposedFolders`, `AppAddresses`), applied by `AccessTree` and `EarlierStatePermissions` |
 | Where the notes are on disk (the root and the bridges), going from an entry to its directory and to what is in a directory | `src/Notes/Features/Bridges/EntryLocations.cs`, through `src/Notes/Features/Helpers/PathService.cs` for virtual paths |
-| Listing (unreadable entries) | `src/Notes/Pages/Browse/DirectoryView.cshtml(.cs)`, `_UnopenableEntry.cshtml` |
+| Listing (unreadable entries; display names, pins and order, the same for the runner and the arrows between media) | `src/Notes/Pages/Browse/DirectoryView.cshtml(.cs)`, `_UnopenableEntry.cshtml`, `src/Notes/Features/Listing/ListingArranger.cs`, `src/Notes/Features/Listing/ListingOrder.cs` |
 | Copy, move, delete, rename checks | `src/Notes/Features/Components/Transfer/TransferPlanner.cs` |
 | Locks of the entries | `src/Notes/Features/Helpers/EntryLocks.cs` |
 | Create, upload, save, download, the bytes and thumbnails of media | their handlers in `src/Notes/Features/Components/*`, `src/Notes/Features/Editor` and `src/Notes/Features/Media` |

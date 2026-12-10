@@ -79,6 +79,9 @@ public class PreferencesViewTexts
     public virtual string SourceInferred => "Inferred from environment";
     public virtual string SourceDefault => "Default";
 
+    /// <summary>Before what an option does, in the comment above it, where nothing applies it yet.</summary>
+    public virtual string NotImplementedYet => "(Not implemented yet)";
+
     /// <summary>After the layer of a value that is left to the app.</summary>
     public virtual string Automatic => "(automatic)";
 
