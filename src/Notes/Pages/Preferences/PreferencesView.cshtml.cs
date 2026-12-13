@@ -9,21 +9,21 @@ namespace Notes.Pages.Preferences;
 /// <param name="Values">The values it takes, written next to it.</param>
 /// <param name="Value">The value the server decided (the default where it is automatic).</param>
 /// <param name="Inferred">
-/// Where it is automatic, what the server can tell it is (the Markdown title of a file, as its display name); otherwise null. What the browser
+/// Where it is automatic, what the server can tell it is (the Markdown title of a file, as its title); otherwise null. What the browser
 /// can tell (the system's theme, a phone) is up to the script.
 /// </param>
 /// <param name="Source">The layer that decided it, in lowercase (forced, address, user, options, default): the browser's own is up to the script.</param>
 /// <param name="ConfigDirectory">For admins, the virtual path of the configuration that sets it; null otherwise.</param>
 /// <param name="Locally">Whether the browser's own preferences may set it.</param>
-/// <param name="EntryOnly">Whether only the entry's own block counts (displayName, pinned).</param>
+/// <param name="EntryOnly">Whether only the entry's own block counts (title, pinned).</param>
 /// <param name="Implemented">Whether anything applies it yet: the page says of the others that they aren't implemented yet.</param>
-/// <param name="Type">How its value is checked: boolean, choice, number, displayName or nameFormat.</param>
+/// <param name="Type">How its value is checked: boolean, choice, number, title or nameFormat.</param>
 public sealed record AppliedSetting(string Name, string Description, string? ParentDescription, string Values, JsonNode? Value,
     JsonNode? Inferred, string Source, bool Automatic, string? ConfigDirectory, bool Locally, bool EntryOnly, bool Implemented, JsonNode? Default, string Type, IReadOnlyList<string> Choices,
     int Min, int Max, int Step);
 
 /// <summary>A keyword of a directory as it applies, and the layer it comes from.</summary>
-public sealed record AppliedRedirect(string Keyword, string To, string? DisplayName, bool Listed, bool Pinned, string Source);
+public sealed record AppliedRedirect(string Keyword, string To, string? Title, bool Listed, bool Pinned, string Source);
 
 /// <summary>Everything that applies to the entry, as the server decides it.</summary>
 /// <param name="Redirects">The keywords of a directory; null for a file, which has none.</param>

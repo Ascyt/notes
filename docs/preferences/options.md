@@ -10,7 +10,7 @@ Every option there is, as the preferences page shows them with their defaults (s
   "inherit": true, // true | false
 
   // Shown in place of the name: in the listing, the runner and the title of the tab. This entry only.
-  "displayName": null, // text | null: the Markdown title, else the name
+  "title": null, // text | null: the Markdown title, else the name
 
   // Listed under "Pinned", at the top of the listing of its directory. This entry only.
   "pinned": false, // true | false
@@ -52,7 +52,7 @@ Every option there is, as the preferences page shows them with their defaults (s
   "theme": null, // null: as the system | "light" | "dark"
 
   // Keywords in this directory that lead elsewhere. What is in the directory only.
-  "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "displayName": "text", "listed": true, "pinned": true } }
+  "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "title": "text", "listed": true, "pinned": true } }
 }
 ```
 
@@ -60,7 +60,7 @@ Every option there is, as the preferences page shows them with their defaults (s
 
 | Option | Kind | Configuration | URL | Local | User | Inferred |
 |---|---|---|---|---|---|---|
-| `displayName` | Entry only | Yes | No | No | Yes | The Markdown title of a `.md` file |
+| `title` | Entry only | Yes | No | No | Yes | The Markdown title of a `.md` file |
 | `pinned` | Entry only | Yes | No | No | Yes | No |
 | `lock` | Passed on | Yes | Yes | No | Yes | No |
 | `newFileName`, `newFolderName` | Passed on | Yes | No | No | Yes | No |
@@ -79,7 +79,7 @@ The user's own `displayName` and `color` are no options: they are about the user
 
 ## What each does
 
-- **`displayName`**, **`pinned`**, **`ordering`**, **`newFileName`** and **`newFolderName`**: see [The listing](listing.md).
+- **`title`**, **`pinned`**, **`ordering`**, **`newFileName`** and **`newFolderName`**: see [The listing](listing.md).
 - **`lock`**: see [Locks](locks.md).
 - **`redirects`**: see [Redirects](redirects.md).
 - **`downloadArchive`** is what the [download dialog](../usage/viewing-and-editing.md#downloading) has chosen when it opens; what is chosen there is saved as a local preference. The password is never an option.
@@ -97,7 +97,7 @@ A forced `downloadArchive` is what the dialog offers, not a rule of the server: 
 
 What each value may be is checked where it is saved (the configuration editor, the preferences page), and again where it is read; what doesn't fit is an error, never guessed at:
 
-- `displayName`: at most 255 characters, at least one that isn't a space, with no control or invisible formatting characters (the rules of [names of new entries](../development/user-input.md#names-of-new-entries) for those). It is always shown as text.
+- `title`: at most 255 characters, at least one that isn't a space, with no control or invisible formatting characters (the rules of [names of new entries](../development/user-input.md#names-of-new-entries) for those). It is always shown as text.
 - `newFileName`, `newFolderName`: the name it gives at the time it is checked has to be one a [new entry](../development/user-input.md#names-of-new-entries) may have. The placeholders are replaced with digits only; `{{` and `}}` are a brace.
 - `redirects`: see [Redirects](redirects.md#keywords-and-targets).
 - Every other value is one of those listed next to it.

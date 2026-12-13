@@ -15,6 +15,7 @@ The rules for all of them:
 | `edit` | Markdown file | The editor instead of the rendered file (the source, read-only, where it may not be changed). |
 | `autosave=true\|false` | File | The option `autoSave` for this page only (see [Options](#options) below). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
 | `draft=false` | File, *page* | The page shows the file as it is, not a draft of its own kept in the browser, and keeps none, without setting `autoSave`: what the link of "Unable to save…" has where a forced option or the address turns auto-save off. |
+| `new-directory`, `new-file` | Directory, *page* | The page makes a new directory or file in it at once and goes there. See [Creating by an address](#creating-by-an-address). |
 | `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
@@ -44,6 +45,16 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
 | `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |
 | `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
+
+### Creating by an address
+
+`/docs?new-file` opens `/docs`, whose script makes a new file at once, as the plus below the files does (`POST ?create=file`), and goes to it; `?new-directory` does the same with a directory. It is for bookmarks and [redirects](../preferences/redirects.md) (`"today": "/journal?new-directory&new-file&edit"`).
+
+- **Chained:** what else the address asks for goes along to what was made. `/docs?new-directory&new-file&edit` makes a directory and goes to it with `?new-file&edit`, which makes a file in it and goes to that with `?edit`, so it opens in the editor. The first of them in the address is made first; each can be there once, as every parameter. What is left once a file was made (`?new-file&new-directory`) makes nothing, as nothing can be made in a file.
+- **Without `edit`** a new Markdown file opens rendered, unlike one made with the plus.
+- **Once:** the parameters are taken out of the address before anything is made, and the new entry takes the place of the directory in the browser's history, so neither loading the page again nor going back makes another.
+- **Where it can't be made**, a message says why, and the page stays at the directory, without making the rest. Whoever isn't logged in has the parameters kept through the login button.
+- An earlier state, `?config` and `?preferences` ignore them.
 
 ## Work that runs
 

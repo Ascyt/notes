@@ -14,8 +14,8 @@ namespace Notes.Features.Preferences.Users;
 /// </summary>
 public static class UserPreferencesParser
 {
-    /// <summary>The version of the format this app writes and reads.</summary>
-    public static SemVersion CurrentVersion { get; } = new(1, 0, 0);
+    /// <summary>The version of the format this app writes and reads (an older text goes through <see cref="UserPreferencesMigration"/> first).</summary>
+    public static SemVersion CurrentVersion { get; } = new(3, 0, 0);
 
     /// <summary>The longest text that is read, in characters.</summary>
     public const int MaxLength = 1024 * 1024;
@@ -93,7 +93,7 @@ public static class UserPreferencesParser
         string? displayName = null;
         if (properties.TryGetValue(DisplayNameKey, out JsonElement name) && name.ValueKind != JsonValueKind.Null)
         {
-            if (name.ValueKind == JsonValueKind.String && OptionsParser.IsDisplayName(name.GetString()!, MaxProfileNameLength))
+            if (name.ValueKind == JsonValueKind.String && OptionsParser.IsTitle(name.GetString()!, MaxProfileNameLength))
                 displayName = name.GetString();
             else
                 errors.Add(texts.NotAProfileName(StrictJson.Join(ProfileKey, DisplayNameKey), MaxProfileNameLength));

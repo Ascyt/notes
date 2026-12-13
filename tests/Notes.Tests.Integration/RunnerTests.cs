@@ -58,7 +58,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     {
         // "te" would be team, and "nest" nested
         Redirects("", """{ "te": "/docs/a.md?edit", "Out": "https://example.com/x" }""");
-        Redirects("docs", """{ "nest": { "to": "/team", "displayName": "The team" } }""");
+        Redirects("docs", """{ "nest": { "to": "/team", "title": "The team" } }""");
 
         RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "TE"))!;
         Assert.Equal("/docs/a.md?edit", answer.Address);
@@ -88,7 +88,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task Only_the_whole_keyword_counts_and_only_where_the_directory_may_be_read()
     {
-        Redirects("", """{ "unlisted-one": "/docs", "listed-one": { "to": "/docs", "displayName": "Shown", "listed": true } }""");
+        Redirects("", """{ "unlisted-one": "/docs", "listed-one": { "to": "/docs", "title": "Shown", "listed": true } }""");
         Redirects("vault", """{ "inside": "/docs" }""");
 
         Assert.Null(await RunAsync(Users.Alice, "/", "unlisted-on"));

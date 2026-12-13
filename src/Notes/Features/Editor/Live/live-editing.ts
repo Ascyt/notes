@@ -21,6 +21,8 @@
 // server's); the others' come as places in the server's text of a version, and are moved behind what is on its way here.
 
 const CURSOR_DELAY_MS = 50;
+const CONNECTING_MS = 5000; // how long connecting may take before the page says that there is no connection
+const ANSWER_MS = 5000;     // how long the server may take to answer a change before the connection counts as lost (SignalR takes up to 30 s to notice)
 
 interface LiveEditingView {
     // The text as it is shown (line breaks as \n)
@@ -29,9 +31,9 @@ interface LiveEditingView {
     applyRemote(operation: TextOperation): void;
 }
 
-// joining: asking the server; saved: all of it is confirmed; saving: changes are on their way; offline: the connection is lost, with
-// changes not yet confirmed; closed: it can't be edited live (any more)
-type LiveEditingState = 'joining' | 'saved' | 'saving' | 'offline' | 'closed';
+// connecting: there is no connection yet (or it was just lost), or the server hasn't let the page join yet; saved: connected, and all of it
+// is confirmed; saving: connected, and changes are on their way; offline: connecting has taken too long (it is still tried); closed: it can't be edited live (any more)
+type LiveEditingState = 'connecting' | 'saved' | 'saving' | 'offline' | 'closed';
 
 interface LiveEditingEvents {
     onStateChange(state: LiveEditingState): void;
@@ -82,8 +84,10 @@ class LiveEditing {
     private waiting: TextOperation | null = null;
     private seq = 0;                // the number of this page's last change (it stays when the page connects again)
     private early: LiveDocumentEdit[] = []; // changes that came in while it was joining
-    private state: LiveEditingState = 'joining';
+    private state: LiveEditingState = 'connecting';
     private whenSaved: Array<() => void> = [];
+    private connectingTimer: number | undefined; // while it may still be connecting
+    private isUnanswered = false;                // a change was sent, and the server doesn't answer
     // This page's cursors as they were last told (places in the text as it is shown), and whether they still have to be sent: only with
     // nothing of its own on its way, when that text is the server's
     private cursors: number[] = [];
@@ -117,7 +121,8 @@ class LiveEditing {
         this.isActive = true;
         this.serverText = textAsLastSaved;
         this.serverVersion = -1;
-        this.setState('joining');
+        this.events.onStateChange(this.state); // (already what it starts as, which setState wouldn't tell)
+        this.waitForConnection();
         if (live.isConnected())
             void this.join(true);
     }
@@ -126,7 +131,7 @@ class LiveEditing {
     async saveNow(): Promise<void> {
         if (!this.isActive)
             throw new Error('');
-        if (this.state !== 'saved')
+        if (this.hasPending() || this.isJoining || this.serverVersion < 0)
             await new Promise<void>(resolve => this.whenSaved.push(resolve));
         if (!this.isActive)
             throw new Error('');
@@ -148,6 +153,7 @@ class LiveEditing {
         this.isActive = false;
         clearTimeout(this.cursorTimer);
         this.cursorTimer = undefined;
+        this.stopWaitingForConnection();
         if (LiveEditing.active === this)
             LiveEditing.active = null;
         if (live.isConnected())
@@ -183,7 +189,7 @@ class LiveEditing {
             return;
         this.isJoining = true;
         this.early = [];
-        this.setState('joining');
+        this.updateState();
         let answer: LiveJoinAnswer;
         try {
             answer = await live.invoke<LiveJoinAnswer>('JoinDocument', whole || this.serverVersion < 0 ? null : this.serverVersion);
@@ -252,12 +258,19 @@ class LiveEditing {
         if (sending === null || this.isJoining || !live.isConnected())
             return;
         let answer: { ok: boolean; reason?: string; text?: string };
+        const unansweredTimer = window.setTimeout(() => {
+            this.isUnanswered = true;
+            this.updateState();
+        }, ANSWER_MS);
         try {
             answer = await live.invoke('EditDocument', sending.seq, this.serverVersion, sending.operation.steps);
         } catch {
             // Lost: sent again once it is back (join)
-            this.updateState();
             return;
+        } finally {
+            clearTimeout(unansweredTimer);
+            this.isUnanswered = false;
+            this.updateState();
         }
         if (answer.ok || !this.isActive)
             return;
@@ -384,12 +397,27 @@ class LiveEditing {
         // Its own changes are confirmed: the cursors that moved meanwhile can be sent now
         if (this.cursorsUnsent && !this.hasPending())
             this.sendCursorsSoon();
-        if (this.isJoining)
-            this.setState('joining');
-        else if (!this.hasPending())
-            this.setState('saved');
-        else
-            this.setState(live.isConnected() ? 'saving' : 'offline');
+        // Only what is connected and joined may say that it saves
+        if (live.isConnected() && !this.isJoining && this.serverVersion >= 0 && !this.isUnanswered) {
+            this.stopWaitingForConnection();
+            this.setState(this.hasPending() ? 'saving' : 'saved');
+        } else if (this.state !== 'offline') { // (which stays until it is connected, however often it is tried)
+            if (this.connectingTimer === undefined)
+                this.waitForConnection();
+            this.setState('connecting');
+        }
+    }
+
+    private waitForConnection(): void {
+        this.connectingTimer = window.setTimeout(() => {
+            this.connectingTimer = undefined;
+            this.setState('offline');
+        }, CONNECTING_MS);
+    }
+
+    private stopWaitingForConnection(): void {
+        clearTimeout(this.connectingTimer);
+        this.connectingTimer = undefined;
     }
 
     private setState(state: LiveEditingState): void {

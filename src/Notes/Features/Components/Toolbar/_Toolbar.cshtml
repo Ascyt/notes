@@ -1,35 +1,41 @@
 ﻿@model _Toolbar
 
-@* The row of small icons under the breadcrumb. They are buttons, but look like icons (no frame, no text): the label is the tooltip.
+@* The row of small icons under the breadcrumb, which stays at the top of the screen with it (_Toolbar.scss). They are buttons, but look like icons (no frame, no text): the label is the tooltip.
    The buttons are made by the page (with ToolbarButtons); the scripts of the page and of its components find them by id and use
-   setButtonDisabled / setButtonBusy (site.ts) to change what they can do. *@
+   setButtonDisabled / setButtonBusy (site.ts) to change what they can do. The lines between the groups are drawn by the style, as a script may
+   hide all buttons of one. *@
 
 
-<div class="toolbar d-flex align-items-center gap-1 mb-2" role="toolbar">
-    @foreach (ToolbarButton button in Model.Buttons)
+<div class="toolbar d-flex flex-wrap align-items-center gap-1" role="toolbar">
+    @foreach (IReadOnlyList<ToolbarButton> group in Model.Groups)
     {
-        string tone = button.Tone switch
-        {
-            ToolbarTone.Primary => "text-primary",
-            ToolbarTone.Warning => "text-warning",
-            ToolbarTone.Secondary => "text-secondary",
-            ToolbarTone.Success => "text-success",
-            _ => "text-body"
-        };
-        @* action-label and disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
-        if (button.Href is not null)
-        {
-            <a id="@button.Id" href="@button.Href" download="@(button.IsDownload ? "" : null)" class="toolbar-button @tone" key="@button.Key"
-                action-label="@button.Label" disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
-                <button-icon icon="@button.Icon"/>
-            </a>
-        }
-        else
-        {
-            <button id="@button.Id" type="button" class="toolbar-button @tone" key="@button.Key" action-label="@button.Label"
-                disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
-                <button-icon icon="@button.Icon"/>
-            </button>
-        }
+        <div class="toolbar-group" role="group">
+            @foreach (ToolbarButton button in group)
+            {
+                string tone = button.Tone switch
+                {
+                    ToolbarTone.Primary => "text-primary",
+                    ToolbarTone.Warning => "text-warning",
+                    ToolbarTone.Secondary => "text-secondary",
+                    ToolbarTone.Success => "text-success",
+                    _ => "text-body"
+                };
+                @* action-label and disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
+                if (button.Href is not null)
+                {
+                    <a id="@button.Id" href="@button.Href" download="@(button.IsDownload ? "" : null)" class="toolbar-button @tone" key="@button.Key"
+                        action-label="@button.Label" disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
+                        <button-icon icon="@button.Icon"/>
+                    </a>
+                }
+                else
+                {
+                    <button id="@button.Id" type="button" class="toolbar-button @tone" key="@button.Key" action-label="@button.Label"
+                        disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
+                        <button-icon icon="@button.Icon"/>
+                    </button>
+                }
+            }
+        </div>
     }
 </div>

@@ -29,7 +29,7 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public ResolvedSetting SettingFor(ClaimsPrincipal user, string physicalPath, bool isDirectory, string setting)
         => resolver.ResolveOne(physicalPath, isDirectory, setting, PreferencesOf(user), AddressFor(user));
 
-    /// <summary>The options of the entry itself (its display name, whether it is pinned) for the user.</summary>
+    /// <summary>The options of the entry itself (its title, whether it is pinned) for the user.</summary>
     public EntryOnlyOptions EntryOnlyFor(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => resolver.ResolveEntryOnly(physicalPath, isDirectory, PreferencesOf(user));
 

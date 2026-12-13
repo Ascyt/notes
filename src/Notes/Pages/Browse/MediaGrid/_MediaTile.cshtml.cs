@@ -9,10 +9,10 @@ public class _MediaTile : PageModel
     public ListedEntry Entry { get; init; } = null!;
     public string Name { get; init; } = "";
 
-    /// <summary>Its display name, which it is shown by (with its name as the tooltip), or null where it is shown by its name.</summary>
-    public string? DisplayName { get; init; }
+    /// <summary>Its title, which it is shown by (with its name as the tooltip), or null where it is shown by its name.</summary>
+    public string? Title { get; init; }
 
-    public string ShownName => DisplayName ?? Name;
+    public string ShownName => Title ?? Name;
     public string VirtualPath { get; init; } = "";
     /// <summary>Image, video or audio.</summary>
     public MediaKind Kind { get; init; }

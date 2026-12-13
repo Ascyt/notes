@@ -1,0 +1,9 @@
+@model _CreateByAddress
+@inject CreateTexts Texts
+
+@* Only on the page of a directory whose address asks for it. Whoever may not create anything here is told so by the answer. *@
+<div id="create-by-address" hidden data-new-directory="@_CreateByAddress.NewDirectoryParameter" data-new-file="@_CreateByAddress.NewFileParameter">
+    @Html.AntiForgeryToken()
+</div>
+<script-texts id="create-texts" texts="@Texts"/>
+<script component-asset="@_CreateByAddress.Script"></script>

@@ -46,10 +46,10 @@ public enum ListedKind
 public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = true, ChangeMark? Mark = null)
 {
     /// <summary>
-    /// The name it is shown with in place of its own, or null for its own: its display name, or the title of a markdown file (<see
+    /// The name it is shown with in place of its own, or null for its own: its title, or the title of a markdown file (<see
     /// cref="MarkdownTitles"/>). Only for an entry that can be opened, as either is more than its name and kind.
     /// </summary>
-    public string? DisplayName { get; init; }
+    public string? Title { get; init; }
 
     /// <summary>Whether it is pinned: listed under Pinned, at the top of the listing (as it is now only).</summary>
     public bool IsPinned { get; init; }
@@ -177,7 +177,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
     public Features.Configuration.FolderConfigStore? Configs { get; init; }
 
-    /// <summary>The display names, pins and order of the entries, for the directory as it is now.</summary>
+    /// <summary>The titles, pins and order of the entries, for the directory as it is now.</summary>
     public ListingArranger? Arranger { get; init; }
 
     /// <summary>
@@ -198,6 +198,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         using IDisposable ignoring = Passwords.IgnoringLocks();
         return tree.GetAccess(Viewer, physicalPath, isDirectory).CanRead ? ListedKind.PasswordLocked : ListedKind.Locked;
     }
+
+    /// <summary>Whether its address has something created in it (<c>?new-directory</c>, <c>?new-file</c>), which the page's script does.</summary>
+    public bool CreatesByAddress { get; init; }
 
     /// <summary>Which earlier state is shown (<c>?before=</c> or <c>?commit=</c>), or null for the directory as it is.</summary>
     public EarlierStateParameter? Shown { get; init; }
@@ -349,11 +352,11 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
                 : null;
             // The lock only says whether its own password is unlocked; whether it is encrypted is the archive's mark (a folder can be
             // encrypted with the password of an onLowestLevel folder above, and locked for one browser while it is unzipped for another)
-            // A display name only for what may be read; a pin for anything listed
+            // A title only for what may be read; a pin for anything listed
             ListedLook look = Arranger?.LookOf(Viewer, entry, isDirectory, canRead: kind == ListedKind.Open) ?? new ListedLook(null, false);
             ListedEntry listed = new(entry, kind)
             {
-                DisplayName = look.DisplayName,
+                Title = look.Title,
                 IsPinned = look.Pinned,
                 OpensInEditor = !isDirectory && kind == ListedKind.Open && Arranger?.OpensInEditor(Viewer, entry) == true,
                 IsUnlocked = kind == ListedKind.Open && Passwords?.HasOwnPassword(entry, isDirectory) == true,
@@ -434,7 +437,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         OrderedEntry KeyOf(ListedEntry entry, bool isDirectory)
         {
             string name = NameOf(entry.Path);
-            return new OrderedEntry(name, entry.DisplayName ?? name, isDirectory, entry.Kind is not (ListedKind.Locked or ListedKind.PasswordLocked),
+            return new OrderedEntry(name, entry.Title ?? name, isDirectory, entry.Kind is not (ListedKind.Locked or ListedKind.PasswordLocked),
                 infoOf(entry.Path));
         }
 

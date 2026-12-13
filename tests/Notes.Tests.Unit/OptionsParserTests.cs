@@ -42,7 +42,7 @@ public sealed class OptionsParserTests
     {
         OptionsBlock block = Valid("""
             {
-              "inherit": false, "displayName": "Photos", "pinned": true, "lock": "readonly",
+              "inherit": false, "title": "Photos", "pinned": true, "lock": "readonly",
               "newFileName": "{dd}.{MM}.{yyyy}.md", "newFolderName": "{{x}} {yy}",
               "ordering": { "by": "modified", "direction": "asc" }, "downloadArchive": { "filetype": "zip", "compressionLevel": 0 },
               "autoSave": false, "openMarkdownIn": "editor", "editor": "simple", "zoom": 150, "theme": "dark",
@@ -83,10 +83,10 @@ public sealed class OptionsParserTests
     [InlineData("""{ "downloadArchive": { "compressionLevel": 4 } }""")]
     [InlineData("""{ "ordering": { "by": "name", "sideways": true } }""")]
     [InlineData("""{ "ordering": "name" }""")]
-    [InlineData("""{ "displayName": "" }""")]
-    [InlineData("""{ "displayName": "   " }""")]
-    [InlineData("""{ "displayName": "photo‮gpj.exe" }""")]
-    [InlineData("""{ "displayName": "two\nlines" }""")]
+    [InlineData("""{ "title": "" }""")]
+    [InlineData("""{ "title": "   " }""")]
+    [InlineData("""{ "title": "photo‮gpj.exe" }""")]
+    [InlineData("""{ "title": "two\nlines" }""")]
     [InlineData("""{ "newFileName": "{yyyy}/{MM}.md" }""")]
     [InlineData("""{ "newFileName": "{year}.md" }""")]
     [InlineData("""{ "newFileName": "{yyyy.md" }""")]
@@ -97,10 +97,10 @@ public sealed class OptionsParserTests
         => Invalid(json);
 
     [Fact]
-    public void A_display_name_may_be_255_characters_and_not_more()
+    public void A_title_may_be_255_characters_and_not_more()
     {
-        _ = Valid($$"""{ "displayName": "{{new string('a', 255)}}" }""");
-        Invalid($$"""{ "displayName": "{{new string('a', 256)}}" }""");
+        _ = Valid($$"""{ "title": "{{new string('a', 255)}}" }""");
+        Invalid($$"""{ "title": "{{new string('a', 256)}}" }""");
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class OptionsParserTests
     [Fact]
     public void A_file_has_no_redirects()
     {
-        _ = Valid("""{ "lock": "hidden", "displayName": "Plan" }""", OptionsPlace.File);
+        _ = Valid("""{ "lock": "hidden", "title": "Plan" }""", OptionsPlace.File);
 
         Invalid("""{ "redirects": { "a": "/b" } }""", OptionsPlace.File);
     }
@@ -188,22 +188,22 @@ public sealed class OptionsParserTests
     [InlineData("""{ "redirects": { "a": { "listed": true } } }""")]
     [InlineData("""{ "redirects": { "a": { "to": "/x", "listed": "yes" } } }""")]
     [InlineData("""{ "redirects": { "a": { "to": "/x", "pinned": 1 } } }""")]
-    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": 1 } } }""")]
-    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": " " } } }""")]
-    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": "a\u202Eb" } } }""")]
-    [InlineData("""{ "redirects": { "a": { "displayName": "A" } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "title": 1 } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "title": " " } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "title": "a\u202Eb" } } }""")]
+    [InlineData("""{ "redirects": { "a": { "title": "A" } } }""")]
     [InlineData("""{ "redirects": { "a": 1 } }""")]
     [InlineData("""{ "redirects": [] }""")]
     public void Keywords_are_names_once_each_with_a_target(string json)
         => Invalid(json);
 
     [Fact]
-    public void A_redirect_may_have_a_display_name_and_be_pinned_also_where_it_isnt_listed()
+    public void A_redirect_may_have_a_title_and_be_pinned_also_where_it_isnt_listed()
     {
         OptionsBlock block = Valid("""
             { "redirects": {
-                "a": { "to": "/x", "displayName": "An <x>", "listed": true }, "b": { "to": "/x", "displayName": "B" },
-                "c": { "to": "/x", "displayName": null }, "d": { "to": "/x", "pinned": true }
+                "a": { "to": "/x", "title": "An <x>", "listed": true }, "b": { "to": "/x", "title": "B" },
+                "c": { "to": "/x", "title": null }, "d": { "to": "/x", "pinned": true }
             } }
             """);
 

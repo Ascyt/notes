@@ -134,7 +134,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 ParentDescription: setting.Parent is { } parent ? texts.Description(parent) : null,
                 Values: texts.Values(setting.Name),
                 Value: applied.Value?.DeepClone(),
-                Inferred: applied.Automatic && setting.Name == OptionSettings.DisplayName && title is not null ? JsonValue.Create(title) : null,
+                Inferred: applied.Automatic && setting.Name == OptionSettings.Title && title is not null ? JsonValue.Create(title) : null,
                 Source: applied.Source.ToString().ToLowerInvariant(),
                 Automatic: applied.Automatic,
                 ConfigDirectory: isAdmin && applied.ConfigDirectory is { } directory ? "/" + directory : null,
@@ -153,7 +153,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         List<AppliedRedirect>? redirects = isDirectory
             ? [.. RedirectsToldTo(user, physicalPath, isAdmin)
                 .OrderBy(redirect => redirect.Keyword, StringComparer.OrdinalIgnoreCase)
-                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.DisplayName, redirect.Redirect.Listed,
+                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.Title, redirect.Redirect.Listed,
                     redirect.Redirect.Pinned, redirect.Source.ToString().ToLowerInvariant()))]
             : null;
         // (Said whether any are left out or not: otherwise it would tell that there are some)

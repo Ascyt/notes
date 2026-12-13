@@ -108,6 +108,8 @@ Two tabs of the same user are two pages: each has its own changes, merged as any
 
 Auto-save is **on by default**. It is the option `autoSave` (see [The options](../preferences/options.md)): turning it off with the button is kept in the browser as a local preference, for every file, and `?autosave=true` or `false` in the address chooses for that page only (see [URL parameters](url-parameters.md#options)), in the order of the options: forced option > URL parameter > local preference > user preference > option > inferred > default. Where a forced option or the address sets it, the button is disabled and says so, unless it would only start what is set to on anyway (after a restored draft).
 
+The button is green only while the page is connected and edits the file live, so that green always means that changes are saved. It is yellow while it connects: when auto-save is turned on, after the connection was lost, and when the server hasn't answered a change for 5 s (SignalR itself takes up to 30 s to notice a connection that is gone without a word; until then, a page where nothing is typed still shows green). After 5 s of connecting it is red, and stays so until it is connected; it goes on trying. Its tooltip says the same. What is typed meanwhile is kept as a draft, and sent once the page is connected.
+
 ### Saving by hand
 
 With auto-save off, what is typed is a **private draft**: nothing of it goes to the server, and nobody else sees it, until Save. That is for changes one isn't sure of yet.

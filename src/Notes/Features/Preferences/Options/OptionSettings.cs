@@ -29,8 +29,8 @@ public enum OptionValueType
     /// <summary>A whole number from <see cref="OptionSetting.Min"/> to <see cref="OptionSetting.Max"/>, in steps of <see cref="OptionSetting.Step"/>.</summary>
     Number,
 
-    /// <summary>A text shown in place of a name (<see cref="OptionValues.CheckDisplayName"/>).</summary>
-    DisplayName,
+    /// <summary>A text shown in place of a name (<see cref="OptionValues.CheckTitle"/>).</summary>
+    Title,
 
     /// <summary>The name of a new entry with the time put in (<see cref="NewNameFormat"/>).</summary>
     NameFormat
@@ -71,7 +71,7 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
 public static class OptionSettings
 {
     public const string InheritKey = "inherit";
-    public const string DisplayName = "displayName";
+    public const string Title = "title";
     public const string Pinned = "pinned";
     public const string Lock = "lock";
     public const string NewFileName = "newFileName";
@@ -100,7 +100,7 @@ public static class OptionSettings
     /// <summary>All settings, in the order the preferences page shows them.</summary>
     public static IReadOnlyList<OptionSetting> All { get; } =
     [
-        new(DisplayName, OptionKind.EntryOnly, OptionValueType.DisplayName, null) { IsImplemented = true },
+        new(Title, OptionKind.EntryOnly, OptionValueType.Title, null) { IsImplemented = true },
         new(Pinned, OptionKind.EntryOnly, OptionValueType.Boolean, false) { IsImplemented = true },
         new(Lock, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true) { Choices = ["readonly", "locked", "hidden"] },
         new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName) { IsImplemented = true },

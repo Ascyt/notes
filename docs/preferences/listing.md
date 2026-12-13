@@ -12,17 +12,17 @@ A listing has these sections, each only where it has anything:
 
 Below them, in low emphasis, how many entries a lock hides here, for whoever would see them otherwise (see [Locks](locks.md#what-is-told-about-a-lock)).
 
-## Display names
+## Titles
 
 An entry is shown by the first of these it has:
 
-1. its `displayName`, from the layers that may set it (see [Where options are set](layers.md)): the configuration, or the user's preferences;
-2. inferred: for a Markdown file, its title, the text of its first `# Heading` (as now, see [Browsing](../usage/browsing.md#directories));
+1. its `title`, from the layers that may set it (see [Where options are set](layers.md)): the configuration, or the user's preferences;
+2. inferred: for a Markdown file, the text of its first `# Heading` (as now, see [Browsing](../usage/browsing.md#directories));
 3. its name.
 
-Directories and files of any kind may have a display name. It is shown where the listing's titles are shown now: in the listing and the media grid, in the runner (which also finds the entry by it), and in the title of the browser's tab. Hovering it shows the name; holding Right Ctrl shows the names in place of the display names. The address, the breadcrumb and the order by `name` stay those of the name.
+Directories and files of any kind may have a title. It is shown in the listing and the media grid, in the runner (which also finds the entry by it), and in the title of the browser's tab. Hovering it shows the name; holding Right Ctrl shows the names in place of the titles. The address, the breadcrumb and the order by `name` stay those of the name.
 
-An entry the user may not read is shown by its name only, whatever its display name is: like a Markdown title, a display name is more than the name and kind (see the [security specification](../development/security-specification.md#what-a-user-may-learn)).
+An entry the user may not read is shown by its name only, whatever its title is: a title, set or from a Markdown file, is more than the name and kind (see the [security specification](../development/security-specification.md#what-a-user-may-learn)).
 
 ## Pinned
 
@@ -41,7 +41,7 @@ A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes aft
 | `by` | Orders by |
 |---|---|
 | `name` | The name (the default) |
-| `title` | What is shown: the display name, the Markdown title, or the name |
+| `title` | What is shown: the title (set, or of the Markdown file), or the name |
 | `modified` | When it was last changed |
 | `created` | When it was made (where the file system doesn't know, when it was last changed) |
 | `size` | The size of a file. Directories, which have no size of their own (it would mean adding up all that is in them), by their name |

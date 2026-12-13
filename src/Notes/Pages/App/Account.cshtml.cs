@@ -70,7 +70,7 @@ public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts te
                 StrictJson.Join($"{UserPreferencesParser.EntriesKey}[{index}]", UserPreferencesParser.OptionsKey)))]);
         if (errors.Count > 0)
             return Failed(StatusCodes.Status400BadRequest, string.Join("\n", errors));
-        return Content(text, "text/plain; charset=utf-8");
+        return Content(store.ReadText(userId) ?? text, "text/plain; charset=utf-8");
     }
 
     private static string? UserIdOf(System.Security.Claims.ClaimsPrincipal user) => user.FindFirst(UserClaims.UserId)?.Value;

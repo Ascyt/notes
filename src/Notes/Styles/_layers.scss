@@ -1,7 +1,8 @@
 // The z-index of what sits over the page, from the lowest. Bootstrap's own lie in between: the navbar is 1020, its menus 1000 to 1055, the
 // modals 1055 and the toasts 1090. Kept in one place so that it is clear what covers what.
 
-// Under the navbar and its menu, over the page
+// Under the navbar and its menu, over the page; the toolbar right below the breadcrumb
+$toolbar: 1018;
 $breadcrumb: 1019;
 $commit-sidebar: 1030;
 // The runner and its hint: over the navbar and its menus, under modals

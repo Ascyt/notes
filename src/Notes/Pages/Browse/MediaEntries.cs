@@ -63,7 +63,7 @@ public static class MediaEntries
                 && tree.GetAccess(user, child.Entry.FullName, isDirectory: false) is { CanRead: true, Listed: true })
             .Select(child => (Child: child, Look: arranger.LookOf(user, child.Entry.FullName, isDirectory: false, canRead: true)));
         IEnumerable<(string, string)> ordered = ListingArranger.PinnedFirst(openable, media => media.Look.Pinned,
-                media => new OrderedEntry(media.Child.Name, media.Look.DisplayName ?? media.Child.Name, IsDirectory: false, CanRead: true,
+                media => new OrderedEntry(media.Child.Name, media.Look.Title ?? media.Child.Name, IsDirectory: false, CanRead: true,
                     media.Child.Entry),
                 arranger.OrderOf(user, directory))
             .Select(media => (media.Child.Name, VirtualPaths.ToAddress(path.ToVirtualPath(media.Child.Entry.FullName))));

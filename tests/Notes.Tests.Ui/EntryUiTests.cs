@@ -483,11 +483,11 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     }
 
     [Fact]
-    public async Task Holding_right_control_shows_the_keyword_of_a_redirect_with_a_display_name()
+    public async Task Holding_right_control_shows_the_keyword_of_a_redirect_with_a_title()
     {
         JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
         config["options"] = JsonNode.Parse("""
-            { "redirects": { "video": { "to": "https://example.com/a,b", "displayName": "A film, shown", "listed": true } } }
+            { "redirects": { "video": { "to": "https://example.com/a,b", "title": "A film, shown", "listed": true } } }
             """);
         Tree.Config("docs", config.ToJsonString());
         await OpenAsync("/docs");
@@ -503,7 +503,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         await OpenAsync("/docs?preferences");
         _ = await Page.WaitForFunctionAsync("""
             () => window.monaco?.editor.getModels().find(model => model.uri.path === '/applies.json')?.getValue()
-                .includes('"video": { "to": "https://example.com/a,b", "displayName": "A film, shown", "listed": true }')
+                .includes('"video": { "to": "https://example.com/a,b", "title": "A film, shown", "listed": true }')
             """);
     }
 
@@ -543,7 +543,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         config["options"] = JsonNode.Parse("""
             {
               "redirects": {
-                "team": { "to": "/team", "displayName": "The team", "listed": true, "pinned": true },
+                "team": { "to": "/team", "title": "The team", "listed": true, "pinned": true },
                 "video": { "to": "https://example.com/v", "listed": true }
               }
             }

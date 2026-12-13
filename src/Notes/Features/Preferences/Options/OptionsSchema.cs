@@ -61,8 +61,8 @@ public static class OptionsSchema
             {
                 ["type"] = new[] { "integer", "null" }, ["minimum"] = setting.Min, ["maximum"] = setting.Max, ["multipleOf"] = setting.Step
             },
-            OptionValueType.DisplayName => new()
-                { ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxDisplayNameLength },
+            OptionValueType.Title => new()
+                { ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxTitleLength },
             _ => new() { ["type"] = new[] { "string", "null" }, ["minLength"] = 1 }
         };
         return Described(schema, texts, setting.Name);
@@ -89,10 +89,10 @@ public static class OptionsSchema
                         ["properties"] = new Dictionary<string, object>
                         {
                             ["to"] = target,
-                            ["displayName"] = new Dictionary<string, object>
+                            ["title"] = new Dictionary<string, object>
                             {
-                                ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxDisplayNameLength,
-                                ["description"] = texts.RedirectDisplayName
+                                ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxTitleLength,
+                                ["description"] = texts.RedirectTitle
                             },
                             ["listed"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = texts.RedirectListed },
                             ["pinned"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = texts.RedirectPinned }

@@ -46,8 +46,9 @@ interface StartPlace extends TextPlace {
     before?: string;
 }
 
-/** What Enter does in a list (see markdown-lists.ts): put this text in place of the line break, or end the list. */
-type EnterAction = { endsList: true } | { endsList?: false; text: string };
+/** What Enter does in a list (see markdown-lists.ts): put this text in place of the line break, or take the empty item's marker away (what is
+ *  after its indent). */
+type EnterAction = { endsList: true; indent: string } | { endsList?: false; text: string };
 
 // ---- Uploads ----
 
@@ -172,6 +173,11 @@ interface EditorStartPosition {
 // ---- What the scripts offer each other ----
 
 // site.ts
+/** Chromium only, and not in TypeScript's own types yet: whether the page is loaded ahead, in case it is opened. */
+interface Document {
+    readonly prerendering?: boolean;
+}
+
 declare var setButtonDisabled: (button: HTMLElement, reason: string | null | undefined) => void;
 declare var setButtonBusy: (button: HTMLElement, busy: boolean) => void;
 declare var whileBusy: <T>(work: (setProgress: SetProgress) => Promise<T> | T, options?: BusyOptions) => Promise<T>;

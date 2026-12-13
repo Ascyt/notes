@@ -94,7 +94,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
 
     /// <summary>
     /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each in the order of the listing,
-    /// the pinned first, see <see cref="ListingArranger"/>), by their display names, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
+    /// the pinned first, see <see cref="ListingArranger"/>), by their titles, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
     /// </summary>
     private List<RunnerCandidate>? CandidatesIn(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
     {
@@ -125,7 +125,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             // An archived folder that isn't unzipped has nothing in it on disk to match
             bool canGoInto = isDirectory && canOpen && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
             ListedLook look = arranger.LookOf(user, physicalPath, isDirectory, canOpen);
-            RunnerCandidate candidate = new(child.Name, look.DisplayName,
+            RunnerCandidate candidate = new(child.Name, look.Title,
                 isDirectory ? RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
                 ChildPath(virtualDirectory, child.Name), canGoInto, PasswordLocked: !canOpen);
             found.Add((candidate, look, child.Entry));

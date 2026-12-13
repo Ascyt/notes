@@ -20,10 +20,10 @@ An option can be set in seven places. For each entry and each option, the first 
 - **URL parameters** set an option for the one page they are in: a link that opens a file read-only (`?lock=readonly`), in the editor, or in the light theme. See [URL parameters](#url-parameters) below.
 - **Local preferences** are what this browser chose: set on the preferences page, and by the page itself where the user switches something (the theme, the editor, auto-save) or uses it (the zoom, the format chosen in the download dialog).
 - **User preferences** are what the user chose, for every browser they log in from.
-- **Options** are what admins think is best for a directory, and users may still choose otherwise: a folder of photos ordered by date, a display name.
-- **Inferred** values are what the app can tell itself: the title of a Markdown file is its display name, a phone gets the simple editor, the theme follows the system.
+- **Options** are what admins think is best for a directory, and users may still choose otherwise: a folder of photos ordered by date, a title.
+- **Inferred** values are what the app can tell itself: the first heading of a Markdown file is its title, a phone gets the simple editor, the theme follows the system.
 
-Each option says which layers may set it (see [The options](options.md)). Most may not be set locally: the server applies them while it makes the page, and it never sees the browser's local storage. Only options that the page itself applies (the theme, the editor, the zoom, auto-save, the defaults of the download dialog) may be set locally. Options about the user themselves (their display name, their color) are only in the user's preferences.
+Each option says which layers may set it (see [The options](options.md)). Most may not be set locally: the server applies them while it makes the page, and it never sees the browser's local storage. Only options that the page itself applies (the theme, the editor, the zoom, auto-save, the defaults of the download dialog) may be set locally. Options about the user themselves (their title, their color) are only in the user's preferences.
 
 ## URL parameters
 
@@ -47,7 +47,7 @@ Some options can be set in the address of a page, for that page only: `autoSave`
 
 ## Not set, and set to automatic
 
-In every layer, an option that isn't there is **not set**: the next layer decides. An option set to `null` is **set to automatic**: it stops the layers below it from deciding, and the value is what is inferred, or the default. So `"displayName": null` in a user's preferences takes away a display name the configuration gives, and the entry is shown by its Markdown title or its name again; `"lock": null` lifts a lock of `options` (not one of `forcedOptions`, which comes first).
+In every layer, an option that isn't there is **not set**: the next layer decides. An option set to `null` is **set to automatic**: it stops the layers below it from deciding, and the value is what is inferred, or the default. So `"title": null` in a user's preferences takes away a title the configuration gives, and the entry is shown by its Markdown title or its name again; `"lock": null` lifts a lock of `options` (not one of `forcedOptions`, which comes first).
 
 An option whose value is an object (`ordering`, `downloadArchive`) is decided property by property: `"ordering": { "direction": "asc" }` changes the direction and leaves `by` to the layers below. `redirects` is decided keyword by keyword (see [Redirects](redirects.md#where-they-are-set)).
 
@@ -70,10 +70,10 @@ Not every option means something for what is in a directory:
 | Kind | Applies to | Example |
 |---|---|---|
 | **Passed on** | The entry it is set on, and everything in it that doesn't set it otherwise | `ordering`, `lock`, `newFileName`, `autoSave`, `theme` |
-| **Entry only** | Only the entry it is set on. The walk doesn't look for it above the entry's own block | `displayName`, `pinned` |
+| **Entry only** | Only the entry it is set on. The walk doesn't look for it above the entry's own block | `title`, `pinned` |
 | **Contents only** | What is in the directory it is set on (a file's block can't have it) | `redirects` |
 
-`"displayName": "Photos"` in the configuration of `/photos` names that directory, not every file in it; `"pinned": true` pins `/photos` in the listing of the root, not everything in it.
+`"title": "Photos"` in the configuration of `/photos` names that directory, not every file in it; `"pinned": true` pins `/photos` in the listing of the root, not everything in it.
 
 ## Where each layer is kept
 
@@ -83,7 +83,7 @@ Every directory's `.config.json` has `options` and `forcedOptions`, and so may t
 
 ```jsonc
 {
-    "version": "1.8.0",
+    "version": "2.0.0",
     "perms": { "inherit": true, "listedAllow": ["l"] },
     "gitignore": false,
     "password": null,
@@ -92,7 +92,7 @@ Every directory's `.config.json` has `options` and `forcedOptions`, and so may t
     // The sliders button (P) shows every option, its value and what it means. A file's entry can have options and forcedOptions too.
     "options": {
         "ordering": { "by": "modified", "direction": "desc" },
-        "displayName": "Photos of 2026"
+        "title": "Photos of 2026"
     },
     // As options, but nobody can set otherwise, admins included.
     "forcedOptions": {
@@ -112,7 +112,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 
 ```jsonc
 {
-    "version": "1.0.0",
+    "version": "3.0.0",
     // About the user themselves, shown to others.
     "profile": {
         "displayName": "Alice",
@@ -123,7 +123,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
         { "path": "/", "options": { "theme": "dark", "autoSave": false } },
         { "path": "/work", "options": { "ordering": { "by": "modified" } } },
         { "path": "/work/archive", "options": { "lock": "hidden" } },
-        { "path": "/work/plan.md", "options": { "pinned": true, "displayName": "Plan" } },
+        { "path": "/work/plan.md", "options": { "pinned": true, "title": "Plan" } },
         { "path": "/projects", "inherit": false, "options": {} }
     ]
 }
@@ -132,7 +132,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 - **`profile`** (both optional): `displayName`, shown to others in place of the user name (which stays in its tooltip), and `color`, which marks the user's cursor and selections in a file edited live, and their name where others see who is there (`#rrggbb`; `null` or missing: a color picked from their id).
 - **`entries`**: one per path, which need not exist. `inherit` is optional (default `true`). A path is written from the root, compared ignoring case like names, and may be in the list only once.
 
-The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
+The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. `version` is the version of the format, with a history of its own: an older file is brought up to date (and written again, with its comments) when it is read, as a [configuration](../administration/configuration.md#versions-and-migrations) is. 2.0.0 renamed `displayName` to `title`, in `options` and in redirects; it did so in `profile` too, which 3.0.0 took back. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
 
 **When entries move.** Preferences are for a path, not for an entry: renaming, moving, copying or deleting an entry changes no user's preferences. Alice pinned `/work/plan.md`; once it is renamed to `/work/roadmap.md`, it isn't pinned for her any more, and her entry for `/work/plan.md` applies again to whatever is put there next. Following the entry would need to know, for every user, whether they may know of the rename (their preferences mustn't tell them of one they may not), which the app can't tell for users who aren't logged in at that moment. Paths that no longer exist are tidied up on the account page (see [Editing preferences](editing.md#the-account-page)).
 

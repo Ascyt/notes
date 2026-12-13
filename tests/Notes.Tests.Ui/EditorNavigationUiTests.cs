@@ -100,11 +100,11 @@ public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture)
     private void LongMarkdown()
         => _ = Tree.File("docs/paragraphs.md", string.Join("\n\n", Enumerable.Range(1, Paragraphs).Select(i => "Paragraph " + i)));
 
-    /// <summary>The number of the paragraph at the top of the preview, under the navbar and the breadcrumb.</summary>
+    /// <summary>The number of the paragraph at the top of the preview, under the navbar, the breadcrumb and the toolbar.</summary>
     private async Task<int> PreviewTopParagraphAsync()
         => await Page.EvaluateAsync<int>("""
             () => {
-                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
+                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb, .toolbar')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
                 const shown = [...document.querySelectorAll('#markdown-preview p')].find(p => p.getBoundingClientRect().bottom > covered + 1);
                 return parseInt(shown.textContent.replace('Paragraph ', ''), 10);
             }
@@ -131,7 +131,7 @@ public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture)
         await OpenAsync("/docs/paragraphs.md");
         _ = await Page.EvaluateAsync("""
             () => {
-                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
+                const covered = [...document.querySelectorAll('#site-header, .sticky-breadcrumb, .toolbar')].reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
                 const paragraph = [...document.querySelectorAll('#markdown-preview p')][79];
                 window.scrollTo({ top: paragraph.getBoundingClientRect().top + window.scrollY - covered, behavior: 'instant' });
             }

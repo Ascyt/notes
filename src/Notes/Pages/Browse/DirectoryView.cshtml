@@ -1,5 +1,6 @@
 @using Notes.Features.Components.Archive
 @using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.Create
 @using Notes.Features.Components.Selection
 @using Notes.Features.Components.Toolbar
 @using Notes.Features.Components.Upload
@@ -119,6 +120,11 @@
 @if (!Model.IsReadOnly)
 {
     <partial name="/Features/Components/Upload/_Upload.cshtml" model="new _Upload { DisabledReason = Model.CreateDeniedReason }"/>
+}
+
+@if (Model.CreatesByAddress)
+{
+    <partial name="/Features/Components/Create/_CreateByAddress.cshtml" model="new _CreateByAddress()"/>
 }
 
 @if (Model.OffersArchiveOptions)

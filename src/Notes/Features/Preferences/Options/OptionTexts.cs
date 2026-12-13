@@ -41,7 +41,7 @@ public class OptionTexts
         => step == 1 ? $"{where}: must be a whole number from {min} to {max}, or null."
             : $"{where}: must be a number from {min} to {max} in steps of {step}, or null.";
 
-    public virtual string NotADisplayName(string where, int maxLength)
+    public virtual string NotATitle(string where, int maxLength)
         => $"{where}: must be a text of at most {maxLength} characters, not only spaces, without control or invisible characters; or null.";
 
     public virtual string NotANameFormat(string where)
@@ -56,7 +56,7 @@ public class OptionTexts
     public virtual string TooManyRedirects(string where, int max) => $"{where}: has more than {max} redirects.";
 
     public virtual string NotARedirect(string where)
-        => $"{where}: must be the target, {{ \"to\": target, \"displayName\": text, \"listed\": true or false, \"pinned\": true or false }}, or null.";
+        => $"{where}: must be the target, {{ \"to\": target, \"title\": text, \"listed\": true or false, \"pinned\": true or false }}, or null.";
 
     public virtual string NotARedirectTarget(string where, int maxLength)
         => $"{where}: must be a path from the root (\"/a/b\") or from this directory (\"b\", \"../c\"), also with a query (\"/a/b?edit\"), or an http, https or mailto address "
@@ -89,7 +89,7 @@ public class OptionTexts
     public virtual string Description(string option) => option switch
     {
         "inherit" => "Whether the options of the directories above count for this entry.",
-        "displayName" => "Shown in place of the name: in the listing, the runner and the title of the tab. This entry only.",
+        "title" => "Shown in place of the name: in the listing, the runner and the title of the tab. This entry only.",
         "pinned" => "Listed under \"Pinned\", at the top of the listing of its directory. This entry only.",
         "lock" => "Freezes, closes or hides the entry and everything in it, admins included. Its configuration stays editable.",
         "newFileName" => "Name of a new file created in the directory.",
@@ -111,7 +111,7 @@ public class OptionTexts
 
     // What the properties of a redirect mean (in the schema of the editors)
 
-    public virtual string RedirectDisplayName => "Shown in the listing in place of the keyword, if it is listed. null: the keyword.";
+    public virtual string RedirectTitle => "Shown in the listing in place of the keyword, if it is listed. null: the keyword.";
     public virtual string RedirectListed => "Whether the listing of the directory shows it, under \"Redirects\".";
     public virtual string RedirectPinned => "Whether it is shown under \"Pinned\", at the top of the listing, if it is listed.";
 
@@ -119,7 +119,7 @@ public class OptionTexts
     public virtual string Values(string option) => option switch
     {
         "inherit" => "true | false",
-        "displayName" => "text | null: the Markdown title, else the name",
+        "title" => "text | null: the Markdown title, else the name",
         "pinned" => "true | false",
         "lock" => "null: not locked | \"readonly\" | \"locked\" | \"hidden\"",
         "newFileName" or "newFolderName" => "text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}",
@@ -132,7 +132,7 @@ public class OptionTexts
         "editor" => "null: simple on phones, else code | \"code\" | \"simple\"",
         "zoom" => "50 to 200, in steps of 10",
         "theme" => "null: as the system | \"light\" | \"dark\"",
-        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"displayName\": \"text\", \"listed\": true, \"pinned\": true } }",
+        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"title\": \"text\", \"listed\": true, \"pinned\": true } }",
         _ => ""
     };
 }

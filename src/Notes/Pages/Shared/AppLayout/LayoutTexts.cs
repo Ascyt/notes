@@ -15,7 +15,7 @@ public class LayoutTexts
     public virtual string SwitchToDark => "Switch to dark mode";
     public virtual string SwitchToLight => "Switch to light mode";
 
-    public virtual string ShortcutsHint => "Holding Right Ctrl shows the keyboard shortcuts.";
+    public virtual string ShortcutsHint => "Holding Right Control shows additional information including keyboard shortcuts.";
 
     /// <summary>In place of <see cref="ShortcutsHint"/> while the shortcuts are shown.</summary>
     public virtual string ShortcutsShownHint => "Hovering over a shortcut shows it in full.";

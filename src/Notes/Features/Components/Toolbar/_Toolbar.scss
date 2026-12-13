@@ -1,7 +1,50 @@
+@use 'layers';
+
 // The row of icons under the breadcrumb (_Toolbar.cshtml)
 
+// Stays at the top of the screen while the page scrolls under it, right below the navbar and the breadcrumb (if the page has one), whose heights
+// site.ts keeps up to date
 .toolbar {
+  position: sticky;
+  top: calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px));
+  z-index: layers.$toolbar;
   min-height: 1.5rem;
+  // Across the whole width like the breadcrumb, over the side padding of the page
+  margin: 0 calc(var(--bs-gutter-x, 1.5rem) * -0.5);
+  padding: 0 calc(var(--bs-gutter-x, 1.5rem) * 0.5) 0.5rem;
+  background: var(--bs-body-bg);
+  box-sizing: content-box; // its min-height is that of the icons
+}
+
+// Below a breadcrumb, the two are one block: the line between it and the page is the toolbar's
+.sticky-breadcrumb:has(+ .toolbar) {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.sticky-breadcrumb + .toolbar {
+  margin-bottom: 0.5rem;
+  border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+// Buttons that are about the same thing (ToolbarGroup), with a faint line before each group but the first
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  // (Only what is shown counts: scripts hide and show buttons)
+  &:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+
+  &:has(> :not([hidden])) ~ &:has(> :not([hidden]))::before {
+    content: '';
+    width: var(--bs-border-width);
+    height: 1rem;
+    margin: 0 0.25rem;
+    background: var(--bs-border-color);
+  }
 }
 
 .toolbar-button {

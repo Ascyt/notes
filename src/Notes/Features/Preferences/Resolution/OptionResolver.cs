@@ -41,15 +41,15 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
             StepsOf(physicalPath, isDirectory), user, address);
 
     /// <summary>
-    /// Only the options of the entry itself (<see cref="OptionKind.EntryOnly"/>: its display name, whether it is pinned), which need nothing
+    /// Only the options of the entry itself (<see cref="OptionKind.EntryOnly"/>: its title, whether it is pinned), which need nothing
     /// but its own blocks: what a listing asks of each of its entries. The address can't set them.
     /// </summary>
     public EntryOnlyOptions ResolveEntryOnly(string physicalPath, bool isDirectory, UserPreferences? user)
     {
         List<Step> steps = StepsOf(physicalPath, isDirectory, ownOnly: true);
-        ResolvedSetting displayName = Decide(OptionSettings.Find(OptionSettings.DisplayName)!, steps, user, address: null);
+        ResolvedSetting title = Decide(OptionSettings.Find(OptionSettings.Title)!, steps, user, address: null);
         ResolvedSetting pinned = Decide(OptionSettings.Find(OptionSettings.Pinned)!, steps, user, address: null);
-        return new EntryOnlyOptions(displayName.Value?.GetValue<string>(), pinned.Value?.GetValue<bool>() == true);
+        return new EntryOnlyOptions(title.Value?.GetValue<string>(), pinned.Value?.GetValue<bool>() == true);
     }
 
     /// <summary>

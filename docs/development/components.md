@@ -93,13 +93,17 @@ Linking them:
 
 All of that is in `Features/Components/Assets` (`ComponentAssets`, `ComponentAssetTagHelpers`, `ScriptTextsTagHelper`).
 
+### The groups of the toolbar
+
+Each button of `ToolbarButtons` has a `ToolbarGroup`: what it is about (editing, options, history, the entry as a whole, …). The page decides the order of the buttons; the toolbar draws a faint line wherever two buttons next to each other are of different groups. A group whose buttons are all hidden by a script gets no line, as the style draws them (`_Toolbar.scss`). A toolbar too long for a phone goes on in a second row.
+
 ## Tag helpers and partials for what the components share
 
 Markup that several components have the same is written once. What is a few attributes around a fixed structure is a tag helper (in a folder of `Features/Components`, found by `@addTagHelper *, Notes` of the `_ViewImports`); a block of markup with a model of its own is a partial, like every component. A tag helper holds no text: the view gives it the texts from its component's texts class, so a site's wording still reaches it.
 
 | Tag | What it makes |
 |---|---|
-| `<modal id title close-label>` and `<modal-footer cancel-label>` | A dialog: its frame and header (the title, the X where there is a `close-label`), and the footer with the button that cancels. Inside is the body, written by the view as `<div class="modal-body">` (or a `<form class="modal-body">`). `scrollable`, `large`, `static-backdrop` (left by its buttons only) and `above-busy-overlay` are Bootstrap's and the page's options for it; `form-id` makes the whole dialog a form, and `form-page` one that posts to a page (with the antiforgery token). Other attributes (`data-…`) go on the dialog. Its title is labelled by `{id}-title`. |
+| `<modal id title close-label>` and `<modal-footer cancel-label>` | A dialog: its frame and header (the title, the X where there is a `close-label`), and the footer with the button that cancels. Inside is the body, written by the view as `<div class="modal-body">` (or a `<form class="modal-body">`). `scrollable`, `large`, `static-backdrop` (left by its buttons only) and `above-busy-overlay` are Bootstrap's and the page's options for it; `form-id` makes the whole dialog a form, and `form-page` one that posts to a page (with the antiforgery token). The body of a `scrollable` one gets the focus when it opens (`site.ts`), so that the arrow keys scroll it, unless its script focuses a field. Other attributes (`data-…`) go on the dialog. Its title is labelled by `{id}-title`. |
 | `<button-icon icon small>` | The icon of a button and the spinner that takes its place while it works (`setButtonBusy`, `site.ts`). Without `icon`, what is inside is what the spinner replaces. |
 | `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. |
 | `<progress-bar label percent striped inline>` | A progress bar. The script moves it; `percent` is where it starts. `inline` makes it of spans, to stand in a line of text. |

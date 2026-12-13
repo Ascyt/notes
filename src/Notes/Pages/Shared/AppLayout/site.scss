@@ -5,7 +5,7 @@ html {
   min-height: 100%;
   font-size: 14px;
   // A link to a place in the page (a heading of a Markdown file) shows it below them, not under them
-  scroll-padding-top: calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px) + 0.5rem);
+  scroll-padding-top: calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px) + var(--toolbar-height, 0px) + 0.5rem);
 
   @media (min-width: $wide-min-width) {
     font-size: 16px;
@@ -83,4 +83,9 @@ body {
   #navbar-menu {
     display: contents !important;
   }
+}
+
+// The body of a dialog that scrolls has the focus for the arrow keys (site.ts), which is nothing to be shown
+.modal-body:focus {
+  outline: 0;
 }

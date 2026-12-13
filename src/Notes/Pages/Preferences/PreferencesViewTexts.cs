@@ -12,7 +12,7 @@ public class PreferencesViewTexts
 
     /// <summary>For a directory: which options are about it alone.</summary>
     public virtual string OfADirectory
-        => "displayName and pinned are for this directory itself; every other option for it and everything in it.";
+        => "title and pinned are for this directory itself; every other option for it and everything in it.";
 
     public virtual string OwnTitle => "What you set for this path";
     public virtual string AppliesTitle => "What applies";
@@ -30,7 +30,7 @@ public class PreferencesViewTexts
     public virtual string LegendPaths
         => "In every layer but the address, a value set for a directory counts for everything in it as well, unless something set closer to "
            + "the entry sets it otherwise: the closest one decides. \"inherit\": false in a block stops this for that layer, so that what is "
-           + "set above it doesn't count there. displayName and pinned only count for the entry they are set for.";
+           + "set above it doesn't count there. title and pinned only count for the entry they are set for.";
     public virtual string LegendAutomatic
         => "null means automatic: it decides like any other value, but leaves the value to the app, which infers it where it can and takes "
            + "the default where it can't. So null in your preferences takes away a value the configuration gives.";
@@ -50,7 +50,7 @@ public class PreferencesViewTexts
            + "doesn't set it otherwise.";
     public virtual string LegendInferred
         => "Left to the app, which can tell it by itself: the system's theme, the simple editor on a phone, the title of a Markdown file as "
-           + "its display name.";
+           + "its title.";
     public virtual string LegendDefault => "Left to the app, and nothing can be inferred: the option's own default.";
 
     /// <summary>The answer to a save without logging in, which the page doesn't offer.</summary>

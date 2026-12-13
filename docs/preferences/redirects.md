@@ -17,7 +17,7 @@ A redirect only replaces an address with another, and the browser always ends up
     // Not listed: only its address leads to it.
     "cats": "/catPictures",
     // Listed in the listing of /links, under "Redirects", as "A funny video".
-    "funny-video": { "to": "https://youtube.com/watch?v=…", "displayName": "A funny video", "listed": true }
+    "funny-video": { "to": "https://youtube.com/watch?v=…", "title": "A funny video", "listed": true }
   }
 }
 ```
@@ -27,11 +27,11 @@ A redirect is either the target alone, or an object:
 | Property | Value | Where it isn't written |
 |---|---|---|
 | `to` | The target | Needed |
-| `displayName` | What the listing shows in place of the keyword: a text, with the rules of an entry's [`displayName`](options.md#values), or `null` for the keyword | `null` |
+| `title` | What the listing shows in place of the keyword: a text, with the rules of an entry's [`title`](options.md#values), or `null` for the keyword | `null` |
 | `listed` | `true` or `false`: whether the listing of the directory [shows it](#in-the-listing) | `false` |
 | `pinned` | `true` or `false`: whether the listing shows it under **Pinned**, at the top, instead of under **Redirects** | `false` |
 
-`displayName` and `pinned` may be set for a redirect that isn't listed too. They change nothing then (pinning doesn't list it), and are kept for when it is listed.
+`title` and `pinned` may be set for a redirect that isn't listed too. They change nothing then (pinning doesn't list it), and are kept for when it is listed.
 
 Like every option, redirects can be set in the configuration (`options` and `forcedOptions`, for everyone) and in a user's preferences (for that user only: shortcuts of their own), not locally or in the address. They are decided keyword by keyword: for each keyword, the first layer that has it decides (see [Where options are set](layers.md)), and `"keyword": null` takes away a redirect of that keyword that a layer below has. A user's `"cats": "/dogs"` leads them to `/dogs`; another user still gets `/catPictures`, unless the configuration's redirect is in `forcedOptions`.
 
@@ -90,9 +90,9 @@ Only `GET` (and `HEAD`) requests are followed. A `POST` or `DELETE` to an addres
 
 ## In the listing
 
-A redirect with `"listed": true` is listed in the listing of its directory, under **Redirects**, after the other sections (or with `"pinned": true` under [**Pinned**](listing.md#pinned), after the pinned entries), by its `displayName` or else its keyword, with its target in the tooltip and an icon that says whether it leads into the notes or to another site. Its link leads to the target itself, not through the keyword: into the notes in the same tab, to another site in a new one (with `rel="noopener noreferrer"`).
+A redirect with `"listed": true` is listed in the listing of its directory, under **Redirects**, after the other sections (or with `"pinned": true` under [**Pinned**](listing.md#pinned), after the pinned entries), by its `title` or else its keyword, with its target in the tooltip and an icon that says whether it leads into the notes or to another site. Its link leads to the target itself, not through the keyword: into the notes in the same tab, to another site in a new one (with `rel="noopener noreferrer"`).
 
-A display name works as [that of an entry](listing.md#display-names): holding Right Ctrl shows the keyword in its place, the tooltip says the keyword too, and the redirects stay in the order of their keywords. It is shown in the listing only: the address, and the message "Redirected from …", have the keyword.
+A title works as [that of an entry](listing.md#titles): holding Right Ctrl shows the keyword in its place, the tooltip says the keyword too, and the redirects stay in the order of their keywords. It is shown in the listing only: the address, and the message "Redirected from …", have the keyword.
 
 It is listed for whoever sees the listing of the directory, and only there. Redirects aren't selected, copied, moved, renamed or deleted (they are no entries). A user's own listed redirects are listed for them only.
 
@@ -100,10 +100,10 @@ It is listed for whoever sees the listing of the directory, and only there. Redi
 
 In the [runner](../usage/browsing.md#the-runner), a part that is a keyword of the directory it is looked up in (the whole keyword, ignoring case) means the redirect, before any entry:
 
-- **As the last part**, the redirect is the first result, so it is the one chosen. It shows its `displayName` or else its keyword, and where it leads; the entries that match are listed below it as always. Choosing it goes to the target itself, as its link in the listing does, but always in the same tab.
+- **As the last part**, the redirect is the first result, so it is the one chosen. It shows its `title` or else its keyword, and where it leads; the entries that match are listed below it as always. Choosing it goes to the target itself, as its link in the listing does, but always in the same tab.
 - **Before the last part**, the query goes on in the target, if it is a directory the user may open (a query of the target is left out). `cats/2026` finds what `/catPictures` has of that name. Where the target is anything else, the part is matched among the entries as if it were no keyword.
 
-Only the whole keyword counts, also for one that is listed or the user's own: a part of one, or of its display name, finds nothing, so nobody finds out by typing which redirects there are. One that isn't listed is found too, as whoever knows it could open its address. Like everything in the runner, it is only looked for in directories the user may read.
+Only the whole keyword counts, also for one that is listed or the user's own: a part of one, or of its title, finds nothing, so nobody finds out by typing which redirects there are. One that isn't listed is found too, as whoever knows it could open its address. Like everything in the runner, it is only looked for in directories the user may read.
 
 ## Redirects and names
 

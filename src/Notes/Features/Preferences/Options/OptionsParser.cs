@@ -24,8 +24,8 @@ public enum OptionsPlace
 /// </summary>
 public static class OptionsParser
 {
-    /// <summary>The longest display name, in characters.</summary>
-    public const int MaxDisplayNameLength = 255;
+    /// <summary>The longest title, in characters.</summary>
+    public const int MaxTitleLength = 255;
 
     /// <summary>
     /// The block the element is, or null (with what is wrong added to <paramref name="errors"/>).
@@ -85,8 +85,8 @@ public static class OptionsParser
             OptionValueType.Number => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number >= setting.Min
                                       && number <= setting.Max && (number - setting.Min) % setting.Step == 0
                 ? null : texts.NotANumberInSteps(where, setting.Min, setting.Max, setting.Step),
-            OptionValueType.DisplayName => value.ValueKind == JsonValueKind.String && IsDisplayName(value.GetString()!, MaxDisplayNameLength)
-                ? null : texts.NotADisplayName(where, MaxDisplayNameLength),
+            OptionValueType.Title => value.ValueKind == JsonValueKind.String && IsTitle(value.GetString()!, MaxTitleLength)
+                ? null : texts.NotATitle(where, MaxTitleLength),
             OptionValueType.NameFormat => value.ValueKind == JsonValueKind.String && NewNameFormat.IsValid(value.GetString()!)
                 ? null : texts.NotANameFormat(where),
             _ => throw new InvalidOperationException($"Unknown type {setting.Type}.")
@@ -97,7 +97,7 @@ public static class OptionsParser
     /// Whether the text may be shown in place of a name: not longer than <paramref name="maxLength"/> characters, something other than spaces,
     /// and no control or invisible formatting characters (as names of new entries, see <see cref="NewNames.IsInvisibleOrControl"/>).
     /// </summary>
-    public static bool IsDisplayName(string text, int maxLength)
+    public static bool IsTitle(string text, int maxLength)
         => text.Length <= maxLength && !string.IsNullOrWhiteSpace(text) && !text.Any(NewNames.IsInvisibleOrControl) && IsWhole(text);
 
     /// <summary>Whether the text has no half characters (lone surrogates), which can't be shown.</summary>
@@ -154,7 +154,7 @@ public static class OptionsParser
     }
 
     /// <summary>
-    /// The keywords of <c>redirects</c>: each a target, <c>{ "to": target, "displayName": text, "listed": bool, "pinned": bool }</c>, or null.
+    /// The keywords of <c>redirects</c>: each a target, <c>{ "to": target, "title": text, "listed": bool, "pinned": bool }</c>, or null.
     /// </summary>
     private static void ParseRedirects(JsonElement value, string where, Dictionary<string, Redirect?> redirects, OptionTexts texts,
         List<string> errors, int? maxPathBytes)
@@ -192,7 +192,7 @@ public static class OptionsParser
     private static Redirect? ParseRedirect(JsonElement value, string where, OptionTexts texts, List<string> errors, int? maxPathBytes)
     {
         const string to = "to";
-        const string displayName = "displayName";
+        const string title = "title";
         const string listed = "listed";
         const string pinned = "pinned";
         JsonElement target = value;
@@ -201,7 +201,7 @@ public static class OptionsParser
         string? shownName = null;
         if (value.ValueKind == JsonValueKind.Object)
         {
-            Dictionary<string, JsonElement>? properties = StrictJson.ReadObject(value, where, [to, displayName, listed, pinned], [to], texts, errors);
+            Dictionary<string, JsonElement>? properties = StrictJson.ReadObject(value, where, [to, title, listed, pinned], [to], texts, errors);
             if (properties is null)
                 return null;
             target = properties[to];
@@ -209,11 +209,11 @@ public static class OptionsParser
                 || !ReadFlag(properties, pinned, where, texts, errors, out isPinned))
                 return null;
             // (Null: the keyword)
-            if (properties.TryGetValue(displayName, out JsonElement nameValue) && nameValue.ValueKind != JsonValueKind.Null)
+            if (properties.TryGetValue(title, out JsonElement nameValue) && nameValue.ValueKind != JsonValueKind.Null)
             {
-                if (nameValue.ValueKind != JsonValueKind.String || !IsDisplayName(nameValue.GetString()!, MaxDisplayNameLength))
+                if (nameValue.ValueKind != JsonValueKind.String || !IsTitle(nameValue.GetString()!, MaxTitleLength))
                 {
-                    errors.Add(texts.NotADisplayName(StrictJson.Join(where, displayName), MaxDisplayNameLength));
+                    errors.Add(texts.NotATitle(StrictJson.Join(where, title), MaxTitleLength));
                     return null;
                 }
                 shownName = nameValue.GetString();

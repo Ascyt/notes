@@ -7,18 +7,18 @@ using Notes.Features.Preferences.Resolution;
 namespace Notes.Features.Redirects;
 
 /// <summary>A redirect as the listing and the runner show it: a link to its target.</summary>
-/// <param name="DisplayName">What it is shown by in place of its keyword, or null where it has none.</param>
+/// <param name="Title">What it is shown by in place of its keyword, or null where it has none.</param>
 /// <param name="KeywordPath">The keyword with the path of its directory, as an entry of that name would have it.</param>
 /// <param name="Target">Where it leads, to be read: a path of the notes from the root with its query, or the address of another site.</param>
 /// <param name="Href">The address its link leads to: the target itself, not through the keyword.</param>
 /// <param name="VirtualPath">The path of the notes it leads to, or null for another site.</param>
 /// <param name="IsPinned">Whether it is listed under "Pinned", instead of under "Redirects".</param>
-public sealed record RedirectLink(string Keyword, string KeywordPath, string? DisplayName, string Target, string Href, string? VirtualPath,
+public sealed record RedirectLink(string Keyword, string KeywordPath, string? Title, string Target, string Href, string? VirtualPath,
     bool IsPinned)
 {
     public bool LeadsToOtherSite => VirtualPath is null;
 
-    public string ShownName => DisplayName ?? Keyword;
+    public string ShownName => Title ?? Keyword;
 
     /// <summary>The icon of the kind of target (Font Awesome classes).</summary>
     public string Icon => LeadsToOtherSite ? "fa-solid fa-arrow-up-right-from-square" : "fa-solid fa-share";
@@ -40,17 +40,17 @@ public sealed class RedirectListing(EntryOptions options, AppAddresses app)
     /// <summary>The redirect as a link, or null where it can't be followed: above the root, or to the app's own addresses.</summary>
     private RedirectLink? LinkOf(ResolvedRedirect resolved, string virtualDirectory)
     {
-        (string target, string? displayName, bool isPinned) = (resolved.Redirect.To, resolved.Redirect.DisplayName, resolved.Redirect.Pinned);
+        (string target, string? title, bool isPinned) = (resolved.Redirect.To, resolved.Redirect.Title, resolved.Redirect.Pinned);
         string keywordPath = virtualDirectory == "" ? resolved.Keyword : virtualDirectory + "/" + resolved.Keyword;
         if (RedirectTargets.KindOf(target) is RedirectTargetKind.OtherSite)
-            return new RedirectLink(resolved.Keyword, keywordPath, displayName, target, target, VirtualPath: null, isPinned);
+            return new RedirectLink(resolved.Keyword, keywordPath, title, target, target, VirtualPath: null, isPinned);
         if (RedirectTargets.PathOf(target, virtualDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries)) is not { } names
             || (names.Count > 0 && app.TakesPath(names[0])))
             return null;
 
         string path = string.Join('/', names);
         string query = RedirectTargets.QueryOf(target);
-        return new RedirectLink(resolved.Keyword, keywordPath, displayName, "/" + path + query,
+        return new RedirectLink(resolved.Keyword, keywordPath, title, "/" + path + query,
             VirtualPaths.ToAddress(path) + RedirectAddresses.Escape(query), path, isPinned);
     }
 }

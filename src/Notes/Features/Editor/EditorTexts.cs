@@ -28,9 +28,9 @@ public class EditorTexts
     // Auto-save, as the tooltip of its button says it is
 
     public virtual string AutoSaveOn => "Auto-save is on: every change is saved as it is made";
-    public virtual string AutoSaveJoining => "Auto-save is on: connecting…";
+    public virtual string AutoSaveConnecting => "Auto-save is on: connecting…";
     public virtual string AutoSaveSaving => "Auto-save is on: saving…";
-    public virtual string AutoSaveOffline => "Auto-save is on, but the connection is lost: what was changed is saved once it is back";
+    public virtual string AutoSaveOffline => "Auto-save is on, but there is no connection: what you change is saved once there is one";
     public virtual string AutoSaveOff => "Auto-save is off";
 
     /// <summary>A page can't edit the file live (it may not change it, it is gone, or it is no text that can be edited).</summary>

@@ -55,12 +55,12 @@ public static class OptionsJson
     /// <summary>The target alone where nothing else is set, else an object with what is.</summary>
     private static JsonNode RedirectToJson(Redirect redirect)
     {
-        if (redirect is { Listed: false, DisplayName: null, Pinned: false })
+        if (redirect is { Listed: false, Title: null, Pinned: false })
             return JsonValue.Create(redirect.To);
 
         JsonObject json = new() { ["to"] = redirect.To };
-        if (redirect.DisplayName is { } displayName)
-            json["displayName"] = displayName;
+        if (redirect.Title is { } title)
+            json["title"] = title;
         if (redirect.Listed)
             json["listed"] = true;
         if (redirect.Pinned)

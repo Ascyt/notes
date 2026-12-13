@@ -95,25 +95,25 @@ public sealed class OptionResolverTests : IDisposable
     [Fact]
     public void An_option_of_the_entry_only_is_not_passed_on()
     {
-        Config("", options: """{ "displayName": "Everything", "pinned": true }""");
-        Config("photos", options: """{ "displayName": "Photos" }""");
+        Config("", options: """{ "title": "Everything", "pinned": true }""");
+        Config("photos", options: """{ "title": "Photos" }""");
 
-        Assert.Equal("Photos", Resolve("photos").DisplayName);
-        Assert.Null(Resolve("photos/a.jpg").DisplayName);
+        Assert.Equal("Photos", Resolve("photos").Title);
+        Assert.Null(Resolve("photos/a.jpg").Title);
         Assert.False(Resolve("photos").Pinned);
-        Assert.Equal("Everything", Resolve("").DisplayName);
+        Assert.Equal("Everything", Resolve("").Title);
     }
 
     [Fact]
     public void Null_is_automatic_and_stops_the_layers_after_it()
     {
-        Config("", options: """{ "lock": "readonly", "displayName": "Root" }""");
+        Config("", options: """{ "lock": "readonly", "title": "Root" }""");
 
-        ResolvedOptions options = Resolve("", User(("/", """{ "lock": null, "displayName": null }""")));
+        ResolvedOptions options = Resolve("", User(("/", """{ "lock": null, "title": null }""")));
 
         Assert.Equal(EntryLock.None, options.Lock);
         Assert.Equal((OptionSource.User, true), (options[OptionSettings.Lock].Source, options[OptionSettings.Lock].Automatic));
-        Assert.Null(options.DisplayName);
+        Assert.Null(options.Title);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class OptionResolverTests : IDisposable
     [Fact]
     public void The_address_names_options_ignoring_case_and_refuses_values_they_dont_take()
     {
-        Dictionary<string, StringValues> query = new() { ["AutoSave"] = "false", ["ordering.BY"] = "size", ["edit"] = "", ["displayName"] = "x" };
+        Dictionary<string, StringValues> query = new() { ["AutoSave"] = "false", ["ordering.BY"] = "size", ["edit"] = "", ["title"] = "x" };
 
         (OptionsBlock? block, string? error) = AddressOptions.Read(query, OptionTexts.Default);
 

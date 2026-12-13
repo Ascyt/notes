@@ -46,7 +46,7 @@ public class _MediaGroup : PageModel
                 _ => null
             },
             Number = DirectoryView.NumberText(index, Listing.CountOf(EntryType.Media)),
-            DisplayName = entry.DisplayName,
+            Title = entry.Title,
             OpenKey = entry.CanOpen || leadsToNow ? DirectoryView.NumberKey(index, "!") : null,
             SelectKey = DirectoryView.NumberKey(index, "!+"),
             Href = entry.CanOpen || leadsToNow ? VirtualPaths.ToAddress(virtualPath) : null,

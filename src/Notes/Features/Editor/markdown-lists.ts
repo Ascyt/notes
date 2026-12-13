@@ -3,7 +3,7 @@
 //   "  - item|"     →  "  - item" and "  - |"     the same bullet and indent on the new line
 //   "3. item|"      →  "4. |"                     an ordered list counts on (with the same "." or ")")
 //   "- [x] done|"   →  "- [ ] |"                  a task list gets a task that isn't done yet
-//   "  - |"         →  "|"                        Enter on an empty item ends the list instead
+//   "  - |"         →  "  |"                      Enter on an empty item takes its bullet away instead, and keeps its indent
 //
 // Shift+Enter is a plain line break. Tab on a list item indents the whole item (one level deeper), wherever in it the cursor is, and
 // Shift+Tab takes it a level back; elsewhere Tab stays what it is (in the simple view, it moves the focus on). For both editors of a file:
@@ -14,14 +14,14 @@
     const LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,9})([.)]))(\s+)(\[[ xX]\]\s+)?/;
 
     // What Enter does at the cursor, given the text of its line before and after it: null (a plain line break), { text } to put in place of
-    // the line break, or { endsList: true } to take the empty item's marker away
+    // the line break, or { endsList: true, indent } to take the empty item's marker away, up to its indent
     function onEnter(before: string, after: string): EnterAction | null {
         const match = LIST_ITEM.exec(before);
         if (!match)
             return null;
         const [marker, indent, bullet, number, delimiter, spaces, task] = match;
         if ((before.slice(marker.length) + after).trim() === '')
-            return { endsList: true };
+            return { endsList: true, indent };
 
         const next = bullet ?? (String(Number(number) + 1) + delimiter);
         return { text: '\n' + indent + next + spaces + (task ? '[ ] ' : '') };
@@ -75,7 +75,7 @@
 
                 e.preventDefault();
                 // Through the browser's own editing, so that Ctrl+Z undoes it (directly where that is gone)
-                const from = action.endsList ? lineStart : start;
+                const from = action.endsList ? lineStart + action.indent.length : start;
                 const insert = action.endsList ? '' : action.text;
                 field.setSelectionRange(from, end);
                 const done = document.execCommand && (insert === '' ? document.execCommand('delete') : document.execCommand('insertText', false,
@@ -110,10 +110,11 @@
 
                 const lineNumber = selection.startLineNumber;
                 editor.pushUndoStop();
-                if (action.endsList)
-                    editor.executeEdits('markdown-lists', [{ range: new monaco.Range(lineNumber, 1, lineNumber, selection.endColumn), text: '' }],
-                        [new monaco.Selection(lineNumber, 1, lineNumber, 1)]);
-                else {
+                if (action.endsList) {
+                    const column = action.indent.length + 1;
+                    editor.executeEdits('markdown-lists', [{ range: new monaco.Range(lineNumber, column, lineNumber, selection.endColumn), text: '' }],
+                        [new monaco.Selection(lineNumber, column, lineNumber, column)]);
+                } else {
                     const column = action.text.length; // the text after the line break, plus one
                     editor.executeEdits('markdown-lists', [{ range: selection, text: action.text }],
                         [new monaco.Selection(lineNumber + 1, column, lineNumber + 1, column)]);

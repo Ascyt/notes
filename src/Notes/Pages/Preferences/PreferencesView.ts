@@ -21,7 +21,7 @@
     interface AppliedRedirect {
         keyword: string;
         to: string;
-        displayName: string | null;
+        title: string | null;
         listed: boolean;
         pinned: boolean;
         source: string;
@@ -229,12 +229,12 @@
 
     /** A redirect as a configuration writes it: the target alone where nothing else is set. */
     function redirectText(redirect: AppliedRedirect): string {
-        if (redirect.displayName === null && !redirect.listed && !redirect.pinned)
+        if (redirect.title === null && !redirect.listed && !redirect.pinned)
             return JSON.stringify(redirect.to);
 
         const properties = ['"to": ' + JSON.stringify(redirect.to)];
-        if (redirect.displayName !== null)
-            properties.push('"displayName": ' + JSON.stringify(redirect.displayName));
+        if (redirect.title !== null)
+            properties.push('"title": ' + JSON.stringify(redirect.title));
         if (redirect.listed)
             properties.push('"listed": true');
         if (redirect.pinned)

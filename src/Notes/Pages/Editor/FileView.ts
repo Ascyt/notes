@@ -409,7 +409,7 @@
     }
 
     const autoSaveLabels: Record<LiveEditingState | 'off', string> = {
-        joining: texts.autoSaveJoining,
+        connecting: texts.autoSaveConnecting,
         saved: texts.autoSaveOn,
         saving: texts.autoSaveSaving,
         offline: texts.autoSaveOffline,
@@ -417,13 +417,14 @@
         off: texts.autoSaveOff
     };
 
-    // Green while it is on, yellow while what was changed can't be sent
+    // Green only while it is connected, yellow while it is connecting, red where it can't connect
     function showAutoSaveState(state: LiveEditingState | 'off'): void {
         if (!autoSaveButton)
             return;
         const on = state !== 'off' && state !== 'closed';
-        autoSaveButton.classList.toggle('text-success', on && state !== 'offline');
-        autoSaveButton.classList.toggle('text-warning', state === 'offline');
+        autoSaveButton.classList.toggle('text-success', state === 'saved' || state === 'saving');
+        autoSaveButton.classList.toggle('text-warning', state === 'connecting');
+        autoSaveButton.classList.toggle('text-danger', state === 'offline');
         autoSaveButton.classList.toggle('text-body', !on);
         autoSaveButton.setAttribute('aria-pressed', String(on));
         autoSaveButton.dataset.label = autoSaveLabels[state];

@@ -61,7 +61,9 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
                 if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0)
                     continue;
                 _ = found.Add(user.Name);
-                _users[user.Name] = Load(file);
+                // (Loading writes an older file again)
+                lock (_writing.GetOrAdd(user.Name, _ => new object()))
+                    _users[user.Name] = Load(file);
             }
 
         foreach (string gone in _users.Keys.Where(name => !found.Contains(name)))
@@ -97,12 +99,13 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
     }
 
     /// <summary>
-    /// Saves the text as the user's preferences, as it is (with its comments), if it is valid; otherwise nothing changes. Returns what is wrong
+    /// Saves the text as the user's preferences, as it is (with its comments, and up to date), if it is valid; otherwise nothing changes. Returns what is wrong
     /// with it, which is empty if it was saved.
     /// </summary>
     /// <param name="check">What else is wrong with the preferences once they are read, which keeps them from being saved too.</param>
     public IReadOnlyList<string> SaveText(string userId, string text, Func<UserPreferences, IReadOnlyList<string>>? check = null)
     {
+        text = UserPreferencesMigration.Migrate(text);
         ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
             return parsed.Errors;
@@ -135,18 +138,25 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
 
     private string FileOf(string userFolder) => Path.Combine(UsersDirectory, userFolder, FileName);
 
-    /// <summary>Writes the file whole (through a temporary file, so it is never half written) and keeps what it holds.</summary>
+    /// <summary>Writes the file whole and keeps what it holds.</summary>
     private void Write(string userFolder, string text, UserPreferences preferences)
     {
         string path = FileOf(userFolder);
         _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = path + ".tmp";
-        File.WriteAllText(temporary, text, new UTF8Encoding(false));
-        File.Move(temporary, path, overwrite: true);
+        WriteWhole(path, text);
         FileInfo written = new(path);
         _users[userFolder] = new Loaded(new UserPreferencesState(preferences, []), written.LastWriteTimeUtc, written.Length);
     }
 
+    /// <summary>Through a temporary file, so that the file is never half written.</summary>
+    private static void WriteWhole(string path, string text)
+    {
+        string temporary = path + ".tmp";
+        File.WriteAllText(temporary, text, new UTF8Encoding(false));
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    /// <summary>Reads the file, and writes it again if it was of an older version. Called under the user's lock of <see cref="_writing"/>.</summary>
     private Loaded Load(FileInfo file)
     {
         string text;
@@ -160,9 +170,27 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
             return new Loaded(new UserPreferencesState(null, [texts.SavedIsInvalid]), file.LastWriteTimeUtc, file.Length);
         }
 
-        ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
+        string migrated = UserPreferencesMigration.Migrate(text);
+        ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(migrated, texts, config.Limits.MaxPathBytes);
+        if (parsed.IsValid && migrated != text)
+            WriteMigrated(file, migrated);
         if (!parsed.IsValid)
             logger.LogWarning("The preferences in {path} are invalid, so none of them count:\n{errors}", file.FullName, parsed.ErrorText);
         return new Loaded(new UserPreferencesState(parsed.Value, parsed.Errors), file.LastWriteTimeUtc, file.Length);
+    }
+
+    // What is in memory is up to date either way: where it can't be written, it is migrated again with the next start
+    private void WriteMigrated(FileInfo file, string text)
+    {
+        try
+        {
+            WriteWhole(file.FullName, text);
+            file.Refresh();
+            logger.LogInformation("Brought {path} up to version {version}", file.FullName, UserPreferencesParser.CurrentVersion);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(e, "Could not write {path} up to date", file.FullName);
+        }
     }
 }

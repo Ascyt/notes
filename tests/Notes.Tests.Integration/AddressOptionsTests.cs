@@ -35,7 +35,7 @@ public sealed class AddressOptionsTests(NotesAppFactory app) : IntegrationTest(a
 
     [Fact]
     public async Task Options_the_address_cant_set_are_no_options_of_the_address()
-        => await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs?displayName=x&pinned=true"));
+        => await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs?title=x&pinned=true"));
 
     [Fact]
     public async Task A_path_the_user_may_not_know_of_answers_as_ever_whatever_its_options()

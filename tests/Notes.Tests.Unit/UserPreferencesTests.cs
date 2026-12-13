@@ -33,7 +33,7 @@ public sealed class UserPreferencesTests : IDisposable
                     { "path": "/", "options": { "theme": "dark", "autoSave": false } },
                     { "path": "/work", "options": { "ordering": { "by": "modified" } } },
                     { "path": "/work/archive", "options": { "lock": "hidden" } },
-                    { "path": "/work/plan.md", "options": { "pinned": true, "displayName": "Plan" } },
+                    { "path": "/work/plan.md", "options": { "pinned": true, "title": "Plan" } },
                     { "path": "/projects", "inherit": false, "options": {} }
                 ]
             }
@@ -51,7 +51,7 @@ public sealed class UserPreferencesTests : IDisposable
 
     [Theory]
     [InlineData("""{ "entries": [] }""")]
-    [InlineData("""{ "version": "2.0.0" }""")]
+    [InlineData("""{ "version": "4.0.0" }""")]
     [InlineData("""{ "version": "1.0" }""")]
     [InlineData("""{ "version": "1.0.0", "other": 1 }""")]
     [InlineData("""{ "version": "1.0.0", "profile": { "color": "blue" } }""")]
@@ -84,7 +84,7 @@ public sealed class UserPreferencesTests : IDisposable
     [Fact]
     public void Saving_text_keeps_it_as_it_is_and_refuses_what_is_invalid()
     {
-        const string text = "{\n    // mine\n    \"version\": \"1.0.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
+        const string text = "{\n    // mine\n    \"version\": \"3.0.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
 
         Assert.Empty(_store.SaveText("alice-id", text));
         Assert.Equal(text, File.ReadAllText(FileOf("alice-id")));
@@ -114,6 +114,42 @@ public sealed class UserPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void A_file_of_1_0_0_is_brought_up_to_date_with_its_comments_when_it_is_read()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(FileOf("alice-id"))!);
+        File.WriteAllText(FileOf("alice-id"), """
+            { "version": "1.0.0", /* me */ "profile": { "displayName": "Al" },
+              "entries": [ { "path": "/displayName", "options": { "displayName": "Plan", "redirects": { "a": { "to": "/b", "displayName": "B" } } } } ] }
+            """);
+
+        _store.LoadAll();
+
+        UserPreferences preferences = _store.Get("alice-id").Counting;
+        Assert.Equal("Al", preferences.Profile.DisplayName);
+        Assert.Equal("B", preferences.OptionsOf("displayName")!.Redirects["a"]!.Title);
+        Assert.Equal("""
+            { "version": "3.0.0", /* me */ "profile": { "displayName": "Al" },
+              "entries": [ { "path": "/displayName", "options": { "title": "Plan", "redirects": { "a": { "to": "/b", "title": "B" } } } } ] }
+            """, File.ReadAllText(FileOf("alice-id")));
+    }
+
+    [Fact]
+    public void A_file_of_2_0_0_gets_the_display_name_of_its_profile_back_and_keeps_its_titles()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(FileOf("alice-id"))!);
+        File.WriteAllText(FileOf("alice-id"), """
+            { "version": "2.0.0", "profile": { "title": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
+            """);
+
+        _store.LoadAll();
+
+        Assert.Equal("Al", _store.Get("alice-id").Counting.Profile.DisplayName);
+        Assert.Equal("""
+            { "version": "3.0.0", "profile": { "displayName": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
+            """, File.ReadAllText(FileOf("alice-id")));
+    }
+
+    [Fact]
     public void A_user_id_that_isnt_safe_as_a_name_gets_a_folder_named_after_its_hash()
     {
         Assert.True(_store.SetEntry("../evil", "", OptionsBlock.Empty with { Inherit = false }));
@@ -128,7 +164,7 @@ public sealed class UserPreferencesTests : IDisposable
         OptionsBlock block = OptionsBlock.Empty with
         {
             Inherit = false,
-            Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["ordering.by"] = "size", ["displayName"] = null },
+            Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["ordering.by"] = "size", ["title"] = null },
             Redirects = new Dictionary<string, Redirect?>(StringComparer.OrdinalIgnoreCase) 
             {
                 ["a"] = new("/b", Listed: true), ["c"] = null, ["named"] = new("/b", Listed: false, "Not listed"), ["all"] = new("/b", Listed: true, "B", Pinned: true),
@@ -143,7 +179,7 @@ public sealed class UserPreferencesTests : IDisposable
         OptionsBlock read = parsed.Value!.OptionsOf("x/y")!;
         Assert.False(read.Inherit);
         Assert.Equal("size", read.Settings["ordering.by"]!.GetValue<string>());
-        Assert.True(read.TryGet("displayName", out System.Text.Json.Nodes.JsonNode? automatic) && automatic is null);
+        Assert.True(read.TryGet("title", out System.Text.Json.Nodes.JsonNode? automatic) && automatic is null);
         Assert.Equal(new Redirect("/b", Listed: true), read.Redirects["a"]);
         Assert.Null(read.Redirects["c"]);
         Assert.Equal(new Redirect("/b", Listed: false, "Not listed"), read.Redirects["named"]);

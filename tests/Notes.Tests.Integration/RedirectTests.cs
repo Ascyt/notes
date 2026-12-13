@@ -202,13 +202,13 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     }
 
     [Fact]
-    public async Task A_listed_redirect_with_a_display_name_is_shown_by_it_with_its_keyword_at_hand()
+    public async Task A_listed_redirect_with_a_title_is_shown_by_it_with_its_keyword_at_hand()
     {
         Redirect("docs", """
             {
-              "video": { "to": "https://example.com/v", "displayName": "A <b>film</b>", "listed": true },
-              "a": { "to": "/team", "displayName": "Zebra", "listed": true },
-              "quiet": { "to": "/team", "displayName": "Not listed" }
+              "video": { "to": "https://example.com/v", "title": "A <b>film</b>", "listed": true },
+              "a": { "to": "/team", "title": "Zebra", "listed": true },
+              "quiet": { "to": "/team", "title": "Not listed" }
             }
             """);
 
@@ -223,7 +223,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         // Admins see it in what applies, also of the one that isn't listed
         JsonNode quiet = (await AppliesAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")))["redirects"]!.AsArray()
             .Single(redirect => redirect!["keyword"]!.GetValue<string>() == "quiet")!;
-        Assert.Equal("Not listed", quiet["displayName"]!.GetValue<string>());
+        Assert.Equal("Not listed", quiet["title"]!.GetValue<string>());
     }
 
     [Fact]

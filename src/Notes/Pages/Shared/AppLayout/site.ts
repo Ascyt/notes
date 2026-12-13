@@ -160,7 +160,8 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', function () {
     const parts: Record<string, Element | null> = {
         '--site-header-height': document.getElementById('site-header'),
-        '--breadcrumb-height': document.querySelector('.sticky-breadcrumb')
+        '--breadcrumb-height': document.querySelector('.sticky-breadcrumb'),
+        '--toolbar-height': document.querySelector('.toolbar')
     };
     const observer = new ResizeObserver(function () {
         for (const [property, element] of Object.entries(parts))
@@ -171,6 +172,19 @@ document.addEventListener('DOMContentLoaded', function () {
     for (const element of Object.values(parts))
         if (element)
             observer.observe(element);
+});
+
+// A dialog that opens has the focus itself (Bootstrap gives it), which is all it takes for the arrow keys to scroll it where the dialog is what
+// scrolls. In one with `scrollable` (ModalTagHelper) the body scrolls instead, so it gets the focus. Fields that a dialog's script focuses once
+// it is shown come after this, and win. Also after a click on the frame of the dialog, which gives the focus back to it.
+document.addEventListener('focusin', function (e) {
+    if (!(e.target instanceof Element && e.target.matches('.modal')))
+        return;
+    const body = e.target.querySelector<HTMLElement>('.modal-dialog-scrollable .modal-body');
+    if (body) {
+        body.tabIndex = -1;
+        body.focus({ preventScroll: true });
+    }
 });
 
 // The texts a script shows (messages, tooltips) come from the texts class of its component, which its view writes into a

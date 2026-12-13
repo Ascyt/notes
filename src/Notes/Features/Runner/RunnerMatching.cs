@@ -10,16 +10,16 @@ public enum RunnerEntryGroup
 
 /// <summary>An entry of a directory the runner may go to.</summary>
 /// <param name="Name">Its name (the last part of its address).</param>
-/// <param name="DisplayName">The name it is shown with in place of its own (a markdown file's title), or null.</param>
+/// <param name="Title">The name it is shown with in place of its own (a markdown file's title), or null.</param>
 /// <param name="Group">Which group of the listing it is in.</param>
 /// <param name="VirtualPath">Its virtual path.</param>
 /// <param name="CanGoInto">Whether the runner can go on below it: a directory that can be opened, with what is in it on disk.</param>
 /// <param name="PasswordLocked">Whether a password locks it for the user (going there asks for it).</param>
-public sealed record RunnerCandidate(string Name, string? DisplayName, RunnerEntryGroup Group, string VirtualPath, bool CanGoInto,
+public sealed record RunnerCandidate(string Name, string? Title, RunnerEntryGroup Group, string VirtualPath, bool CanGoInto,
     bool PasswordLocked = false)
 {
-    /// <summary>The name the listing shows: the display name, or the name itself where there is none (a directory, say).</summary>
-    public string ShownName => DisplayName ?? Name;
+    /// <summary>The name the listing shows: the title, or the name itself where there is none (a directory, say).</summary>
+    public string ShownName => Title ?? Name;
 }
 
 /// <summary>

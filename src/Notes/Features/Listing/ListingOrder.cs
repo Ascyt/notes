@@ -6,7 +6,7 @@ namespace Notes.Features.Listing;
 
 /// <summary>What an entry of a listing is ordered by.</summary>
 /// <param name="Name">Its name (for a bridge, the name it is mounted as).</param>
-/// <param name="ShownName">What the listing shows: its display name, its Markdown title, or its name.</param>
+/// <param name="ShownName">What the listing shows: its title, its Markdown title, or its name.</param>
 /// <param name="CanRead">Whether the user may read it: those they may not are ordered by name only, after the others.</param>
 /// <param name="Info">What the disk knows of it (dates, size); null where that isn't known (an earlier state), which then orders by name.</param>
 public sealed record OrderedEntry(string Name, string ShownName, bool IsDirectory, bool CanRead, FileSystemInfo? Info);

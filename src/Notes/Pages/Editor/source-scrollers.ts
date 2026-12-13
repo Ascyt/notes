@@ -102,10 +102,10 @@
         },
 
         ofPreview(preview) {
-            // How much of the top of the screen the parts that stay there cover: the navbar and the breadcrumb below it (site.scss). Measured
-            // rather than taken from the page's scroll-padding-top, which site.ts only sets once the page has loaded (until then, the breadcrumb
+            // How much of the top of the screen the parts that stay there cover: the navbar, the breadcrumb and the toolbar (site.scss). Measured
+            // rather than taken from the page's scroll-padding-top, which site.ts only sets once the page has loaded (until then, they
             // would stick under the navbar).
-            const covered = () => Array.from(document.querySelectorAll('#site-header, .sticky-breadcrumb'),
+            const covered = () => Array.from(document.querySelectorAll('#site-header, .sticky-breadcrumb, .toolbar'),
                 part => part.getBoundingClientRect().height).reduce((sum, height) => sum + height, 0);
             // The blocks in the order of the text, each where its first line is. Hidden ones have no place, and only blocks that start further
             // down the text than the one before count (one inside another starts on the same line or later). Above the first is line 1.

@@ -9,7 +9,7 @@ The sliders button in the toolbar of every directory and file (P) opens the pref
 - **Left: what the user set for this entry** (Enter focuses it). Logged in, a switch above it chooses between their **user** preferences (shown first) and the **local** preferences of this browser; without logging in, only local ones. It shows the block of this path, `{}` where nothing is set: its `options`, and `inherit` where it is set. Save checks it completely and saves it; Reset puts `{}` into the editor (nothing changes until Save). Local preferences may only have the options that may be set locally (see [The options](options.md#where-each-can-be-set)); saving refuses the others, with the reason.
 - **Right: what applies** (Shift+Enter focuses it). Read-only, every option there is, with the value that applies to this entry, as the server and the browser together work it out (see [Where options are set](layers.md)). Each option has a comment above it that says what it does, and one next to its value with the values it takes, as in [The options](options.md). While the app doesn't apply an option yet (see [Not implemented yet](../development/not-implemented.md)), its comment starts with "(Not implemented yet)". Of the redirects, only admins see those of the configuration that aren't listed (see [What a redirect tells](redirects.md#what-a-redirect-tells)).
 
-For a directory, the options that are about it alone (*entry only*: its display name, whether it is pinned) apply to the directory itself, and the others to it and what is in it. The page says which.
+For a directory, the options that are about it alone (*entry only*: its title, whether it is pinned) apply to the directory itself, and the others to it and what is in it. The page says which.
 
 ### Where a value comes from
 
@@ -20,7 +20,7 @@ In the right editor, each value is colored by the layer it comes from, and hover
 3. **Saved in this browser**: the local preferences.
 4. **Your preferences**: the user's own, on the server.
 5. **Configuration**: `options` of a configuration.
-6. **Inferred from environment**: where the value is left to the app (nothing sets it, or the layer that decides sets it to `null`) and the app can tell it: the system's theme for `theme`, the simple editor for `editor` on a phone (a touch screen narrower than 768 pixels) and the code editor elsewhere, the Markdown title for the `displayName` of a `.md` file. Hovering it also says which layer set it to automatic, where one did.
+6. **Inferred from environment**: where the value is left to the app (nothing sets it, or the layer that decides sets it to `null`) and the app can tell it: the system's theme for `theme`, the simple editor for `editor` on a phone (a touch screen narrower than 768 pixels) and the code editor elsewhere, the Markdown title for the `title` of a `.md` file. Hovering it also says which layer set it to automatic, where one did.
 7. **Default**: the option's own default, where the value is left to the app and nothing can be inferred.
 
 The colors are the same in both themes, apart from their brightness. The **View legend** button above the editor opens a dialog that explains them: each layer with its color and what it is, from the top down, that the first layer that sets an option decides and those below it don't count, how a value set for a directory counts for what is in it (unless `inherit` is `false`), and what `null` (automatic) means.

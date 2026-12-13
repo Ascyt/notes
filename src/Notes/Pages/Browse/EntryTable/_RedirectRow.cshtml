@@ -2,12 +2,12 @@
 @model _RedirectRow
 @inject RedirectTexts Texts
 
-@* A link leads to the target itself, another site in a new tab. One with a display name is shown by it, and by its keyword while Right Ctrl is
+@* A link leads to the target itself, another site in a new tab. One with a title is shown by it, and by its keyword while Right Ctrl is
    held (key-held-text), as entries are. *@
 @{
     RedirectLink redirect = Model.Redirect;
-    string? heldText = redirect.DisplayName is null ? null : redirect.Keyword;
-    string tooltip = redirect.DisplayName is null ? Texts.LeadsTo(redirect.Target) : Texts.KeywordLeadsTo(redirect.Keyword, redirect.Target);
+    string? heldText = redirect.Title is null ? null : redirect.Keyword;
+    string tooltip = redirect.Title is null ? Texts.LeadsTo(redirect.Target) : Texts.KeywordLeadsTo(redirect.Keyword, redirect.Target);
 }
 <tr class="redirect-row">
     <td>@if (Model.KeepsSpaceOfCheckbox)

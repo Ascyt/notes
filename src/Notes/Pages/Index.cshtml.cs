@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Addresses;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
+using Notes.Features.Components.Create;
 using Notes.Features.Components.Selection;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
@@ -69,8 +70,8 @@ public sealed class IndexModel(Config config,
     public string PhysicalPath { get; private set; } = "";
     public DirectoryView? Directory { get; private set; }
 
-    /// <summary>The display name of the entry as it is now (in the title of the tab), or null where it has none set.</summary>
-    public string? DisplayName { get; private set; }
+    /// <summary>The title of the entry as it is now (in the title of the tab), or null where it has none set.</summary>
+    public string? Title { get; private set; }
     public new FileView? File { get; private set; }
 
     /// <summary>The changes of a commit to a file (<c>?commit=&amp;changes</c>), instead of the file.</summary>
@@ -257,7 +258,7 @@ public sealed class IndexModel(Config config,
         EarlierStateMessage = EarlierStateNotice.Take(HttpContext) is { } notice ? historyTexts.Notice(notice) : null;
         bool isDirectory = System.IO.Directory.Exists(PhysicalPath);
         // (The root has no name of its own to show another in place of)
-        DisplayName = VirtualPath == "" ? null : entryOptions.EntryOnlyFor(User, PhysicalPath, isDirectory).DisplayName;
+        Title = VirtualPath == "" ? null : entryOptions.EntryOnlyFor(User, PhysicalPath, isDirectory).Title;
         HistoryButtonState historyButton = historyButtons.For(User, PhysicalPath, access, isDirectory);
         // The toolbar's lock (its own password is unlocked) and zip (it is an archived folder, unzipped now): an archived folder's password
         // is that of the folder, while the request has its unzipped copy, so they are compared as the folders they stand for
@@ -284,6 +285,7 @@ public sealed class IndexModel(Config config,
                 Configs = configs,
                 Arranger = arranger,
                 CanConfigure = tree.CanManageConfiguration(User),
+                CreatesByAddress = _CreateByAddress.IsAskedFor(Request.Query),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
                 Selection = selection,

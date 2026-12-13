@@ -6,8 +6,8 @@ using Notes.Features.Preferences.Resolution;
 namespace Notes.Features.Listing;
 
 /// <summary>What a listing shows of an entry beyond its name: the name it is shown by, and whether it is pinned.</summary>
-/// <param name="DisplayName">Its display name, or its Markdown title; null where it is shown by its name.</param>
-public sealed record ListedLook(string? DisplayName, bool Pinned);
+/// <param name="Title">Its title, or its Markdown title; null where it is shown by its name.</param>
+public sealed record ListedLook(string? Title, bool Pinned);
 
 /// <summary>
 /// How the entries of a directory are shown and ordered for a user (docs/preferences/listing.md), for everything that goes by the listing: the
@@ -16,14 +16,14 @@ public sealed record ListedLook(string? DisplayName, bool Pinned);
 public sealed class ListingArranger(EntryOptions options, MarkdownTitleIndex titles)
 {
     /// <summary>
-    /// The display name and pin of the entry (physical path). One the user may not read is shown by its name, whatever its display name: like a
-    /// Markdown title, a display name is more than the name and kind.
+    /// The title and pin of the entry (physical path). One the user may not read is shown by its name, whatever its title: like a
+    /// Markdown title, a title is more than the name and kind.
     /// </summary>
     public ListedLook LookOf(ClaimsPrincipal user, string physicalPath, bool isDirectory, bool canRead)
     {
         EntryOnlyOptions own = options.EntryOnlyFor(user, physicalPath, isDirectory);
-        string? displayName = !canRead ? null : own.DisplayName ?? (isDirectory ? null : titles.TitleOf(physicalPath));
-        return new ListedLook(displayName, own.Pinned);
+        string? title = !canRead ? null : own.Title ?? (isDirectory ? null : titles.TitleOf(physicalPath));
+        return new ListedLook(title, own.Pinned);
     }
 
     /// <summary>

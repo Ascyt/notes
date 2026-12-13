@@ -7,7 +7,8 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
 {
     /// <param name="disabledReason">Why the file can never be saved here; without one it can be whenever there are changes.</param>
     public ToolbarButton Save(string? disabledReason = null)
-        => new(Id: "save-button", Icon: "fa-solid fa-floppy-disk", Label: texts.Save, Key: "^s", Tone: ToolbarTone.Primary,
+        => new(Id: "save-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-floppy-disk",
+            Label: texts.Save, Key: "^s", Tone: ToolbarTone.Primary,
             DisabledReason: disabledReason ?? texts.NothingToSave);
 
     /// <summary>
@@ -15,58 +16,60 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// change saved as it is made, and Save is hidden.
     /// </summary>
     public ToolbarButton AutoSave()
-        => new(Id: "autosave-button", Icon: "fa-solid fa-arrows-spin", Label: texts.AutoSave, Key: "^!s");
+        => new(Id: "autosave-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-arrows-spin", Label: texts.AutoSave, Key: "^!s");
 
     /// <summary>From the rendered markdown to its editor.</summary>
     public ToolbarButton Edit()
-        => new(Id: "edit-button", Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit");
+        => new(Id: "edit-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit");
 
     /// <summary>
     /// In place of <see cref="Edit"/> where the file can't be changed: from the rendered markdown to its source, in the read-only editor.
     /// </summary>
     public ToolbarButton ViewSource()
-        => new(Id: "view-source-button", Icon: "fa-regular fa-file-code", Label: texts.ViewSource, Key: "e", Href: "?edit");
+        => new(Id: "view-source-button", Group: ToolbarGroup.Editing, Icon: "fa-regular fa-file-code",
+            Label: texts.ViewSource, Key: "e", Href: "?edit");
 
     /// <summary>
     /// From the editor of a markdown file to what it looks like rendered. Same key as <see cref="Edit"/>, so that it goes back and forth.
     /// </summary>
     public ToolbarButton Preview()
-        => new(Id: "preview-button", Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?");
+        => new(Id: "preview-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?");
 
     /// <summary>
     /// Uploads an image, video or any other file and writes a link to it into the markdown file where the cursor is (_InsertMedia).
     /// </summary>
     /// <param name="disabledReason">Why nothing can be added next to the file, as a hint (another path given in the dialog may still work).</param>
     public ToolbarButton InsertMedia(string? disabledReason = null)
-        => new(Id: "insert-media-button", Icon: "fa-regular fa-image", Label: texts.InsertMedia, Key: "!i", DisabledReason: disabledReason);
+        => new(Id: "insert-media-button", Group: ToolbarGroup.Editing, Icon: "fa-regular fa-image",
+            Label: texts.InsertMedia, Key: "!i", DisabledReason: disabledReason);
     
     /// <summary>
     /// Indents the lines of the selection, or inserts an indent at the cursor: what Tab does in the code editor, for the simple view, where
     /// a phone has no Tab key. The page's script shows the two only in the simple view (in the code editor, Ctrl+] and Ctrl+[ are Monaco's own).
     /// </summary>
     public ToolbarButton Indent()
-        => new(Id: "indent-button", Icon: "fa-solid fa-indent", Label: texts.Indent, Key: "^]", IsHidden: true);
+        => new(Id: "indent-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-indent", Label: texts.Indent, Key: "^]", IsHidden: true);
 
     /// <summary>Takes an indent away from the lines of the selection, or the line of the cursor: what Shift+Tab does in the code editor.</summary>
     public ToolbarButton Outdent()
-        => new(Id: "outdent-button", Icon: "fa-solid fa-outdent", Label: texts.Outdent, Key: "^[", IsHidden: true);
+        => new(Id: "outdent-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-outdent", Label: texts.Outdent, Key: "^[", IsHidden: true);
 
     /// <summary>
     /// Between the code editor (Monaco) and the simple view, a plain text field that works better on a phone. The page's script sets the
     /// icon and label to those of the view it leads to, and keeps the choice.
     /// </summary>
     public ToolbarButton SimpleView()
-        => new(Id: "simple-view-button", Icon: "fa-solid fa-mobile-screen-button", Label: texts.SimpleView, Key: "!+E");
+        => new(Id: "simple-view-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-mobile-screen-button", Label: texts.SimpleView, Key: "!+E");
     
     /// <summary>
     /// Makes the text of the editor larger (see editorZoom in editor.ts, which keeps the zoom). Plus is typed with Shift on some layouts.
     /// </summary>
     public ToolbarButton ZoomIn()
-        => new(Id: "zoom-in-button", Icon: "fa-solid fa-magnifying-glass-plus", Label: texts.ZoomIn, Key: "!=");
+        => new(Id: "zoom-in-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-magnifying-glass-plus", Label: texts.ZoomIn, Key: "!=");
 
     /// <summary>Makes the text of the editor smaller.</summary>
     public ToolbarButton ZoomOut()
-        => new(Id: "zoom-out-button", Icon: "fa-solid fa-magnifying-glass-minus", Label: texts.ZoomOut, Key: "!-");
+        => new(Id: "zoom-out-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-magnifying-glass-minus", Label: texts.ZoomOut, Key: "!-");
 
     /// <summary>
     /// From a media file to the one before it in the grid of its directory, disabled at the first. The arrow keys are left to a video or audio
@@ -74,35 +77,38 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="href">The address of the media before it, or null if it is the first.</param>
     public ToolbarButton PreviousMedia(string? href)
-        => new(Id: "previous-media-button", Icon: "fa-solid fa-chevron-left", Label: texts.PreviousMedia, Key: "ArrowLeft", Href: href,
+        => new(Id: "previous-media-button", Group: ToolbarGroup.Viewing, Icon: "fa-solid fa-chevron-left",
+            Label: texts.PreviousMedia, Key: "ArrowLeft", Href: href,
             DisabledReason: href is null ? texts.NoPreviousMedia : null);
 
     /// <summary>From a media file to the one after it in the grid of its directory, disabled at the last.</summary>
     /// <param name="href">The address of the media after it, or null if it is the last.</param>
     public ToolbarButton NextMedia(string? href)
-        => new(Id: "next-media-button", Icon: "fa-solid fa-chevron-right", Label: texts.NextMedia, Key: "ArrowRight", Href: href,
+        => new(Id: "next-media-button", Group: ToolbarGroup.Viewing, Icon: "fa-solid fa-chevron-right",
+            Label: texts.NextMedia, Key: "ArrowRight", Href: href,
             DisabledReason: href is null ? texts.NoNextMedia : null);
 
     /// <summary>Shows an image, video or PDF over the whole screen (BinaryView), and leaves it again.</summary>
     public ToolbarButton Fullscreen()
-        => new(Id: "fullscreen-button", Icon: "fa-solid fa-expand", Label: texts.Fullscreen, Key: "f");
+        => new(Id: "fullscreen-button", Group: ToolbarGroup.Viewing, Icon: "fa-solid fa-expand", Label: texts.Fullscreen, Key: "f");
 
     /// <summary>
     /// The bytes of a media file as the browser shows them, instead of the page around them. Every file has them (<c>?raw</c>), but only on
     /// media does the browser show more than the page already does.
     /// </summary>
     public ToolbarButton Raw()
-        => new(Id: "raw-button", Icon: "fa-regular fa-file-code", Label: texts.Raw, Key: "^u", Href: "?raw");
+        => new(Id: "raw-button", Group: ToolbarGroup.Entry, Icon: "fa-regular fa-file-code", Label: texts.Raw, Key: "^u", Href: "?raw");
 
     /// <summary>
     /// Saves the rendered markdown as a PDF, through the browser's print dialog (markdown-print.ts). Ctrl+P, which prints anyway, goes
     /// through it too, so that the PDF always looks the same.
     /// </summary>
     public ToolbarButton SaveAsPdf()
-        => new(Id: "pdf-button", Icon: "fa-solid fa-file-pdf", Label: texts.SaveAsPdf, Key: "^p");
+        => new(Id: "pdf-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-file-pdf", Label: texts.SaveAsPdf, Key: "^p");
 
     public ToolbarButton Download(bool isFile)
-        => new(Id: "download-button", Icon: "fa-solid fa-download", Label: texts.Download(isFile), Key: "!PageDown", Href: "?download",
+        => new(Id: "download-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-download",
+            Label: texts.Download(isFile), Key: "!PageDown", Href: "?download",
             IsDownload: true);
 
     /// <summary>
@@ -110,10 +116,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// (_ArchiveModal).
     /// </summary>
     public ToolbarButton DownloadAsArchive()
-        => new(Id: "download-button", Icon: "fa-solid fa-download", Label: texts.DownloadAsArchive, Key: "!PageDown");
+        => new(Id: "download-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-download", Label: texts.DownloadAsArchive, Key: "!PageDown");
 
     public ToolbarButton Upload(string? disabledReason = null)
-        => new(Id: "upload-button", Icon: "fa-solid fa-upload", Label: texts.Upload, Key: "!PageUp", DisabledReason: disabledReason);
+        => new(Id: "upload-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-upload",
+            Label: texts.Upload, Key: "!PageUp", DisabledReason: disabledReason);
 
     /// <summary>
     /// The way to the configuration page. Only for those who manage the configuration, and not there at all for anyone else (unlike the other
@@ -121,22 +128,24 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="isFile">Whether the configuration is of a file (otherwise of a directory).</param>
     public ToolbarButton Config(bool isFile)
-        => new(Id: "config-button", Icon: "fa-solid fa-gear", Label: texts.EditConfiguration(isFile), Key: "c", Href: "?config");
+        => new(Id: "config-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-gear",
+            Label: texts.EditConfiguration(isFile), Key: "c", Href: "?config");
 
     /// <summary>
     /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
     /// states, which have no options.
     /// </summary>
     public ToolbarButton Preferences()
-        => new(Id: "preferences-button", Icon: "fa-solid fa-sliders", Label: texts.Preferences, Key: "p", Href: "?preferences");
+        => new(Id: "preferences-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-sliders",
+            Label: texts.Preferences, Key: "p", Href: "?preferences");
 
     /// <summary>Puts <c>{}</c> into the editor of the preferences of an entry (it is only saved by Save).</summary>
     public ToolbarButton ResetPreferences()
-        => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetPreferences, Key: "^!r");
+        => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetPreferences, Key: "^!r");
 
     /// <summary>Puts preferences that set nothing into the editor of the account page (it is only saved by Save).</summary>
     public ToolbarButton ResetAccountPreferences()
-        => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetAccountPreferences, Key: "^!r");
+        => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetAccountPreferences, Key: "^!r");
 
     /// <summary>
     /// Opens the choice of an earlier state to look at (_HistoryModal). Only for those who may see the history of the entry, and for admins,
@@ -144,14 +153,16 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="disabledReason">Why there are no earlier states to see (only for admins, who may know about the configuration).</param>
     public ToolbarButton History(string? disabledReason = null)
-        => new(Id: "history-button", Icon: "fa-solid fa-calendar", Label: texts.History, Key: "!H", DisabledReason: disabledReason);
+        => new(Id: "history-button", Group: ToolbarGroup.History, Icon: "fa-solid fa-calendar",
+            Label: texts.History, Key: "!H", DisabledReason: disabledReason);
 
     /// <summary>
     /// Shows or hides the list of the changes of the entry (_CommitSidebar), its shortcut also focuses it; in the view of a commit, where the list
     /// is always shown, it focuses it or leaves it. It is there wherever the history button is (left of it), and disabled for the same reason.
     /// </summary>
     public ToolbarButton Commits(string? disabledReason = null)
-        => new(Id: "commits-button", Icon: "fa-brands fa-git-alt", Label: texts.Commits, Key: "h", DisabledReason: disabledReason);
+        => new(Id: "commits-button", Group: ToolbarGroup.History, Icon: "fa-brands fa-git-alt",
+            Label: texts.Commits, Key: "h", DisabledReason: disabledReason);
 
     /// <summary>
     /// In the view of a commit, the way between its state and what it changed of the entry (docs/development/history-specification.md, "The
@@ -162,9 +173,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <param name="disabledReason">Why the other view can't be shown, if it can't.</param>
     public ToolbarButton CommitChanges(string href, bool leadsToChanges, string? disabledReason = null)
         => leadsToChanges
-            ? new(Id: "commit-changes-button", Icon: "fa-solid fa-code-compare", Label: texts.ShowChangesOfCommit, Key: "+H", Href: href,
+            ? new(Id: "commit-changes-button", Group: ToolbarGroup.History, Icon: "fa-solid fa-code-compare",
+            Label: texts.ShowChangesOfCommit, Key: "+H", Href: href,
                 DisabledReason: disabledReason)
-            : new(Id: "commit-changes-button", Icon: "fa-solid fa-code-commit", Label: texts.ShowStateOfCommit, Key: "+H", Href: href,
+            : new(Id: "commit-changes-button", Group: ToolbarGroup.History, Icon: "fa-solid fa-code-commit",
+            Label: texts.ShowStateOfCommit, Key: "+H", Href: href,
                 DisabledReason: disabledReason);
 
     /// <summary>
@@ -172,14 +185,16 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// ?lock=entry, _PasswordModal.ts). Only where the entry has a password of its own that is unlocked.
     /// </summary>
     public ToolbarButton LockEntry(bool isFile)
-        => new(Id: "lock-entry-button", Icon: "fa-solid fa-lock", Label: texts.LockEntry(isFile), Tone: ToolbarTone.Warning);
+        => new(Id: "lock-entry-button", Group: ToolbarGroup.Closing, Icon: "fa-solid fa-lock",
+            Label: texts.LockEntry(isFile), Tone: ToolbarTone.Warning);
 
     /// <summary>
     /// Zips the directory, an archived folder that is unzipped now, and goes to the folder it is in (POST ?zip=entry, _Unzipping.ts). Only
     /// there.
     /// </summary>
     public ToolbarButton ZipEntry(bool encrypted)
-        => new(Id: "zip-entry-button", Icon: encrypted ? "fa-solid fa-shield" : "fa-solid fa-file-zipper", Label: texts.ZipEntry(encrypted),
+        => new(Id: "zip-entry-button", Group: ToolbarGroup.Closing, Icon: encrypted ? "fa-solid fa-shield" : "fa-solid fa-file-zipper",
+            Label: texts.ZipEntry(encrypted),
             Tone: encrypted ? ToolbarTone.Warning : ToolbarTone.Primary);
 
     /// <summary>
@@ -188,7 +203,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="shown">Whether they are shown now, so that it leads to the listing without them.</param>
     public ToolbarButton ShowUnlisted(bool shown)
-        => new(Id: "show-unlisted-button", Icon: "fa-solid fa-link-slash", Label: texts.ShowUnlisted(shown), Key: "!+U",
+        => new(Id: "show-unlisted-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-link-slash", Label: texts.ShowUnlisted(shown), Key: "!+U",
             Href: shown ? "?" : "?showUnlisted", Tone: shown ? ToolbarTone.Success : ToolbarTone.Secondary);
 
     /// <summary>
@@ -198,14 +213,15 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="selected">Whether the file is selected now.</param>
     public ToolbarButton SelectEntry(bool selected)
-        => new(Id: "select-entry-button", Icon: selected ? "fa-solid fa-square-check" : "fa-regular fa-square",
+        => new(Id: "select-entry-button", Group: ToolbarGroup.Entry, Icon: selected ? "fa-solid fa-square-check" : "fa-regular fa-square",
             Label: selected ? texts.UnselectFile : texts.SelectFile, Key: "x", Tone: selected ? ToolbarTone.Primary : ToolbarTone.Normal);
 
     /// <summary>Puts the default configuration into the editor of the configuration page (it is only saved by Save).</summary>
     public ToolbarButton ResetConfig()
-        => new(Id: "reset-button", Icon: "fa-solid fa-rotate-left", Label: texts.ResetConfiguration, Key: "^!r");
+        => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetConfiguration, Key: "^!r");
 
     /// <summary>From the configuration page back to the file or directory itself.</summary>
     public ToolbarButton BackToEntry(bool isFile, string href)
-        => new(Id: "back-button", Icon: "fa-solid fa-arrow-left", Label: texts.BackToEntry(isFile), Key: "Backspace", Href: href);
+        => new(Id: "back-button", Group: ToolbarGroup.Leaving, Icon: "fa-solid fa-arrow-left",
+            Label: texts.BackToEntry(isFile), Key: "Backspace", Href: href);
 }

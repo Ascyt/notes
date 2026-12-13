@@ -7,7 +7,7 @@ using Notes.Features.Runner;
 namespace Notes.Tests.Integration;
 
 /// <summary>
-/// The options of the listing (docs/preferences/listing.md): display names, pinned entries, the order, the names of new entries and where a
+/// The options of the listing (docs/preferences/listing.md): titles, pinned entries, the order, the names of new entries and where a
 /// Markdown file's link leads; for the user who set them in their preferences, or for everyone in the configuration.
 /// </summary>
 public sealed class ListingOptionsTests(NotesAppFactory app) : IntegrationTest(app)
@@ -58,9 +58,9 @@ public sealed class ListingOptionsTests(NotesAppFactory app) : IntegrationTest(a
     }
 
     [Fact]
-    public async Task A_display_name_is_shown_only_to_those_who_may_read_the_entry()
+    public async Task A_title_is_shown_only_to_those_who_may_read_the_entry()
     {
-        ConfigureMixed("{}", ("open.md", """{ "displayName": "Opened" }"""), ("locked.md", """{ "displayName": "Secret plans" }"""));
+        ConfigureMixed("{}", ("open.md", """{ "title": "Opened" }"""), ("locked.md", """{ "title": "Secret plans" }"""));
 
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/mixed"));
         string page = await BodyOf(await Client.GetAsync(Users.Alice, "/mixed/open.md"));

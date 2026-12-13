@@ -32,14 +32,37 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         Assert.Equal(expected, await SimpleValueAsync());
     }
 
-    [Fact]
-    public async Task Enter_on_an_empty_item_ends_the_list()
+    [Theory]
+    [InlineData("- item\n- ", "- item\n")]
+    [InlineData("- item\n  - ", "- item\n  ")]
+    [InlineData("- item\n\t- ", "- item\n\t")]
+    [InlineData("\t\t- ", "\t\t")]
+    [InlineData("- ", "")]
+    [InlineData("\t2. ", "\t")]
+    [InlineData("\t- [ ] ", "\t")]
+    public async Task Enter_on_an_empty_item_takes_its_bullet_away_and_keeps_its_indent(string text, string expected)
     {
-        await OpenSimpleViewAsync("docs/list.md", "- item\n  - ");
+        await OpenSimpleViewAsync("docs/list.md", text);
 
         await Page.Keyboard.PressAsync("Enter");
 
-        Assert.Equal("- item\n", await SimpleValueAsync());
+        Assert.Equal(expected, await SimpleValueAsync());
+    }
+
+    [Fact]
+    public async Task A_second_enter_takes_away_the_bullet_the_first_one_made_also_between_other_items()
+    {
+        await OpenSimpleViewAsync("docs/list.md", "\t- one\n\t- three");
+        _ = await Page.EvaluateAsync("() => document.getElementById('simple-editor').setSelectionRange(6, 6)");
+
+        await Page.Keyboard.PressAsync("Enter");
+        Assert.Equal("\t- one\n\t- \n\t- three", await SimpleValueAsync());
+        await Page.Keyboard.PressAsync("Enter");
+        Assert.Equal("\t- one\n\t\n\t- three", await SimpleValueAsync());
+
+        // The cursor stays after the indent, and the next Enter is a plain line break
+        await Page.Keyboard.TypeAsync("x");
+        Assert.Equal("\t- one\n\tx\n\t- three", await SimpleValueAsync());
     }
 
     [Fact]
@@ -78,7 +101,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         await Page.Keyboard.PressAsync("Enter");
 
         // Monaco's line breaks are those of the system
-        Assert.Equal("  - item\n  - next\n", (await Page.EvaluateAsync<string>("() => window.editor.getValue()")).ReplaceLineEndings("\n"));
+        Assert.Equal("  - item\n  - next\n  ", (await Page.EvaluateAsync<string>("() => window.editor.getValue()")).ReplaceLineEndings("\n"));
     }
 
     // The cursor in the middle of the text of the second line

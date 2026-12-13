@@ -119,7 +119,7 @@ public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(
     }
 
     [Fact]
-    public async Task The_markdown_title_is_the_inferred_display_name_for_those_who_may_read_the_file()
+    public async Task The_markdown_title_is_the_inferred_title_for_those_who_may_read_the_file()
     {
         await File.WriteAllTextAsync(Tree.Physical("docs/a.md"), "# Readable title", Cancellation);
         // Alice knows of locked.md, but may not read it
@@ -127,11 +127,11 @@ public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(
         App.MarkdownChangedOnDisk();
 
         JsonElement readable = await PageOptionsAsync(await Client.GetAsync(Users.Alice, "/docs/a.md?preferences"));
-        Assert.Equal("Readable title", SettingOf(readable, "displayName").GetProperty("inferred").GetString());
+        Assert.Equal("Readable title", SettingOf(readable, "title").GetProperty("inferred").GetString());
 
         HttpResponseMessage locked = await Client.GetAsync(Users.Alice, "/mixed/locked.md?preferences");
         Assert.DoesNotContain("Secret title", await BodyOf(locked));
-        Assert.Equal(JsonValueKind.Null, SettingOf(await PageOptionsAsync(locked), "displayName").GetProperty("inferred").ValueKind);
+        Assert.Equal(JsonValueKind.Null, SettingOf(await PageOptionsAsync(locked), "title").GetProperty("inferred").ValueKind);
     }
 
     [Fact]

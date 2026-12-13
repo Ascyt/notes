@@ -131,20 +131,18 @@ public sealed class MediaUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     }
 
     [Fact]
-    public async Task The_breadcrumb_stays_right_below_the_navbar_while_the_page_scrolls_and_the_toolbar_does_not()
+    public async Task The_breadcrumb_and_the_toolbar_stay_right_below_the_navbar_while_the_page_scrolls()
     {
         for (int i = 0; i < 80; i++)
             _ = Tree.File($"docs/long/file{i:00}.md", "x");
         await OpenAsync("/docs/long");
 
         // Already where it stays, so it doesn't move at the start of scrolling
-        await AssertBreadcrumbRightBelowNavbarAsync();
+        await AssertBarsRightBelowNavbarAsync();
 
         _ = await Page.EvaluateAsync("() => window.scrollTo(0, document.body.scrollHeight)");
         _ = await Page.WaitForFunctionAsync("() => window.scrollY > 500");
-        await AssertBreadcrumbRightBelowNavbarAsync();
-        LocatorBoundingBoxResult toolbar = (await Page.Locator("[role=toolbar]").First.BoundingBoxAsync())!;
-        Assert.True(toolbar.Y + toolbar.Height < 0, "The toolbar scrolls away with the page.");
+        await AssertBarsRightBelowNavbarAsync();
     }
 
     [Fact]
@@ -205,11 +203,13 @@ public sealed class MediaUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         await Expect(Page.Locator("#breadcrumb-collapsed")).ToBeHiddenAsync();
     }
 
-    private async Task AssertBreadcrumbRightBelowNavbarAsync()
+    private async Task AssertBarsRightBelowNavbarAsync()
     {
         LocatorBoundingBoxResult navbar = (await Page.Locator("#site-header").BoundingBoxAsync())!;
         LocatorBoundingBoxResult breadcrumb = (await Page.Locator(".sticky-breadcrumb").BoundingBoxAsync())!;
         Assert.InRange(navbar.Y, -0.5, 0.5);
         Assert.InRange(breadcrumb.Y, navbar.Y + navbar.Height - 0.5, navbar.Y + navbar.Height + 0.5);
+        LocatorBoundingBoxResult toolbar = (await Page.Locator("[role=toolbar]").First.BoundingBoxAsync())!;
+        Assert.InRange(toolbar.Y, breadcrumb.Y + breadcrumb.Height - 0.5, breadcrumb.Y + breadcrumb.Height + 0.5);
     }
 }

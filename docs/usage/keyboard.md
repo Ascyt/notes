@@ -10,6 +10,6 @@ How the shortcuts are made:
 - **What is done less often has a modifier**, such as Alt+PageDown to download or Alt+ArrowUp (or Backspace) to go to the parent directory. Home goes to the root.
 - **What is rare or dangerous has several**, such as Ctrl+Alt+Shift+Delete for the kill switch.
 - **A group of rarely used links has one shortcut for all of them**, which moves the focus to the group; from there Tab goes through the links and Enter opens one. The links at the bottom of the page work like this (Alt+Shift+F).
-- **In a dialog**, Enter confirms and Escape cancels.
+- **In a dialog**, Enter confirms and Escape cancels. One that is longer than the screen scrolls with the arrow keys up and down as soon as it opens.
 
 A shortcut without Ctrl or Alt does nothing while typing in a text field, and Escape leaves the field.
