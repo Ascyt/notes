@@ -88,7 +88,7 @@ public static class OptionSettings
     public const string Redirects = "redirects";
 
     /// <summary>Whether anything applies the redirects yet (see <see cref="OptionSetting.IsImplemented"/>).</summary>
-    public const bool RedirectsImplemented = false;
+    public const bool RedirectsImplemented = true;
 
     public const string DefaultNewFileName = "{yyyy}-{MM}-{dd}_{HH}-{mm}.md";
     public const string DefaultNewFolderName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";

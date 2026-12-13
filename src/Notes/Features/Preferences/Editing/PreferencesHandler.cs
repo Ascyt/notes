@@ -24,7 +24,8 @@ namespace Notes.Features.Preferences.Editing;
 /// only a logged-in user saves, and only into their own preferences.
 /// </remarks>
 public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver resolver, UserPreferencesStore store,
-    AccessTree tree, MarkdownTitleIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config)
+    AccessTree tree, MarkdownTitleIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config,
+    Redirects.RedirectChecks redirectChecks)
     : IEntryPostAction
 {
     public const string PreferencesParameter = "preferences";
@@ -105,6 +106,8 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         }
         if (block is null || errors.Count > 0)
             return Failed(StatusCodes.Status400BadRequest, string.Join("\n", errors));
+        if (redirectChecks.ProblemsOf(block, request.VirtualPath, "") is { Count: > 0 } redirectProblems)
+            return Failed(StatusCodes.Status400BadRequest, string.Join("\n", redirectProblems));
 
         if (!store.SetEntry(userId, request.VirtualPath, block))
             return Failed(StatusCodes.Status409Conflict, texts.SavedIsInvalid);

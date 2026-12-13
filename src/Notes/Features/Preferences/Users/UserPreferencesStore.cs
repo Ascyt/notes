@@ -100,11 +100,14 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
     /// Saves the text as the user's preferences, as it is (with its comments), if it is valid; otherwise nothing changes. Returns what is wrong
     /// with it, which is empty if it was saved.
     /// </summary>
-    public IReadOnlyList<string> SaveText(string userId, string text)
+    /// <param name="check">What else is wrong with the preferences once they are read, which keeps them from being saved too.</param>
+    public IReadOnlyList<string> SaveText(string userId, string text, Func<UserPreferences, IReadOnlyList<string>>? check = null)
     {
         ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
             return parsed.Errors;
+        if (check?.Invoke(parsed.Value!) is { Count: > 0 } problems)
+            return problems;
 
         string name = UserFolders.NameOf(userId);
         lock (_writing.GetOrAdd(name, _ => new object()))

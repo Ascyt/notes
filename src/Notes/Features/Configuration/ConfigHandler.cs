@@ -28,7 +28,7 @@ namespace Notes.Features.Configuration;
 public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, EntryLocks entryLocks, HistoryService history,
     ConfigSchema schema, ConfigTexts texts, EntryTexts entryTexts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
     IPathService paths, ZippedFolders.ArchivedFolders archives, Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges,
-    ILogger<ConfigHandler> logger)
+    Redirects.RedirectChecks redirectChecks, ILogger<ConfigHandler> logger)
     : IEntryPostAction
 {
     public const string ConfigParameter = "config";
@@ -149,6 +149,12 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             maxPathBytes: config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
             return Failed(StatusCodes.Status400BadRequest, parsed.ErrorText);
+        // What redirects need to know where they are for: a keyword that names an entry here, a target above the root
+        string virtualFolder = locations.ToVirtualPath(folder);
+        List<string> redirectProblems = [.. redirectChecks.ProblemsOf(parsed.Value!.Options, virtualFolder, ConfigParser.OptionsKey),
+            .. redirectChecks.ProblemsOf(parsed.Value!.ForcedOptions, virtualFolder, ConfigParser.ForcedOptionsKey)];
+        if (redirectProblems.Count > 0)
+            return Failed(StatusCodes.Status400BadRequest, string.Join("\n", redirectProblems));
 
         FolderConfig? before = store.Get(folder).Config;
         if (RefusedPasswordChange(context, folder, before, parsed.Value!, ConfigText.FolderPassword(text)) is { } refused)

@@ -64,6 +64,13 @@ public class OptionTexts
 
     public virtual string TargetPathTooLong(string where) => $"{where}: the path is too long.";
 
+    // What is wrong with a redirect where it is saved (Features/Redirects/RedirectChecks.cs)
+
+    public virtual string KeywordNamesEntry(string where)
+        => $"{where}: is the name of an entry in this directory, which its address would no longer lead to.";
+    public virtual string TargetAboveRoot(string where) => $"{where}: the path goes above the root.";
+    public virtual string TargetIsAppAddress(string where) => $"{where}: leads to an address of the app, not of the notes.";
+
     // What is wrong with an option in the address
 
     public virtual string NotAnOptionInAddress(string parameter) => $"{parameter}: can't be set in the address.";

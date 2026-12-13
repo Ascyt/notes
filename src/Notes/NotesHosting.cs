@@ -26,6 +26,7 @@ using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
 using Notes.Features.Preferences;
+using Notes.Features.Redirects;
 using Notes.Features.Runner;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.App;
@@ -124,6 +125,7 @@ public static class NotesHosting
         _ = services.AddPasswords(config.Passwords);
         _ = services.AddConfiguration();
         _ = services.AddPreferences();
+        _ = services.AddRedirects();
         _ = services.AddComponents();
         _ = services.AddListing();
         _ = services.AddRunner();

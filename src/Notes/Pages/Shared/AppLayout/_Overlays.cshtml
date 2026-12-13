@@ -4,9 +4,15 @@
 @using Notes.Features.Components.Toast
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
 @inject Notes.Features.Components.Busy.ProgressTexts ProgressTexts
-@* What the pages of the app put over themselves, at the start of the body of every layout (docs/library.md): the stack of messages,
-   the dialog that asks for the password of a locked entry, the notice of a session that ended, and for admins the dialog of the kill
-   switch. It needs nothing of the page. *@
+@* What the pages of the app put over themselves, at the start of the body of every layout (docs/library.md): where a redirect led from,
+   the stack of messages, the dialog that asks for the password of a locked entry, the notice of a session that ended, and for admins the
+   dialog of the kill switch. It needs nothing of the page. *@
+
+@* First, so that the address bar shows where a redirect led before any script reads it *@
+@if (Notes.Features.Redirects._RedirectNotice.Of(Context) is { } redirectNotice)
+{
+    <partial name="/Features/Redirects/_RedirectNotice.cshtml" model="redirectNotice"/>
+}
 
 <partial name="/Features/Components/Toast/_Toasts.cshtml" model="new _Toasts()"/>
 <partial name="/Features/Components/Busy/_BusyOverlay.cshtml" model="new _BusyOverlay()"/>

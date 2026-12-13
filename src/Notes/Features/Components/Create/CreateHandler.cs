@@ -59,6 +59,8 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             // (The number may make it too long)
             if (NewNames.Check(name, out _) is { } problem)
                 return new BadRequestObjectResult(nameTexts.Problem(problem));
+            if (entryOptions.IsKeywordIn(user, physicalDirectory, name))
+                return new BadRequestObjectResult(nameTexts.TakenByRedirect(name));
 
             string newPhysicalPath = Path.Combine(physicalDirectory, name);
             if (!tree.GetAccess(user, newPhysicalPath).CanCreate)

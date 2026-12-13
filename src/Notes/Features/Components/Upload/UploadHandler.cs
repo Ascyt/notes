@@ -21,7 +21,7 @@ namespace Notes.Features.Components.Upload;
 /// </summary>
 public sealed class UploadHandler(IPathService path, IUploadService uploadService, AccessTree tree, LimitsConfig limits, HistoryService history,
     AppAddresses appAddresses, UploadTexts texts, EntryTexts entryTexts, NameTexts nameTexts, Configuration.FolderConfigStore configs,
-    UploadedArchiveUnzipper unzipper)
+    UploadedArchiveUnzipper unzipper, Preferences.Resolution.EntryOptions entryOptions)
     : IEntryPostAction
 {
     public const string UploadParameter = "upload";
@@ -97,6 +97,11 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         string firstNewVirtualPath = path.ToVirtualPath(Path.Combine(physicalPath, folders.FirstOrDefault() ?? name));
         if (appAddresses.TakesNewEntry(firstNewVirtualPath))
             return new BadRequestObjectResult(nameTexts.TakenByTheApp(folders.FirstOrDefault() ?? name));
+        // Nor a keyword of a redirect: of the directory it is uploaded into, and of the folder the file goes into (where that is there)
+        if (entryOptions.IsKeywordIn(user, physicalPath, folders.FirstOrDefault() ?? name))
+            return new BadRequestObjectResult(nameTexts.TakenByRedirect(folders.FirstOrDefault() ?? name));
+        if (folders.Count > 0 && Directory.Exists(targetDirectory) && entryOptions.IsKeywordIn(user, targetDirectory, name))
+            return new BadRequestObjectResult(nameTexts.TakenByRedirect(name));
         // The folder it is unzipped into, by the name it gets if that is free (the number it may get instead is not asked about)
         string unzippedFolder = UploadedArchiveUnzipper.FolderNameOf(name);
         if (unzip && !MayCreate(Path.Combine(targetDirectory, unzippedFolder)))

@@ -11,6 +11,7 @@ public class ListingTexts
     public virtual string Empty => "Empty";
 
     public virtual string Pinned => "Pinned";
+    public virtual string Redirects => "Redirects";
     public virtual string Directories => "Directories";
     public virtual string Files => "Files";
     public virtual string Media => "Media";

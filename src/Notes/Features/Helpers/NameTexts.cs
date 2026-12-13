@@ -28,4 +28,8 @@ public class NameTexts
     /// <summary>A name at the root that an address of the app takes (<see cref="Addresses.AppAddresses"/>).</summary>
     public virtual string TakenByTheApp(string name)
         => $"'{name}' is the address of a page of the app, so nothing at the root can have this name.";
+
+    /// <summary>A name that is the keyword of a redirect in the directory (docs/preferences/redirects.md, Redirects and names).</summary>
+    public virtual string TakenByRedirect(string name)
+        => $"'{name}' is a redirect in this directory, so nothing in it can have this name.";
 }

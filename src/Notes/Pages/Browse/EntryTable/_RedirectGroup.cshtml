@@ -1,0 +1,30 @@
+@using Notes.Features.Redirects
+@model _RedirectGroup
+@inject ListingTexts Texts
+@inject RedirectTexts RedirectTexts
+
+@* No entries: nothing to select, number or create. A link leads to the target itself, another site in a new tab. *@
+<table id="redirects-group" class="table entry-table mb-0">
+    <thead>
+    <tr>
+        <th class="fw-normal small text-secondary">@Texts.Redirects</th>
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (ListedRedirect redirect in Model.Redirects)
+    {
+        <tr class="redirect-row">
+            <td><span class="entry-index"></span><i class="@(redirect.LeadsToOtherSite ? _RedirectGroup.OtherSiteIcon : _RedirectGroup.IntoTheNotesIcon)"></i>
+                @if (redirect.LeadsToOtherSite)
+                {
+                    <a href="@redirect.Href" title="@RedirectTexts.LeadsTo(redirect.Target)" target="_blank" rel="noopener noreferrer">@redirect.Keyword</a>
+                }
+                else
+                {
+                    <a href="@redirect.Href" title="@RedirectTexts.LeadsTo(redirect.Target)">@redirect.Keyword</a>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

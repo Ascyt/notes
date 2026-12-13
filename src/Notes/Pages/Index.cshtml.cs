@@ -12,6 +12,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Passwords;
+using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.Browse;
 using Notes.Pages.ConfigEditor;
@@ -53,7 +54,9 @@ public sealed class IndexModel(Config config,
     SelectionStatusReader selectionStatus,
     Features.Listing.ListingArranger arranger,
     Features.Preferences.Resolution.EntryOptions entryOptions,
-    Features.Preferences.Editing.PreferencesHandler preferencesHandler) : PageModel
+    Features.Preferences.Editing.PreferencesHandler preferencesHandler,
+    RedirectFollower redirects,
+    RedirectListing redirectListing) : PageModel
 {
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
@@ -100,24 +103,42 @@ public sealed class IndexModel(Config config,
         if (Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter) && !tree.CanManageConfiguration(User))
             return StatusCode(StatusCodes.Status403Forbidden);
 
-        // An archived folder on the way is unzipped first (and those that are stay so until this is answered)
         // (A page is what no action answers, also of an earlier state, but for what the history answers a script with)
         bool isPage = actions.Choose<IEntryGetAction>(Request.Query).Action is null && !Request.Query.ContainsKey(ArchiveGate.UnzipParameter)
             && (!HistoryRequests.IsFor(Request.Query) || HistoryRequests.ShowsPage(Request.Query));
-        ArchiveGateAnswer unzip = await archiveGate.EnterAsync(HttpContext, VirtualPath, isPage);
-        if (unzip.Result is { } unzipAnswer)
-            return unzipAnswer;
-        if (unzip.Page is { } unzipping)
+
+        // The redirects in the address come before anything else, permissions included (docs/preferences/redirects.md)
+        string openedPath = VirtualPath;
+        FollowedAddress followed = redirects.Follow(User, VirtualPath);
+        while (true)
         {
-            Unzipping = unzipping;
-            Response.StatusCode = StatusCodes.Status202Accepted;
-            return Page();
-        }
-        if (unzip.LoginNeeded is { } loginNeeded)
-        {
-            ZippedNeedsLogin = loginNeeded;
-            Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Page();
+            if (AnswerRedirect(followed, openedPath, isPage) is { } redirectAnswer)
+                return redirectAnswer;
+
+            // An archived folder on the way is unzipped first (and those that are stay so until this is answered)
+            ArchiveGateAnswer unzip = await archiveGate.EnterAsync(HttpContext, VirtualPath, isPage);
+            if (unzip.Result is { } unzipAnswer)
+                return unzipAnswer;
+            if (unzip.Page is { } unzipping)
+            {
+                Unzipping = unzipping;
+                Response.StatusCode = StatusCodes.Status202Accepted;
+                return Page();
+            }
+            if (unzip.LoginNeeded is { } loginNeeded)
+            {
+                ZippedNeedsLogin = loginNeeded;
+                Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Page();
+            }
+
+            // What the redirects of a directory inside it say counts once it is unzipped: the rest of the address is followed again
+            if (!followed.Stopped)
+                break;
+            FollowedAddress again = redirects.Follow(User, followed.VirtualPath, followed.LookupFrom);
+            if (again == followed)
+                break;
+            followed = again;
         }
 
         // Earlier states have their own rules, also for paths that aren't there any more. What a password locks now is asked for first,
@@ -182,6 +203,31 @@ public sealed class IndexModel(Config config,
     }
 
     /// <summary>
+    /// Where the redirects of the address lead (docs/preferences/redirects.md, What the browser gets): the answer that sends the browser on (to
+    /// another site, or with a 302 for what isn't a page), or null to answer here. A page is answered at once as the target's address would
+    /// be, which <see cref="VirtualPath"/> and the request's path become; the page puts that address into the address bar (<see cref="_RedirectNotice"/>).
+    /// </summary>
+    private IActionResult? AnswerRedirect(FollowedAddress followed, string openedPath, bool isPage)
+    {
+        // (A target of another site is only ever put into the Location header, never into the page)
+        if (followed.OtherSite is { } otherSite)
+            return Redirect(otherSite);
+        if (followed.LeadsNowhere)
+            return NotFound();
+        if (followed.VirtualPath == VirtualPath)
+            return null;
+
+        string address = Request.PathBase + VirtualPaths.ToAddress(followed.VirtualPath) + Request.QueryString;
+        if (!isPage)
+            return Redirect(address);
+
+        VirtualPath = followed.VirtualPath;
+        Request.Path = "/" + VirtualPath;
+        _RedirectNotice.Set(HttpContext, new _RedirectNotice { From = "/" + openedPath, Address = address });
+        return exposed.IsExposed(VirtualPath) ? null : NotFound();
+    }
+
+    /// <summary>
     /// The page of the entry as it is now. The root page is the one everybody may open (it carries the login button); it shows nothing of
     /// the entries to those who may not read it. Any other entry the user knows of but may not read (only logged-in users know of such) is
     /// listed in its directory, but can't be opened.
@@ -228,7 +274,8 @@ public sealed class IndexModel(Config config,
                 SelectionStatus = selectionStatus.Of(selection.Paths),
                 OwnPasswordUnlocked = ownPasswordUnlocked,
                 IsUnzippedArchive = isUnzippedArchive,
-                IsEncryptedArchive = isUnzippedArchive && archivedFolders.IsEncrypted(ownFolder)
+                IsEncryptedArchive = isUnzippedArchive && archivedFolders.IsEncrypted(ownFolder),
+                Redirects = access.CanRead ? redirectListing.Of(User, PhysicalPath, VirtualPath) : []
             };
             Directory.Init();
         }

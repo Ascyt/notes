@@ -36,7 +36,7 @@ Like every option, redirects can be set in the configuration (`options` and `for
 
   A path is a path of names, each one that could be looked up at all (see [Paths](../development/user-input.md#paths)), and at most `Config:Limits:MaxPathBytes` long; it has no query and need not exist. A path that leads to the app's own addresses (`/_/…`) isn't one.
 
-Saving refuses a keyword that is the name of an entry that is in the directory now, and a target that isn't one of the above, with the reason.
+Saving refuses a keyword that is the name of an entry that is in the directory now, and a target that isn't one of the above, with the reason. A target that leads above the root or to the app's own addresses all the same (in a configuration edited by hand) is left out where an address is followed: the name is looked up as an entry, as if it were no keyword.
 
 ## How an address is followed
 

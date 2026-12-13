@@ -198,9 +198,10 @@ Requests run at the same time, and a check is only worth something if what it ch
 | Headers of every answer | `src/Notes/Extensions/SecurityHeaders.cs` |
 | The options and password of an archive | `src/Notes/Features/Components/Archive/ArchiveOptions.cs`, `ArchiveHandler.cs` |
 | Options: their values, a block of them, redirects' keywords and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
+| Redirects where they are saved (a keyword that names an entry, a target above the root or at the app's addresses), and new entries named like a keyword | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |
 | The browser's own preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
 | Names in any case | `EntryLocations.IsFree` (`src/Notes/Features/Bridges/EntryLocations.cs`) |
-| The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs`, `AddressOptionsTests.cs`, `PreferencesPageTests.cs`; `tests/Notes.Tests.Unit/OptionsParserTests.cs`, `UserPreferencesTests.cs` |
+| The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs`, `AddressOptionsTests.cs`, `PreferencesPageTests.cs`, `RedirectTests.cs`; `tests/Notes.Tests.Unit/OptionsParserTests.cs`, `UserPreferencesTests.cs` |

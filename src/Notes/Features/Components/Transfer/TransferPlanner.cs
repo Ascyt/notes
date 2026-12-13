@@ -19,7 +19,7 @@ namespace Notes.Features.Components.Transfer;
 /// say it. A copy may go from one physical directory to another; anything that would take a bridge away from its place is refused.
 /// </remarks>
 public sealed class TransferPlanner(Config config, EntryLocations locations, IPathService path, AccessTree tree, AppAddresses appAddresses,
-    TransferTexts texts, NameTexts nameTexts)
+    TransferTexts texts, NameTexts nameTexts, Preferences.Resolution.EntryOptions entryOptions)
 {
     public TransferPlan Plan(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
     {
@@ -150,6 +150,9 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
                 texts.NoReadAccess(tree.Display(item.Source), what));
 
         CheckEntry(user, kind, what, root, rootAccess, destination);
+        // ...with a name that no redirect of the directory it goes into has (what is inside it goes into a directory of its own)
+        if (destination is not null && entryOptions.IsKeywordIn(user, Path.GetDirectoryName(destination)!, Path.GetFileName(destination)))
+            throw new TransferException(StatusCodes.Status400BadRequest, nameTexts.TakenByRedirect(Path.GetFileName(destination)));
         if (!item.IsDirectory)
             return item;
 

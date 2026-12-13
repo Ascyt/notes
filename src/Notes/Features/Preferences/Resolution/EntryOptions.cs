@@ -37,6 +37,10 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(ClaimsPrincipal user, string physicalDirectory)
         => resolver.RedirectsOf(physicalDirectory, PreferencesOf(user));
 
+    /// <summary>Whether the name is a keyword of a redirect in the directory (physical path), for the user or for anyone.</summary>
+    public bool IsKeywordIn(ClaimsPrincipal user, string physicalDirectory, string name)
+        => resolver.KeywordsOf(physicalDirectory, PreferencesOf(user)).Contains(name);
+
     /// <summary>
     /// Reads the options of the address of the page of the entry (a GET; a request of another method never has any) and keeps them for the
     /// rest of the request. Returns the answer if they can't be used: a value an option doesn't take, or one a forced option sets otherwise

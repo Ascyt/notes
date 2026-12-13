@@ -78,22 +78,35 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
     /// </summary>
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(string physicalDirectory, UserPreferences? user)
     {
+        Dictionary<string, ResolvedRedirect> redirects = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> decided = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((OptionSource source, OptionsBlock? block) in RedirectLayersOf(physicalDirectory, user))
+            foreach ((string keyword, Redirect? redirect) in block?.Redirects ?? new Dictionary<string, Redirect?>())
+                if (decided.Add(keyword) && redirect is not null)
+                    redirects[keyword] = new ResolvedRedirect(keyword, redirect, source);
+        return redirects;
+    }
+
+    /// <summary>
+    /// Every keyword that some layer of the directory (physical path) has a redirect for, also one a layer before it takes away: a new entry
+    /// may take none of them (docs/preferences/redirects.md, Redirects and names), as for someone else the redirect still counts.
+    /// </summary>
+    public IReadOnlySet<string> KeywordsOf(string physicalDirectory, UserPreferences? user)
+        => RedirectLayersOf(physicalDirectory, user)
+            .SelectMany(layer => layer.Block?.Redirects.Where(redirect => redirect.Value is not null).Select(redirect => redirect.Key) ?? [])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The blocks of the directory's own that may have redirects, in the order they decide.</summary>
+    private (OptionSource Source, OptionsBlock? Block)[] RedirectLayersOf(string physicalDirectory, UserPreferences? user)
+    {
         FolderConfig? config = configs.Get(physicalDirectory).Config;
         string virtualPath = locations.ToVirtualPath(physicalDirectory);
-        (OptionSource Source, OptionsBlock? Block)[] layers =
+        return
         [
             (OptionSource.Forced, config?.ForcedOptions),
             (OptionSource.User, user?.OptionsOf(virtualPath)),
             (OptionSource.Options, config?.Options)
         ];
-
-        Dictionary<string, ResolvedRedirect> redirects = new(StringComparer.OrdinalIgnoreCase);
-        HashSet<string> decided = new(StringComparer.OrdinalIgnoreCase);
-        foreach ((OptionSource source, OptionsBlock? block) in layers)
-            foreach ((string keyword, Redirect? redirect) in block?.Redirects ?? new Dictionary<string, Redirect?>())
-                if (decided.Add(keyword) && redirect is not null)
-                    redirects[keyword] = new ResolvedRedirect(keyword, redirect, source);
-        return redirects;
     }
 
     /// <summary>

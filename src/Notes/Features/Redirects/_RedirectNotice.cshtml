@@ -1,0 +1,6 @@
+@model _RedirectNotice
+@inject RedirectTexts Texts
+@* The page answers an address that a redirect led on from: the address bar shows the target's instead (before any other script reads it),
+   and a message says where it was led from *@
+<span id="redirect-notice" hidden data-address="@Model.Address" data-notify="@Texts.RedirectedFrom(Model.From)" data-notify-kind="info"></span>
+<script component-asset="@_RedirectNotice.Script"></script>

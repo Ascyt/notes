@@ -337,6 +337,7 @@ What the history does never decides whether an operation is allowed, and never f
 | The history | `src/Notes/Features/History/*` (keeping it), `src/Notes/Features/HistoryViewing/*` (its earlier states, see the [history specification](history-specification.md#where-it-is-implemented)) |
 | The configuration page | `src/Notes/Pages/ConfigEditor/ConfigEditorView.cshtml(.cs)` |
 | Options: which layer decides each for an entry, the users' preferences, the options of the address | `src/Notes/Features/Preferences/*` (`OptionResolver`, `EntryOptions`, `UserPreferencesStore`) |
+| Redirects: following them (before any permission), the page that was led on, the listed ones, the names they keep | `src/Notes/Features/Redirects/*` (`RedirectFollower`, `_RedirectNotice`, `RedirectListing`, `RedirectChecks`), `src/Notes/Pages/Index.cshtml.cs` (`AnswerRedirect`); the tests in `tests/Notes.Tests.Integration/RedirectTests.cs` |
 | The preferences of an entry (`?preferences`) and the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/Preferences/PreferencesView.cshtml(.cs)`, `src/Notes/Pages/App/Account.cshtml(.cs)` |
 | Keeping groups and roles current, notice after a forced logout | `src/Notes/Features/Auth/SessionRefresh.cs`, `SessionNotice.cs` |
 | Resolving every request to a known entry, and the access each action needs | `src/Notes/Pages/Index.cshtml.cs`, `src/Notes/Features/EntryActions/IEntryAction.cs` |

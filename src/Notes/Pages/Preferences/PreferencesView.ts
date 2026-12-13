@@ -579,10 +579,14 @@
         });
     });
 
-    // The editor's key shortcut (see shortcuts.ts) focuses it
+    // The editors' key shortcuts (see shortcuts.ts) focus them
     document.getElementById('editor')!.addEventListener('shortcut', function (e) {
         e.preventDefault();
         ownEditor?.focus();
+    });
+    document.getElementById('applies-editor')!.addEventListener('shortcut', function (e) {
+        e.preventDefault();
+        appliesEditor?.focus();
     });
 
     // With nothing to save the Save button (and so its shortcut) does nothing, but the browser's own "save page" is never what is meant

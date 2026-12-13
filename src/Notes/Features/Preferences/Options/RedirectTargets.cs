@@ -54,6 +54,26 @@ public static class RedirectTargets
     }
 
     /// <summary>
+    /// The names of the path of the notes that a target (a path, as <see cref="KindOf"/> took it) leads to from the directory with the
+    /// keyword (its names; empty for the root), or null where it goes above the root.
+    /// </summary>
+    public static List<string>? PathOf(string target, IEnumerable<string> directoryNames)
+    {
+        List<string> names = target.StartsWith('/') ? [] : [.. directoryNames];
+        foreach (string part in target.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part != "..")
+                names.Add(part);
+            else if (names.Count == 0)
+                return null;
+            else
+                names.RemoveAt(names.Count - 1);
+        }
+
+        return names;
+    }
+
+    /// <summary>
     /// An address of another site: short enough, without spaces or control characters, and one <see cref="Uri"/> reads as an absolute address
     /// of its scheme (so <c>javascript:</c> and the like are never one).
     /// </summary>

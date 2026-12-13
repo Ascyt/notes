@@ -15,7 +15,7 @@ public sealed record AccountEditorOptions(string MonacoPath, string Contents, st
 /// The account page (<c>/_/Account</c>, docs/preferences/editing.md): the user's whole <c>preferences.json</c> in an editor, resetting the
 /// preferences of the browser, logging out. For logged-in users only: for anyone else there is no such page.
 /// </summary>
-public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts texts) : PageModel
+public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts texts, Features.Redirects.RedirectChecks redirectChecks) : PageModel
 {
     /// <summary>The script of the page (resetting the browser's own preferences).</summary>
     public const string Script = "Pages/App/Account.js";
@@ -64,7 +64,10 @@ public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts te
 
         // The file always has the same line breaks, whatever the browser's platform sends
         string text = sent.ReplaceLineEndings("\n");
-        IReadOnlyList<string> errors = store.SaveText(userId, text);
+        // (Redirects are also checked against where they are: a keyword that names an entry, a target above the root)
+        IReadOnlyList<string> errors = store.SaveText(userId, text, preferences => [.. preferences.Entries.SelectMany((entry, index)
+            => redirectChecks.ProblemsOf(entry.Options, entry.Path,
+                StrictJson.Join($"{UserPreferencesParser.EntriesKey}[{index}]", UserPreferencesParser.OptionsKey)))]);
         if (errors.Count > 0)
             return Failed(StatusCodes.Status400BadRequest, string.Join("\n", errors));
         return Content(text, "text/plain; charset=utf-8");
