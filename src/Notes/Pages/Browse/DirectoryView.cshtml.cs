@@ -143,7 +143,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The pinned media, as <see cref="PinnedDirectories"/>, listed as rows.</summary>
     public ListedEntry[] PinnedMedia { get; private set; } = [];
 
-    public bool HasPinned => PinnedDirectories.Length + PinnedFiles.Length + PinnedMedia.Length > 0;
+    public bool HasPinned => PinnedDirectories.Length + PinnedFiles.Length + PinnedMedia.Length + PinnedRedirects.Count > 0;
 
     /// <summary>The entries of the kind that aren't pinned (in their own part of the listing).</summary>
     public ListedEntry[] UnpinnedOf(EntryType type) => type switch
@@ -285,10 +285,16 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     public bool ShowsFiles => Files.Length > 0 || !IsReadOnly;
 
     /// <summary>Whether there is nothing to show at all.</summary>
-    public bool IsEmpty => !HasPinned && !ShowsDirectories && !ShowsFiles && Media.Length == 0 && Redirects.Count == 0;
+    public bool IsEmpty => !HasPinned && !ShowsDirectories && !ShowsFiles && Media.Length == 0 && UnpinnedRedirects.Count == 0;
 
-    /// <summary>The listed redirects of the directory, after everything else (none in an earlier state).</summary>
-    public IReadOnlyList<Features.Redirects.ListedRedirect> Redirects { get; init; } = [];
+    /// <summary>The listed redirects of the directory (none in an earlier state).</summary>
+    public IReadOnlyList<Features.Redirects.RedirectLink> Redirects { get; init; } = [];
+
+    /// <summary>The pinned ones, after the pinned entries.</summary>
+    public IReadOnlyList<Features.Redirects.RedirectLink> PinnedRedirects => [.. Redirects.Where(redirect => redirect.IsPinned)];
+
+    /// <summary>The others, after everything else.</summary>
+    public IReadOnlyList<Features.Redirects.RedirectLink> UnpinnedRedirects => [.. Redirects.Where(redirect => !redirect.IsPinned)];
 
     /// <summary>What the user has selected (anywhere) when the page is made.</summary>
     public SelectionSnapshot Selection { get; init; } = SelectionSnapshot.Empty;

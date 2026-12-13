@@ -1,4 +1,5 @@
 @inject Notes.Features.Addresses.AppAddresses AppAddresses
+@inject Notes.Features.Preferences.OnPage.PageOptionsReader PageOptions
 @* What the pages of the app need in the head of every layout (docs/library.md): the styles (Bootstrap among them) and the scripts that
    the pages and their components use while they are still loading. It needs nothing of the page. *@
 
@@ -11,7 +12,8 @@
 @* Those of the components, after the ones above, which they build on; then what the site adds, which overrides them (ComponentAssets) *@
 <component-styles/>
 @* In the head, so that what the scripts of the page and its components use of it (setButtonDisabled and the like) is there when they run *@
-@* Also in the head, so that the theme is set before anything is painted *@
+@* Also in the head, so that the theme is set before anything is painted; before it the options, which the theme is one of *@
+<partial name="/Features/Preferences/OnPage/_PageOptions.cshtml" model="PageOptions.Of(Context)"/>
 <script component-asset="@LayoutAssets.Theme"></script>
 <script component-asset="@LayoutAssets.Script"></script>
 @* The live connection, for logged-in users only (live.ts connects where there is an address); live.on is there on every page *@

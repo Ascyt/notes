@@ -96,7 +96,7 @@ Parameters the page doesn't know are ignored. What each parameter does is in [UR
 | The preferences of an entry | `POST /entry?preferences` | At most 64 KiB of text, in UTF-8 (400 otherwise), parsed completely before anything is written: strict JSON with comments, `inherit` and the [options](../preferences/options.md) only, each with a value it may have (unknown or repeated properties, wrong types, a value that isn't allowed and an option that can't be set for this entry are errors). Saved into the user's preferences as the block of that path; `{}` removes the block. |
 | A user's preferences | `POST /_/Account` | At most 1 MiB of text, in UTF-8, parsed completely as above: `version`, `profile` (`displayName` with the rules of an option's `displayName` but at most 64 characters, `color` `#rrggbb` or `null`), and `entries`, at most 10,000, each a path from the root (each name one that could be looked up, at most `Config:Limits:MaxPathBytes`), unique ignoring case, with `inherit` and `options` as above. A version newer than the app's is refused. |
 
-The options themselves (in a configuration or in a user's preferences) are checked as [The options](../preferences/options.md#values) says: a display name of at most 255 characters without control or invisible characters, formats of new names that give a valid name, and for [redirects](../preferences/redirects.md#keywords-and-targets) keywords that are names, unique ignoring case, at most 1,000 in one block, and targets that are paths of names or `http`, `https` or `mailto` addresses of at most 2048 characters. A display name, a keyword and an external target are always put into a page as text or as an escaped attribute, never as markup; an external target only into a link and the `Location` header.
+The options themselves (in a configuration or in a user's preferences) are checked as [The options](../preferences/options.md#values) says: a display name of at most 255 characters without control or invisible characters, formats of new names that give a valid name, and for [redirects](../preferences/redirects.md#keywords-and-targets) keywords that are names, unique ignoring case, at most 1,000 in one block, and targets that are paths of names (with a query of at most 2048 characters without spaces or `#`) or `http`, `https` or `mailto` addresses of at most 2048 characters, with a display name that is checked like an entry's. A display name, a keyword and an external target are always put into a page as text or as an escaped attribute, never as markup; an external target only into a link and the `Location` header.
 
 ### Passwords of archives
 
@@ -157,7 +157,7 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | A configuration | 1 MiB of text; a principal 256 characters | `ConfigParser`, `Principal` |
 | The preferences of an entry | 64 KiB of text | |
 | A user's preferences | 1 MiB of text; 10,000 paths; a display name of 64 characters | |
-| Options | A display name of 255 characters; 1,000 redirects in one block, a target of 2048 characters | |
+| Options | A display name of 255 characters (of an entry or a redirect); 1,000 redirects in one block, a target of 2048 characters | |
 | An image that is converted | `Config:Limits:MaxConvertedImageBytes` (256 MiB), `MaxConvertedImagePixels` (200 million), 30,000 pixels on a side | `ImageForBrowser` |
 
 How much disk space all users together may take is not limited by the app: that is the job of the disk (or a quota of the server).

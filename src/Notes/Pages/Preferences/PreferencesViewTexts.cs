@@ -71,6 +71,9 @@ public class PreferencesViewTexts
     /// <summary>The comment at the top of what applies.</summary>
     public virtual string AppliesComment => "Every option, with the value that applies here. Hover a value to see where it comes from.";
 
+    /// <summary>For everyone but admins, after what <c>redirects</c> is, whether there are any that aren't listed or not.</summary>
+    public virtual string UnlistedRedirectsLeftOut => "Those of the configuration that aren't listed are shown to admins only.";
+
     public virtual string SourceForced => "Forced configuration";
     public virtual string SourceAddress => "Address parameter";
     public virtual string SourceLocal => "Saved in this browser";

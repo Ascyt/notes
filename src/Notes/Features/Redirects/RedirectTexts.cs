@@ -11,4 +11,7 @@ public class RedirectTexts
 
     /// <summary>The tooltip of a listed redirect, with its target.</summary>
     public virtual string LeadsTo(string target) => $"Leads to {target}";
+
+    /// <summary>The tooltip of a listed redirect that is shown by its display name: with its keyword too.</summary>
+    public virtual string KeywordLeadsTo(string keyword, string target) => $"{keyword} leads to {target}";
 }

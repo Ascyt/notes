@@ -14,13 +14,13 @@ Specified in [Preferences](../preferences.md). Built so far:
 - [URL parameters](../preferences/layers.md#url-parameters): a value an option doesn't take, and one a forced option sets otherwise, is refused with 400.
 - [Redirects](../preferences/redirects.md): followed in every address of the notes (a page answered at once as the target's, with "Redirected from …"; anything else and another site with a 302), the listed ones in the listing, refused where they are saved if a keyword names an entry or a target leads above the root, and no new entry may take a keyword's name.
 - [The listing](../preferences/listing.md): display names (in the listing, the media grid, the runner and the title of the tab), the Pinned part, the order (also of the runner and the arrows between media), the names of new entries and of pasted images, and where a Markdown file's link leads (`openMarkdownIn`, the other view on Alt and a click).
+- [The options the page applies itself](../preferences/options.md): `theme`, `editor` (the simple one on phones), `zoom`, `autoSave` and `downloadArchive`, from every layer, on every page; what is switched on a page is kept in the browser's own preferences, and can't be where the configuration forces it or the address sets it. The choices pages remembered before are taken along.
 - [The pages](../preferences/editing.md): the preferences of an entry (`?preferences`, the sliders button, P) with the user's own and the browser's own preferences and what applies, colored by layer; the account page (`/_/Account`, the user name in the navbar, Alt+U) with the whole `preferences.json`, resetting the browser's own preferences, and logging out.
 
 Not built yet, in the order they are planned:
 
-1. **The options the page applies itself** ([The options](../preferences/options.md)): `theme`, `editor`, `zoom`, `autoSave` and `downloadArchive` are shown on the preferences page as they apply, but the pages still use the choices they remember as before (the theme toggle, the zoom buttons, the auto-save button, `?autosave=`), not these options. Nor is anything inferred where they are used: a phone doesn't get the simple editor by itself (the preferences page only shows that it would).
-2. **Locks** ([Locks](../preferences/locks.md)): `lock` is checked and decided, but nothing applies it. A `?lock=` that a forced lock sets otherwise is always left out, also for users who may be told of the lock (who get 400 by the specification).
-3. **The profile** ([A user's preferences](../preferences/layers.md#a-users-preferences)): `displayName` and `color` are checked and kept, but not shown to anyone.
+1. **Locks** ([Locks](../preferences/locks.md)): `lock` is checked and decided, but nothing applies it. A `?lock=` that a forced lock sets otherwise is always left out, also for users who may be told of the lock (who get 400 by the specification).
+2. **The profile** ([A user's preferences](../preferences/layers.md#a-users-preferences)): `displayName` and `color` are checked and kept, but not shown to anyone.
 
 Also:
 

@@ -14,6 +14,7 @@ The rules for all of them:
 |---|---|---|
 | `edit` | Markdown file | The editor instead of the rendered file (the source, read-only, where it may not be changed). |
 | `autosave=true\|false` | File | The option `autoSave` for this page only (see [Options](#options) below). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
+| `draft=false` | File, *page* | The page shows the file as it is, not a draft of its own kept in the browser, and keeps none, without setting `autoSave`: what the link of "Unable to save…" has where a forced option or the address turns auto-save off. |
 | `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
@@ -82,4 +83,4 @@ See the [history specification](history-specification.md#the-address).
 
 ## Redirects
 
-Any address of the notes may have a [redirect](../preferences/redirects.md) in it, which is followed before anything else, for `GET` and `HEAD`: the query goes along to a target in the notes (a page answered at once, anything else with a 302), and is dropped for another site (a 302).
+Any address of the notes may have a [redirect](../preferences/redirects.md) in it, which is followed before anything else, for `GET` and `HEAD`: the query goes along to a target in the notes, together with the target's own (a page answered at once, anything else with a 302; the address wins where both have a parameter), and is dropped for another site (a 302).

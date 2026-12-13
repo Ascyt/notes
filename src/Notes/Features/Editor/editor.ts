@@ -15,18 +15,19 @@
 // Every editor gets the same keys: Escape leaves it, Alt+Z toggles word wrap, Ctrl+Plus/Minus/0 (and Ctrl+scroll) zoom the editor (not the page)
 // while it is focused.
 //
-// The zoom is shared by all editors of the page, also by text fields that are editors (see bindZoomKeys), and kept in the browser:
+// The zoom is shared by all editors of the page, also by text fields that are editors (see bindZoomKeys). It is the option `zoom`
+// (page-options.ts): zooming is kept as a preference of this browser, and does nothing where the configuration or the address sets it.
 //   editorZoom.zoomIn(), zoomOut(), reset()
 //   editorZoom.factor             1 is the usual size
 //   editorZoom.canZoomIn, canZoomOut
 //   editorZoom.onChange(listener) called with the factor now and on every change
 //   editorZoom.bindZoomKeys(element)  Ctrl+Plus/Minus/0 and Ctrl+scroll on that element zoom
-// The zoom buttons of the toolbar, if the page has them, are disabled at the limits. So this script comes after the toolbar.
+// The zoom buttons of the toolbar, if the page has them, are disabled at the limits, and where the zoom can't be changed. So this script comes
+// after the toolbar.
 //
 // Monaco's loader defines a global AMD `define`, which makes the Bootstrap bundle register as a module
 // instead of setting window.bootstrap. So Monaco is only loaded once all page scripts (incl. Bootstrap) have run.
 (function () {
-    const ZOOM_KEY = 'notes.editorZoom';
     const texts = textsOf('editor-texts');
     const ZOOM_STEP = 0.1;
     const MIN_ZOOM_LEVEL = -5;
@@ -34,28 +35,16 @@
     const MONACO_FONT_SIZE = 14; // explicit, as Monaco's own default differs between systems
 
     // The zoom in steps of ZOOM_STEP, so that zooming in and out again gives exactly the size it was
-    let zoomLevel = readZoomLevel();
+    let zoomLevel = Math.round(((pageOptions.value('zoom') as number) / 100 - 1) / ZOOM_STEP);
+    const zoomDisabledReason = pageOptions.disabledReason('zoom');
     const zoomListeners: ((factor: number) => void)[] = [];
-
-    // localStorage can throw (blocked storage, private mode), and then the zoom just isn't kept
-    function readZoomLevel(): number {
-        try {
-            const level = parseInt(localStorage.getItem(ZOOM_KEY) ?? '', 10);
-            return Number.isNaN(level) ? 0 : Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, level));
-        } catch {
-            return 0;
-        }
-    }
 
     function setZoomLevel(level: number): void {
         level = Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, level));
-        if (level === zoomLevel)
+        if (level === zoomLevel || zoomDisabledReason !== null)
             return;
         zoomLevel = level;
-        try {
-            localStorage.setItem(ZOOM_KEY, String(level));
-        } catch {
-        }
+        pageOptions.save({ zoom: Math.round(window.editorZoom.factor * 100) });
         for (const listener of zoomListeners)
             listener(window.editorZoom.factor);
     }
@@ -120,9 +109,9 @@
         const zoomInButton = document.getElementById('zoom-in-button');
         const zoomOutButton = document.getElementById('zoom-out-button');
         if (zoomInButton)
-            setButtonDisabled(zoomInButton, window.editorZoom.canZoomIn ? null : texts.zoomedInFully);
+            setButtonDisabled(zoomInButton, zoomDisabledReason ?? (window.editorZoom.canZoomIn ? null : texts.zoomedInFully));
         if (zoomOutButton)
-            setButtonDisabled(zoomOutButton, window.editorZoom.canZoomOut ? null : texts.zoomedOutFully);
+            setButtonDisabled(zoomOutButton, zoomDisabledReason ?? (window.editorZoom.canZoomOut ? null : texts.zoomedOutFully));
     });
 
     let loading: Promise<void> | null = null;

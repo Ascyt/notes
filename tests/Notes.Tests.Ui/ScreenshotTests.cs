@@ -122,7 +122,7 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
     {
         _ = Tree.File("docs/meeting.md", Guide);
         return CaptureAsync("simple-editor", Users.Alice, "/docs/meeting.md?edit", page => Assertions.Expect(page.Locator("#simple-editor")).ToBeVisibleAsync(),
-            beforeLoad: "localStorage.setItem('notes.simpleEditor', 'true')");
+            beforeLoad: "localStorage.setItem('notes.preferences', JSON.stringify({ entries: [{ path: '/', options: { editor: 'simple' } }] }))");
     }
 
     [Fact]

@@ -65,6 +65,64 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         Assert.Equal(HttpStatusCode.NotFound, afterMail.StatusCode);
     }
 
+    [Theory]
+    // The query of the target, after what is left of the address
+    [InlineData("/d", "/docs?zoom=120&theme=dark")]
+    [InlineData("/d/a.md", "/docs/a.md?zoom=120&theme=dark")]
+    // With that of the address, whose parameters count
+    [InlineData("/d/a.md?edit&ZOOM=150", "/docs/a.md?theme=dark&edit&ZOOM=150")]
+    // With that of a later redirect, whose parameters count over those of the one before
+    [InlineData("/d/n", "/docs/nested?theme=dark&zoom=80")]
+    [InlineData("/d/n?theme=light", "/docs/nested?zoom=80&theme=light")]
+    [InlineData("/unicode", "/docs/a.md?x=%C3%BC")]
+    public async Task The_query_of_a_target_counts_as_if_the_address_had_it(string opened, string answered)
+    {
+        Redirect("", """{ "d": "/docs?zoom=120&theme=dark", "unicode": "/docs/a.md?x=ü" }""");
+        Redirect("docs", """{ "n": "nested?zoom=80" }""");
+
+        HttpResponseMessage response = await Client.GetAsync(Users.Alice, opened);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(answered, NoticeAddressOf(await BodyOf(response)));
+    }
+
+    [Fact]
+    public async Task A_target_opens_what_its_query_asks_for_with_the_checks_of_its_address()
+    {
+        Redirect("", """
+            {
+              "editing": "/docs/a.md?edit", "configuring": "/docs?config", "all": "/docs?showUnlisted", "source": "/docs/a.md?raw",
+              "twice": "/docs?x=1&x=2", "self": "/self?raw"
+            }
+            """);
+
+        Assert.Contains("Editing: ", PageTitleTests.TitleIn(await BodyOf(await Client.GetAsync(Users.Alice, "/editing"))));
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(Users.Admin, "/configuring")).StatusCode);
+        Assert.Equal((await Client.GetAsync(Users.Alice, "/docs?config")).StatusCode, (await Client.GetAsync(Users.Alice, "/configuring")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Alice, "/configuring")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(Users.Admin, "/all")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client.GetAsync(Users.Alice, "/all")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.GetAsync(Users.Alice, "/twice")).StatusCode);
+
+        // No page: sent on, and answered (not sent on for ever) where it leads to its own name
+        Assert.Equal("/docs/a.md?raw", (await Client.GetAsync(Users.Alice, "/source")).Headers.Location?.ToString());
+        Assert.Equal("/self?raw", (await Client.GetAsync(Users.Alice, "/self")).Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(Users.Alice, "/self?raw")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_listed_redirect_links_to_its_target_with_the_query()
+    {
+        Redirect("docs", """{ "plan": { "to": "a.md?edit&zoom=150", "listed": true } }""");
+
+        string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
+
+        Assert.Contains("href=\"/docs/a.md?edit&amp;zoom=150\" title=\"Leads to /docs/a.md?edit&amp;zoom=150\"", listing);
+        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        config["options"] = JsonNode.Parse("""{ "redirects": { "plan": "../../x?edit" } }""");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsync(Users.Admin, "/docs?config", config.ToJsonString())).StatusCode);
+    }
+
     [Fact]
     public async Task Redirects_chain_from_one_name_to_the_next_but_never_at_the_same_name()
     {
@@ -141,6 +199,128 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         Assert.True(group.IndexOf(">Up<", StringComparison.Ordinal) < group.IndexOf(">video<", StringComparison.Ordinal));
         Assert.DoesNotContain("quiet", group);
         Assert.True(listing.IndexOf("files-group", StringComparison.Ordinal) < listing.IndexOf("redirects-group", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_listed_redirect_with_a_display_name_is_shown_by_it_with_its_keyword_at_hand()
+    {
+        Redirect("docs", """
+            {
+              "video": { "to": "https://example.com/v", "displayName": "A <b>film</b>", "listed": true },
+              "a": { "to": "/team", "displayName": "Zebra", "listed": true },
+              "quiet": { "to": "/team", "displayName": "Not listed" }
+            }
+            """);
+
+        string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
+        string group = Regex.Match(listing, "<table id=\"redirects-group\".*?</table>", RegexOptions.Singleline).Value;
+
+        Assert.Contains("title=\"a leads to /team\" key-held-text=\"a\">Zebra</a>", group);
+        Assert.Contains("rel=\"noopener noreferrer\" key-held-text=\"video\">A &lt;b&gt;film&lt;/b&gt;</a>", group);
+        // In the order of the keywords
+        Assert.True(group.IndexOf("Zebra", StringComparison.Ordinal) < group.IndexOf("film", StringComparison.Ordinal));
+        Assert.DoesNotContain("Not listed", listing);
+        // Admins see it in what applies, also of the one that isn't listed
+        JsonNode quiet = (await AppliesAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")))["redirects"]!.AsArray()
+            .Single(redirect => redirect!["keyword"]!.GetValue<string>() == "quiet")!;
+        Assert.Equal("Not listed", quiet["displayName"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_pinned_redirect_is_listed_under_Pinned_if_it_is_listed_at_all()
+    {
+        Redirect("docs", """
+            {
+              "top": { "to": "/team", "listed": true, "pinned": true },
+              "below": { "to": "/team", "listed": true },
+              "quiet": { "to": "/team", "pinned": true }
+            }
+            """);
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/a.md?preferences", """{ "pinned": true }"""));
+
+        static string GroupOf(string listing, string group)
+            => Regex.Match(listing, $"<table id=\"{group}-group\".*?</table>", RegexOptions.Singleline).Value;
+        string alices = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
+        string anonymous = await BodyOf(await Client.GetAsync(Users.Anonymous, "/docs"));
+
+        // After the pinned entries
+        string pinned = GroupOf(alices, "pinned");
+        Assert.True(pinned.IndexOf("docs/a.md", StringComparison.Ordinal) < pinned.IndexOf(">top</a>", StringComparison.Ordinal));
+        Assert.DoesNotContain(">top</a>", GroupOf(alices, "redirects"));
+        Assert.Contains(">below</a>", GroupOf(alices, "redirects"));
+        Assert.DoesNotContain(">quiet</a>", alices);
+        // The group is there for a redirect alone, with its header
+        Assert.Contains("Pinned", GroupOf(anonymous, "pinned"));
+        Assert.Contains(">top</a>", GroupOf(anonymous, "pinned"));
+    }
+
+    private const string ListedAndUnlisted = """{ "shown": { "to": "/team", "listed": true }, "quiet": "/secret-target" }""";
+
+    /// <summary>What applies, of the page of the preferences or of the answer to saving them.</summary>
+    private static async Task<JsonNode> AppliesAsync(HttpResponseMessage response)
+    {
+        string body = await BodyOf(response);
+        string json = Regex.Match(body, "id=\"preferences-options\">(.*?)</script>", RegexOptions.Singleline) is { Success: true } match
+            ? WebUtility.HtmlDecode(match.Groups[1].Value)
+            : body;
+        return JsonNode.Parse(json)!["applies"]!;
+    }
+
+    private static async Task<string[]> AppliedKeywordsAsync(HttpResponseMessage response)
+        => [.. (await AppliesAsync(response))["redirects"]!.AsArray().Select(redirect => redirect!["keyword"]!.GetValue<string>())];
+
+    /// <summary>The comment above the redirects.</summary>
+    private async Task<string> RedirectsCommentAsync(TestUser user)
+        => (await AppliesAsync(await Client.GetAsync(user, "/docs?preferences")))["redirectsDescription"]!.GetValue<string>();
+
+    [Fact]
+    public async Task The_preferences_tell_only_admins_of_redirects_that_are_not_listed()
+    {
+        Redirect("docs", ListedAndUnlisted);
+
+        HttpResponseMessage alices = await Client.GetAsync(Users.Alice, "/docs?preferences");
+        HttpResponseMessage anonymous = await Client.GetAsync(Users.Anonymous, "/docs?preferences");
+
+        Assert.Equal(["quiet", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")));
+        Assert.Equal(["shown"], await AppliedKeywordsAsync(alices));
+        Assert.Equal(["shown"], await AppliedKeywordsAsync(anonymous));
+        Assert.DoesNotContain("secret-target", await BodyOf(alices));
+        Assert.DoesNotContain("secret-target", await BodyOf(anonymous));
+    }
+
+    [Fact]
+    public async Task The_preferences_tell_users_of_their_own_redirects_also_when_they_are_saved()
+    {
+        Redirect("docs", ListedAndUnlisted);
+
+        HttpResponseMessage saved = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "mine": "/team" } }""");
+
+        Assert.Equal(["mine", "shown"], await AppliedKeywordsAsync(saved));
+        Assert.DoesNotContain("secret-target", await BodyOf(saved));
+        Assert.Equal(["mine", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Alice, "/docs?preferences")));
+    }
+
+    [Fact]
+    public async Task The_preferences_tell_of_no_redirects_of_a_directory_whose_listing_the_user_may_not_see()
+    {
+        // Alice knows of it, but may not read it
+        Redirect("mixed/closed", ListedAndUnlisted);
+
+        Assert.Empty(await AppliedKeywordsAsync(await Client.GetAsync(Users.Alice, "/mixed/closed?preferences")));
+        Assert.Equal(["quiet", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Admin, "/mixed/closed?preferences")));
+    }
+
+    [Fact]
+    public async Task That_redirects_are_left_out_is_said_whether_there_are_any_or_not()
+    {
+        const string leftOut = "aren't listed are shown to admins only";
+
+        string without = await RedirectsCommentAsync(Users.Alice);
+        Redirect("docs", ListedAndUnlisted);
+
+        Assert.Contains(leftOut, without);
+        Assert.Equal(without, await RedirectsCommentAsync(Users.Alice));
+        Assert.DoesNotContain(leftOut, await RedirectsCommentAsync(Users.Admin));
     }
 
     [Fact]

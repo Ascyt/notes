@@ -56,7 +56,8 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
     public async Task Indenting_a_selection_over_several_lines_indents_each_of_them()
     {
         _ = Tree.File("docs/indent.md", "one\ntwo\n\nthree\n");
-        await OpenAsync("/docs/indent.md?edit");
+        // (With auto-save, Save is hidden)
+        await OpenAsync("/docs/indent.md?edit&autosave=false");
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
         await SimpleEditor.FocusAsync();
         await SelectAsync(1, "one\ntwo\n\nth".Length);

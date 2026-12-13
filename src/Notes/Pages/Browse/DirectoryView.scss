@@ -10,9 +10,10 @@
   opacity: 0.5;
 }
 
-// Selection boxes, in the rows and above them
+// Selection boxes, in the rows and above them (and the space of one, in a row without it)
 .entry-select:not(.media-select),
-.entry-select-all {
+.entry-select-all,
+.entry-select-space {
   margin-top: 0; // Bootstrap's own offset (for checkboxes next to a label) puts it below the text
   margin-right: 0.5rem;
   vertical-align: middle;

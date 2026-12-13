@@ -1,9 +1,8 @@
 // The preferences of an entry (PreferencesView.cshtml, which says what it does). What the page knows comes from #preferences-options: the
 // user's own block for the path, the schemas, the paths the options are looked for at, and every option as the server decided it. The
-// browser's own preferences (local) are kept here, in localStorage, and never sent: this script checks them, and puts them into what applies.
+// browser's own preferences (local-preferences.ts) are never sent: this script checks what is typed, and puts them into what applies.
 (function () {
-    interface AppliedSetting {
-        name: string;
+    interface AppliedSetting extends CheckedSetting {
         description: string;
         parentDescription: string | null;
         values: string;
@@ -17,18 +16,14 @@
         entryOnly: boolean;
         /** Whether anything applies it yet. */
         implemented: boolean;
-        default: unknown;
-        type: string;
-        choices: string[];
-        min: number;
-        max: number;
-        step: number;
     }
 
     interface AppliedRedirect {
         keyword: string;
         to: string;
+        displayName: string | null;
         listed: boolean;
+        pinned: boolean;
         source: string;
     }
 
@@ -53,16 +48,6 @@
         applies: AppliedOptions;
     }
 
-    /** One path of the browser's own preferences, in the form of the entries of a user's preferences.json. */
-    interface LocalEntry {
-        path: string;
-        inherit?: boolean;
-        options: Block;
-    }
-
-    /** A block of options as the editor shows it: inherit, then the options. */
-    type Block = Record<string, unknown>;
-
     /** A value of the right editor that is colored, and what hovering it says. */
     interface Mark {
         line: number;
@@ -72,7 +57,6 @@
         hover: string;
     }
 
-    const LOCAL_KEY = 'notes.preferences';
     const OWN_URI = 'inmemory://app/preferences.json';
     const options: PreferencesPageOptions = JSON.parse(document.getElementById('preferences-options')!.textContent!);
     const texts = textsOf('preferences-texts');
@@ -80,9 +64,6 @@
     const saveButton = document.getElementById('save-button')!;
     // Layers below the browser's own, which it may decide over
     const BELOW_LOCAL = ['user', 'options', 'default'];
-    // What the browser can tell by itself (docs/preferences/editing.md): the system's theme, and a phone (a touch screen narrower than 768 pixels)
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
-    const phone = window.matchMedia('(pointer: coarse) and (max-width: 767.98px)');
 
     let applies = options.applies;
     let layer: 'user' | 'local' = options.isLoggedIn ? 'user' : 'local';
@@ -93,48 +74,7 @@
     let isDirty = false;
     let isSaving = false;
 
-    // ---- The browser's own preferences
-
-    // localStorage can throw (blocked storage, private mode), and what isn't in the expected form counts as nothing
-    function readLocal(): LocalEntry[] {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '{}');
-            const entries: unknown = parsed?.entries;
-            return Array.isArray(entries)
-                ? entries.filter((entry): entry is LocalEntry => isObject(entry) && typeof entry.path === 'string' && isObject(entry.options))
-                : [];
-        } catch {
-            return [];
-        }
-    }
-
-    function writeLocal(entries: LocalEntry[]): void {
-        if (entries.length === 0)
-            localStorage.removeItem(LOCAL_KEY);
-        else
-            localStorage.setItem(LOCAL_KEY, JSON.stringify({ entries }));
-    }
-
-    // Paths are compared ignoring case, as names are
-    function isSamePath(path: string, other: string): boolean {
-        return path.toLowerCase() === other.toLowerCase();
-    }
-
-    function localBlockOf(path: string): Block | null {
-        const entry = readLocal().find(e => isSamePath(e.path, path));
-        if (!entry)
-            return null;
-        const block: Block = {};
-        if (typeof entry.inherit === 'boolean')
-            block.inherit = entry.inherit;
-        return Object.assign(block, entry.options);
-    }
-
-    function isObject(value: unknown): value is Record<string, unknown> {
-        return typeof value === 'object' && value !== null && !Array.isArray(value);
-    }
-
-    function blockText(block: Block): string {
+    function blockText(block: OptionsBlock): string {
         return Object.keys(block).length === 0 ? '{}' : JSON.stringify(block, null, 4);
     }
 
@@ -166,35 +106,19 @@
         return result;
     }
 
-    function takesValue(setting: AppliedSetting, value: unknown): boolean {
-        if (value === null)
-            return true;
-        switch (setting.type) {
-            case 'boolean':
-                return typeof value === 'boolean';
-            case 'choice':
-                return typeof value === 'string' && setting.choices.includes(value);
-            case 'number':
-                return typeof value === 'number' && Number.isInteger(value) && value >= setting.min && value <= setting.max
-                    && (value - setting.min) % setting.step === 0;
-            default:
-                return typeof value === 'string' && value.length > 0;
-        }
-    }
-
     function propertiesOf(option: string): AppliedSetting[] {
         return applies.settings.filter(setting => setting.name.startsWith(option + '.'));
     }
 
     /** The block, or what is wrong with it. */
-    function checkLocal(text: string): { block: Block | null; errors: string[] } {
+    function checkLocal(text: string): { block: OptionsBlock | null; errors: string[] } {
         let parsed: unknown;
         try {
             parsed = JSON.parse(withoutComments(text));
         } catch (e) {
             return { block: null, errors: [fillIn(texts.localNotJson, { error: (e as Error).message })] };
         }
-        if (!isObject(parsed))
+        if (!isJsonObject(parsed))
             return { block: null, errors: [texts.localNotAnObject] };
 
         const errors: string[] = [];
@@ -211,7 +135,7 @@
             if (setting) {
                 if (!setting.locally)
                     notHere(key);
-                else if (!takesValue(setting, value))
+                else if (!localPreferences.takesValue(setting, value))
                     notAValue(key, setting.values);
                 continue;
             }
@@ -224,7 +148,7 @@
             }
             if (value === null)
                 continue;
-            if (!isObject(value)) {
+            if (!isJsonObject(value)) {
                 notAValue(key, '{ ... } | null');
                 continue;
             }
@@ -232,7 +156,7 @@
                 const property = properties.find(p => p.name === key + '.' + name);
                 if (!property)
                     notHere(key + '.' + name);
-                else if (!takesValue(property, propertyValue))
+                else if (!localPreferences.takesValue(property, propertyValue))
                     notAValue(key + '.' + name, property.values);
             }
         }
@@ -241,41 +165,9 @@
 
     // ---- What applies: what the server decided, with the browser's own preferences where they come first
 
-    /** What the block sets the setting to (null: automatic), or undefined if it doesn't set it. */
-    function setIn(block: Block, setting: AppliedSetting): { value: unknown } | undefined {
-        const dot = setting.name.indexOf('.');
-        if (dot < 0)
-            return setting.name in block ? { value: block[setting.name] } : undefined;
-        const object = block[setting.name.slice(0, dot)];
-        const property = setting.name.slice(dot + 1);
-        if (object === null)
-            return { value: null };
-        return isObject(object) && property in object ? { value: object[property] } : undefined;
-    }
-
-    /** The browser's own value, walked as the server walks a user's preferences (the first block that sets it; inherit: false ends it). */
-    function localValueOf(setting: AppliedSetting): { value: unknown } | undefined {
-        const paths = setting.entryOnly ? options.paths.slice(0, 1) : options.paths;
-        for (const path of paths) {
-            const block = localBlockOf(path);
-            if (!block)
-                continue;
-            const set = setIn(block, setting);
-            if (set)
-                return set;
-            if (block.inherit === false)
-                return undefined;
-        }
-        return undefined;
-    }
-
     /** What the app can tell the setting is where it is left to it, or undefined if nothing can be told. */
     function inferredOf(setting: AppliedSetting): unknown {
-        switch (setting.name) {
-            case 'theme': return systemDark.matches ? 'dark' : 'light';
-            case 'editor': return phone.matches ? 'simple' : 'code';
-            default: return setting.inferred ?? undefined;
-        }
+        return pageOptions.inferred(setting.name) ?? setting.inferred ?? undefined;
     }
 
     interface Shown {
@@ -292,7 +184,7 @@
             value: setting.value, source: setting.source, automatic: setting.automatic, configDirectory: setting.configDirectory, automaticBy: null
         };
         if (setting.locally && BELOW_LOCAL.includes(setting.source)) {
-            const local = localValueOf(setting);
+            const local = localPreferences.valueOf(setting, setting.entryOnly ? options.paths.slice(0, 1) : options.paths);
             if (local)
                 shown = local.value === null
                     ? { value: setting.default, source: 'local', automatic: true, configDirectory: null, automaticBy: null }
@@ -333,6 +225,21 @@
             hover += ' ' + fillIn(texts.inConfigurationOf, { path: link });
         }
         return hover;
+    }
+
+    /** A redirect as a configuration writes it: the target alone where nothing else is set. */
+    function redirectText(redirect: AppliedRedirect): string {
+        if (redirect.displayName === null && !redirect.listed && !redirect.pinned)
+            return JSON.stringify(redirect.to);
+
+        const properties = ['"to": ' + JSON.stringify(redirect.to)];
+        if (redirect.displayName !== null)
+            properties.push('"displayName": ' + JSON.stringify(redirect.displayName));
+        if (redirect.listed)
+            properties.push('"listed": true');
+        if (redirect.pinned)
+            properties.push('"pinned": true');
+        return '{ ' + properties.join(', ') + ' }';
     }
 
     /** The text of the right editor, and where its values are. Each option has what it does above it, and the values it takes next to it. */
@@ -398,7 +305,7 @@
             else {
                 lines.push('    "redirects": {   // ' + applies.redirectsValues);
                 applies.redirects.forEach(function (redirect, index) {
-                    const json = redirect.listed ? JSON.stringify({ to: redirect.to, listed: true }).replace(/,/g, ', ') : JSON.stringify(redirect.to);
+                    const json = redirectText(redirect);
                     const start = '        ' + JSON.stringify(redirect.keyword) + ': ';
                     lines.push(start + json + (index < applies.redirects!.length - 1 ? ',' : ''));
                     marks.push({
@@ -418,7 +325,9 @@
         if (!appliesEditor)
             return;
         const { text, marks } = appliesText();
+        const scrollTop = appliesEditor.getScrollTop();
         appliesEditor.setValue(text);
+        appliesEditor.setScrollTop(scrollTop); // (Setting the text goes to the top)
         appliesDecorations = appliesEditor.deltaDecorations(appliesDecorations, marks.map(mark => ({
             range: new monaco.Range(mark.line, mark.startColumn, mark.line, mark.endColumn),
             options: { inlineClassName: 'preference-from-' + mark.source, hoverMessage: { value: mark.hover } }
@@ -427,8 +336,10 @@
 
     // ---- The left editor: the user's own block, or the browser's
 
+    const normalizedText = (editor: MonacoCodeEditor) => editor.getValue().replace(/\r\n/g, '\n');
+
     function ownText(): string {
-        return layer === 'user' ? options.ownContents : blockText(localBlockOf(options.entryPath) ?? {});
+        return layer === 'user' ? options.ownContents : blockText(localPreferences.blockOf(options.entryPath) ?? {});
     }
 
     // The schema of the layer completes and checks what is typed (the browser may only set some options)
@@ -504,7 +415,7 @@
         const saved: { text: string; applies: AppliedOptions } = await response.json();
         options.ownContents = saved.text;
         applies = saved.applies;
-        if (ownEditor!.getValue().replace(/\r\n/g, '\n') !== saved.text)
+        if (normalizedText(ownEditor!) !== saved.text)
             replaceAll(saved.text);
         markSaved();
         showApplies();
@@ -520,7 +431,7 @@
         }
 
         // inherit is kept next to the options, as in a user's preferences; {} takes the path out
-        const entries = readLocal().filter(entry => !isSamePath(entry.path, options.entryPath));
+        const entries = localPreferences.read().filter(entry => !localPreferences.isSamePath(entry.path, options.entryPath));
         if (Object.keys(block).length > 0) {
             const { inherit, ...rest } = block;
             const entry: LocalEntry = { path: options.entryPath, options: rest };
@@ -529,13 +440,12 @@
             entries.push(entry);
         }
         try {
-            writeLocal(entries);
+            localPreferences.write(entries); // (What applies follows, see localpreferenceschange)
         } catch {
             notify(fillIn(texts.saveFailed, { status: 'localStorage' }), 'danger');
             return;
         }
         markSaved();
-        showApplies();
         notify(texts.savedLocally, 'success');
     }
 
@@ -598,13 +508,21 @@
     onClickOf('save-button', save);
     onClickOf('reset-button', reset);
 
-    // The browser's own preferences changed in another tab: what applies follows. So does what is inferred from the system.
+    // The browser's own preferences changed, here (also by the theme button or the zoom) or in another tab: what applies follows, and so does
+    // the left editor where it shows them, unless something is typed in it
+    function onLocalChange(): void {
+        showApplies();
+        if (ownEditor && layer === 'local' && !isDirty && normalizedText(ownEditor) !== ownText())
+            loadLayer();
+    }
+    window.addEventListener('localpreferenceschange', onLocalChange);
     window.addEventListener('storage', function (e) {
-        if (e.key === LOCAL_KEY || e.key === null)
-            showApplies();
+        if (e.key === localPreferences.STORAGE_KEY || e.key === null)
+            onLocalChange();
     });
-    systemDark.addEventListener('change', showApplies);
-    phone.addEventListener('change', showApplies);
+    // What is inferred follows the system
+    pageOptions.onInferredChange('theme', showApplies);
+    pageOptions.onInferredChange('editor', showApplies);
 
     // Built-in browser prompt when leaving with unsaved changes
     window.addEventListener('beforeunload', function (e) {

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Notes.Features.Preferences.Options;
@@ -59,6 +60,9 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
     /// <summary>The option it is a property of (<c>ordering</c> for <c>ordering.by</c>), or null if it is an option of its own.</summary>
     public string? Parent => Name.Contains('.') ? Name[..Name.IndexOf('.')] : null;
 
+    /// <summary>Its type as the scripts are told it (<c>boolean</c>, <c>choice</c>, <c>number</c>, …).</summary>
+    public string TypeName => JsonNamingPolicy.CamelCase.ConvertName(Type.ToString());
+
     /// <summary>Its name inside its option (<c>by</c> for <c>ordering.by</c>).</summary>
     public string Property => Name.Contains('.') ? Name[(Name.IndexOf('.') + 1)..] : Name;
 }
@@ -106,15 +110,18 @@ public static class OptionSettings
         new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true)
             { Choices = ["asc", "desc"], IsImplemented = true },
         new(DownloadArchiveFiletype, OptionKind.PassedOn, OptionValueType.Choice, "7z", InAddress: true, Locally: true)
-            { Choices = ["7z", "zip"] },
+            { Choices = ["7z", "zip"], IsImplemented = true },
         new(DownloadArchiveCompressionLevel, OptionKind.PassedOn, OptionValueType.Number, 2, InAddress: true, Locally: true)
-            { Min = 0, Max = 3 },
-        new(AutoSave, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true, Locally: true),
+            { Min = 0, Max = 3, IsImplemented = true },
+        new(AutoSave, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true, Locally: true) { IsImplemented = true },
         new(OpenMarkdownIn, OptionKind.PassedOn, OptionValueType.Choice, "preview", InAddress: true)
             { Choices = ["preview", "editor"], IsImplemented = true },
-        new(Editor, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["code", "simple"] },
-        new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true) { Min = 50, Max = 200, Step = 10 },
-        new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true) { Choices = ["light", "dark"] }
+        new(Editor, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true)
+            { Choices = ["code", "simple"], IsImplemented = true },
+        new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true)
+            { Min = 50, Max = 200, Step = 10, IsImplemented = true },
+        new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true)
+            { Choices = ["light", "dark"], IsImplemented = true }
     ];
 
     private static readonly Dictionary<string, OptionSetting> ByName = All.ToDictionary(setting => setting.Name, StringComparer.Ordinal);

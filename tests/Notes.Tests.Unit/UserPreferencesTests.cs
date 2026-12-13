@@ -129,7 +129,11 @@ public sealed class UserPreferencesTests : IDisposable
         {
             Inherit = false,
             Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["ordering.by"] = "size", ["displayName"] = null },
-            Redirects = new Dictionary<string, Redirect?>(StringComparer.OrdinalIgnoreCase) { ["a"] = new("/b", Listed: true), ["c"] = null }
+            Redirects = new Dictionary<string, Redirect?>(StringComparer.OrdinalIgnoreCase) 
+            {
+                ["a"] = new("/b", Listed: true), ["c"] = null, ["named"] = new("/b", Listed: false, "Not listed"), ["all"] = new("/b", Listed: true, "B", Pinned: true),
+                ["pinned"] = new("/b", Pinned: true)
+            }
         };
         UserPreferences preferences = new(new UserProfile("Al", null), [new PreferencesEntry("x/y", block)]);
 
@@ -142,5 +146,8 @@ public sealed class UserPreferencesTests : IDisposable
         Assert.True(read.TryGet("displayName", out System.Text.Json.Nodes.JsonNode? automatic) && automatic is null);
         Assert.Equal(new Redirect("/b", Listed: true), read.Redirects["a"]);
         Assert.Null(read.Redirects["c"]);
+        Assert.Equal(new Redirect("/b", Listed: false, "Not listed"), read.Redirects["named"]);
+        Assert.Equal(new Redirect("/b", Listed: true, "B", Pinned: true), read.Redirects["all"]);
+        Assert.Equal(new Redirect("/b", Pinned: true), read.Redirects["pinned"]);
     }
 }

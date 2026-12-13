@@ -128,6 +128,9 @@ public sealed class OptionsParserTests
     [InlineData("/catPictures/2026")]
     [InlineData("longB")]
     [InlineData("../other/x.md")]
+    [InlineData("/plan.md?edit")]
+    [InlineData("/?preferences")]
+    [InlineData("../other?ordering.by=modified&before=2026-01-01T10:00:00Z")]
     [InlineData("https://example.com/manual?lang=en")]
     [InlineData("HTTP://example.com")]
     [InlineData("mailto:someone@example.com")]
@@ -143,6 +146,10 @@ public sealed class OptionsParserTests
     [InlineData("https://")]
     [InlineData("/a/../b")]
     [InlineData("/a//b")]
+    [InlineData("?edit")]
+    [InlineData("/a/?edit")]
+    [InlineData("/a?x= y")]
+    [InlineData("/a?edit#part")]
     [InlineData("/a/")]
     [InlineData("a/_/b")]
     [InlineData("/.config.json")]
@@ -167,6 +174,11 @@ public sealed class OptionsParserTests
         (OptionsBlock? block, List<string> errors) = Parse($$"""{ "redirects": { "a": "{{target}}" } }""", maxPathBytes: 50);
         Assert.Null(block);
         Assert.Single(errors);
+
+        // A query isn't part of the path, and has a limit of its own
+        string query = "?" + new string('x', 2047);
+        Assert.NotNull(Parse($$"""{ "redirects": { "a": "/b{{query}}" } }""", maxPathBytes: 50).Block);
+        Assert.Null(Parse($$"""{ "redirects": { "a": "/b{{query}}x" } }""", maxPathBytes: 50).Block);
     }
 
     [Theory]
@@ -175,10 +187,31 @@ public sealed class OptionsParserTests
     [InlineData("""{ "redirects": { "Cats": "/x", "cats": "/y" } }""")]
     [InlineData("""{ "redirects": { "a": { "listed": true } } }""")]
     [InlineData("""{ "redirects": { "a": { "to": "/x", "listed": "yes" } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "pinned": 1 } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": 1 } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": " " } } }""")]
+    [InlineData("""{ "redirects": { "a": { "to": "/x", "displayName": "a\u202Eb" } } }""")]
+    [InlineData("""{ "redirects": { "a": { "displayName": "A" } } }""")]
     [InlineData("""{ "redirects": { "a": 1 } }""")]
     [InlineData("""{ "redirects": [] }""")]
     public void Keywords_are_names_once_each_with_a_target(string json)
         => Invalid(json);
+
+    [Fact]
+    public void A_redirect_may_have_a_display_name_and_be_pinned_also_where_it_isnt_listed()
+    {
+        OptionsBlock block = Valid("""
+            { "redirects": {
+                "a": { "to": "/x", "displayName": "An <x>", "listed": true }, "b": { "to": "/x", "displayName": "B" },
+                "c": { "to": "/x", "displayName": null }, "d": { "to": "/x", "pinned": true }
+            } }
+            """);
+
+        Assert.Equal(new Redirect("/x", Listed: true, "An <x>"), block.Redirects["a"]);
+        Assert.Equal(new Redirect("/x", Listed: false, "B"), block.Redirects["b"]);
+        Assert.Equal(new Redirect("/x"), block.Redirects["c"]);
+        Assert.Equal(new Redirect("/x", Pinned: true), block.Redirects["d"]);
+    }
 
     [Fact]
     public void Null_takes_a_keyword_away()

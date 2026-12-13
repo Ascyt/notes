@@ -158,7 +158,7 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
         ILocator button = EditHereButton;
 
         await OpenAsync("/docs/edit-here.md");
-        _ = await Page.EvaluateAsync("() => localStorage.setItem('notes.simpleEditor', 'true')");
+        _ = await Page.EvaluateAsync("() => pageOptions.save({ editor: 'simple' })");
         LocatorBoundingBoxResult textBox = (await Page.Locator("#markdown-preview").BoundingBoxAsync())!;
         (float x, float y) = await StartOfTextAsync("paragraph");
 

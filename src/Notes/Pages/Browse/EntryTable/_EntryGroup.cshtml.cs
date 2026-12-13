@@ -9,7 +9,9 @@ namespace Notes.Pages.Browse.EntryTable;
 /// <summary>Which of the tables of a listing a group is.</summary>
 public enum EntryGroupKind
 {
-    /// <summary>The pinned entries of every kind (directories, then files, then media), as rows; only there if there are any.</summary>
+    /// <summary>
+    /// The pinned entries of every kind (directories, then files, then media) and the pinned redirects, as rows; only there if there are any.
+    /// </summary>
     Pinned,
 
     Directories,
@@ -59,6 +61,9 @@ public class _EntryGroup : PageModel
         int offset = pinned ? 0 : Listing.PinnedOf(type).Length;
         return (pinned ? Listing.PinnedOf(type) : Listing.UnpinnedOf(type)).Select((entry, i) => new EntryRow(entry, type, offset + i));
     }
+
+    /// <summary>The pinned redirects, below the pinned entries; none in the other groups.</summary>
+    public IReadOnlyList<Features.Redirects.RedirectLink> Redirects => IsPinned ? Listing.PinnedRedirects : [];
 
     /// <summary>The name of the group, in its id.</summary>
     public string Group => Kind switch

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
 using Notes.Features.Preferences.Editing;
+using Notes.Features.Preferences.OnPage;
 using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
 using Notes.Features.Preferences.Users;
@@ -23,6 +24,7 @@ public static class PreferencesServices
         _ = services.AddSingleton<UserPreferencesStore>();
         _ = services.AddSingleton<OptionResolver>();
         _ = services.AddSingleton<EntryOptions>();
+        _ = services.AddSingleton<PageOptionsReader>();
 
         // The preferences of an entry (?preferences): its texts are the site's to replace (see PreferencesViewTexts)
         services.TryAddSingleton<PreferencesViewTexts>();

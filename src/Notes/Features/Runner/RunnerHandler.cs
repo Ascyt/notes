@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Bridges;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
+using Notes.Features.Redirects;
 using Notes.Pages.Browse;
 
 namespace Notes.Features.Runner;
@@ -34,6 +35,8 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
 
         string startDirectory = Directory.Exists(request.PhysicalPath) ? request.PhysicalPath : locations.ParentOf(request.PhysicalPath)!;
         RunnerResult result = resolver.Resolve(request.User, VirtualPathOf(startDirectory), query);
+        if (result.Redirect is { } redirect)
+            return Task.FromResult<IActionResult>(new JsonResult(AnswerOf(request, redirect, result.Matches)));
         if (result.VirtualPath is not { } found)
             return Task.FromResult<IActionResult>(new NotFoundResult());
 
@@ -41,14 +44,30 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
         IEnumerable<RunnerAnswerEntry> results = result.Matches.Count == 0
             ? [new RunnerAnswerEntry(AddressOf(found), PathOf(found), CompletionOf(found, canGoInto: true), NameOf(found), NameOf(found),
                 EntryIcons.Directory, PasswordLocked: false)]
-            : result.Matches.Take(MaxResults).Select(match => new RunnerAnswerEntry(LinkOf(request, match), PathOf(match.VirtualPath),
-                CompletionOf(match.VirtualPath, match.CanGoInto), match.Name, match.ShownName,
-                match.Group == RunnerEntryGroup.Directory ? EntryIcons.Directory : EntryIcons.OfFile(match.Name), match.PasswordLocked));
+            : result.Matches.Take(MaxResults).Select(match => EntryOf(request, match));
         // (Where it goes is the first match, as its link has it)
         RunnerAnswer answer = new(result.Matches.Count == 0 ? AddressOf(found) : LinkOf(request, result.Matches[0]), PathOf(found), [.. results],
             result.Matches.Count > MaxResults);
         return Task.FromResult<IActionResult>(new JsonResult(answer));
     }
+
+    /// <summary>
+    /// The answer where the last part is the keyword of a redirect: that first, then what it matches. Tab completes to its target, if that is a
+    /// directory that can be gone into.
+    /// </summary>
+    private RunnerAnswer AnswerOf(EntryRequest request, RedirectLink redirect, IReadOnlyList<RunnerCandidate> matches)
+    {
+        string path = PathOf(redirect.KeywordPath);
+        string completion = redirect.VirtualPath is { } target && resolver.CanGoInto(request.User, target) ? CompletionOf(target, canGoInto: true) : path;
+        RunnerAnswerEntry entry = new(redirect.Href, path, completion, redirect.Keyword, redirect.ShownName, redirect.Icon, PasswordLocked: false,
+            LeadsTo: redirect.Target);
+        return new RunnerAnswer(redirect.Href, path, [entry, .. matches.Take(MaxResults).Select(match => EntryOf(request, match))],
+            matches.Count > MaxResults);
+    }
+
+    private RunnerAnswerEntry EntryOf(EntryRequest request, RunnerCandidate match)
+        => new(LinkOf(request, match), PathOf(match.VirtualPath), CompletionOf(match.VirtualPath, match.CanGoInto), match.Name, match.ShownName,
+            match.Group == RunnerEntryGroup.Directory ? EntryIcons.Directory : EntryIcons.OfFile(match.Name), match.PasswordLocked);
 
     /// <summary>The address of a match as the listing links it: a Markdown file to its editor where <c>openMarkdownIn</c> says so.</summary>
     private string LinkOf(EntryRequest request, RunnerCandidate match)
@@ -93,4 +112,6 @@ public sealed record RunnerAnswer(string Address, string Path, IReadOnlyList<Run
 /// <param name="ShownName">The name the listing shows (a markdown file's title, otherwise its name).</param>
 /// <param name="Icon">The icon of the listing (Font Awesome classes).</param>
 /// <param name="PasswordLocked">Whether a password locks it (going there asks for it).</param>
-public sealed record RunnerAnswerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked);
+/// <param name="LeadsTo">For a redirect, its target as it is shown; null for an entry.</param>
+public sealed record RunnerAnswerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked,
+    string? LeadsTo = null);

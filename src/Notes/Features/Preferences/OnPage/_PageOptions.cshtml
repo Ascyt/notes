@@ -1,0 +1,6 @@
+@model _PageOptions
+@* The options the page applies itself, and the scripts that decide them with the browser's own preferences. In the head, before the theme,
+   which is one of them. *@
+<script type="application/json" id="page-options">@Json.Serialize(Model)</script>
+<script component-asset="@_PageOptions.LocalPreferencesScript"></script>
+<script component-asset="@_PageOptions.Script"></script>

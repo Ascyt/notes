@@ -35,18 +35,21 @@
                     <input type="radio" class="btn-check" name="archive-format" id="archive-format-zip" value="zip"/>
                     <label class="btn btn-outline-secondary" for="archive-format-zip">.zip</label>
                 </div>
+                @* Why it can't be chosen (_ArchiveModal.ts), where the configuration or the address sets it; so for the compression *@
+                <div id="archive-format-reason" class="form-text" hidden></div>
             </fieldset>
             <div>
                 <label class="form-label" for="archive-compression">@Texts.Compression</label>
                 @* The lowest level depends on the format (only one of the two is there at a time, see _ArchiveModal.ts): a zip can
                    be stored without compression, a 7z only compressed as little as can be *@
-                <select id="archive-compression" class="form-select">
+                <select id="archive-compression" class="form-select" aria-describedby="archive-compression-reason">
                     <option value="min" id="archive-compression-min">@Texts.Min</option>
                     <option value="store" id="archive-compression-store">@Texts.Store</option>
                     <option value="medium">@Texts.Medium</option>
                     <option value="high" selected>@Texts.High</option>
                     <option value="max">@Texts.Max</option>
                 </select>
+                <div id="archive-compression-reason" class="form-text" hidden></div>
             </div>
             <div>
                 <password-field id="archive-password" toggle-id="archive-password-toggle" label="@Texts.Password" show-label="@Texts.ShowPassword"

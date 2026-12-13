@@ -207,6 +207,52 @@ interface Live {
 
 declare var live: Live;
 
+// local-preferences.ts and page-options.ts
+/** An option with what its value is checked by (PageSetting and AppliedSetting of the server). */
+interface CheckedSetting {
+    /** Dotted for a property of an option that is an object (downloadArchive.filetype). */
+    name: string;
+    default: unknown;
+    type: string;
+    choices: string[];
+    min: number;
+    max: number;
+    step: number;
+}
+
+/** A block of options as it is written: inherit, then the options. */
+type OptionsBlock = Record<string, unknown>;
+
+/** One path of the browser's own preferences, in the form of the entries of a user's preferences.json. */
+interface LocalEntry {
+    path: string;
+    inherit?: boolean;
+    options: OptionsBlock;
+}
+
+interface LocalPreferences {
+    readonly STORAGE_KEY: string;
+    read(): LocalEntry[];
+    write(entries: LocalEntry[]): void;
+    isSamePath(path: string, other: string): boolean;
+    blockOf(path: string): OptionsBlock | null;
+    takesValue(setting: CheckedSetting, value: unknown): boolean;
+    valueOf(setting: CheckedSetting, paths: string[]): { value: unknown } | undefined;
+    saveForAll(values: Record<string, unknown>): void;
+    clear(): void;
+}
+
+interface PageOptions {
+    value(name: string): unknown;
+    disabledReason(name: string): string | null;
+    save(values: Record<string, unknown>): void;
+    inferred(name: string): string | undefined;
+    onInferredChange(name: string, listener: () => void): void;
+}
+
+declare var localPreferences: LocalPreferences;
+declare var pageOptions: PageOptions;
+
 // theme.ts
 declare var getTheme: () => Theme;
 declare var showTheme: (theme: Theme) => void;

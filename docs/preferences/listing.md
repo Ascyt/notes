@@ -6,9 +6,9 @@ What a directory's listing shows, and in which order, is up to options of the di
 
 A listing has these sections, each only where it has anything:
 
-1. **Pinned**: the entries with `pinned`.
+1. **Pinned**: the entries with `pinned`, and the listed redirects with it.
 2. **Directories**, **Files** and **Media**, as they are now (see [Browsing](../usage/browsing.md#directories)).
-3. **Redirects**: the directory's redirects that are `listed` (see [Redirects](redirects.md#in-the-listing)).
+3. **Redirects**: the directory's other redirects that are `listed` (see [Redirects](redirects.md#in-the-listing)).
 
 Below them, in low emphasis, how many entries a lock hides here, for whoever would see them otherwise (see [Locks](locks.md#what-is-told-about-a-lock)).
 
@@ -29,6 +29,8 @@ An entry the user may not read is shown by its name only, whatever its display n
 An entry with `"pinned": true` is listed under **Pinned**, at the top of the listing, instead of in its own section. Pinning only changes where an entry is listed: an entry that isn't listed for the user (not listed by the permissions, hidden by a lock) isn't listed under Pinned either, and an entry listed with a lock (one the user may not open) is pinned with its lock.
 
 Under Pinned, entries are rows, as files are (also media), with directories first, then files, then media, each in the order of the listing. They keep the numbers and shortcuts of their kind, numbered first: the pinned directories are `1`, `2`, …, and the other directories go on from there.
+
+A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the keywords. It has no number and can't be selected, as it is no entry.
 
 `pinned` is an option of the entry itself (*entry only*): set for `/photos`, it pins `/photos` in the root, not what is in it. As every option, it can be set in the configuration (for everyone) or in a user's preferences (for them).
 

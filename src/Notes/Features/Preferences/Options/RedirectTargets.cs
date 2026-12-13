@@ -22,6 +22,9 @@ public static class RedirectTargets
     /// <summary>The longest address of another site, in characters.</summary>
     public const int MaxExternalLength = 2048;
 
+    /// <summary>The longest query after a path of the notes, in characters, with its "?".</summary>
+    public const int MaxQueryLength = 2048;
+
     /// <summary>The most redirects one block may have.</summary>
     public const int MaxPerBlock = 1000;
 
@@ -32,13 +35,17 @@ public static class RedirectTargets
 
     /// <summary>
     /// What the target is, or null if it isn't one. A path is checked name by name (each one that could be looked up, <c>..</c> only in a path from
-    /// the directory), and against <paramref name="maxPathBytes"/> where it is given.
+    /// the directory), and against <paramref name="maxPathBytes"/> where it is given. A query after it only has to be one: what it asks for is
+    /// up to the address it leads to.
     /// </summary>
     public static RedirectTargetKind? KindOf(string target, int? maxPathBytes = null)
     {
         if (ExternalSchemes.Any(scheme => target.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)))
             return IsExternal(target) ? RedirectTargetKind.OtherSite : null;
 
+        (target, string query) = Split(target);
+        if (query.Length > MaxQueryLength || query.Contains('#') || HasSpacesOrInvisible(query))
+            return null;
         bool fromRoot = target.StartsWith('/');
         if (maxPathBytes is { } max && Encoding.UTF8.GetByteCount(target) > max)
             return null;
@@ -53,6 +60,13 @@ public static class RedirectTargets
         return fromRoot ? RedirectTargetKind.FromRoot : RedirectTargetKind.FromDirectory;
     }
 
+    /// <summary>The path of a target in the notes, and its query from the "?" on ("" where it has none).</summary>
+    private static (string Path, string Query) Split(string target)
+        => target.IndexOf('?') is var start and >= 0 ? (target[..start], target[start..]) : (target, "");
+
+    /// <summary>The query of a target in the notes, from the "?" on, or "" where it has none.</summary>
+    public static string QueryOf(string target) => Split(target).Query;
+
     /// <summary>
     /// The names of the path of the notes that a target (a path, as <see cref="KindOf"/> took it) leads to from the directory with the
     /// keyword (its names; empty for the root), or null where it goes above the root.
@@ -60,7 +74,7 @@ public static class RedirectTargets
     public static List<string>? PathOf(string target, IEnumerable<string> directoryNames)
     {
         List<string> names = target.StartsWith('/') ? [] : [.. directoryNames];
-        foreach (string part in target.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in Split(target).Path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (part != "..")
                 names.Add(part);
@@ -79,8 +93,11 @@ public static class RedirectTargets
     /// </summary>
     private static bool IsExternal(string target)
         => target.Length <= MaxExternalLength
-           && !target.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || NewNames.IsInvisibleOrControl(c))
+           && !HasSpacesOrInvisible(target)
            && Uri.TryCreate(target, UriKind.Absolute, out Uri? uri)
            && uri.Scheme is "http" or "https" or "mailto"
            && (uri.Scheme == "mailto" || uri.Host.Length > 0);
+
+    private static bool HasSpacesOrInvisible(string text)
+        => text.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || NewNames.IsInvisibleOrControl(c));
 }

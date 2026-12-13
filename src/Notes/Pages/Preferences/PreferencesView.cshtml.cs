@@ -23,7 +23,7 @@ public sealed record AppliedSetting(string Name, string Description, string? Par
     int Min, int Max, int Step);
 
 /// <summary>A keyword of a directory as it applies, and the layer it comes from.</summary>
-public sealed record AppliedRedirect(string Keyword, string To, bool Listed, string Source);
+public sealed record AppliedRedirect(string Keyword, string To, string? DisplayName, bool Listed, bool Pinned, string Source);
 
 /// <summary>Everything that applies to the entry, as the server decides it.</summary>
 /// <param name="Redirects">The keywords of a directory; null for a file, which has none.</param>

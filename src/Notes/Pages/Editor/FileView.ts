@@ -1,9 +1,9 @@
 // The editor of a text file: the code editor (Monaco, see editor.ts) or the simple view, a plain text field for phones, saving, and
 // what the components of the page (rename) ask of it. What the page knows about the file comes from #file-editor-options.
 // The toolbar's buttons run saveFile(), toggleSimpleView() and indentSimpleView(outdent), which are also there for other scripts; the
-// views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). With auto-save on (the default; its button, the choice kept in the browser; ?autosave=true
-// or false for this page only) the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and
-// Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
+// views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). Which editor it opens in and whether auto-save is on are
+// the options `editor` and `autoSave` (page-options.ts), which the buttons keep as preferences of this browser. With auto-save on (the default)
+// the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
 // refused if the file was changed meanwhile (FileVersions.cs). Either way, what isn't saved yet is kept in the browser (a draft per file) and
 // restored when the file is opened again (privately, with auto-save off until it is turned on by hand; or discarded), so leaving the page
 // loses nothing and asks nothing.
@@ -25,8 +25,6 @@
         text: string;
     }
 
-    const SIMPLE_VIEW_KEY = 'notes.simpleEditor';
-    const AUTO_SAVE_KEY = 'notes.autoSave';
     const DRAFT_KEY = 'notes.draft:' + window.location.pathname;
     const DRAFT_DELAY_MS = 300;
     const LF = 0; // Monaco's EndOfLineSequence
@@ -41,13 +39,11 @@
 
     let monacoEditor: MonacoCodeEditor | null = null;  // only there once Monaco has loaded, which it does only when it is shown (it is a lot to load on a phone)
     let monacoLoading: Promise<MonacoCodeEditor> | null = null;
-    let useSimple = readSimpleView();
+    let useSimple = pageOptions.value('editor') === 'simple';
     let savedValue = normalize(options.contents); // what the file is, as far as this page knows (line breaks as \n, as in the text field)
     let savedVersion = options.version;           // and its version, which a save names
-    // ?autosave=true|false: for this page only, instead of the choice kept in the browser. With true (the way to the current state of a
-    // file that couldn't be saved), the page shows the file as it is, not a draft
-    const autoSaveParameter = new URLSearchParams(window.location.search).get('autosave');
-    const usesDraft = canWrite && autoSaveParameter !== 'true';
+    // ?autosave=true or ?draft=false (the ways to the current state of a file that couldn't be saved): the page shows the file as it is, not a draft
+    const usesDraft = canWrite && addressParameter('autosave') !== 'true' && addressParameter('draft') !== 'false';
     let draftUnstorable = false; // the browser didn't keep the draft (full, blocked): then leaving the page asks again
     let isDirty = false;
     let isSaving = false;
@@ -63,7 +59,7 @@
     let simpleKnownValue = '';                  // the simple view's text as of its last change that was sent
 
     // A draft from when the file was last left: shown instead, as made on the text it was made on. It stays private: auto-save doesn't
-    // start (the choice kept in the browser stays as it is) until its button is clicked, which merges it with the file as it is now; Save
+    // start (whatever its option says) until its button is clicked, which merges it with the file as it is now; Save
     // refuses if the file changed since. The message offers to discard it until it is edited, saved or sent
     const draft = usesDraft ? readDraft() : null;
     const initialText = draft ? draft.text : options.contents;
@@ -82,20 +78,9 @@
     if (continuesLists)
         markdownLists.bindToTextArea(simpleElement);
 
-    // localStorage can throw (blocked storage, private mode), and then the choice just isn't kept
-    function readSimpleView(): boolean {
-        try {
-            return localStorage.getItem(SIMPLE_VIEW_KEY) === 'true';
-        } catch {
-            return false;
-        }
-    }
-
-    function writeSimpleView(simple: boolean): void {
-        try {
-            localStorage.setItem(SIMPLE_VIEW_KEY, String(simple));
-        } catch {
-        }
+    // The names of parameters are compared ignoring case, as the server does
+    function addressParameter(name: string): string | null {
+        return [...new URLSearchParams(window.location.search)].find(([key]) => key.toLowerCase() === name)?.[1] ?? null;
     }
 
     // ---- Drafts ----
@@ -252,9 +237,10 @@
         }
         if (response && response.status === 412) {
             // Stays until it is clicked away: the draft is kept, and the file as it is now can be looked at beside it
-            // (The query as it is, ?edit staying ?edit rather than becoming ?edit=, with auto-save on)
-            const query = window.location.search.replace(/^\?/, '').split('&').filter(part => part !== '' && !part.startsWith('autosave='));
-            const current = window.location.pathname + '?' + [...query, 'autosave=true'].join('&');
+            // (The query as it is, ?edit staying ?edit rather than becoming ?edit=, with auto-save on, unless something turns it off)
+            const query = window.location.search.replace(/^\?/, '').split('&').filter(part => part !== '' && !/^(autosave|draft)=/i.test(part));
+            const staysOff = autoSaveDisabledReason !== null && !pageOptions.value('autoSave');
+            const current = window.location.pathname + '?' + [...query, staysOff ? 'draft=false' : 'autosave=true'].join('&');
             notify(await response.text() || texts.changedMeanwhile, 'danger',
                 { sticky: true, link: { text: texts.openCurrentState, href: current } });
             return;
@@ -349,23 +335,12 @@
 
     const autoSaveButton = document.getElementById('autosave-button');
 
-    // On unless it was turned off (and kept so), or the address says otherwise for this page. localStorage can throw (blocked storage,
-    // private mode), and then the choice just isn't kept
-    function readAutoSave(): boolean {
-        if (autoSaveParameter === 'true' || autoSaveParameter === 'false')
-            return autoSaveParameter === 'true';
-        try {
-            return localStorage.getItem(AUTO_SAVE_KEY) !== 'false';
-        } catch {
-            return true;
-        }
-    }
+    const autoSaveDisabledReason = pageOptions.disabledReason('autoSave');
 
-    function writeAutoSave(on: boolean): void {
-        try {
-            localStorage.setItem(AUTO_SAVE_KEY, String(on));
-        } catch {
-        }
+    // Where the option can't be changed here, the button may still turn auto-save to what the option says (on, after a draft was restored)
+    function updateAutoSaveButton(): void {
+        if (autoSaveButton)
+            setButtonDisabled(autoSaveButton, pageOptions.value('autoSave') === (liveSession !== null) ? autoSaveDisabledReason : null);
     }
 
     function whileApplyingRemote(apply: () => void): void {
@@ -452,7 +427,7 @@
         autoSaveButton.classList.toggle('text-body', !on);
         autoSaveButton.setAttribute('aria-pressed', String(on));
         autoSaveButton.dataset.label = autoSaveLabels[state];
-        refreshButton(autoSaveButton);
+        updateAutoSaveButton();
         updateDirty();
     }
 
@@ -601,7 +576,7 @@
         if (!autoSaveButton)
             return;
         const on = !liveSession;
-        writeAutoSave(on);
+        pageOptions.save({ autoSave: on });
         if (on)
             startAutoSave();
         else
@@ -647,14 +622,16 @@
         viewButton.dataset.label = label;
         viewButton.dataset.leadsTo = useSimple ? 'code' : 'simple';
         viewButton.setAttribute('aria-label', label);
-        refreshButton(viewButton);
+        setButtonDisabled(viewButton, pageOptions.disabledReason('editor'));
     }
 
     window.toggleSimpleView = function () {
+        if (pageOptions.disabledReason('editor') !== null)
+            return;
         // The other view starts at the same part of the text
         const topLine = (useSimple ? simpleScroller : monacoScroller)?.readTopLine() ?? null;
         useSimple = !useSimple;
-        writeSimpleView(useSimple);
+        pageOptions.save({ editor: useSimple ? 'simple' : 'code' });
         updateViewButton();
         if (useSimple) {
             showSimple();
@@ -738,7 +715,8 @@
     restoresMonacoScroll = !useSimple && !startPosition;
     updateViewButton();
     // (Not with a restored draft, which stays private until auto-save is turned on by hand)
-    if (autoSaveButton && readAutoSave() && !draft)
+    updateAutoSaveButton();
+    if (autoSaveButton && pageOptions.value('autoSave') && !draft)
         startAutoSave();
     // (A restored draft is something to save)
     updateDirty();

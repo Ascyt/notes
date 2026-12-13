@@ -48,12 +48,23 @@ public static class OptionsJson
     {
         JsonObject json = [];
         foreach ((string keyword, Redirect? redirect) in redirects)
-            json[keyword] = redirect switch
-            {
-                null => null,
-                { Listed: false } => redirect.To,
-                _ => new JsonObject { ["to"] = redirect.To, ["listed"] = true }
-            };
+            json[keyword] = redirect is null ? null : RedirectToJson(redirect);
+        return json;
+    }
+
+    /// <summary>The target alone where nothing else is set, else an object with what is.</summary>
+    private static JsonNode RedirectToJson(Redirect redirect)
+    {
+        if (redirect is { Listed: false, DisplayName: null, Pinned: false })
+            return JsonValue.Create(redirect.To);
+
+        JsonObject json = new() { ["to"] = redirect.To };
+        if (redirect.DisplayName is { } displayName)
+            json["displayName"] = displayName;
+        if (redirect.Listed)
+            json["listed"] = true;
+        if (redirect.Pinned)
+            json["pinned"] = true;
         return json;
     }
 }

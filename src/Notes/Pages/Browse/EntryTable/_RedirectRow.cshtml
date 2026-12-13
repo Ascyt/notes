@@ -1,0 +1,25 @@
+@using Notes.Features.Redirects
+@model _RedirectRow
+@inject RedirectTexts Texts
+
+@* A link leads to the target itself, another site in a new tab. One with a display name is shown by it, and by its keyword while Right Ctrl is
+   held (key-held-text), as entries are. *@
+@{
+    RedirectLink redirect = Model.Redirect;
+    string? heldText = redirect.DisplayName is null ? null : redirect.Keyword;
+    string tooltip = redirect.DisplayName is null ? Texts.LeadsTo(redirect.Target) : Texts.KeywordLeadsTo(redirect.Keyword, redirect.Target);
+}
+<tr class="redirect-row">
+    <td>@if (Model.KeepsSpaceOfCheckbox)
+        {<span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span>}<span class="entry-index"></span><i
+            class="@redirect.Icon"></i>
+        @if (redirect.LeadsToOtherSite)
+        {
+            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" target="_blank" rel="noopener noreferrer" key-held-text="@heldText">@redirect.ShownName</a>
+        }
+        else
+        {
+            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" key-held-text="@heldText">@redirect.ShownName</a>
+        }
+    </td>
+</tr>

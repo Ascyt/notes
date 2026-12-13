@@ -4,15 +4,17 @@ using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Listing;
 using Notes.Features.Passwords;
+using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.Browse;
 
 namespace Notes.Features.Runner;
 
 /// <summary>Where a runner query leads.</summary>
-/// <param name="VirtualPath">The virtual path of the entry it goes to, or null if it leads nowhere.</param>
+/// <param name="VirtualPath">The virtual path of the entry it goes to, or null if there is none.</param>
 /// <param name="Matches">What the last part of the query matches, best first (the first is where it goes), or with a trailing <c>/</c> what is in the directory; empty where it ends with <c>..</c> or <c>.</c>, or lists an empty directory.</param>
-public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandidate> Matches)
+/// <param name="Redirect">The redirect whose keyword the last part is, which it goes to before anything it matches; null if it is none.</param>
+public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandidate> Matches, RedirectLink? Redirect = null)
 {
     public static readonly RunnerResult Nowhere = new(null, []);
 }
@@ -23,10 +25,11 @@ public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandi
 /// leading <c>/</c> starts at the root. A trailing <c>/</c> lists what is in the directory reached (all of it matches, in the listing's order),
 /// except after nothing but slashes, which is the root itself. Only what the listing would show the user counts, and only what they may open; the last part may also
 /// be an entry a password locks (going there asks for it). Nothing below an archived folder that is zipped is matched: what is in it isn't on
-/// disk until it is unzipped.
+/// disk until it is unzipped. A part that is the whole keyword of a redirect in its directory means the redirect before any entry
+/// (docs/preferences/redirects.md, In the runner).
 /// </summary>
 public sealed class RunnerResolver(EntryLocations locations, IPathService path, AccessTree tree, PasswordLocks passwords,
-    ArchivedFolders archives, ListingArranger arranger)
+    ArchivedFolders archives, ListingArranger arranger, RedirectListing redirects)
 {
     /// <summary>Hidden and system entries are entries like any other (as in the listing).</summary>
     private static readonly EnumerationOptions ListOptions = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
@@ -59,8 +62,18 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
 
             if (CandidatesIn(user, current, isLast) is not { } candidates)
                 return RunnerResult.Nowhere;
+            // A whole keyword comes before every entry. Before the last part it leads on only to a directory that can be gone into.
+            RedirectLink? redirect = redirects.Find(user, path.ToPhysicalPath(current)!, current, part);
+            if (!isLast && redirect?.VirtualPath is { } target && CanGoInto(user, target))
+            {
+                current = target;
+                continue;
+            }
+
             // Before the last part, only a directory the runner can go into leads on
             List<RunnerCandidate> matches = RunnerMatching.Match(part, isLast ? candidates : [.. candidates.Where(candidate => candidate.CanGoInto)]);
+            if (isLast && redirect is not null)
+                return new RunnerResult(null, matches, redirect);
             if (matches.Count == 0)
                 return RunnerResult.Nowhere;
             if (isLast)
@@ -73,6 +86,11 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
         // An empty directory: it is where it goes, as for ".."
         return contents.Count == 0 ? new RunnerResult(current, []) : new RunnerResult(contents[0].VirtualPath, contents);
     }
+
+    /// <summary>Whether the path is a directory the user may open, with what is in it on disk (not zipped).</summary>
+    public bool CanGoInto(ClaimsPrincipal user, string virtualPath)
+        => path.ToPhysicalPath(virtualPath) is { } physicalPath && Directory.Exists(physicalPath) && tree.CanOpen(user, physicalPath)
+           && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
 
     /// <summary>
     /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each in the order of the listing,

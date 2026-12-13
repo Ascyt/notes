@@ -5,8 +5,8 @@
 //
 // The archive is made by the server first (POST ?archive=…, with the password in the body, never in an address) while the page is covered,
 // and then downloaded (GET ?archive=<id>). How far it got the server tells (the live message 'archives'), and it keeps making it while this
-// page is open (the request names the page: live.pageHeaders()). The format and compression chosen last are kept in the browser; the
-// password never is.
+// page is open (the request names the page: live.pageHeaders()). The format and compression it starts with are the option `downloadArchive`
+// (page-options.ts), and what is chosen is kept as a preference of this browser; the password never is.
 //
 // The archived folders in what is downloaded are asked for when it opens (GET ?archive=folders or ?archive=selection-folders). For an admin,
 // each has a box, not ticked at first: not ticked, it goes in as it is kept (its configuration and its archive, sent as "asIs"); ticked, it is
@@ -68,7 +68,8 @@
     const unzipAll = document.getElementById('archive-unzip-all') as HTMLInputElement;
     const wholeAsIs = document.getElementById('archive-whole-as-is')!;
     const texts = textsOf('archive-texts');
-    const CHOICE_KEY = 'notes.archive-options';
+    const FORMAT_OPTION = 'downloadArchive.filetype';
+    const COMPRESSION_OPTION = 'downloadArchive.compressionLevel';
 
     let request: ArchiveRequest | null = null; // what the dialog is open for
     let folders: FolderRow[] = [];   // the archived folders in it (admins only)
@@ -92,22 +93,31 @@
             compression.value = offered.value;
     }
 
-    function restoreChoice(): void {
-        try {
-            const { format, level } = JSON.parse(localStorage.getItem(CHOICE_KEY) || '{}');
-            const radio = form.querySelector<HTMLInputElement>(`input[name="archive-format"][value="${format}"]`);
-            if (radio)
-                radio.checked = true;
-            if ([...compression.options].some(option => option.value === level))
-                compression.value = level;
-        } catch { /* nothing kept, or storage not allowed: the defaults of the dialog */ }
+    // The compression levels of the option, 0 to 3 (the lowest is called differently by each format, see above)
+    const levels = () => [chosenFormat() === '7z' ? minOption.value : storeOption.value, 'medium', 'high', 'max'];
+
+    function startWithOptions(): void {
+        form.querySelector<HTMLInputElement>(`input[name="archive-format"][value="${pageOptions.value(FORMAT_OPTION)}"]`)!.checked = true;
+        compression.value = levels()[pageOptions.value(COMPRESSION_OPTION) as number];
         updateCompressionChoices();
+
+        // What the configuration or the address sets can't be chosen otherwise. Why not is shown, as a phone has no tooltips
+        const formatReason = pageOptions.disabledReason(FORMAT_OPTION);
+        const compressionReason = pageOptions.disabledReason(COMPRESSION_OPTION);
+        form.querySelectorAll<HTMLInputElement>('input[name="archive-format"]').forEach(radio => radio.disabled = formatReason !== null);
+        compression.disabled = compressionReason !== null;
+        showReason('archive-format-reason', formatReason);
+        showReason('archive-compression-reason', compressionReason);
+    }
+
+    function showReason(id: string, reason: string | null): void {
+        const element = document.getElementById(id)!;
+        element.textContent = reason;
+        element.hidden = reason === null;
     }
 
     function keepChoice(): void {
-        try {
-            localStorage.setItem(CHOICE_KEY, JSON.stringify({ format: chosenFormat(), level: compression.value }));
-        } catch { /* storage not allowed: chosen again next time */ }
+        pageOptions.save({ [FORMAT_OPTION]: chosenFormat(), [COMPRESSION_OPTION]: levels().indexOf(compression.value) });
     }
 
     // ---- The archived folders
@@ -205,7 +215,7 @@
         request = what;
         password.value = '';
         setPasswordShown(false);
-        restoreChoice();
+        startWithOptions();
         // (Without the answer, the dialog works as for a download without archived folders: the server unzips them)
         showFolders(await loadFolders(what));
         updateFolders();
@@ -314,7 +324,7 @@
     });
     document.getElementById('archive-confirm')!.addEventListener('click', () => void confirm());
     passwordToggle.addEventListener('click', () => setPasswordShown(password.type === 'password'));
-    modal.addEventListener('shown.bs.modal', () => (folders.length > 0 ? unzipAll : compression).focus());
+    modal.addEventListener('shown.bs.modal', () => (folders.length > 0 ? unzipAll : compression.disabled ? password : compression).focus());
     // A dialog that was closed without downloading forgets the password typed into it
     modal.addEventListener('hidden.bs.modal', function () {
         request = null;

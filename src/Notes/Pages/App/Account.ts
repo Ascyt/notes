@@ -3,16 +3,12 @@
 (function () {
     const texts = textsOf('config-editor-texts');
 
-    // The browser's own preferences (PreferencesView.ts), and the choices the pages remember: the theme (theme.ts), the zoom (editor.ts), the
-    // editor and auto-save (FileView.ts), the download dialog (_ArchiveModal.ts). Drafts and uploads that are under way are kept.
-    const LOCAL_KEYS = ['notes.preferences', 'theme', 'notes.editorZoom', 'notes.simpleEditor', 'notes.autoSave', 'notes.archive-options'];
-
     onClickOf('reset-local-button', function () {
         if (!window.confirm(texts.resetLocalConfirm))
             return;
+        // What the pages saved by themselves (the theme, the zoom, …) too. Drafts and uploads that are under way are kept
         try {
-            for (const key of LOCAL_KEYS)
-                localStorage.removeItem(key);
+            localPreferences.clear();
         } catch {
         }
         // Loaded again, so that the theme and the zoom are those without them

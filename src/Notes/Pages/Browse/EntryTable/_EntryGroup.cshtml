@@ -9,7 +9,7 @@
     @{
         IReadOnlyList<EntryRow> rows = Model.Rows;
     }
-    @if (rows.Count > 0)
+    @if (rows.Count > 0 || Model.Redirects.Count > 0)
     {
         <thead>
         <tr>
@@ -58,6 +58,11 @@
                       DirectoryAddress = VirtualPaths.ToAddress(Model.Listing.CanonicalVirtualPath) }"/>}@if (entry.Mark is { } mark)
                 {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}</td>
         </tr>
+    }
+    @foreach (Notes.Features.Redirects.RedirectLink redirect in Model.Redirects)
+    {
+        <partial name="/Pages/Browse/EntryTable/_RedirectRow.cshtml"
+            model="new _RedirectRow { Redirect = redirect, KeepsSpaceOfCheckbox = Model.Listing.CanSelect }"/>
     }
     @if (!Model.Listing.IsReadOnly && !Model.IsPinned)
     {

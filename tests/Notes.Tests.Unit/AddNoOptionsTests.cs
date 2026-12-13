@@ -72,7 +72,7 @@ public sealed class AddNoOptionsTests
     {
         string text = ConfigText.Default(["a.md"], ConfigVersions.Current);
 
-        Assert.Matches(@"(    //[^\n]*Alt\+P[^\n]*\n)    ""options"": \{\},\n", text);
+        Assert.Matches(@"(    //[^\n]*\(P\)[^\n]*\n)    ""options"": \{\},\n", text);
         Assert.True(Parsed(text).Options.IsEmpty);
         Assert.True(ConfigParser.ParseFileBody(ConfigText.DefaultFileBody()).IsValid);
     }

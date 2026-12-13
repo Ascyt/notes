@@ -56,10 +56,10 @@ public class OptionTexts
     public virtual string TooManyRedirects(string where, int max) => $"{where}: has more than {max} redirects.";
 
     public virtual string NotARedirect(string where)
-        => $"{where}: must be the target, {{ \"to\": target, \"listed\": true or false }}, or null.";
+        => $"{where}: must be the target, {{ \"to\": target, \"displayName\": text, \"listed\": true or false, \"pinned\": true or false }}, or null.";
 
     public virtual string NotARedirectTarget(string where, int maxLength)
-        => $"{where}: must be a path from the root (\"/a/b\"), a path from this directory (\"b\", \"../c\"), or an http, https or mailto address "
+        => $"{where}: must be a path from the root (\"/a/b\") or from this directory (\"b\", \"../c\"), also with a query (\"/a/b?edit\"), or an http, https or mailto address "
            + $"of at most {maxLength} characters without spaces.";
 
     public virtual string TargetPathTooLong(string where) => $"{where}: the path is too long.";
@@ -77,6 +77,11 @@ public class OptionTexts
 
     public virtual string ForcedInAddress(string parameter)
         => $"{parameter}: the configuration sets this option for everyone, so the address can't set it otherwise.";
+
+    // Why a control of the page can't set its option (the theme button, the editor's switch, …), as its tooltip says
+
+    public virtual string SetByConfiguration => "The configuration sets this for everyone.";
+    public virtual string SetByAddress => "The address of this page sets this.";
 
     // What each option means (the comment above it, and the values next to it)
 
@@ -104,6 +109,12 @@ public class OptionTexts
         _ => ""
     };
 
+    // What the properties of a redirect mean (in the schema of the editors)
+
+    public virtual string RedirectDisplayName => "Shown in the listing in place of the keyword, if it is listed. null: the keyword.";
+    public virtual string RedirectListed => "Whether the listing of the directory shows it, under \"Redirects\".";
+    public virtual string RedirectPinned => "Whether it is shown under \"Pinned\", at the top of the listing, if it is listed.";
+
     /// <summary>The values the option takes, as written next to it.</summary>
     public virtual string Values(string option) => option switch
     {
@@ -121,7 +132,7 @@ public class OptionTexts
         "editor" => "null: simple on phones, else code | \"code\" | \"simple\"",
         "zoom" => "50 to 200, in steps of 10",
         "theme" => "null: as the system | \"light\" | \"dark\"",
-        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"listed\": true } }",
+        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"displayName\": \"text\", \"listed\": true, \"pinned\": true } }",
         _ => ""
     };
 }

@@ -12,6 +12,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Passwords;
+using Notes.Features.Preferences.OnPage;
 using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.Browse;
@@ -99,24 +100,20 @@ public sealed class IndexModel(Config config,
         // Not a path the site shows (or one an address of the app takes). No body, so the error page is shown instead.
         if (!exposed.IsExposed(VirtualPath))
             return NotFound();
-        // Showing what isn't listed is for admins only. Refused whatever the path, so the answer tells nothing about it.
-        if (Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter) && !tree.CanManageConfiguration(User))
+        if (AsksForUnlistedWithoutRight)
             return StatusCode(StatusCodes.Status403Forbidden);
-
-        // (A page is what no action answers, also of an earlier state, but for what the history answers a script with)
-        bool isPage = actions.Choose<IEntryGetAction>(Request.Query).Action is null && !Request.Query.ContainsKey(ArchiveGate.UnzipParameter)
-            && (!HistoryRequests.IsFor(Request.Query) || HistoryRequests.ShowsPage(Request.Query));
 
         // The redirects in the address come before anything else, permissions included (docs/preferences/redirects.md)
         string openedPath = VirtualPath;
+        string openedQuery = Request.QueryString.ToString();
         FollowedAddress followed = redirects.Follow(User, VirtualPath);
         while (true)
         {
-            if (AnswerRedirect(followed, openedPath, isPage) is { } redirectAnswer)
+            if (AnswerRedirect(followed, openedPath, openedQuery) is { } redirectAnswer)
                 return redirectAnswer;
 
             // An archived folder on the way is unzipped first (and those that are stay so until this is answered)
-            ArchiveGateAnswer unzip = await archiveGate.EnterAsync(HttpContext, VirtualPath, isPage);
+            ArchiveGateAnswer unzip = await archiveGate.EnterAsync(HttpContext, VirtualPath, AsksForPage);
             if (unzip.Result is { } unzipAnswer)
                 return unzipAnswer;
             if (unzip.Page is { } unzipping)
@@ -135,7 +132,7 @@ public sealed class IndexModel(Config config,
             // What the redirects of a directory inside it say counts once it is unzipped: the rest of the address is followed again
             if (!followed.Stopped)
                 break;
-            FollowedAddress again = redirects.Follow(User, followed.VirtualPath, followed.LookupFrom);
+            FollowedAddress again = redirects.Follow(User, followed.VirtualPath, followed.LookupFrom, followed.Query);
             if (again == followed)
                 break;
             followed = again;
@@ -151,6 +148,13 @@ public sealed class IndexModel(Config config,
             if (historyLock is not null)
                 return HistoryRequests.ShowsPage(Request.Query) ? AskForPassword(historyLock, historyPath!)
                     : passwordGate.Refusal(HttpContext, historyLock, historyPath!);
+            // The options are those of the entry as it is now, for who may read it; otherwise they would tell of it
+            if (historyPath is not null && System.IO.Path.Exists(historyPath) && tree.GetAccess(User, historyPath).CanRead)
+            {
+                if (TakeAddressOptions(historyPath) is { } refusedHistoryOptions)
+                    return refusedHistoryOptions;
+                SetPageOptions(historyPath);
+            }
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
@@ -176,19 +180,21 @@ public sealed class IndexModel(Config config,
             return NotFound();
         PhysicalPath = physicalPath;
         // The options of the address (?lock=readonly, ?theme=dark) count for this page and what it does, once they are checked
-        if (entryOptions.TakeAddress(HttpContext, PhysicalPath, System.IO.Directory.Exists(PhysicalPath)) is { } refusedOptions)
+        if (TakeAddressOptions(PhysicalPath) is { } refusedOptions)
             return refusedOptions;
 
         if (asksForConfig)
         {
             if (Refusal(AccessNeeded.ManagesConfiguration, forChange: false) is { } refused)
                 return refused;
+            SetPageOptions(PhysicalPath);
             ConfigEditor = configHandler.CreateView(VirtualPath, PhysicalPath);
             return Page();
         }
 
         if (asksForPreferences)
         {
+            SetPageOptions(PhysicalPath);
             Preferences = preferencesHandler.CreateView(HttpContext, VirtualPath, PhysicalPath);
             return Page();
         }
@@ -205,20 +211,29 @@ public sealed class IndexModel(Config config,
     /// <summary>
     /// Where the redirects of the address lead (docs/preferences/redirects.md, What the browser gets): the answer that sends the browser on (to
     /// another site, or with a 302 for what isn't a page), or null to answer here. A page is answered at once as the target's address would
-    /// be, which <see cref="VirtualPath"/> and the request's path become; the page puts that address into the address bar (<see cref="_RedirectNotice"/>).
+    /// be, which <see cref="VirtualPath"/> and the request's path and query become; the page puts that address into the address bar (<see cref="_RedirectNotice"/>).
     /// </summary>
-    private IActionResult? AnswerRedirect(FollowedAddress followed, string openedPath, bool isPage)
+    private IActionResult? AnswerRedirect(FollowedAddress followed, string openedPath, string openedQuery)
     {
         // (A target of another site is only ever put into the Location header, never into the page)
         if (followed.OtherSite is { } otherSite)
-            return Redirect(otherSite);
+            return Redirect(RedirectAddresses.EscapeOtherSite(otherSite));
         if (followed.LeadsNowhere)
             return NotFound();
-        if (followed.VirtualPath == VirtualPath)
+        // (Also where only the query is the target's: a keyword that leads to its own name with one. With it there already, it is answered.)
+        string query = followed.Query == "" ? openedQuery : RedirectAddresses.Merge(followed.Query, openedQuery);
+        if (followed.VirtualPath == VirtualPath && query == Request.QueryString.ToString())
             return null;
 
-        string address = Request.PathBase + VirtualPaths.ToAddress(followed.VirtualPath) + Request.QueryString;
-        if (!isPage)
+        // What the query asks for counts from here on as if it had been opened, so what was checked of it is checked again
+        Request.QueryString = new QueryString(query);
+        if (HasRepeatedParameter)
+            return BadRequest();
+        if (AsksForUnlistedWithoutRight)
+            return StatusCode(StatusCodes.Status403Forbidden);
+
+        string address = Request.PathBase + VirtualPaths.ToAddress(followed.VirtualPath) + query;
+        if (!AsksForPage)
             return Redirect(address);
 
         VirtualPath = followed.VirtualPath;
@@ -238,6 +253,7 @@ public sealed class IndexModel(Config config,
         if (!access.CanRead && VirtualPath != "")
             return StatusCode(StatusCodes.Status403Forbidden);
 
+        SetPageOptions(PhysicalPath);
         EarlierStateMessage = EarlierStateNotice.Take(HttpContext) is { } notice ? historyTexts.Notice(notice) : null;
         bool isDirectory = System.IO.Directory.Exists(PhysicalPath);
         // (The root has no name of its own to show another in place of)
@@ -310,6 +326,17 @@ public sealed class IndexModel(Config config,
 
         return Page();
     }
+
+    /// <summary>Takes the options of the address for the entry (physical path); the answer if they can't be used, or null.</summary>
+    private IActionResult? TakeAddressOptions(string physicalPath)
+        => entryOptions.TakeAddress(HttpContext, physicalPath, System.IO.Directory.Exists(physicalPath));
+
+    /// <summary>
+    /// Makes the options of the entry (physical path) those of the page. Only once it is certain that the user is shown it: the error page of a
+    /// refusal would tell of them otherwise.
+    /// </summary>
+    private void SetPageOptions(string physicalPath)
+        => PageOptionsReader.SetEntry(HttpContext, physicalPath, System.IO.Directory.Exists(physicalPath));
 
     /// <summary>The page of an earlier state, or the answer that the history gave instead.</summary>
     private IActionResult ShowOrAnswer(HistoryAnswer answer)
@@ -434,4 +461,15 @@ public sealed class IndexModel(Config config,
     /// would be read as the values joined by a comma ("a,b"), which is a valid name: such a request is refused instead of guessed at.
     /// </summary>
     private bool HasRepeatedParameter => Request.Query.Any(parameter => parameter.Value.Count > 1);
+
+    /// <summary>
+    /// Whether the query asks to see what isn't listed, which is for admins only. Refused whatever the path, so the answer tells nothing
+    /// about it.
+    /// </summary>
+    private bool AsksForUnlistedWithoutRight
+        => Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter) && !tree.CanManageConfiguration(User);
+
+    /// <summary>Whether a page is asked for: what no action answers, also of an earlier state, but for what the history answers a script with.</summary>
+    private bool AsksForPage => actions.Choose<IEntryGetAction>(Request.Query).Action is null && !Request.Query.ContainsKey(ArchiveGate.UnzipParameter)
+        && (!HistoryRequests.IsFor(Request.Query) || HistoryRequests.ShowsPage(Request.Query));
 }

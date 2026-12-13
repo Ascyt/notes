@@ -16,13 +16,22 @@ A redirect only replaces an address with another, and the browser always ends up
   "redirects": {
     // Not listed: only its address leads to it.
     "cats": "/catPictures",
-    // Listed in the listing of /links, under "Redirects".
-    "funny-video": { "to": "https://youtube.com/watch?v=…", "listed": true }
+    // Listed in the listing of /links, under "Redirects", as "A funny video".
+    "funny-video": { "to": "https://youtube.com/watch?v=…", "displayName": "A funny video", "listed": true }
   }
 }
 ```
 
-A redirect is either the target alone, or `{ "to": target, "listed": true|false }` (`listed` is `false` where it isn't written).
+A redirect is either the target alone, or an object:
+
+| Property | Value | Where it isn't written |
+|---|---|---|
+| `to` | The target | Needed |
+| `displayName` | What the listing shows in place of the keyword: a text, with the rules of an entry's [`displayName`](options.md#values), or `null` for the keyword | `null` |
+| `listed` | `true` or `false`: whether the listing of the directory [shows it](#in-the-listing) | `false` |
+| `pinned` | `true` or `false`: whether the listing shows it under **Pinned**, at the top, instead of under **Redirects** | `false` |
+
+`displayName` and `pinned` may be set for a redirect that isn't listed too. They change nothing then (pinning doesn't list it), and are kept for when it is listed.
 
 Like every option, redirects can be set in the configuration (`options` and `forcedOptions`, for everyone) and in a user's preferences (for that user only: shortcuts of their own), not locally or in the address. They are decided keyword by keyword: for each keyword, the first layer that has it decides (see [Where options are set](layers.md)), and `"keyword": null` takes away a redirect of that keyword that a layer below has. A user's `"cats": "/dogs"` leads them to `/dogs`; another user still gets `/catPictures`, unless the configuration's redirect is in `forcedOptions`.
 
@@ -34,7 +43,9 @@ Like every option, redirects can be set in the configuration (`options` and `for
   - **a path from the directory** the keyword is in, without a `/` at the start: `longB`, `../other` (`..` goes up, never above the root);
   - **an address of another site**: `http://…`, `https://…` or `mailto:…`, at most 2048 characters, without spaces or control characters. Nothing else (`javascript:`, `data:`, …) is a target.
 
-  A path is a path of names, each one that could be looked up at all (see [Paths](../development/user-input.md#paths)), and at most `Config:Limits:MaxPathBytes` long; it has no query and need not exist. A path that leads to the app's own addresses (`/_/…`) isn't one.
+  A path is a path of names, each one that could be looked up at all (see [Paths](../development/user-input.md#paths)), and at most `Config:Limits:MaxPathBytes` long; it need not exist. A path that leads to the app's own addresses (`/_/…`) isn't one.
+
+  A path may have **a query** after it, as in an address, to open the entry in a certain way: `/plan.md?edit`, `../other?ordering.by=modified`, `/photos?download` (see [URL parameters](../development/url-parameters.md)). It is at most 2048 characters, without spaces, control characters or `#` (written as in an address: `%20`, `%23`). What it says isn't checked where it is saved: the target is answered as its address would be. The first `?` always starts the query, so an entry with a `?` in its name (which only some file systems allow) can't be a target.
 
 Saving refuses a keyword that is the name of an entry that is in the directory now, and a target that isn't one of the above, with the reason. A target that leads above the root or to the app's own addresses all the same (in a configuration edited by hand) is left out where an address is followed: the name is looked up as an entry, as if it were no keyword.
 
@@ -53,13 +64,15 @@ A redirect replaces one name, and what follows is followed as usual, redirects i
 | Root: `"a": "/longA"`; `/longA`: `"b": "longB"` | `/a/b/x.md` | `/longA/longB/x.md` |
 | Root: `"a": "/x/y"`; `/x`: `"y": "/z"` | `/a` | `/x/y` (the target isn't followed again) |
 | Root: `"cats": "/catPictures"`, `"kittens": "/catPictures"` | `/kittens` | `/catPictures` |
+| Root: `"plan": "/work/plan.md?edit"` | `/plan` | `/work/plan.md?edit` |
+| Root: `"w": "/work?zoom=120"` | `/w/plan.md?edit&zoom=150` | `/work/plan.md?edit&zoom=150` |
 | `/links`: `"funny-video": "https://youtube.com/watch?v=…"` | `/links/funny-video` | The video |
 | `/links`: `"docs": "https://example.com/manual"` | `/links/docs/install` | `https://example.com/manual/install` |
 
 As every step takes a name of the address away, following always ends, and needs no limit.
 
-- **What is left after a target of another site** is put at the end of its path, before its query: `/links/docs/install` with `"docs": "https://example.com/manual?lang=en"` leads to `https://example.com/manual/install?lang=en`. A `mailto:` target takes nothing after it: an address that goes on after its keyword answers like a missing path.
-- **The query** of the address goes along to a target in the notes (`/cats?edit`, `/cats?before=…`). It doesn't go to another site, as it is the app's.
+- **What is left after a target** is put at the end of its path, before its query, also for another site: `/links/docs/install` with `"docs": "https://example.com/manual?lang=en"` leads to `https://example.com/manual/install?lang=en`. A `mailto:` target takes nothing after it: an address that goes on after its keyword answers like a missing path.
+- **The query** of the address goes along to a target in the notes (`/cats?edit`, `/cats?before=…`), together with the target's own. Where both have the same parameter (ignoring case), that of the address counts; where redirects chain, that of the later one. It doesn't go to another site, as it is the app's.
 - **The app's own addresses** (`/_/…`) come first, and are never followed as redirects.
 - **Only what the site shows**: redirects are looked at in the directories the site exposes (`Config:Exposed`, see [Using the notes in a site](../library.md)), never in one it doesn't show.
 - **Archived directories**: the redirects of an archived directory are in its configuration, next to its archive, so they count while it is zipped. Those of directories inside it count once it is unzipped; the address unzips it as any address does, only for who may open it (see [Archived directories](../administration/archived-directories.md)).
@@ -77,9 +90,20 @@ Only `GET` (and `HEAD`) requests are followed. A `POST` or `DELETE` to an addres
 
 ## In the listing
 
-A redirect with `"listed": true` is listed in the listing of its directory, under **Redirects**, after the other sections, by its keyword, with its target in the tooltip and an icon that says whether it leads into the notes or to another site. Its link leads to the target itself, not through the keyword: into the notes in the same tab, to another site in a new one (with `rel="noopener noreferrer"`).
+A redirect with `"listed": true` is listed in the listing of its directory, under **Redirects**, after the other sections (or with `"pinned": true` under [**Pinned**](listing.md#pinned), after the pinned entries), by its `displayName` or else its keyword, with its target in the tooltip and an icon that says whether it leads into the notes or to another site. Its link leads to the target itself, not through the keyword: into the notes in the same tab, to another site in a new one (with `rel="noopener noreferrer"`).
 
-It is listed for whoever sees the listing of the directory, and only there: the runner doesn't match keywords, and they aren't selected, copied, moved, renamed or deleted (they are no entries). A user's own listed redirects are listed for them only.
+A display name works as [that of an entry](listing.md#display-names): holding Right Ctrl shows the keyword in its place, the tooltip says the keyword too, and the redirects stay in the order of their keywords. It is shown in the listing only: the address, and the message "Redirected from …", have the keyword.
+
+It is listed for whoever sees the listing of the directory, and only there. Redirects aren't selected, copied, moved, renamed or deleted (they are no entries). A user's own listed redirects are listed for them only.
+
+## In the runner
+
+In the [runner](../usage/browsing.md#the-runner), a part that is a keyword of the directory it is looked up in (the whole keyword, ignoring case) means the redirect, before any entry:
+
+- **As the last part**, the redirect is the first result, so it is the one chosen. It shows its `displayName` or else its keyword, and where it leads; the entries that match are listed below it as always. Choosing it goes to the target itself, as its link in the listing does, but always in the same tab.
+- **Before the last part**, the query goes on in the target, if it is a directory the user may open (a query of the target is left out). `cats/2026` finds what `/catPictures` has of that name. Where the target is anything else, the part is matched among the entries as if it were no keyword.
+
+Only the whole keyword counts, also for one that is listed or the user's own: a part of one, or of its display name, finds nothing, so nobody finds out by typing which redirects there are. One that isn't listed is found too, as whoever knows it could open its address. Like everything in the runner, it is only looked for in directories the user may read.
 
 ## Redirects and names
 
@@ -93,3 +117,13 @@ Where it still happens (a file put on the server by hand, a configuration edited
 ## What a redirect tells
 
 A redirect is answered before any permission is looked at, for everyone, anonymous users included, and also where the directory it is in may not be read or a password locks it. So whoever opens its address learns where it leads, and that its directory is there. **A redirect is public to everyone who tries its address**: what it leads to stays as closed as its permissions make it, but a redirect in a hidden directory tells of that directory. A user's own redirects are for them alone, and tell nobody else anything.
+
+But nobody is told which keywords there are to try. What applies to a directory (`?preferences`, see [Editing preferences](editing.md#the-preferences-of-an-entry)) shows:
+
+| Redirect | Shown to |
+|---|---|
+| Of the configuration, not listed | Admins |
+| Of the configuration, `listed` | Who sees it in the listing: whoever may read the directory (and admins) |
+| Of a user's own preferences | That user |
+
+For everyone but admins, a comment there says that redirects that aren't listed are left out, always and whether there are any or not, so that it tells nothing about this directory. So an unlisted redirect is as good as an address that isn't linked anywhere: it can be guessed, so it is no protection for what it leads to (the permissions of the target are).

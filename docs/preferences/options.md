@@ -52,7 +52,7 @@ Every option there is, as the preferences page shows them with their defaults (s
   "theme": null, // null: as the system | "light" | "dark"
 
   // Keywords in this directory that lead elsewhere. What is in the directory only.
-  "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "listed": true } }
+  "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "displayName": "text", "listed": true, "pinned": true } }
 }
 ```
 
@@ -89,7 +89,9 @@ The user's own `displayName` and `color` are no options: they are about the user
 - **`zoom`** is the size of the text in both editors. Zooming (the magnifying glasses, Ctrl+Plus, …) sets it as a local preference.
 - **`theme`** is light or dark. The moon or sun at the top sets it as a local preference.
 
-A control that sets an option the configuration forces or the address sets (the theme button under a forced `theme`, the editor's switch with `?editor=` in the address) is disabled, and says which of them decides.
+A control that sets an option the configuration forces or the address sets (the theme button under a forced `theme`, the editor's switch with `?editor=` in the address) is disabled, and says which of them decides: the theme button, the editor's switch, the auto-save switch, the zoom (its buttons, and Ctrl+Plus and the like do nothing), and in the download dialog the format or the compression. One exception: where auto-save is set to on but isn't running, as after a [draft](../development/live-connection.md#drafts-in-the-browser) was restored, its switch can still turn it on.
+
+A forced `downloadArchive` is what the dialog offers, not a rule of the server: an archive asked for otherwise (by a script) is still made.
 
 ## Values
 

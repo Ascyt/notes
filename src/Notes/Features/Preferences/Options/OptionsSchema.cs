@@ -86,7 +86,17 @@ public static class OptionsSchema
                         ["type"] = "object",
                         ["additionalProperties"] = false,
                         ["required"] = new[] { "to" },
-                        ["properties"] = new Dictionary<string, object> { ["to"] = target, ["listed"] = new Dictionary<string, object> { ["type"] = "boolean" } }
+                        ["properties"] = new Dictionary<string, object>
+                        {
+                            ["to"] = target,
+                            ["displayName"] = new Dictionary<string, object>
+                            {
+                                ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxDisplayNameLength,
+                                ["description"] = texts.RedirectDisplayName
+                            },
+                            ["listed"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = texts.RedirectListed },
+                            ["pinned"] = new Dictionary<string, object> { ["type"] = "boolean", ["description"] = texts.RedirectPinned }
+                        }
                     }
                 }
             }

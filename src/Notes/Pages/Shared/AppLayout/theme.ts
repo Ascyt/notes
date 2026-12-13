@@ -1,7 +1,8 @@
 // Light and dark mode. Bootstrap does the styling: it follows the `data-bs-theme` attribute of <html>.
 //
-// The theme starts out as the one saved in localStorage; without one, as the one of the system (prefers-color-scheme), which
-// keeps being followed until the theme is toggled for the first time. Toggling saves the choice.
+// The theme is the option `theme` (page-options.ts): where nothing sets it, that of the system, which keeps being followed until the theme
+// is toggled for the first time. Toggling saves the choice as a preference of this browser; where the configuration or the address sets the
+// theme, the button is disabled.
 //
 //   getTheme()      'light' or 'dark'
 //   toggleTheme()   switches to the other one, and saves it
@@ -10,25 +11,7 @@
 // A `themechange` event is fired on window whenever the theme is applied, for what has to follow it by itself (e.g. Monaco, see editor.ts).
 // This script is loaded in the head, so the theme is set before the page is first painted.
 (function () {
-    const STORAGE_KEY = 'theme';
-    const systemQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    // localStorage can throw (blocked storage, private mode), and then the theme just isn't kept
-    function savedTheme(): Theme | null {
-        try {
-            const theme = localStorage.getItem(STORAGE_KEY);
-            return theme === 'light' || theme === 'dark' ? theme : null;
-        } catch {
-            return null;
-        }
-    }
-
-    function saveTheme(theme: Theme): void {
-        try {
-            localStorage.setItem(STORAGE_KEY, theme);
-        } catch {
-        }
-    }
+    const optionTheme = () => pageOptions.value('theme') as Theme;
 
     function applyTheme(theme: Theme): void {
         document.documentElement.setAttribute('data-bs-theme', theme);
@@ -37,8 +20,9 @@
         const button = document.getElementById('theme-toggle');
         if (button) {
             const label = (theme === 'dark' ? button.dataset.labelDark : button.dataset.labelLight) ?? '';
-            button.title = label;
+            button.dataset.label = label;
             button.setAttribute('aria-label', label);
+            setButtonDisabled(button, pageOptions.disabledReason('theme'));
         }
 
         window.dispatchEvent(new CustomEvent('themechange', { detail: theme }));
@@ -52,18 +36,17 @@
     window.showTheme = applyTheme;
 
     window.toggleTheme = function () {
+        if (pageOptions.disabledReason('theme') !== null)
+            return;
         const theme = window.getTheme() === 'dark' ? 'light' : 'dark';
-        saveTheme(theme);
+        pageOptions.save({ theme });
         applyTheme(theme);
     };
 
-    applyTheme(savedTheme() || (systemQuery.matches ? 'dark' : 'light'));
+    applyTheme(optionTheme());
 
-    // Until the user has chosen, the theme of the system stays the one shown
-    systemQuery.addEventListener('change', function (e) {
-        if (savedTheme() === null)
-            applyTheme(e.matches ? 'dark' : 'light');
-    });
+    // Where the theme is left to the system, it stays the one shown
+    pageOptions.onInferredChange('theme', () => applyTheme(optionTheme()));
 
     document.addEventListener('DOMContentLoaded', function () {
         const button = document.getElementById('theme-toggle');

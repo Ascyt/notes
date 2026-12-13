@@ -80,7 +80,7 @@
         {
             Kind = EntryGroupKind.Pinned,
             Listing = Model,
-            IsLast = !Model.ShowsDirectories && !Model.ShowsFiles && Model.Media.Length == 0 && Model.Redirects.Count == 0
+            IsLast = !Model.ShowsDirectories && !Model.ShowsFiles && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
         }"/>
     }
     @* An empty group is only its button that adds to it; with nothing to add either, it is left out *@
@@ -90,7 +90,7 @@
         {
             Kind = EntryGroupKind.Directories,
             Listing = Model,
-            IsLast = !Model.ShowsFiles && Model.Media.Length == 0 && Model.Redirects.Count == 0
+            IsLast = !Model.ShowsFiles && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
         }"/>
     }
     @if (Model.ShowsFiles)
@@ -99,7 +99,7 @@
         {
             Kind = EntryGroupKind.Files,
             Listing = Model,
-            IsLast = Model.Media.Length == 0 && Model.Redirects.Count == 0
+            IsLast = Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
         }"/>
     }
     @if (Model.ShowsFiles || Model.PinnedFiles.Length > 0)
@@ -110,9 +110,9 @@
     {
         <partial name="/Pages/Browse/MediaGrid/_MediaGroup.cshtml" model="new _MediaGroup { Listing = Model }"/>
     }
-    @if (Model.Redirects.Count > 0)
+    @if (Model.UnpinnedRedirects.Count > 0)
     {
-        <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Redirects = Model.Redirects }"/>
+        <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Redirects = Model.UnpinnedRedirects, CanSelect = Model.CanSelect }"/>
     }
 </div>
 

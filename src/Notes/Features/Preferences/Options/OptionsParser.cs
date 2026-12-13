@@ -153,7 +153,9 @@ public static class OptionsParser
                 ParseSetting(setting, propertyValue, StrictJson.Join(where, setting.Property), place, settings, texts, errors);
     }
 
-    /// <summary>The keywords of <c>redirects</c>: each a target, <c>{ "to": target, "listed": bool }</c>, or null.</summary>
+    /// <summary>
+    /// The keywords of <c>redirects</c>: each a target, <c>{ "to": target, "displayName": text, "listed": bool, "pinned": bool }</c>, or null.
+    /// </summary>
     private static void ParseRedirects(JsonElement value, string where, Dictionary<string, Redirect?> redirects, OptionTexts texts,
         List<string> errors, int? maxPathBytes)
     {
@@ -190,23 +192,31 @@ public static class OptionsParser
     private static Redirect? ParseRedirect(JsonElement value, string where, OptionTexts texts, List<string> errors, int? maxPathBytes)
     {
         const string to = "to";
+        const string displayName = "displayName";
         const string listed = "listed";
+        const string pinned = "pinned";
         JsonElement target = value;
         bool isListed = false;
+        bool isPinned = false;
+        string? shownName = null;
         if (value.ValueKind == JsonValueKind.Object)
         {
-            Dictionary<string, JsonElement>? properties = StrictJson.ReadObject(value, where, [to, listed], [to], texts, errors);
+            Dictionary<string, JsonElement>? properties = StrictJson.ReadObject(value, where, [to, displayName, listed, pinned], [to], texts, errors);
             if (properties is null)
                 return null;
             target = properties[to];
-            if (properties.TryGetValue(listed, out JsonElement listedValue))
+            if (!ReadFlag(properties, listed, where, texts, errors, out isListed)
+                || !ReadFlag(properties, pinned, where, texts, errors, out isPinned))
+                return null;
+            // (Null: the keyword)
+            if (properties.TryGetValue(displayName, out JsonElement nameValue) && nameValue.ValueKind != JsonValueKind.Null)
             {
-                if (listedValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                if (nameValue.ValueKind != JsonValueKind.String || !IsDisplayName(nameValue.GetString()!, MaxDisplayNameLength))
                 {
-                    errors.Add(texts.NotABoolean(StrictJson.Join(where, listed)));
+                    errors.Add(texts.NotADisplayName(StrictJson.Join(where, displayName), MaxDisplayNameLength));
                     return null;
                 }
-                isListed = listedValue.GetBoolean();
+                shownName = nameValue.GetString();
             }
             where = StrictJson.Join(where, to);
         }
@@ -226,7 +236,23 @@ public static class OptionsParser
             return null;
         }
 
-        return new Redirect(text, isListed);
+        return new Redirect(text, isListed, shownName, isPinned);
+    }
+
+    /// <summary>Reads a property that is true or false (false where it isn't there). False, with an error added, if it is anything else.</summary>
+    private static bool ReadFlag(Dictionary<string, JsonElement> properties, string name, string where, OptionTexts texts, List<string> errors,
+        out bool flag)
+    {
+        flag = false;
+        if (!properties.TryGetValue(name, out JsonElement value))
+            return true;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            errors.Add(texts.NotABoolean(StrictJson.Join(where, name)));
+            return false;
+        }
+        flag = value.GetBoolean();
+        return true;
     }
 
     /// <summary>

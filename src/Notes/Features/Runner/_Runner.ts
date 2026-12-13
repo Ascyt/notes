@@ -22,6 +22,8 @@
         shownName: string;
         icon: string;
         passwordLocked: boolean;
+        /** Where a redirect leads; null for an entry. */
+        leadsTo: string | null;
     }
 
     interface RunnerAnswer {
@@ -83,6 +85,8 @@
             link.href = entry.address;
             link.tabIndex = -1;
             link.setAttribute('role', 'option');
+            // (It may lead to another site, which isn't told the path of the page)
+            link.rel = 'noopener noreferrer';
 
             const icon = document.createElement('i');
             icon.className = entry.icon + ' runner-result-icon';
@@ -90,11 +94,12 @@
             name.className = 'runner-result-name';
             name.textContent = entry.shownName;
             link.append(icon, name);
-            // A title stands in for the file name in the listing; the name is what the address and Tab go by
-            if (entry.shownName !== entry.name) {
+            // A title stands in for the file name in the listing; the name is what the address and Tab go by. Of a redirect, where it leads.
+            const detail = entry.leadsTo !== null ? '→ ' + entry.leadsTo : entry.shownName !== entry.name ? entry.name : null;
+            if (detail !== null) {
                 const fileName = document.createElement('span');
                 fileName.className = 'runner-result-file-name small text-secondary';
-                fileName.textContent = entry.name;
+                fileName.textContent = detail;
                 link.append(fileName);
             }
             if (entry.passwordLocked) {
@@ -192,7 +197,7 @@
     async function go(): Promise<void> {
         const current = await currentOutcome();
         if (current !== null)
-            window.location.href = current.entries[chosen].address;
+            document.getElementById('runner-result-' + chosen)!.click(); // As its link goes (see rel)
     }
 
     async function complete(): Promise<void> {

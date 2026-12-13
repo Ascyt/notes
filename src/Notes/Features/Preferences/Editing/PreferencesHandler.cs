@@ -142,7 +142,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 EntryOnly: setting.Kind == OptionKind.EntryOnly,
                 Implemented: setting.IsImplemented,
                 Default: setting.Default?.DeepClone(),
-                Type: JsonNamingPolicy.CamelCase.ConvertName(setting.Type.ToString()),
+                Type: setting.TypeName,
                 Choices: setting.Choices,
                 Min: setting.Min,
                 Max: setting.Max,
@@ -151,13 +151,29 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
 
         // The keywords are about what is in a directory: a file has none
         List<AppliedRedirect>? redirects = isDirectory
-            ? [.. entryOptions.RedirectsOf(user, physicalPath).Values
+            ? [.. RedirectsToldTo(user, physicalPath, isAdmin)
                 .OrderBy(redirect => redirect.Keyword, StringComparer.OrdinalIgnoreCase)
-                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.Listed,
-                    redirect.Source.ToString().ToLowerInvariant()))]
+                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.DisplayName, redirect.Redirect.Listed,
+                    redirect.Redirect.Pinned, redirect.Source.ToString().ToLowerInvariant()))]
             : null;
-        return new AppliedOptions(settings, redirects, texts.Description(OptionSettings.Redirects), texts.Values(OptionSettings.Redirects),
+        // (Said whether any are left out or not: otherwise it would tell that there are some)
+        string redirectsDescription = texts.Description(OptionSettings.Redirects) + (isAdmin ? "" : " " + viewTexts.UnlistedRedirectsLeftOut);
+        return new AppliedOptions(settings, redirects, redirectsDescription, texts.Values(OptionSettings.Redirects),
             OptionSettings.RedirectsImplemented);
+    }
+
+    /// <summary>
+    /// The redirects of the directory that the user is told of (docs/preferences/redirects.md, What a redirect tells): their own, and of the
+    /// configuration's only the listed ones, if they may see the listing. Admins are told of all.
+    /// </summary>
+    private IEnumerable<ResolvedRedirect> RedirectsToldTo(ClaimsPrincipal user, string physicalDirectory, bool isAdmin)
+    {
+        IEnumerable<ResolvedRedirect> redirects = entryOptions.RedirectsOf(user, physicalDirectory).Values;
+        if (isAdmin)
+            return redirects;
+
+        bool seesListing = tree.CanOpen(user, physicalDirectory);
+        return redirects.Where(redirect => redirect.Source == OptionSource.User || (redirect.Redirect.Listed && seesListing));
     }
 
     /// <summary>A block as the editor shows it: <c>inherit</c> where it is set, then the options.</summary>

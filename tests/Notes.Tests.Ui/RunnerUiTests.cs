@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
@@ -25,6 +26,25 @@ public sealed class RunnerUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
         await Input.PressAsync("Enter");
 
         await Expect(Page).ToHaveURLAsync(new Regex("/docs/runner/usage/viewing\\.md$"));
+    }
+
+    [Fact]
+    public async Task A_redirect_typed_exactly_is_chosen_and_Enter_goes_to_its_target()
+    {
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        config["options"] = JsonNode.Parse("""{ "redirects": { "nest": { "to": "a.md?edit", "displayName": "Edit A" } } }""");
+        Tree.Config("docs", config.ToJsonString());
+
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.FillAsync("nest");
+        ILocator chosen = Page.Locator(".runner-result.chosen");
+        await Expect(chosen).ToContainTextAsync("Edit A");
+        await Expect(chosen).ToContainTextAsync("→ /docs/a.md?edit");
+        await Expect(Page.Locator(".runner-result")).ToHaveCountAsync(2);
+        await Input.PressAsync("Enter");
+
+        await Expect(Page).ToHaveURLAsync(new Regex("/docs/a\\.md\\?edit$"));
     }
 
     [Fact]

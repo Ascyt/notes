@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 
 namespace Notes.Tests.Integration;
 
@@ -9,7 +10,7 @@ namespace Notes.Tests.Integration;
 /// </summary>
 public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
 {
-    private sealed record RunnerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked);
+    private sealed record RunnerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked, string? LeadsTo);
 
     private sealed record RunnerAnswer(string Address, string Path, RunnerEntry[] Results, bool More);
 
@@ -44,6 +45,58 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     [InlineData("/", "d", "/drop")]
     public async Task A_query_is_followed_like_a_path(string page, string query, string expected)
         => Assert.Equal(expected, await RunAsync(Users.Alice, page, query));
+
+    private void Redirects(string directory, string redirects)
+    {
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig(directory) ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        config["options"] = new JsonObject { ["redirects"] = JsonNode.Parse(redirects) };
+        Tree.Config(directory, config.ToJsonString());
+    }
+
+    [Fact]
+    public async Task The_whole_keyword_of_a_redirect_comes_before_every_entry()
+    {
+        // "te" would be team, and "nest" nested
+        Redirects("", """{ "te": "/docs/a.md?edit", "Out": "https://example.com/x" }""");
+        Redirects("docs", """{ "nest": { "to": "/team", "displayName": "The team" } }""");
+
+        RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "TE"))!;
+        Assert.Equal("/docs/a.md?edit", answer.Address);
+        Assert.Equal(("te", "te", "/docs/a.md?edit", "/te"), (answer.Results[0].Name, answer.Results[0].ShownName, answer.Results[0].LeadsTo,
+            answer.Results[0].Completion));
+        // What else matches is listed below it
+        Assert.Contains(answer.Results.Skip(1), entry => entry.Path == "/team" && entry.LeadsTo is null);
+
+        Assert.Equal("https://example.com/x", await RunAsync(Users.Alice, "/docs/nested", "/out"));
+        RunnerEntry named = (await AnswerAsync(Users.Alice, "/docs", "nest"))!.Results[0];
+        Assert.Equal(("nest", "The team", "/team/"), (named.Name, named.ShownName, named.Completion));
+    }
+
+    [Fact]
+    public async Task A_keyword_before_the_last_part_goes_on_in_the_directory_it_leads_to()
+    {
+        Redirects("", """{ "cats": "/docs?zoom=150", "do": "https://example.com", "closed": "/vault" }""");
+
+        Assert.Equal("/docs/nested/b.md", await RunAsync(Users.Alice, "/", "cats/nest/b"));
+        Assert.Contains((await AnswerAsync(Users.Alice, "/", "cats/"))!.Results, entry => entry.Path == "/docs/a.md");
+        // Another site has no entries: the part is matched as if it were no keyword
+        Assert.Equal("/docs/a.md", await RunAsync(Users.Alice, "/", "do/a"));
+        // Nor does it lead into what the user may not read
+        Assert.Null(await RunAsync(Users.Alice, "/", "closed/secret"));
+    }
+
+    [Fact]
+    public async Task Only_the_whole_keyword_counts_and_only_where_the_directory_may_be_read()
+    {
+        Redirects("", """{ "unlisted-one": "/docs", "listed-one": { "to": "/docs", "displayName": "Shown", "listed": true } }""");
+        Redirects("vault", """{ "inside": "/docs" }""");
+
+        Assert.Null(await RunAsync(Users.Alice, "/", "unlisted-on"));
+        Assert.Null(await RunAsync(Users.Alice, "/", "listed-on"));
+        Assert.Null(await RunAsync(Users.Alice, "/", "Shown"));
+        Assert.Null(await RunAsync(Users.Alice, "/", "vault/inside"));
+        Assert.Equal("/docs", await RunAsync(Users.Alice, "/", "unlisted-one"));
+    }
 
     [Fact]
     public async Task Markdown_files_are_found_by_their_titles()
