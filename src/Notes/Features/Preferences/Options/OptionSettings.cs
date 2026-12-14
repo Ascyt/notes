@@ -79,6 +79,7 @@ public static class OptionSettings
     public const string Ordering = "ordering";
     public const string OrderingBy = "ordering.by";
     public const string OrderingDirection = "ordering.direction";
+    public const string RecentlyOpened = "recentlyOpened";
     public const string DownloadArchive = "downloadArchive";
     public const string DownloadArchiveFiletype = "downloadArchive.filetype";
     public const string DownloadArchiveCompressionLevel = "downloadArchive.compressionLevel";
@@ -97,6 +98,9 @@ public static class OptionSettings
     public const string DefaultNewFileName = "{yyyy}-{MM}-{dd}_{HH}-{mm}.md";
     public const string DefaultNewFolderName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";
 
+    /// <summary>The most entries a listing has under "Recently opened".</summary>
+    public const int MaxRecentlyOpened = 50;
+
     /// <summary>All settings, in the order the preferences page shows them.</summary>
     public static IReadOnlyList<OptionSetting> All { get; } =
     [
@@ -109,6 +113,8 @@ public static class OptionSettings
             { Choices = ["name", "title", "modified", "created", "size", "type"], IsImplemented = true },
         new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true)
             { Choices = ["asc", "desc"], IsImplemented = true },
+        new(RecentlyOpened, OptionKind.PassedOn, OptionValueType.Number, 5, InAddress: true)
+            { Min = 0, Max = MaxRecentlyOpened, IsImplemented = true },
         new(DownloadArchiveFiletype, OptionKind.PassedOn, OptionValueType.Choice, "7z", InAddress: true, Locally: true)
             { Choices = ["7z", "zip"], IsImplemented = true },
         new(DownloadArchiveCompressionLevel, OptionKind.PassedOn, OptionValueType.Number, 2, InAddress: true, Locally: true)

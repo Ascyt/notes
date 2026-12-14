@@ -36,6 +36,8 @@ public sealed class LivePreviewUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await TypeInAnotherTabAsync("/docs/live.md", 1, 1, "Zero\n\n");
 
         await WaitUntilShownAsync(Paragraph("Zero"));
+        // (The line breaks typed after it may only come with the next change, so the clock has to go on until they are there)
+        await MoveClockUntilAsync(async () => await kept.GetAttributeAsync("data-source-line") == "5");
         // Only what changed was replaced: the paragraph after it is the same element, two lines further down
         await Expect(kept).ToHaveAttributeAsync("data-kept", "yes");
         await Expect(kept).ToHaveAttributeAsync("data-source-line", "5");

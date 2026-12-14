@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Auth.Locking;
 using Notes.Features.Editor.Live;
+using Notes.Features.Live;
 using Notes.Features.Live.Tabs;
 
 namespace Notes.Tests.Integration;
@@ -30,6 +31,13 @@ public sealed class LockedUsersTests() : IntegrationTest(new NotesAppFactory()),
     {
         LiveClient page = await LiveClient.ConnectAsync(App, user, Messages, Cancellation, entryPath: entry);
         _pages.Add(page);
+        // (A client is connected before the server knows its page, and only who has a page open can be locked)
+        LiveConnections connections = App.Services.GetRequiredService<LiveConnections>();
+        for (DateTime giveUp = DateTime.UtcNow.AddSeconds(10); connections.Open.All(open => open.PageId != page.PageId);)
+        {
+            Assert.True(DateTime.UtcNow < giveUp, "The server doesn't know the page");
+            await Task.Delay(5, Cancellation);
+        }
         return page;
     }
 

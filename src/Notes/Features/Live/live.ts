@@ -16,11 +16,14 @@
 // path, none on the app's own pages), for what the server tells the pages of an entry (work that begins or ends there), and when it was
 // loaded, for the list of open tabs. live.stop() ends the connection for good (the tab was closed from another one).
 //
+// It names the tab it is in as well, by a random id the tab keeps, for what was recently opened: a tab goes from page to page.
+//
 // A script also asks the server (a method of LiveHub) with live.invoke(name, …), while live.isConnected(); live.onConnected(handler) runs the
 // handler each time the page is connected (again), as what it asked for before may have to be asked again then (the file edited live).
 (function () {
     const LONGEST_WAIT_MS = 30000;
     const PAGE_HEADER = 'X-Notes-Page';
+    const TAB_KEY = 'notes.tab';
     const handlers: Array<[string, (data: unknown) => void]> = [];
     const connectedHandlers: Array<() => void> = [];
     const disconnectedHandlers: Array<() => void> = [];
@@ -35,7 +38,7 @@
     }
 
     // (randomUUID only exists on https and localhost: a site reached over plain http gets one made of random bytes)
-    function newPageId(): string {
+    function newId(): string {
         if (typeof crypto.randomUUID === 'function')
             return crypto.randomUUID();
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -43,7 +46,34 @@
         return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     }
 
-    const pageId = newPageId();
+    const pageId = newId();
+
+    // The id of the tab: the page takes it out of the tab's storage while it is open, and leaves it there for the next page of the tab. A tab
+    // that is duplicated, or opened by a script, starts with a copy of that storage: without the id in it, it gets one of its own.
+    // (The storage can be blocked: then every page is a tab of its own)
+    function takeTabId(): string | null {
+        try {
+            const kept = sessionStorage.getItem(TAB_KEY);
+            sessionStorage.removeItem(TAB_KEY);
+            return kept;
+        } catch {
+            return null;
+        }
+    }
+
+    const tabId = takeTabId() ?? newId();
+    window.addEventListener('pagehide', () => {
+        try {
+            sessionStorage.setItem(TAB_KEY, tabId);
+        } catch {
+            // (Nothing is kept: the next page is a tab of its own)
+        }
+    });
+    // Back to this page as it was left, without loading it again: it has the id again
+    window.addEventListener('pageshow', e => {
+        if (e.persisted)
+            takeTabId();
+    });
 
     // (What a handler returns is dropped: SignalR would take it for the answer to a call of the server's, and fail)
     const listen = (on: SignalRConnection, message: string, handler: (data: unknown) => void) => on.on(message, data => { handler(data); });
@@ -130,9 +160,12 @@
     // Once the scripts of the page are there, so that what the server sends first finds their handlers (and isAppAddress is there)
     function start(): void {
         const entry = entryOfPage();
+        const query = new URLSearchParams({ page: pageId, tab: tabId, opened: String(openedAt) });
+        if (entry !== null)
+            query.set('path', entry);
         connection = new client.HubConnectionBuilder()
             // (A WebSocket where it can be had; otherwise SignalR falls back to server-sent events, then long polling)
-            .withUrl(address + '?page=' + pageId + '&opened=' + openedAt + (entry === null ? '' : '&path=' + encodeURIComponent(entry)))
+            .withUrl(address + '?' + query)
             .withAutomaticReconnect({ nextRetryDelayInMilliseconds: context => waitBefore(context.previousRetryCount) })
             .configureLogging(client.LogLevel.Warning)
             .build();

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Editor.Live;
 using Notes.Features.Helpers;
@@ -28,7 +27,7 @@ public sealed class EntryViewersLiveUpdates(LiveDocuments documents, IPathServic
     protected override bool IsMoving => false;
 
     /// <summary>A tab where its own user may be: what it has open, by its path as the entries name it (as on disk).</summary>
-    private sealed record OpenEntry(string UserId, string Name, string VirtualPath, string PhysicalPath, bool Editing);
+    private sealed record OpenEntry(string UserId, string Name, string VirtualPath, bool Editing);
 
     // The tabs of this round, found once for all pages (BeforeTelling)
     private List<OpenEntry> _openEntries = [];
@@ -58,7 +57,7 @@ public sealed class EntryViewersLiveUpdates(LiveDocuments documents, IPathServic
                     continue;
             }
             openEntries.Add(new OpenEntry(tab.UserId!, tab.User.FindFirst(UserClaims.UserName)?.Value ?? tab.UserId!,
-                paths.ToVirtualPath(physicalPath), physicalPath, editing.Contains(tab.PageId!.Value)));
+                paths.ToVirtualPath(physicalPath), editing.Contains(tab.PageId!.Value)));
         }
         _openEntries = openEntries;
     }
@@ -85,7 +84,7 @@ public sealed class EntryViewersLiveUpdates(LiveDocuments documents, IPathServic
             here = UsersOf(here),
             entries = others
                 .Where(open => open.VirtualPath.Length > prefix.Length && open.VirtualPath != "."
-                    && open.VirtualPath.StartsWith(prefix, StringComparison.Ordinal) && Sees(connection.User, open, prefix))
+                    && open.VirtualPath.StartsWith(prefix, StringComparison.Ordinal) && tree.CanFind(connection.User, open.VirtualPath, prefix))
                 .GroupBy(open => open.VirtualPath[prefix.Length..].Split('/')[0])
                 .OrderBy(child => child.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(child => new { entry = child.Key, users = UsersOf(child) })
@@ -98,21 +97,4 @@ public sealed class EntryViewersLiveUpdates(LiveDocuments documents, IPathServic
         => [.. tabs.GroupBy(open => open.UserId)
             .Select(user => new { userId = user.Key, name = user.First().Name, editing = user.Any(open => open.Editing) })
             .OrderBy(user => user.name, StringComparer.OrdinalIgnoreCase)];
-
-    // Whether the user may open what the tab has open, and has it and every entry above it up to the directory listed
-    private bool Sees(ClaimsPrincipal user, OpenEntry open, string prefix)
-    {
-        if (!tree.CanOpen(user, open.PhysicalPath))
-            return false;
-        string[] steps = open.VirtualPath[prefix.Length..].Split('/');
-        string path = prefix;
-        foreach (string step in steps)
-        {
-            path += step;
-            if (paths.ToPhysicalPath(path) is not { } physical || !tree.GetAccess(user, physical).Listed)
-                return false;
-            path += "/";
-        }
-        return true;
-    }
 }

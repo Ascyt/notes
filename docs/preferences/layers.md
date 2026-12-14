@@ -27,13 +27,14 @@ Each option says which layers may set it (see [The options](options.md)). Most m
 
 ## URL parameters
 
-Some options can be set in the address of a page, for that page only: `autoSave`, `lock`, `ordering`, `downloadArchive`, `openMarkdownIn`, `editor`, `zoom` and `theme`. The parameter is the option's name, and the property's for an object, after a dot. Names are compared ignoring case (`?autosave=` is `?autoSave=`):
+Some options can be set in the address of a page, for that page only: `autoSave`, `lock`, `ordering`, `recentlyOpened`, `downloadArchive`, `openMarkdownIn`, `editor`, `zoom` and `theme`. The parameter is the option's name, and the property's for an object, after a dot. Names are compared ignoring case (`?autosave=` is `?autoSave=`):
 
 | Parameter | Example |
 |---|---|
 | `autoSave` | `?autoSave=false` |
 | `lock` | `?lock=readonly` |
 | `ordering.by`, `ordering.direction` | `?ordering.by=modified&ordering.direction=asc` |
+| `recentlyOpened` | `?recentlyOpened=20` |
 | `downloadArchive.filetype`, `downloadArchive.compressionLevel` | `?downloadArchive.filetype=zip` |
 | `openMarkdownIn` | `?openMarkdownIn=editor` |
 | `editor` | `?editor=simple` |
@@ -83,7 +84,7 @@ Every directory's `.config.json` has `options` and `forcedOptions`, and so may t
 
 ```jsonc
 {
-    "version": "2.0.0",
+    "version": "2.1.0",
     "perms": { "inherit": true, "listedAllow": ["l"] },
     "gitignore": false,
     "password": null,
@@ -112,7 +113,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 
 ```jsonc
 {
-    "version": "3.0.0",
+    "version": "3.1.0",
     // About the user themselves, shown to others.
     "profile": {
         "displayName": "Alice",
@@ -132,7 +133,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 - **`profile`** (both optional): `displayName`, shown to others in place of the user name (which stays in its tooltip), and `color`, which marks the user's cursor and selections in a file edited live, and their name where others see who is there (`#rrggbb`; `null` or missing: a color picked from their id).
 - **`entries`**: one per path, which need not exist. `inherit` is optional (default `true`). A path is written from the root, compared ignoring case like names, and may be in the list only once.
 
-The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. `version` is the version of the format, with a history of its own: an older file is brought up to date (and written again, with its comments) when it is read, as a [configuration](../administration/configuration.md#versions-and-migrations) is. 2.0.0 renamed `displayName` to `title`, in `options` and in redirects; it did so in `profile` too, which 3.0.0 took back. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
+The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. `version` is the version of the format, with a history of its own: an older file is brought up to date (and written again, with its comments) when it is read, as a [configuration](../administration/configuration.md#versions-and-migrations) is. 2.0.0 renamed `displayName` to `title`, in `options` and in redirects; it did so in `profile` too, which 3.0.0 took back. 3.1.0 brought the option `recentlyOpened`; files only get the new version. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
 
 **When entries move.** Preferences are for a path, not for an entry: renaming, moving, copying or deleting an entry changes no user's preferences. Alice pinned `/work/plan.md`; once it is renamed to `/work/roadmap.md`, it isn't pinned for her any more, and her entry for `/work/plan.md` applies again to whatever is put there next. Following the entry would need to know, for every user, whether they may know of the rename (their preferences mustn't tell them of one they may not), which the app can't tell for users who aren't logged in at that moment. Paths that no longer exist are tidied up on the account page (see [Editing preferences](editing.md#the-account-page)).
 

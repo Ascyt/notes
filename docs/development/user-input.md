@@ -16,6 +16,7 @@ Every value is checked where it comes in, against a rule that says what it may b
 | A user's preferences (`_/users/<id>/preferences.json`) | The user (`?preferences`, `/_/Account`) and whoever can write to the folder on the server | The parser of the preferences, with the same rules for options as in a configuration (see [Bodies](#bodies)) |
 | Local preferences | The browser, and whoever controls it | The page's scripts, with the same rules; nothing of them reaches the server |
 | Cookies and headers | Anyone | ASP.NET (see [Cookies and headers](#cookies-and-headers)) |
+| What a page says of itself when it connects (its id, its tab's, the entry it has open, when it was loaded) | Logged-in users | `LiveHub`: ids are GUIDs, a path is at most 4096 characters, a time is not later than now; what doesn't fit counts as not said. It is the page's own word and only counts together with its user (see [The live connection](security-specification.md#the-live-connection)) |
 | What Keycloak says about a user (id, name, groups, roles) | Keycloak, signed | The OIDC handler; the id is only used as a folder name if it is safe (see [Users](#users)) |
 | The settings of the app (`appsettings.json`, the environment) | The admin of the server | Checked when the app starts: a setting that makes no sense stops it |
 
@@ -76,7 +77,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `before` | A time in ISO 8601 with a time zone (`2026-11-11T13:30:00Z`), not in the future | A redirect to now with the reason; 400 for `?commits` |
 | `commit` | The full id of a commit: 40 hexadecimal digits (upper case is accepted). It is compared with the ids of the history, never handed to git as a revision (`HEAD~1` and the like mean nothing) | A redirect to now with the reason; 400 for `?commits` |
 | `page` (of `?commits`) | A whole number from 1 | Taken as 1 |
-| Options (`GET`: `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`; see [URL parameters](../preferences/layers.md#url-parameters)) | A value the option takes, as in [The options](../preferences/options.md), `null` for automatic; not one that differs from a forced option | 400 with the reason (a `lock` that differs from a forced lock the user may not be told of is ignored) |
+| Options (`GET`: `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`; see [URL parameters](../preferences/layers.md#url-parameters)) | A value the option takes, as in [The options](../preferences/options.md), `null` for automatic; not one that differs from a forced option | 400 with the reason (a `lock` that differs from a forced lock the user may not be told of is ignored) |
 | `returnUrl` (of `/_/Login`) | A local address (`Url.IsLocalUrl`) | The root: the login never leads to another site |
 
 Parameters the page doesn't know are ignored. What each parameter does is in [URL parameters](url-parameters.md).

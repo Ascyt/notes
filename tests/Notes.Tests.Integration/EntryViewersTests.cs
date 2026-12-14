@@ -52,9 +52,12 @@ public sealed class EntryViewersTests() : IntegrationTest(new NotesAppFactory())
         // Her own other tab isn't told
         _ = await TabAsync(Users.Alice, "docs/a.md");
 
-        JsonElement viewers = await ViewersAsync(alices, list => Entries(list).GetArrayLength() == 2);
+        // (Each tab that opens is told on its own: until the last one is there)
+        JsonElement viewers = await ViewersAsync(alices,
+            list => Named(list) is var entries && entries.ContainsKey("a.md") && entries.TryGetValue("nested", out string[]? users) && users.Length == 2);
 
         Dictionary<string, string[]> named = Named(viewers);
+        Assert.Equal(["a.md", "nested"], named.Keys.Order());
         Assert.Equal(["carol"], named["a.md"]);
         Assert.Equal(["admin", "carol"], named["nested"]);
     }

@@ -293,7 +293,11 @@ public sealed class IndexModel(Config config,
                 OwnPasswordUnlocked = ownPasswordUnlocked,
                 IsUnzippedArchive = isUnzippedArchive,
                 IsEncryptedArchive = isUnzippedArchive && archivedFolders.IsEncrypted(ownFolder),
-                Redirects = access.CanRead ? redirectListing.Of(User, PhysicalPath, VirtualPath) : []
+                Redirects = access.CanRead ? redirectListing.Of(User, PhysicalPath, VirtualPath) : [],
+                // (Known from the live connections, which only logged-in users have)
+                MaxRecentlyOpened = access.CanRead && userId is not null
+                    ? entryOptions.For(User, PhysicalPath, isDirectory: true).RecentlyOpened
+                    : 0
             };
             Directory.Init();
         }

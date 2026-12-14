@@ -9,6 +9,7 @@ A listing has these sections, each only where it has anything:
 1. **Pinned**: the entries with `pinned`, and the listed redirects with it.
 2. **Directories**, **Files** and **Media**, as they are now (see [Browsing](../usage/browsing.md#directories)).
 3. **Redirects**: the directory's other redirects that are `listed` (see [Redirects](redirects.md#in-the-listing)).
+4. **Recently opened**: what the user opened last further down in the directory (see [Recently opened](#recently-opened)).
 
 Below them, in low emphasis, how many entries a lock hides here, for whoever would see them otherwise (see [Locks](locks.md#what-is-told-about-a-lock)).
 
@@ -53,6 +54,22 @@ A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes aft
 - **The order is the listing's everywhere**: the media grid, the arrows between media (see [Viewing and editing](../usage/viewing-and-editing.md#images-video-audio-and-pdf)), the numbers of the entries, and the runner where it goes "in the order of the listing".
 - **Entries the user may not read are ordered by their name, after those they may read**, in every order: an order by size or date would tell something about them beyond their name and kind.
 - Earlier states (`?before=`, `?commit=`) are ordered with the options as they are now.
+
+## Recently opened
+
+At the bottom of the listing are the files and directories the user opened last further down in the directory, the latest at the top: at most `recentlyOpened` of them (5 by default, 0 to 50; 0 leaves the section out). In `docs`, `docs/usage/browsing.md` may be among them; `docs/index.md` isn't, as it is in the listing above, and `projects/plan.md` isn't, as it isn't in `docs`.
+
+It is for going on where one was, also on another device. What counts is the last entry of each tab, whether the tab is still open or was closed, and in whichever browser:
+
+- **A tab has one entry, the last one it showed.** Going from `docs` to `docs/usage` and on to `docs/usage/browsing.md` in one tab leaves only the last of them. A tab that went on to a page of the app (About, the account) still has the entry it showed before.
+- **An entry that several tabs have is listed once**, where it was opened last. Loading a page again counts as opening it.
+- **Entries with a password are never listed**, nor is anything in a directory with one, also while it is unlocked.
+- Only what the user could reach through the listings from here: an entry that is gone, that they may no longer open, or that isn't listed for them is left out. So is what is in an archived directory while that is zipped.
+- Only the user's own tabs count. Who isn't logged in has no such section, and neither does an earlier state.
+
+An entry is shown by its title as in the rest of the listing, with the directory it is in next to it. It has no number and no box, as it is listed elsewhere.
+
+The app keeps the last 100 tabs of each user in memory: after a restart the section starts empty, and fills up again with what is open and what is opened. An entry that is renamed or moved is no longer listed, until it is opened where it is now. How the app knows the tabs is in [Live connection](../development/live-connection.md#recently-opened).
 
 ## Names of new entries
 

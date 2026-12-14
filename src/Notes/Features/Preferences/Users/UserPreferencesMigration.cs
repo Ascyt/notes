@@ -9,11 +9,12 @@ namespace Notes.Features.Preferences.Users;
 /// <summary>
 /// Brings the text of a user's <c>preferences.json</c> up to the current version of its format (<see cref="UserPreferencesParser.CurrentVersion"/>).
 /// 2.0.0 renamed <c>displayName</c> to <c>title</c>; 3.0.0 took that back for the <c>profile</c>, whose <c>displayName</c> is the user's. So what is
-/// older than 2.0.0 already has the profile right, and only the options are renamed.
+/// older than 2.0.0 already has the profile right, and only the options are renamed. What is of 3.0.0 or later only gets the new version.
 /// </summary>
 public static class UserPreferencesMigration
 {
     private static readonly SemVersion OptionsRenamed = new(2, 0, 0);
+    private static readonly SemVersion ProfileRenamedBack = new(3, 0, 0);
     private static readonly JsonDocumentOptions DocumentOptions = new() { CommentHandling = JsonCommentHandling.Skip };
 
     /// <summary>The text up to date, with its comments, or as it is if there is nothing to do or it can't be read (which the parser reports).</summary>
@@ -23,7 +24,9 @@ public static class UserPreferencesMigration
             return text;
         string? renamed = version.ComparePrecedenceTo(OptionsRenamed) < 0
             ? ConfigText.RenameProperties(text, OptionSettings.Title, IsOldNameInOptions)
-            : ConfigText.RenameProperties(text, UserPreferencesParser.DisplayNameKey, IsTitleOfProfile);
+            : version.ComparePrecedenceTo(ProfileRenamedBack) < 0
+                ? ConfigText.RenameProperties(text, UserPreferencesParser.DisplayNameKey, IsTitleOfProfile)
+                : text;
         return renamed is not null
             ? ConfigText.SetVersion(renamed, UserPreferencesParser.CurrentVersion) ?? text
             : text;

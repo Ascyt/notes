@@ -74,7 +74,10 @@ public sealed class ResolvedOptions(IReadOnlyDictionary<string, ResolvedSetting>
 
     public bool OrderingDescending => (Text(OptionSettings.OrderingDirection) ?? "desc") == "desc";
 
-    public string OpenMarkdownIn => Text(OptionSettings.OpenMarkdownIn) ?? "preview";
+    /// <summary>How many entries a listing has under "Recently opened"; 0 for none.</summary>
+    public int RecentlyOpened => Settings[OptionSettings.RecentlyOpened].Value?.GetValue<int>() ?? 0;
+
+    public string OpenMarkdownIn =>Text(OptionSettings.OpenMarkdownIn) ?? "preview";
 
     private string? Text(string setting) => Settings[setting].Value?.GetValue<string>();
 }

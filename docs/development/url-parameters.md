@@ -26,7 +26,7 @@ The rules for all of them:
 
 ## Options
 
-Some [options](../preferences/options.md) can be set for one page, by their name (`?theme=light`, `?ordering.by=modified`): `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`. They come after a forced option and before everything else:
+Some [options](../preferences/options.md) can be set for one page, by their name (`?theme=light`, `?ordering.by=modified`): `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`. They come after a forced option and before everything else:
 
 > forced option > URL parameter > local preference > user preference > option > inferred > default
 

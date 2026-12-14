@@ -15,6 +15,7 @@ public class ListingTexts
     public virtual string Directories => "Directories";
     public virtual string Files => "Files";
     public virtual string Media => "Media";
+    public virtual string RecentlyOpened => "Recently opened";
 
     public virtual string SelectAllDirectories => "Select all directories";
     public virtual string SelectAllFiles => "Select all files";

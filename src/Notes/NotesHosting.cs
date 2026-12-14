@@ -26,6 +26,7 @@ using Notes.Features.Markdown;
 using Notes.Features.Media;
 using Notes.Features.Passwords;
 using Notes.Features.Preferences;
+using Notes.Features.RecentlyOpened;
 using Notes.Features.Redirects;
 using Notes.Features.Runner;
 using Notes.Features.ZippedFolders;
@@ -136,6 +137,7 @@ public static class NotesHosting
         _ = services.AddHistoryViewing();
         _ = services.AddArchivedFolders(config.Archives);
         _ = services.AddLive();
+        _ = services.AddRecentlyOpened();
         // (Does again what the start does, across the features above)
         _ = services.AddScoped<Features.Maintenance.SoftRestartJob>();
 

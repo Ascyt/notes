@@ -44,7 +44,7 @@ public sealed class OptionsParserTests
             {
               "inherit": false, "title": "Photos", "pinned": true, "lock": "readonly",
               "newFileName": "{dd}.{MM}.{yyyy}.md", "newFolderName": "{{x}} {yy}",
-              "ordering": { "by": "modified", "direction": "asc" }, "downloadArchive": { "filetype": "zip", "compressionLevel": 0 },
+              "ordering": { "by": "modified", "direction": "asc" }, "recentlyOpened": 0, "downloadArchive": { "filetype": "zip", "compressionLevel": 0 },
               "autoSave": false, "openMarkdownIn": "editor", "editor": "simple", "zoom": 150, "theme": "dark",
               "redirects": { "cats": "/catPictures", "video": { "to": "https://example.com/v?x=1", "listed": true } }
             }
@@ -53,6 +53,7 @@ public sealed class OptionsParserTests
         Assert.False(block.Inherit);
         Assert.Equal("readonly", block.Settings[OptionSettings.Lock]!.GetValue<string>());
         Assert.Equal("asc", block.Settings[OptionSettings.OrderingDirection]!.GetValue<string>());
+        Assert.Equal(0, block.Settings[OptionSettings.RecentlyOpened]!.GetValue<int>());
         Assert.Equal(150, block.Settings[OptionSettings.Zoom]!.GetValue<int>());
         Assert.Equal(new Redirect("/catPictures"), block.Redirects["CATS"]);
         Assert.Equal(new Redirect("https://example.com/v?x=1", Listed: true), block.Redirects["video"]);

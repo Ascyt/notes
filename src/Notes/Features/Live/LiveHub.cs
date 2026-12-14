@@ -39,13 +39,17 @@ public sealed class LiveHub(LiveConnections connections, PasswordUnlocks unlocks
         }
 
         await CloseOnceTheSessionIsDueForCheckingAsync(http, context);
-        Guid? page = Guid.TryParse(http.Request.Query[LiveConnection.PageParameter].ToString(), out Guid named) ? named : null;
         string? entry = http.Request.Query.TryGetValue(LiveConnection.PathParameter, out var path) && path.Count == 1
             && path.ToString().Length <= LiveConnection.MaxPathLength ? path.ToString().Trim('/') : null;
-        LiveConnection connection = new(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort, page, entry,
-            OpenedAt(http.Request), http.Connection.RemoteIpAddress?.ToString());
+        LiveConnection connection = new(context.ConnectionId, context.User!, unlocks.ForLater(http), context.Abort,
+            IdIn(http.Request, LiveConnection.PageParameter), entry, OpenedAt(http.Request), http.Connection.RemoteIpAddress?.ToString(),
+            IdIn(http.Request, LiveConnection.TabParameter));
         connections.Add(connection);
     }
+
+    /// <summary>The id the page gives in the parameter, or null if it gives none (or something that is none).</summary>
+    private static Guid? IdIn(HttpRequest request, string parameter)
+        => Guid.TryParse(request.Query[parameter].ToString(), out Guid id) ? id : null;
 
     /// <summary>When the page says it was loaded, not later than now (it is only shown).</summary>
     private DateTimeOffset? OpenedAt(HttpRequest request)

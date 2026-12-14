@@ -13,7 +13,7 @@ namespace Notes.Features.Live;
 /// then, and the page connects again), so a change made in Keycloak reaches it as it reaches every request (see <see cref="SessionRefresh"/>).
 /// </remarks>
 public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protection, bool> unlocks, Action close, Guid? pageId = null,
-    string? entryPath = null, DateTimeOffset? openedAt = null, string? ipAddress = null)
+    string? entryPath = null, DateTimeOffset? openedAt = null, string? ipAddress = null, Guid? tabId = null)
 {
     /// <summary>The query parameter with which a page says when it was loaded (milliseconds since 1970, UTC).</summary>
     public const string OpenedParameter = "opened";
@@ -29,6 +29,9 @@ public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protect
     /// <summary>The query parameter with which a page names the entry it has open when it connects.</summary>
     public const string PathParameter = "path";
 
+    /// <summary>The query parameter with which a page names the tab it is in.</summary>
+    public const string TabParameter = "tab";
+
     /// <summary>Longer than any path the notes have: a page that names a longer one names none.</summary>
     public const int MaxPathLength = 4096;
 
@@ -41,14 +44,20 @@ public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protect
     public Guid? PageId { get; } = pageId;
 
     /// <summary>
+    /// The random id of the tab the page is in, the same for each page the tab goes to; that of the page where the browser keeps none. The
+    /// page's own word, as <see cref="PageId"/>.
+    /// </summary>
+    public Guid? TabId { get; } = tabId ?? pageId;
+
+    /// <summary>
     /// The virtual path of the entry the page has open (without slashes at either end, "" for the root), or null for a page that isn't one of
     /// an entry (the app's own). The page's own word, which says nothing about what it may see: it only chooses among what the user may know.
     /// </summary>
     public string? EntryPath { get; } = entryPath;
 
     /// <summary>
-    /// When the page was loaded (null if it said nothing usable), which stays the same for all its connections. The page's own word, only
-    /// shown (the list of open tabs).
+    /// When the page was loaded (null if it said nothing usable), which stays the same for all its connections. The page's own word: it is only
+    /// shown (the list of open tabs) and ordered by (what was recently opened).
     /// </summary>
     public DateTimeOffset? OpenedAt { get; } = openedAt;
 

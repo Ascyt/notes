@@ -191,7 +191,7 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     [InlineData("""{ "version": "1.0.0", "perms": { "inherit": true }, "files": [ { "name": "missing.md", "perms": { "inherit": true } } ] }""")]
     [InlineData("""{ "version": "1.0.0", "perms": { "inherit": true } }""")]
     [InlineData("""{ "perms": { "inherit": true }, "files": [] }""")] // no version
-    [InlineData("""{ "version": "2.0.0", "perms": { "inherit": true }, "files": [] }""")] // from a newer version of the app
+    [InlineData("""{ "version": "99.0.0", "perms": { "inherit": true }, "files": [] }""")] // from a newer version of the app
     [InlineData("""{ "version": "1", "perms": { "inherit": true }, "files": [] }""")]
     [InlineData("""{ "version": 1, "perms": { "inherit": true }, "files": [] }""")]
     [InlineData("{")]

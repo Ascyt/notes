@@ -33,6 +33,7 @@ The messages there are:
 | `archivedFolders` | The archived folders being unzipped or zipped (`ArchivedFolderLiveUpdates`) | `_Unzipping.ts` |
 | `uploadUnzips` | The uploaded archives being unzipped, and those unzipped lately (`UploadUnzipLiveUpdates`) | `_UnzipMark.ts` |
 | `operationEvent` | A storage operation began or ended (done, stopped, failed) at the page's entry, inside it or above it (`OperationNotifications`): sent once as it happens, not as state | `_Operations.ts` (a toast) |
+| `recentlyOpened` | To the page of a directory: what its user opened last further down in it (`RecentlyOpenedLiveUpdates`, see [Recently opened](#recently-opened)) | `_RecentlyOpened.ts` |
 
 What only says how something ended, once, may still be asked of the server once when a page learns that it ended (no longer in the list): the mark an archived folder ended as (`?zipping`), whether one was unzipped (`?unzip`). That is one request for what the user waits for, not asking again and again.
 
@@ -41,6 +42,10 @@ What only says how something ended, once, may still be asked of the server once 
 The page also says which entry it has open when it connects (`&path=`, its virtual path; none on the app's own pages), as `LiveConnection.EntryPath`. It is the page's own word: it only picks, among what the user may know anyway, what concerns that page. A message that is for the pages of an entry (`operationEvent`) goes to the connections whose entry is the one concerned, inside it or above it, and whose user may see it.
 
 A storage operation says how it ended (`RunningOperation.EndAs`: done, stopped, failed; done unless said otherwise, stopped if it was cancelled), and what else it works on besides its own path (`alsoAt`: what a move or delete takes), for the pages that have that open.
+
+### The tab of the page
+
+The page also names the tab it is in by a random id (`&tab=`, `LiveConnection.TabId`), which goes from page to page in the same tab. A page takes it out of the tab's storage (`sessionStorage`, `notes.tab`) when it loads and puts it back when it is left. The browser copies that storage to a tab that is duplicated or opened by a script, which finds no id in it and gets one of its own. Where the browser keeps nothing (blocked storage), each page counts as a tab of its own.
 
 ### Work that is kept while the page is open
 
@@ -168,10 +173,20 @@ Each page of an entry is told who else has it open, and the page of a directory 
 
 A tab counts only where both may see it: its own user may open what it says it has open (so a page can't claim to be where its user couldn't be), and so may the page's user, with every entry from the directory down to it listed for them. The page's own user isn't told of their own tabs (the list of open tabs has those).
 
+## Recently opened
+
+What a user opened last (specified in [The listing](../preferences/listing.md#recently-opened)) is known from the live connections, in `src/Notes/Features/RecentlyOpened`:
+
+- `TabSessions` keeps the last entry of each [tab](#the-tab-of-the-page) of a user, open or closed, in memory, the last 100 tabs per user. A page that connects is where its tab is now. It was opened when it connected first, by the clock of the app; only what a page that was open before the app started says itself (`&opened=`) counts, so that a restart keeps the order.
+- `RecentlyOpenedLiveUpdates` tells the page of each directory (message `recentlyOpened`) what of it belongs there, the latest first, at most 50: `[ { address, path, folder, name, shownName, icon, hasEditor, opensInEditor } ]`, `path` and `folder` from the directory of the page. Whether the user may open and find each entry is checked each time.
+- The page shows as many of them as the option says (`data-max-entries`): the option may come from the page's address, which the connection doesn't know.
+
+The list comes over the connection rather than with the page, as it changes while the page is open, and as the server only knows which tab a page is in once it connects: until then, the entry the tab showed before would be in the list.
+
 ## What the page does with requests
 
 Whatever the user does is still a request to the page of the entry (`POST ?operations=cancel`), with its antiforgery token and the checks of its action. The page doesn't wait for that request to tell it the outcome when the server tells it anyway: the list of operations shows a cancelled one as the next message has it.
 
 ## Testing
 
-`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect, `OpenTabsTests` the list of open tabs and closing them, `EntryViewersTests` who else has the entries of a directory open, `LockedUsersTests` locking users (with `TestUserLocks` in place of Keycloak), `LiveConnectionsTests` (unit) the timeout of a send. `LivePreviewTests` covers the live preview (`PreviewChangeTests`, unit, what is sent of a change; `LivePreviewUiTests` the page).
+`LiveClient` (`tests/Notes.Tests.Common`) connects as one of the test users, as a page does, and keeps the last message of each name; `WaitForAsync` waits until one holds what the test expects, moving the app's clock meanwhile where the message only comes with time. `LiveConnectionTests` covers who may connect, `OpenTabsTests` the list of open tabs and closing them, `EntryViewersTests` who else has the entries of a directory open, `RecentlyOpenedTests` what was recently opened (`RecentlyOpenedUiTests` the id of the tab), `LockedUsersTests` locking users (with `TestUserLocks` in place of Keycloak), `LiveConnectionsTests` (unit) the timeout of a send. `LivePreviewTests` covers the live preview (`PreviewChangeTests`, unit, what is sent of a change; `LivePreviewUiTests` the page).

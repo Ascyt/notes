@@ -30,6 +30,9 @@ Every option there is, as the preferences page shows them with their defaults (s
     "direction": "desc" // "asc" | "desc"
   },
 
+  // How many entries are listed under "Recently opened", at the bottom of the listing.
+  "recentlyOpened": 5, // 0 to 50, 0: none
+
   // What the download dialog starts with.
   "downloadArchive": {
     "filetype": "7z", // "7z" | "zip"
@@ -65,6 +68,7 @@ Every option there is, as the preferences page shows them with their defaults (s
 | `lock` | Passed on | Yes | Yes | No | Yes | No |
 | `newFileName`, `newFolderName` | Passed on | Yes | No | No | Yes | No |
 | `ordering` | Passed on | Yes | Yes | No | Yes | No |
+| `recentlyOpened` | Passed on | Yes | Yes | No | Yes | No |
 | `downloadArchive` | Passed on | Yes | Yes | Yes (also the last choice of the download dialog) | Yes | No |
 | `autoSave` | Passed on | Yes | Yes | Yes (also the editor's switch) | Yes | No |
 | `openMarkdownIn` | Passed on | Yes | Yes | No | Yes | No |
@@ -79,7 +83,7 @@ The user's own `displayName` and `color` are no options: they are about the user
 
 ## What each does
 
-- **`title`**, **`pinned`**, **`ordering`**, **`newFileName`** and **`newFolderName`**: see [The listing](listing.md).
+- **`title`**, **`pinned`**, **`ordering`**, **`recentlyOpened`**, **`newFileName`** and **`newFolderName`**: see [The listing](listing.md).
 - **`lock`**: see [Locks](locks.md).
 - **`redirects`**: see [Redirects](redirects.md).
 - **`downloadArchive`** is what the [download dialog](../usage/viewing-and-editing.md#downloading) has chosen when it opens; what is chosen there is saved as a local preference. The password is never an option.

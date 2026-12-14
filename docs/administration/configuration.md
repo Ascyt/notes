@@ -21,7 +21,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "2.0.0",                       // the version of this format, see "Versions and migrations"
+    "version": "2.1.0",                       // the version of this format, see "Versions and migrations"
     "perms": {                                // required: who may do what, see Permissions
         "inherit": true,                      // required
         "rwAllow":      ["g:team-a"],         // may read and write
@@ -86,5 +86,6 @@ The migrations there are:
 | 1.7.0 | `listedAllow` and `listedDeny` come in (see [Permissions](permissions.md)). Every `perms` block, the directory's and each file's, gets `"listedAllow": ["l"]` (on the text, so comments stay): everything stays listed as it was. |
 | 1.8.0 | `options` and `forcedOptions` come in (see [Preferences](../preferences.md)). Every directory gets both, empty, with the comments a new configuration has, before `files` (on the text, so comments stay): nothing changes. A file's entry doesn't get them; it may have them. |
 | 2.0.0 | The option `displayName` is called `title`, in `options` and `forcedOptions` (the directory's and each file's) and in their `redirects` (on the text, so comments stay). |
+| 2.1.0 | The option `recentlyOpened` comes in (see [Recently opened](../preferences/listing.md#recently-opened)). It is optional, so files only get the new version. |
 
 How a migration is added is in [Migrations of the configuration files](../development/config-migrations.md).

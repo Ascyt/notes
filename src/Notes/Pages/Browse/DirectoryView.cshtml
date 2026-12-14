@@ -6,6 +6,7 @@
 @using Notes.Features.Components.Upload
 @using Notes.Features.HistoryViewing.Commits
 @using Notes.Features.HistoryViewing.Views
+@using Notes.Features.RecentlyOpened
 @using Notes.Pages.Browse.EntryTable
 @using Notes.Pages.Browse.MediaGrid
 @model Notes.Pages.Browse.DirectoryView
@@ -14,8 +15,8 @@
 @inject ListingTexts Texts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 
-@* The page of a directory: its breadcrumb and toolbar, then what is in it, in up to four groups (pinned, directories, files, media), and what
-   is done with them (upload, the selection). *@
+@* The page of a directory: its breadcrumb and toolbar, then what is in it, in a group for each kind (pinned, directories, files, media, …), and
+   what is done with them (upload, the selection). *@
 
 @{
     // Whoever can't change anything isn't offered the buttons that do (create, upload), instead of seeing them disabled.
@@ -103,7 +104,7 @@
             IsLast = Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
         }"/>
     }
-    @if (Model.ShowsFiles || Model.PinnedFiles.Length > 0)
+    @if (Model.ShowsFiles || Model.PinnedFiles.Length > 0 || Model.MaxRecentlyOpened > 0)
     {
         <script component-asset="@_EntryGroup.Script"></script>
     }
@@ -114,6 +115,10 @@
     @if (Model.UnpinnedRedirects.Count > 0)
     {
         <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Redirects = Model.UnpinnedRedirects, CanSelect = Model.CanSelect }"/>
+    }
+    @if (Model.MaxRecentlyOpened > 0)
+    {
+        <partial name="/Features/RecentlyOpened/_RecentlyOpened.cshtml" model="new _RecentlyOpened { MaxEntries = Model.MaxRecentlyOpened, KeepsSpaceOfCheckbox = Model.CanSelect }"/>
     }
 </div>
 

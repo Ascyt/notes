@@ -12,6 +12,8 @@ Images, videos and audio files are listed apart from the other files, under **Me
 |---|---|
 | ![The media of a directory](../screenshots/media-desktop.png) | ![The media of a directory on a phone](../screenshots/media-phone.png) |
 
+At the bottom of the listing, **Recently opened** has what the user opened last further down in the directory, the latest first, to go on with it on another device or after its tab was closed: the last entry of each tab, open or closed (see [Recently opened](../preferences/listing.md#recently-opened)). How many there are is the option `recentlyOpened`.
+
 Above the listing is the path of the directory (the *breadcrumb*): each part of it leads to that directory, the house icon to the root. The name at its end is a text field, which renames the directory (see [Organizing](organizing.md#renaming)). The breadcrumb is always one line: where the path doesn't fit, the name at the end keeps its room, and the directories above become dots (their name shows when hovered), the outermost ones a single "…" that leads to them. Below it is the toolbar: icons for what can be done with the directory, such as downloading it. Each icon says what it does when hovered. The bar at the top, the breadcrumb and the toolbar stay at the top of the screen while the page scrolls.
 
 | Desktop, light | Phone, dark |

@@ -1,0 +1,23 @@
+@using Notes.Pages.Browse
+@model Notes.Features.RecentlyOpened._RecentlyOpened
+@inject ListingTexts Texts
+
+@* The rows are made by the script (_RecentlyOpened.ts) from the template, with what the server tells over the live connection. The entries are
+   listed elsewhere: nothing to select or number. *@
+<table id="recently-opened-group" class="table entry-table mt-3 mb-0" data-max-entries="@Model.MaxEntries" hidden>
+    <thead>
+    <tr>
+        <th class="fw-normal small text-secondary">@Texts.RecentlyOpened</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+<template id="recently-opened-row">
+    <tr class="recent-entry">
+        <td>@if (Model.KeepsSpaceOfCheckbox)
+            {<span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span>}<span class="entry-index"></span><i></i>
+            <a class="text-decoration-none"></a>
+            <span class="recent-entry-folder small text-secondary text-break"></span></td>
+    </tr>
+</template>
+<script component-asset="@_RecentlyOpened.Script"></script>

@@ -100,6 +100,27 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     public bool CanOpen(ClaimsPrincipal user, FileSystemInfo existing)
         => CheckAncestors(user, existing.FullName, includingSelf: true, existing);
 
+    /// <summary>
+    /// Whether the user may open the entry and could find it from the directory: it and every directory between the two is listed for them, so
+    /// that telling them of it tells of nothing unlisted.
+    /// </summary>
+    /// <param name="virtualPath">The entry, somewhere in the directory, as <see cref="IPathService.ToVirtualPath"/> writes it.</param>
+    /// <param name="prefix">The directory, with a <c>/</c> at its end ("" for the root).</param>
+    public bool CanFind(ClaimsPrincipal user, string virtualPath, string prefix)
+    {
+        if (path.ToPhysicalPath(virtualPath) is not { } physicalPath || !CanOpen(user, physicalPath))
+            return false;
+        string current = prefix;
+        foreach (string name in virtualPath[prefix.Length..].Split('/'))
+        {
+            current += name;
+            if (path.ToPhysicalPath(current) is not { } physical || !GetAccess(user, physical).Listed)
+                return false;
+            current += "/";
+        }
+        return true;
+    }
+
     /// <param name="existing">
     /// The entry at the path if it was just found on disk, so it is known whether it is a directory, and that everything above it is one. If
     /// null, the permissions look at the disk for each (a path that doesn't exist has no directories above it that must exist either).
