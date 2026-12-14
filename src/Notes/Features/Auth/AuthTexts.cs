@@ -1,14 +1,13 @@
 namespace Notes.Features.Auth;
 
 /// <summary>
-/// The texts of logging in and out: the menu of the account (<see cref="_Account"/>), the notice for someone who isn't logged in
+/// The texts of logging in: who is logged in (<see cref="_Account"/>), the notice for someone who isn't logged in
 /// (<see cref="_LoginNotice"/>) and the one for a session that ended (<see cref="_SessionNotice"/>). A site with texts of its own derives
 /// from this class and registers it in place of this one, as for <see cref="Components.Toolbar.ToolbarTexts"/>.
 /// </summary>
 public class AuthTexts
 {
     public virtual string LogIn => "Log in";
-    public virtual string LogOut => "Log out";
     public virtual string Account => "Your account and preferences";
     public virtual string KillSwitch => "Kill switch";
 

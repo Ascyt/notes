@@ -13,12 +13,12 @@ public class AccountTexts
         => "Your profile, and your options for every path, saved on the server for wherever you log in. The sliders button of an entry "
             + "(P) shows what applies to it.";
 
-    public virtual string LocalPreferences => "This browser";
+    public virtual string LocalPreferences => "Saved in this browser";
 
     public virtual string LocalPreferencesHint
-        => "What this browser keeps for itself: its own preferences, and the theme, editor, zoom and download choices the pages remember.";
+        => "Preferences saved in this browser only, including the theme, editor, zoom and download options last chosen on a page.";
 
-    public virtual string ResetLocal => "Reset the preferences of this browser";
+    public virtual string ResetLocal => "Reset the preferences saved in this browser";
     public virtual string LogOut => "Log out";
 
     // The scripts' (the editor's are those of the configuration page, by the same names)
@@ -29,6 +29,6 @@ public class AccountTexts
     /// <summary>Where the server says nothing about why.</summary>
     public virtual string SaveFailed => "Failed to save ({status}).";
 
-    public virtual string ResetLocalConfirm => "Forget the preferences of this browser, and the choices its pages remember?";
-    public virtual string LocalWasReset => "The preferences of this browser were reset.";
+    public virtual string ResetLocalConfirm => "Reset all preferences saved in this browser, including the theme, editor, zoom and download options?";
+    public virtual string LocalWasReset => "The preferences saved in this browser were reset.";
 }

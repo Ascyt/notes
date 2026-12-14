@@ -14,7 +14,7 @@ Images, videos and audio files are listed apart from the other files, under **Me
 
 At the bottom of the listing, **Recently opened** has what the user opened last further down in the directory, the latest first, to go on with it on another device or after its tab was closed: the last entry of each tab, open or closed (see [Recently opened](../preferences/listing.md#recently-opened)). How many there are is the option `recentlyOpened`.
 
-Above the listing is the path of the directory (the *breadcrumb*): each part of it leads to that directory, the house icon to the root. The name at its end is a text field, which renames the directory (see [Organizing](organizing.md#renaming)). The breadcrumb is always one line: where the path doesn't fit, the name at the end keeps its room, and the directories above become dots (their name shows when hovered), the outermost ones a single "…" that leads to them. Below it is the toolbar: icons for what can be done with the directory, such as downloading it. Each icon says what it does when hovered. The bar at the top, the breadcrumb and the toolbar stay at the top of the screen while the page scrolls.
+Above the listing is the path of the directory (the *breadcrumb*): each part of it leads to that directory, the house icon to the root. The name at its end is a text field, which renames the directory (see [Organizing](organizing.md#renaming)). The breadcrumb is always one line: where the path doesn't fit, the name at the end keeps its room, and the directories above become dots (their name shows when hovered), the outermost ones a single "…" that leads to them. Below it is the toolbar: icons for what can be done with the directory, such as downloading it. Each icon says what it does when hovered. The toolbar is always one line too: where the icons don't fit, such as on a phone, it scrolls sideways. The bar at the top, the breadcrumb and the toolbar stay at the top of the screen while the page scrolls.
 
 | Desktop, light | Phone, dark |
 |---|---|
@@ -45,7 +45,7 @@ The runner isn't there in earlier states.
 
 ## Running storage operations
 
-While anything long runs on the storage that a logged-in user may see (in what they may read; admins see everything), a gray hard drive is in the navbar, next to the account (Alt+O). It opens the list of them, the most recent first: what is done (zipping or unzipping an archived directory, preparing a download, unzipping an uploaded archive, copying, moving or deleting selected entries, and, for admins only, deleting what zipping or unzipping left when the app stopped, which runs behind the start), the directory it runs in, who started it ("the app" for what it does by itself, like zipping idle directories), a bar of how far it got, and what it does now in one line. Whoever started one, and admins, can cancel it (admins only what the app started):
+While anything long runs on the storage that a logged-in user may see (in what they may read; admins see everything), a gray hard drive is in the navbar, next to the account (Alt+O). It opens the list of them, the most recent first: what is done (zipping or unzipping an archived directory, preparing a download, unzipping an uploaded archive, copying, moving or deleting selected entries, and, for admins only, deleting what zipping or unzipping left when the app stopped, which runs behind the start), the directory it runs in, who started it ("the app" for what no user started, like zipping idle directories), a bar of how far it got, and what it does now in one line. Whoever started one, and admins, can cancel it (admins only what the app started):
 
 - Zipping stops (the directory stays unzipped, as before); past the point where the new archive took the old one's place, it finishes.
 - Unzipping stops: nothing is unzipped, and what was waiting for it says so.
@@ -76,7 +76,7 @@ Next to each change in the list is the compare icon (shown on the line that is p
 |---|---|
 | ![What a change did to a file, in the diff view](../screenshots/history-commit-changes-desktop.png) | ![What a change did to a file, inline on a phone](../screenshots/history-commit-changes-phone.png) |
 
-Whether an earlier state can be seen is up to the permissions now and at that time (see [Permissions](../administration/permissions.md#what-they-mean)). In a listing of an earlier state, an entry whose history can't be seen has a crossed-out calendar instead of the lock, and so has such a directory in the breadcrumb; an address that can't be shown goes to the entry as it is now, and says why. What the history keeps is committed every few minutes, so the latest changes may not be in it yet (see [History](../administration/history.md#when-it-commits)).
+Whether an earlier state can be seen is up to the permissions now and at that time (see [Permissions](../administration/permissions.md#what-they-mean)). In a listing of an earlier state, an entry whose history can't be seen has a crossed-out calendar instead of the lock, and so has such a directory in the breadcrumb; an address that can't be shown goes to the entry as it is now, and says why. Changes are committed to the history every few minutes, so the latest may not be in it yet (see [History](../administration/history.md#when-it-commits)).
 
 ## Addresses
 
@@ -94,7 +94,7 @@ A directory or file can be protected by a password (see [Passwords](../administr
 
 ## Logging in
 
-Without logging in, only what is open to everyone can be seen, and nothing can be changed. A note at the top of the page says so, with the link to log in (Alt+Shift+L; logging out has the same shortcut).
+Without logging in, only what is open to everyone can be seen, and nothing can be changed. A note at the top of the page says so, with the link to log in (Alt+Shift+L; logging out, on the account page, has the same shortcut).
 
 ![A directory without logging in](../screenshots/not-logged-in-desktop.png)
 

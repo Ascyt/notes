@@ -79,5 +79,5 @@ public class EditorTexts
     /// <summary>Why the fullscreen button of a file that isn't text is disabled.</summary>
     public virtual string CantBeShown => "The file can't be shown.";
 
-    public virtual string NoFullscreen => "This browser can't show it in fullscreen.";
+    public virtual string NoFullscreen => "Fullscreen isn't supported in this browser.";
 }

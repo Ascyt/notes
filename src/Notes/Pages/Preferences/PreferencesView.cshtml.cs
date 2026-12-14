@@ -12,9 +12,9 @@ namespace Notes.Pages.Preferences;
 /// Where it is automatic, what the server can tell it is (the Markdown title of a file, as its title); otherwise null. What the browser
 /// can tell (the system's theme, a phone) is up to the script.
 /// </param>
-/// <param name="Source">The layer that decided it, in lowercase (forced, address, user, options, default): the browser's own is up to the script.</param>
+/// <param name="Source">The layer that decided it, in lowercase (forced, address, user, options, default): the local preferences are up to the script.</param>
 /// <param name="ConfigDirectory">For admins, the virtual path of the configuration that sets it; null otherwise.</param>
-/// <param name="Locally">Whether the browser's own preferences may set it.</param>
+/// <param name="Locally">Whether the local preferences may set it.</param>
 /// <param name="EntryOnly">Whether only the entry's own block counts (title, pinned).</param>
 /// <param name="Implemented">Whether anything applies it yet: the page says of the others that they aren't implemented yet.</param>
 /// <param name="Type">How its value is checked: boolean, choice, number, title or nameFormat.</param>
@@ -35,7 +35,7 @@ public sealed record AppliedOptions(IReadOnlyList<AppliedSetting> Settings, IRea
 /// <param name="MonacoPath">Where Monaco is served from.</param>
 /// <param name="OwnContents">The user's own block for the path, as text (<c>{}</c> where they set nothing); empty without logging in.</param>
 /// <param name="EntryPath">The path of the entry from the root, with a leading <c>/</c>, as the browser keeps its preferences.</param>
-/// <param name="Paths">The paths the options are looked for at, the most specific first, the same way (for the browser's own).</param>
+/// <param name="Paths">The paths the options are looked for at, the most specific first, the same way (for the local preferences).</param>
 public sealed record PreferencesPageOptions(string MonacoPath, bool IsLoggedIn, bool CanSaveOwn, string OwnContents, object UserSchema,
     object LocalSchema, string EntryPath, IReadOnlyList<string> Paths, AppliedOptions Applies);
 

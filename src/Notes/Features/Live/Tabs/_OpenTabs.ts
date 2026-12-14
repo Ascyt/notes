@@ -364,12 +364,6 @@
         reload.href = window.location.href;
         reload.textContent = texts.reload;
         cover.append(icon, message, reload);
-        // Logging out still works from here (the navbar's form, with its antiforgery token)
-        const logout = document.querySelector<HTMLFormElement>('form[data-logout-form]')?.cloneNode(true) as HTMLFormElement | undefined;
-        if (logout) {
-            logout.querySelectorAll('[key]').forEach(element => element.removeAttribute('key'));
-            cover.appendChild(logout);
-        }
         document.title = texts.closedTitle;
         for (const element of document.body.children)
             (element as HTMLElement).inert = true;

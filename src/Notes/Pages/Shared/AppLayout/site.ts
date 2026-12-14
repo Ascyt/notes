@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     for (const element of Object.values(parts))
         if (element)
-            observer.observe(element);
+            observer.observe(element, { box: 'border-box' }); // with the scrollbar of the toolbar, which comes and goes
 });
 
 // A dialog that opens has the focus itself (Bootstrap gives it), which is all it takes for the arrow keys to scroll it where the dialog is what

@@ -17,7 +17,7 @@ public sealed record AccountEditorOptions(string MonacoPath, string Contents, st
 /// </summary>
 public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts texts, Features.Redirects.RedirectChecks redirectChecks) : PageModel
 {
-    /// <summary>The script of the page (resetting the browser's own preferences).</summary>
+    /// <summary>The script of the page (resetting the local preferences).</summary>
     public const string Script = "Pages/App/Account.js";
 
     /// <summary>What the editor starts with: the preferences as they are saved, or empty ones.</summary>

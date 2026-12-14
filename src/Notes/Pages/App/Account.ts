@@ -1,4 +1,4 @@
-// The account page (Account.cshtml): resetting what this browser keeps for itself. The editor of the preferences is the configuration page's
+// The account page (Account.cshtml): resetting the local preferences. The editor of the preferences is the configuration page's
 // script (ConfigEditorView.ts).
 (function () {
     const texts = textsOf('config-editor-texts');

@@ -54,7 +54,7 @@ Each commit is by the user who made its changes: their user name, and their emai
 
 ## What it keeps
 
-Every file of the notes that isn't too large (see below), unless the [configuration](configuration.md#the-file) of its directory says `"gitignore": true`: then the files of that directory and below are left out (a subdirectory with its own configuration decides for itself). The `.config.json` files are always kept.
+Every file of the notes that isn't too large (see below), unless the [configuration](configuration.md#the-file) of its directory says `"gitignore": true`: then the files of that directory and below are left out (what a subdirectory sets in its own configuration counts there instead). The `.config.json` files are always kept.
 
 When a configuration saved in the app changes what is kept, that is committed right away, in two steps:
 

@@ -132,7 +132,7 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await Page.ReloadAsync();
 
         Assert.Equal("dark", await ThemeAsync());
-        // The browser's own preference for the editor was there already, and auto-save is on anyway
+        // The local preference for the editor was there already, and auto-save is on anyway
         Assert.Equal("""{"editor":"code","theme":"dark","zoom":130,"downloadArchive":{"filetype":"zip","compressionLevel":0}}""", await KeptAsync());
         Assert.Null(await Page.EvaluateAsync<string?>("() => localStorage.getItem('theme')"));
     }

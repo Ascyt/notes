@@ -117,7 +117,7 @@ public class UploadTexts
     public virtual string ResumeDiscard => "Discard";
 
     public virtual string ResumePick
-        => "Pick the same files again (browsers can't keep them): those that are there already are skipped, a half-sent one goes on where it stopped.";
+        => "Pick the same files again (they can't be saved in the browser): those that are there already are skipped, a half-sent one goes on where it stopped.";
 
     public virtual string PickFiles => "Pick files...";
 

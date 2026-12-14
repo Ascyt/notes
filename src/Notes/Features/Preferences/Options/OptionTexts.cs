@@ -76,12 +76,12 @@ public class OptionTexts
     public virtual string NotAnOptionInAddress(string parameter) => $"{parameter}: can't be set in the address.";
 
     public virtual string ForcedInAddress(string parameter)
-        => $"{parameter}: the configuration sets this option for everyone, so the address can't set it otherwise.";
+        => $"{parameter}: this option is set for everyone in the configuration, so it can't be set otherwise in the address.";
 
     // Why a control of the page can't set its option (the theme button, the editor's switch, …), as its tooltip says
 
-    public virtual string SetByConfiguration => "The configuration sets this for everyone.";
-    public virtual string SetByAddress => "The address of this page sets this.";
+    public virtual string SetByConfiguration => "Set for everyone in the configuration.";
+    public virtual string SetByAddress => "Set in the address of this page.";
 
     // What each option means (the comment above it, and the values next to it)
 

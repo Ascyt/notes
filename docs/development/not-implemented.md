@@ -14,8 +14,8 @@ Specified in [Preferences](../preferences.md). Built so far:
 - [URL parameters](../preferences/layers.md#url-parameters): a value an option doesn't take, and one a forced option sets otherwise, is refused with 400.
 - [Redirects](../preferences/redirects.md): followed in every address of the notes (a page answered at once as the target's, with "Redirected from …"; anything else and another site with a 302), the listed ones in the listing, refused where they are saved if a keyword names an entry or a target leads above the root, and no new entry may take a keyword's name.
 - [The listing](../preferences/listing.md): titles (in the listing, the media grid, the runner and the title of the tab), the Pinned part, the order (also of the runner and the arrows between media), the names of new entries and of pasted images, what was recently opened, and where a Markdown file's link leads (`openMarkdownIn`, the other view on Alt and a click).
-- [The options the page applies itself](../preferences/options.md): `theme`, `editor` (the simple one on phones), `zoom`, `autoSave` and `downloadArchive`, from every layer, on every page; what is switched on a page is kept in the browser's own preferences, and can't be where the configuration forces it or the address sets it. The choices pages remembered before are taken along.
-- [The pages](../preferences/editing.md): the preferences of an entry (`?preferences`, the sliders button, P) with the user's own and the browser's own preferences and what applies, colored by layer; the account page (`/_/Account`, the user name in the navbar, Alt+U) with the whole `preferences.json`, resetting the browser's own preferences, and logging out.
+- [The options the page applies itself](../preferences/options.md): `theme`, `editor` (the simple one on phones), `zoom`, `autoSave` and `downloadArchive`, from every layer, on every page; what is switched on a page is kept in the local preferences, and can't be where the configuration forces it or the address sets it. The choices pages remembered before are taken along.
+- [The pages](../preferences/editing.md): the preferences of an entry (`?preferences`, the sliders button, P) with the user's own and the local preferences and what applies, colored by layer; the account page (`/_/Account`, the user name in the navbar, Alt+U) with the whole `preferences.json`, resetting the local preferences, and logging out.
 
 Not built yet, in the order they are planned:
 
@@ -30,8 +30,7 @@ Also:
 
 - [Editing preferences](../preferences/editing.md):
   - The pages of the preferences, the account page and the configuration have no simple editor (the phone icon) yet: they always open in the code editor.
-  - Log out is still in the navbar as well, not only on the account page.
-  - The browser's own preferences are checked by the page, but an option written twice in them isn't refused (the last one counts).
+  - The local preferences are checked by the page, but an option written twice in them isn't refused (the last one counts).
   - After saving one's own preferences on the preferences page, what applies is shown without the options of the page's address until the page is loaded again.
   - Saving the preferences of one path writes the user's `preferences.json` again, without the comments written in it on the account page. Accepted for now: a page made for editing preferences is to take the place of these editors.
 

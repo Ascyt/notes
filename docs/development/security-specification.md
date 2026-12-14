@@ -182,7 +182,7 @@ A [redirect](../preferences/redirects.md) is a keyword in a directory, in the co
 - **A user's preferences are their own.** As part of `_`, no path of the notes leads to them. Only the user reads and changes them, through `?preferences` and `/_/Account`; no request names another user's. Only the profile (display name, color) is shown to others, where they are shown anyway, and always with the user name in its tooltip, so that a display name can't pass for another user.
 - **What they name never changes by itself.** Renaming, moving or deleting an entry changes no user's preferences: their paths stay as written, so that a user's preferences never tell them of a change they may not know of.
 - **An option in the address is input like any other.** Only the options that may be set there (see [URL parameters](../preferences/layers.md#url-parameters)), with values they take (400 otherwise), never over a forced option (400 where it differs, but for `lock` as above), for the request they are in only.
-- **The browser applies only what the page applies.** Local preferences, which the server never sees, may only set options that the page applies itself (the theme, the editor, the zoom, auto-save, the download dialog). Nothing the server decides (a lock, a redirect, a title, an order) can be set in the browser.
+- **The browser applies only what the page applies.** Local preferences, which are never sent to the server, may only set options that the page applies itself (the theme, the editor, the zoom, auto-save, the download dialog). Nothing the server decides (a lock, a redirect, a title, an order) can be set in the browser.
 
 ### Archived directories
 

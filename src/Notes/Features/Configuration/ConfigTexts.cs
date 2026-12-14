@@ -73,11 +73,11 @@ public class ConfigTexts : OptionTexts
         => "archive.encrypted: that is not the folder's password, so its archives can't be opened, and encryption stays on. Nothing was saved.";
 
     public virtual string EncryptionOnNeedsPassword
-        => "archive.encrypted: the app needs the folder's password to encrypt its archives. Type it into \"password\" (in place of "
+        => "archive.encrypted: the folder's password is needed to encrypt its archives. Type it into \"password\" (in place of "
            + "\"passwordHash\"), or unlock the folder again. Nothing was saved.";
 
     public virtual string UnlockBeforePasswordChange
-        => "The archives are encrypted with the old password, which the app doesn't know right now: unlock the folder (or the folders below it "
+        => "The archives are encrypted with the old password, which is needed to change it: unlock the folder (or the folders below it "
            + "that are encrypted) first. Nothing was saved.";
 
     public virtual string CantUnzipEncryptedNow
@@ -164,16 +164,16 @@ public class ConfigTexts : OptionTexts
         => isFile ? "The permissions of this file." : "The permissions of this folder. Its files and subfolders that inherit get these permissions.";
 
     public virtual string SchemaVersion
-        => "The version of the format of this file (major.minor.patch). The app keeps it up to date and brings older files up to the current "
-            + "version when it reads them: don't change it.";
+        => "The version of the format of this file (major.minor.patch). It is kept up to date automatically, also in older files: "
+            + "don't change it.";
 
     public virtual string SchemaGitignore
-        => "Whether the history leaves out the files of this folder and of its subfolders (a subfolder with its own configuration decides for "
-            + "itself). Configuration files are always kept.";
+        => "Whether the files of this folder and of its subfolders are left out of the history (what a subfolder sets in its own "
+            + "configuration counts there instead). Configuration files are always kept.";
 
     public virtual string SchemaArchive
         => "Whether this folder is kept in an archive (_.7z or _.zip in it), which is unzipped while it is used and zipped again after a while. "
-           + "null (below an onLowestLevel folder) leaves it to that folder.";
+           + "null (below an onLowestLevel folder) uses the settings of that folder.";
 
     public virtual string SchemaArchiveEnabled => "true keeps the folder in an archive; false keeps it as it is.";
     public virtual string SchemaArchiveFiletype => "The format of the archive. Default 7z.";
@@ -193,7 +193,7 @@ public class ConfigTexts : OptionTexts
 
     public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
 
-    public virtual string SchemaFiles => "The files of this folder, which the app keeps up to date. A file without an entry has the settings of the folder.";
+    public virtual string SchemaFiles => "The files of this folder, kept up to date automatically. A file without an entry has the settings of the folder.";
     public virtual string SchemaFileName => "The name of the file.";
 
     public virtual string SchemaPassword(bool isFile)

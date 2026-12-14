@@ -61,13 +61,13 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 - **`options`** and **`forcedOptions`** (of the directory, and optional in a file's entry) set [options](../preferences.md) for the entry and what is in it: how a directory is ordered, what new files are called, a lock, redirects, and the rest. Users may set `options` otherwise for themselves; nobody can set `forcedOptions` otherwise, as the order of the layers says: forced option > URL parameter > local preference > user preference > option > inferred > default. Each has its own `inherit` (default `true`), as `perms` has. A new configuration has both, empty (`{}`): the file doesn't list the options, the preferences page of the entry (P) shows all of them with their values and what they mean. How they are written and decided is in [Where options are set](../preferences/layers.md).
 
-A directory without a `.config.json` says nothing: for each setting, the directory above decides.
+A directory without a `.config.json` sets nothing: for each setting, that of the directory above applies.
 
 ## Versions and migrations
 
 The format of `.config.json` changes over time (a new required property, a property that moves into an object, ...). So that files that were written for an older format keep working, every file says which version of the app wrote it (`version`), and the app brings older files up to date.
 
-- The version of the format is the app's own (`ConfigVersions.Current` in the code, `major.minor.patch`, e.g. `1.2.0`), not a setting: it changes with the app, which knows the migrations up to it.
+- The version of the format is the app's own (`ConfigVersions.Current` in the code, `major.minor.patch`, e.g. `1.2.0`), not a setting: it changes with the app, which has the migrations up to it.
 - A file **without** a `version` is from before there were versions: it counts as `0.0.0`.
 - Not every version needs a migration. When a file is read, and its version is lower than the app's, every migration after its version up to the current one is applied, oldest first (there may be none), and the file gets the current version. A file with the current version is not touched. A file with a **higher** version (written by a newer app, then rolled back) is never guessed at: it counts as invalid, so only admins have access where it applies, and the editor says why.
 - The migrated text is what the app uses and what the editor shows. It is **written to disk** when the app starts (every `.config.json` under the notes is looked at once), and by anything that writes the file anyway (saving it, or adding, renaming and removing a file's entry). A file that can't be migrated (a migration fails) is left as it is, logged, and counts as invalid.

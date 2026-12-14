@@ -6,7 +6,7 @@
 // The archive is made by the server first (POST ?archive=…, with the password in the body, never in an address) while the page is covered,
 // and then downloaded (GET ?archive=<id>). How far it got the server tells (the live message 'archives'), and it keeps making it while this
 // page is open (the request names the page: live.pageHeaders()). The format and compression it starts with are the option `downloadArchive`
-// (page-options.ts), and what is chosen is kept as a preference of this browser; the password never is.
+// (page-options.ts), and what is chosen is saved as a local preference; the password never is.
 //
 // The archived folders in what is downloaded are asked for when it opens (GET ?archive=folders or ?archive=selection-folders). For an admin,
 // each has a box, not ticked at first: not ticked, it goes in as it is kept (its configuration and its archive, sent as "asIs"); ticked, it is

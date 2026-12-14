@@ -14,8 +14,8 @@ public class EntryTexts
     /// <summary>A request that no page of the app makes (a missing or unknown parameter).</summary>
     public virtual string InvalidRequest => "Invalid request.";
 
-    public virtual string MoreThanOneAction => "The address asks for more than one action.";
-    public virtual string NothingToBeDone => "The address asks for nothing that can be done.";
+    public virtual string MoreThanOneAction => "More than one action is given in the address.";
+    public virtual string NothingToBeDone => "No valid action is given in the address.";
     public virtual string RepeatedParameter => "A parameter of the address is given more than once.";
     public virtual string NoReadAccessToDirectory => "No read access to this directory.";
     public virtual string RootCantBeDeleted => "Cannot delete the root directory.";

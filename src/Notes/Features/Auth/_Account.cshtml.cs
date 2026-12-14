@@ -2,7 +2,7 @@
 
 namespace Notes.Features.Auth;
 
-/// <summary>Who is logged in, and logging in and out. The icon buttons next to it are <see cref="_AccountButtons"/>.</summary>
+/// <summary>Who is logged in, with the way to their account page (where logging out is), or logging in. The icon buttons next to it are <see cref="_AccountButtons"/>.</summary>
 public class _Account : PageModel
 {
     public bool IsAuthenticated { get; init; }

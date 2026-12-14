@@ -73,7 +73,7 @@ public class HistoryTexts
     public virtual string DeletedByCommit => "Deleted by this commit";
     public virtual string ChangedByCommit => "Changed by this commit";
     public virtual string CantBeSeenBefore => "The file can't be seen as it was before this commit.";
-    public virtual string CantBeSeenAfter => "The file can't be seen as this commit left it.";
+    public virtual string CantBeSeenAfter => "The file can't be seen as it was after this commit.";
 
     // Why something can't be done or seen in an earlier state
 
@@ -81,7 +81,7 @@ public class HistoryTexts
     public virtual string NothingChangedByCommit(bool isFile) => $"Nothing of this {Kind(isFile)} was changed by this commit.";
     public virtual string NotThereInCommit(bool isFile) => $"This {Kind(isFile)} is not there in the state of this commit.";
     public virtual string CantBeSeenInCommit(bool isFile) => $"Insufficient permissions to see this {Kind(isFile)} as it was in the state of this commit.";
-    public virtual string DirectoryLeftOut => "The configuration leaves this directory out of the history.";
+    public virtual string DirectoryLeftOut => "This directory is left out of the history (set in the configuration).";
     public virtual string DirectoryCantBeSeen => "Insufficient permissions to see this directory as it was.";
 
     /// <summary>Added to why a directory above can't be seen as it was, where it is gone now.</summary>
@@ -97,7 +97,7 @@ public class HistoryTexts
     public virtual string ArchiveHistoryNotViewable => "This is in an archived folder, whose history is recorded (in its archive) but can't be viewed in the app yet.";
     [NotForScripts]
     public virtual string ArchiveWithoutHistory => "This is in an archived folder inside a bridge without a history (History:Enabled is false).";
-    public virtual string LeftOut(bool isFile) => $"The configuration leaves this {Kind(isFile)} out of the history (gitignore).";
+    public virtual string LeftOut(bool isFile) => $"This {Kind(isFile)} is left out of the history (gitignore in the configuration).";
     public virtual string TooBig(double maxMegabytes)
         => $"This file is larger than {maxMegabytes.ToString(System.Globalization.CultureInfo.InvariantCulture)} MB, so it is left out of the history (History:MaxFileMegabytes).";
 
@@ -108,10 +108,10 @@ public class HistoryTexts
         Requests.EarlierStateNotice.FutureTime => "The time of the earlier state is in the future.",
         Requests.EarlierStateNotice.NoHistory => "There is no history.",
         Requests.EarlierStateNotice.NotPermitted => "Insufficient permissions to see this entry as it was at that time.",
-        Requests.EarlierStateNotice.NotKeptInHistory => "The configuration leaves this entry out of the history.",
+        Requests.EarlierStateNotice.NotKeptInHistory => "This entry is left out of the history (set in the configuration).",
         Requests.EarlierStateNotice.DidNotExistThen => "This entry was not there at that time.",
         Requests.EarlierStateNotice.InvalidCommit => "The commit of the earlier state is not a valid commit id.",
-        Requests.EarlierStateNotice.NoSuchCommit => "The history has no such commit.",
+        Requests.EarlierStateNotice.NoSuchCommit => "There is no such commit in the history.",
         Requests.EarlierStateNotice.NotChangedByCommit => "Nothing of this entry was changed by this commit.",
         _ => null
     };
@@ -131,8 +131,8 @@ public class HistoryTexts
         History.CommitKeywords.Startup => "Changed while the app was not running",
         History.CommitKeywords.Zipping => "Before it was zipped",
         History.CommitKeywords.Migration when managesConfiguration => "Configuration brought up to date",
-        History.CommitKeywords.BeforeGitignore when managesConfiguration => "Before a change of what the history keeps",
-        History.CommitKeywords.Gitignore when managesConfiguration => "What the history keeps changed",
+        History.CommitKeywords.BeforeGitignore when managesConfiguration => "Before a change of what is left out of the history",
+        History.CommitKeywords.Gitignore when managesConfiguration => "What is left out of the history changed",
         _ => Changes
     };
 

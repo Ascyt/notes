@@ -2,7 +2,7 @@
 // what the components of the page (rename) ask of it. What the page knows about the file comes from #file-editor-options.
 // The toolbar's buttons run saveFile(), toggleSimpleView() and indentSimpleView(outdent), which are also there for other scripts; the
 // views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). Which editor it opens in and whether auto-save is on are
-// the options `editor` and `autoSave` (page-options.ts), which the buttons keep as preferences of this browser. With auto-save on (the default)
+// the options `editor` and `autoSave` (page-options.ts), which the buttons save as local preferences. With auto-save on (the default)
 // the file is edited live (live-editing.ts): every change is sent as it is made, others' changes come in, and Save is hidden. With it off, what is typed is a private draft until Save, which names the version of the text it was made on and is
 // refused if the file was changed meanwhile (FileVersions.cs). Either way, what isn't saved yet is kept in the browser (a draft per file) and
 // restored when the file is opened again (privately, with auto-save off until it is turned on by hand; or discarded), so leaving the page

@@ -1,27 +1,20 @@
 ﻿@model Notes.Features.Auth._Account
 @inject AuthTexts Texts
 
-<ul class="navbar-nav align-items-sm-center gap-sm-2">
+<ul class="navbar-nav align-items-sm-center">
     @if (Model.IsAuthenticated)
     {
         <li class="nav-item">
-            <span class="navbar-text">
+            <div class="d-flex align-items-center gap-2">
                 @* The way to the account page: the user's preferences, logging out *@
-                <a class="text-reset text-decoration-none" asp-page="/App/Account" key="!u" title="@Texts.Account"><i
-                    class="@(Model.IsAdmin ? "fa-solid fa-user-gear" : "fa-regular fa-user")"></i> @Model.UserName</a>
+                <a id="account-link" class="btn btn-sm btn-outline-secondary" asp-page="/App/Account" key="!u" title="@Texts.Account">
+                    <i class="@(Model.IsAdmin ? "fa-solid fa-user-gear" : "fa-regular fa-user")"></i> @Model.UserName
+                </a>
                 @* An admin locked the user (kept up to date by _OpenTabs.ts) *@
                 <span id="user-locked-badge" class="badge text-bg-warning" title="@Texts.LockedHint" hidden="@(!Model.IsLocked)">
                     <i class="fa-solid fa-lock"></i> @Texts.Locked
                 </span>
-            </span>
-        </li>
-        <li class="nav-item">
-            @* Also offered on a tab closed from another one (_OpenTabs.ts copies it) *@
-            <form method="post" asp-page="/App/Logout" data-logout-form>
-                <button type="submit" class="btn btn-sm btn-outline-secondary" key="!+L">
-                    <i class="fa-solid fa-right-from-bracket"></i> @Texts.LogOut
-                </button>
-            </form>
+            </div>
         </li>
     }
     else

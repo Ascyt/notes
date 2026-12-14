@@ -35,7 +35,7 @@ public class OpenTabsTexts
     public virtual string LockTitle => "Lock this user: they can still read everything, but not change anything";
     public virtual string UnlockTitle => "Unlock this user: they can change things again";
     public virtual string LockFailed => "That could not be done.";
-    public virtual string NotKept => "Keycloak didn't keep this: it only holds until the app restarts.";
+    public virtual string NotKept => "This couldn't be saved in Keycloak: it only lasts until the app restarts.";
 
     // Who else has an entry open, next to it in the listing of its directory
 

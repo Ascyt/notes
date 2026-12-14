@@ -1,4 +1,4 @@
-// The browser's own preferences (docs/preferences/layers.md, Local preferences): kept in localStorage in the form of the entries of a user's
+// The local preferences (docs/preferences/layers.md, Local preferences): kept in localStorage in the form of the entries of a user's
 // preferences.json, and never sent. This script only keeps, checks and looks them up; what applies on the page is decided in page-options.ts.
 //
 //   localPreferences.read(), write(entries)     all of them ({ path, inherit, options } for each path)

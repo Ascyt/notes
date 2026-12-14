@@ -67,7 +67,7 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
 
     /// <summary>
     /// The virtual paths that are looked at for the entry, the most specific first (the entry, then each folder up to the root), for the page,
-    /// which walks the browser's own preferences along the same way.
+    /// which walks the local preferences along the same way.
     /// </summary>
     public IReadOnlyList<string> PathsOf(string physicalPath, bool isDirectory)
         => [.. StepsOf(physicalPath, isDirectory).Select(step => step.VirtualPath)];
@@ -118,7 +118,7 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
         IEnumerable<Step> along = setting.Kind == OptionKind.EntryOnly ? steps.Take(1) : steps;
         List<Step> walked = [.. along];
 
-        // Each layer, in the order they come (the browser's own, local, is left to the page)
+        // Each layer, in the order they come (the local preferences are left to the page)
         if (FirstSetting(setting, walked.Select(step => step.Forced)) is ({ } forced, int forcedAt))
             return Resolved(setting, forced.Value, OptionSource.Forced, walked[forcedAt].ConfigDirectory);
         if (setting.InAddress && address is not null && walked.Any(step => IsSame(step.VirtualPath, address.VirtualPath))

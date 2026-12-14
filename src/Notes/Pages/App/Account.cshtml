@@ -14,7 +14,7 @@
 }
 
 @* The account page (docs/preferences/editing.md): the user's preferences.json, edited as the configuration is (with the configuration
-   page's script, which saves it here), then what the browser keeps for itself, and logging out. *@
+   page's script, which saves it here), then resetting the local preferences, and logging out. *@
 
 <h1 class="h3">@Texts.Account</h1>
 
@@ -34,12 +34,12 @@
 
 <h2 class="h5 mt-4">@Texts.LocalPreferences</h2>
 <p class="small text-secondary mb-2">@Texts.LocalPreferencesHint</p>
-<button id="reset-local-button" type="button" class="btn btn-sm btn-outline-danger">
+<button id="reset-local-button" type="button" class="btn btn-sm btn-outline-secondary">
     <i class="fa-solid fa-laptop"></i> @Texts.ResetLocal
 </button>
 
 <form method="post" asp-page="/App/Logout" class="mt-4">
-    <button type="submit" class="btn btn-sm btn-outline-secondary">
+    <button id="logout-button" type="submit" class="btn btn-sm btn-outline-secondary" key="!+L">
         <i class="fa-solid fa-right-from-bracket"></i> @Texts.LogOut
     </button>
 </form>

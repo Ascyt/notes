@@ -1,7 +1,7 @@
 @using Notes.Extensions
 @using Notes.Features.Auth
 @inject Notes.Features.Auth.Locking.LockedUsers LockedUsers
-@* Who is logged in, and logging in and out, for a layout that wants it apart from the icon buttons (_AccountButtons); _AccountMenu has both.
+@* Who is logged in (the way to their account page, where logging out is), or logging in, for a layout that wants it apart from the icon buttons (_AccountButtons); _AccountMenu has both.
    It needs nothing of the page. *@
 <partial name="/Features/Auth/_Account.cshtml" model='new _Account
 {

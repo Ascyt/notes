@@ -9,7 +9,7 @@ namespace Notes.Tests.Integration;
 /// </summary>
 public sealed class PageOptionsTests(NotesAppFactory app) : HistoryStateTest(app)
 {
-    /// <summary>What the page is told of the option, and of the paths it is looked for at in the browser's own preferences.</summary>
+    /// <summary>What the page is told of the option, and of the paths it is looked for at in the local preferences.</summary>
     private static async Task<(JsonElement Setting, string[] Paths)> OptionOfAsync(HttpResponseMessage response, string name)
     {
         string html = await BodyOf(response);

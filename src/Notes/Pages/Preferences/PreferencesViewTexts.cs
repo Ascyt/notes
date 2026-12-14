@@ -18,7 +18,7 @@ public class PreferencesViewTexts
     public virtual string AppliesTitle => "What applies";
     public virtual string UserLayer => "Your preferences";
     public virtual string LocalLayer => "This browser";
-    public virtual string OnlyLocal => "Not logged in: only the preferences of this browser, which the server never sees.";
+    public virtual string OnlyLocal => "Not logged in: preferences are saved in this browser only, not on the server.";
     public virtual string ViewLegend => "View legend";
     public virtual string LegendTitle => "Where a value comes from";
     public virtual string Close => "Close";
@@ -32,16 +32,16 @@ public class PreferencesViewTexts
            + "the entry sets it otherwise: the closest one decides. \"inherit\": false in a block stops this for that layer, so that what is "
            + "set above it doesn't count there. title and pinned only count for the entry they are set for.";
     public virtual string LegendAutomatic
-        => "null means automatic: it decides like any other value, but leaves the value to the app, which infers it where it can and takes "
-           + "the default where it can't. So null in your preferences takes away a value the configuration gives.";
+        => "null means automatic: it counts like any other value, and what applies is then inferred from the environment where possible, "
+           + "or else the default. So null in your preferences overrides a value set in the configuration.";
 
     public virtual string LegendForced
-        => "Set in forcedOptions of the configuration of this directory, of one above it, or of the file's entry. Nobody can set it "
-           + "otherwise: not the address, not this browser, not your preferences.";
+        => "Set in forcedOptions of the configuration of this directory, of one above it, or of the file's entry. It can't be "
+           + "set otherwise: not in the address, not in this browser and not in your preferences.";
     public virtual string LegendAddress
         => "Given in the address of this page, such as ?theme=dark. It counts for that one page and is gone when you leave it.";
     public virtual string LegendLocal
-        => "Saved in this browser only, and never sent to the server: only the options the page applies itself (theme, editor, zoom, "
+        => "Saved in this browser only, and never sent to the server: only the options applied by the page (theme, editor, zoom, "
            + "autoSave, downloadArchive) can be saved here. The switch above the left editor edits them.";
     public virtual string LegendUser
         => "Saved on the server with your account, so it is the same on every device you log in on. Only for those logged in.";
@@ -49,12 +49,12 @@ public class PreferencesViewTexts
         => "Set in options of the configuration of this directory, of one above it, or of the file's entry: what applies to everyone who "
            + "doesn't set it otherwise.";
     public virtual string LegendInferred
-        => "Left to the app, which can tell it by itself: the system's theme, the simple editor on a phone, the title of a Markdown file as "
+        => "Not set (or set to null), and inferred from the environment: the system's theme, the simple editor on a phone, the title of a Markdown file as "
            + "its title.";
-    public virtual string LegendDefault => "Left to the app, and nothing can be inferred: the option's own default.";
+    public virtual string LegendDefault => "Not set (or set to null), and nothing can be inferred: the default of the option.";
 
     /// <summary>The answer to a save without logging in, which the page doesn't offer.</summary>
-    public virtual string NotLoggedIn => "Log in to save preferences on the server; without logging in, they are kept in this browser.";
+    public virtual string NotLoggedIn => "Log in to save preferences on the server; without logging in, they are saved in this browser.";
 
     // The script's
 

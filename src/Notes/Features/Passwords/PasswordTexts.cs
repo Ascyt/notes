@@ -39,7 +39,7 @@ public class PasswordTexts
     public virtual string LockedEntry => "Locked again.";
 
     /// <summary>When keeping the entry unlocked while it is edited finds that it locked meanwhile.</summary>
-    public virtual string Expired => "Unlock expired. Saving asks for the password again; unsaved changes are kept.";
+    public virtual string Expired => "Unlock expired. The password is needed again to save; unsaved changes are kept.";
 
     // The server's
     public virtual string Locked(string display) => $"'{display}' is password-protected.";

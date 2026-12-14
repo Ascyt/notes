@@ -184,6 +184,8 @@
             if (!isRendered(anchor))
                 continue; // not rendered (e.g. display: none), nothing to anchor the tooltip to
             const rect = anchor.getBoundingClientRect();
+            if (rect.right <= 0 || rect.left >= document.documentElement.clientWidth)
+                continue; // scrolled out sideways (the toolbar): its hint would be at the edge, over those of others
 
             // Alternative shortcuts are listed under each other. Hovering one shows it larger, with the keys written out.
             const combos = combosOf(el);

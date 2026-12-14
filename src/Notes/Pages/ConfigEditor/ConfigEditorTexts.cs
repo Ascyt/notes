@@ -12,7 +12,7 @@ public class ConfigEditorTexts
         => isFile ? "Configuration of this file: who may do what with it." : "Configuration of this directory: who may do what with it.";
 
     public virtual string OfAFile => "This file's entry in the configuration of its folder, without the name.";
-    public virtual string OfADirectory => "Everything in this directory has it as well, unless it says otherwise.";
+    public virtual string OfADirectory => "Also applies to everything in this directory, unless set otherwise there.";
     public virtual string AdminsMayDoEverything => "Admins may always do everything.";
     public virtual string OnDisk => "On disk:";
 

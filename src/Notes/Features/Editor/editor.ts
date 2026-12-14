@@ -16,7 +16,7 @@
 // while it is focused.
 //
 // The zoom is shared by all editors of the page, also by text fields that are editors (see bindZoomKeys). It is the option `zoom`
-// (page-options.ts): zooming is kept as a preference of this browser, and does nothing where the configuration or the address sets it.
+// (page-options.ts): zooming is saved as a local preference, and does nothing where the configuration or the address sets it.
 //   editorZoom.zoomIn(), zoomOut(), reset()
 //   editorZoom.factor             1 is the usual size
 //   editorZoom.canZoomIn, canZoomOut

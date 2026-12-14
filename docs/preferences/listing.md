@@ -69,7 +69,7 @@ It is for going on where one was, also on another device. What counts is the las
 
 An entry is shown by its title as in the rest of the listing, with the directory it is in next to it. It has no number and no box, as it is listed elsewhere.
 
-The app keeps the last 100 tabs of each user in memory: after a restart the section starts empty, and fills up again with what is open and what is opened. An entry that is renamed or moved is no longer listed, until it is opened where it is now. How the app knows the tabs is in [Live connection](../development/live-connection.md#recently-opened).
+The app keeps the last 100 tabs of each user in memory: after a restart the section starts empty, and fills up again with what is open and what is opened. An entry that is renamed or moved is no longer listed, until it is opened where it is now. Where the tabs come from is in [Live connection](../development/live-connection.md#recently-opened).
 
 ## Names of new entries
 

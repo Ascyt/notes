@@ -51,10 +51,10 @@ public class ToolbarTexts
     public virtual string Commits => "Show the changes";
     public virtual string ShowChangesOfCommit => "Show what this commit changed";
     public virtual string ShowStateOfCommit => "Show the state of this commit";
-    public virtual string ResetConfiguration => "Reset to the default configuration (Save keeps it)";
+    public virtual string ResetConfiguration => "Reset to the default configuration (only saved with Save)";
     public virtual string Preferences => "Preferences";
-    public virtual string ResetPreferences => "Reset to nothing set (Save keeps it)";
-    public virtual string ResetAccountPreferences => "Reset to empty preferences (Save keeps it)";
+    public virtual string ResetPreferences => "Reset to nothing set (only saved with Save)";
+    public virtual string ResetAccountPreferences => "Reset to empty preferences (only saved with Save)";
 
     public virtual string ShowUnlisted(bool shown) => shown ? "Hide the entries that aren't listed" : "Show the entries that aren't listed";
 

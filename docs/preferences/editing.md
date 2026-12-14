@@ -6,7 +6,7 @@
 
 The sliders button in the toolbar of every directory and file (P) opens the preferences of that entry (`?preferences`), for everyone, logged in or not. It isn't there in earlier states. The page has two editors side by side (one above the other on a phone):
 
-- **Left: what the user set for this entry** (Enter focuses it). Logged in, a switch above it chooses between their **user** preferences (shown first) and the **local** preferences of this browser; without logging in, only local ones. It shows the block of this path, `{}` where nothing is set: its `options`, and `inherit` where it is set. Save checks it completely and saves it; Reset puts `{}` into the editor (nothing changes until Save). Local preferences may only have the options that may be set locally (see [The options](options.md#where-each-can-be-set)); saving refuses the others, with the reason.
+- **Left: what the user set for this entry** (Enter focuses it). Logged in, a switch above it chooses between their **user** preferences (shown first) and the **local** preferences, saved in this browser; without logging in, only local ones. It shows the block of this path, `{}` where nothing is set: its `options`, and `inherit` where it is set. Save checks it completely and saves it; Reset puts `{}` into the editor (nothing changes until Save). Local preferences may only have the options that may be set locally (see [The options](options.md#where-each-can-be-set)); saving refuses the others, with the reason.
 - **Right: what applies** (Shift+Enter focuses it). Read-only, every option there is, with the value that applies to this entry, as the server and the browser together work it out (see [Where options are set](layers.md)). Each option has a comment above it that says what it does, and one next to its value with the values it takes, as in [The options](options.md). While the app doesn't apply an option yet (see [Not implemented yet](../development/not-implemented.md)), its comment starts with "(Not implemented yet)". Of the redirects, only admins see those of the configuration that aren't listed (see [What a redirect tells](redirects.md#what-a-redirect-tells)).
 
 For a directory, the options that are about it alone (*entry only*: its title, whether it is pinned) apply to the directory itself, and the others to it and what is in it. The page says which.
@@ -20,8 +20,8 @@ In the right editor, each value is colored by the layer it comes from, and hover
 3. **Saved in this browser**: the local preferences.
 4. **Your preferences**: the user's own, on the server.
 5. **Configuration**: `options` of a configuration.
-6. **Inferred from environment**: where the value is left to the app (nothing sets it, or the layer that decides sets it to `null`) and the app can tell it: the system's theme for `theme`, the simple editor for `editor` on a phone (a touch screen narrower than 768 pixels) and the code editor elsewhere, the Markdown title for the `title` of a `.md` file. Hovering it also says which layer set it to automatic, where one did.
-7. **Default**: the option's own default, where the value is left to the app and nothing can be inferred.
+6. **Inferred from environment**: where nothing sets the value, or the layer that decides sets it to `null`, and it can be inferred: the system's theme for `theme`, the simple editor for `editor` on a phone (a touch screen narrower than 768 pixels) and the code editor elsewhere, the Markdown title for the `title` of a `.md` file. Hovering it also says which layer set it to automatic, where one did.
+7. **Default**: the option's own default, where the same holds and nothing can be inferred.
 
 The colors are the same in both themes, apart from their brightness. The **View legend** button above the editor opens a dialog that explains them: each layer with its color and what it is, from the top down, that the first layer that sets an option decides and those below it don't count, how a value set for a directory counts for what is in it (unless `inherit` is `false`), and what `null` (automatic) means.
 
@@ -32,8 +32,8 @@ For admins, a value from the configuration also says which configuration it is (
 Clicking the user name in the navbar (Alt+U) opens the account page (`/_/Account`), for logged-in users only. It has:
 
 - **The preferences**: the user's whole `preferences.json` (see [A user's preferences](layers.md#a-users-preferences)), their profile and the options of every path, in an editor, as admins edit a configuration. Save checks it completely first; Reset puts an empty file in the editor (nothing changes until Save). This is where an entry that the user hid with their own lock is shown again, and where paths that no longer exist are tidied up.
-- **Reset local preferences**: forgets the local preferences of this browser, those the page saved by itself too (the theme, the editor, the zoom, the choice of the download dialog), after asking first.
-- **Log out**, as the navbar had it (Alt+Shift+L).
+- **Reset local preferences**: deletes the preferences saved in this browser, including those saved without the preferences page (the theme, the editor, the zoom, the choice of the download dialog), after asking first.
+- **Log out** (Alt+Shift+L), which is only here.
 
 ## The editors of these pages
 

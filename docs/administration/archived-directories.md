@@ -27,7 +27,7 @@ The directory's own configuration stays next to the archive, so it can be edited
 - **Admins** get a box for each, "Also unzip …", not ticked at first, and one above them all that ticks or unticks every one (a dash while only some are). Not ticked, a directory goes in as it is kept: its `.config.json` and its archive (`foo/.config.json`, `foo/_.7z`, encrypted if it is), zipped first if it is unzipped, with the configurations and the history inside it, as on disk, so that putting it back makes it the archived directory it was. A directory inside one that goes in as it is kept is part of that archive, so its box is greyed out. Ticked, it is unzipped, and what is in it goes in like any other directory. Directories inside one that is zipped now are only listed once it is unzipped. If the directory of the page is itself one and isn't ticked, the download is its own archive, named after it (`foo.7z`), and format, compression and password are greyed out.
 - **Everyone else** is told that they are unzipped for the download (which may take a while) and zipped again once they aren't used.
 
-The dialog scrolls when the list is longer than the screen. An encrypted directory that goes in as it is kept and whose password the app doesn't know asks for it first.
+The dialog scrolls when the list is longer than the screen. An encrypted directory that goes in as it is kept needs its password typed first, unless it is in memory ([Encrypted](#encrypted)).
 
 **The toolbar** of an archived directory that is unzipped has a zip button (the shield, yellow, for an encrypted one), which zips just that directory (and those unzipped inside it) at once and goes to the directory above it.
 
@@ -60,14 +60,14 @@ With `"onLowestLevel": true`, the directory itself isn't archived. Instead, each
 
 With `"encrypted": true`, the archive is encrypted with the directory's [password](passwords.md) (AES-256; for a 7z the names of the files inside too, for a zip only their contents). It needs a password: a configuration without one is refused. With `onLowestLevel`, every directory it archives is encrypted with the password of the directory that says `onLowestLevel` (they can't have passwords of their own below it).
 
-The app only knows the password while it needs it, **in memory, never on disk**: from when someone unlocks the directory (in the dialog, or with the `X-Notes-Password` header) until it is zipped again, encrypted, and no other unzipped directory needs it. While it is zipped, nobody can get into it without the password, admins included, whatever else they can do on the server.
+The password is only kept while it is needed, **in memory, never on disk**: from when someone unlocks the directory (in the dialog, or with the `X-Notes-Password` header) until it is zipped again, encrypted, and no other unzipped directory needs it. While it is zipped, nobody can get into it without the password, admins included, whatever else they can do on the server.
 
-- **Opening it** asks for the password, as for any protected directory, then unzips it (with a bar). If the app forgot the password meanwhile (it restarted, or the directory was zipped and someone still had it unlocked), it asks again.
+- **Opening it** asks for the password, as for any protected directory, then unzips it (with a bar). If the password is no longer in memory (the app restarted, or the directory was zipped and someone still had it unlocked), it asks again.
 - **The lock button** (Alt+L) locks what the browser unlocked and zips the encrypted directories behind those passwords right away.
-- **Zipping again** after `Archives:ZipAfterMinutes` encrypts it with the password it knows, once the configuration still has the hash that password was found right for. A changed password is never used blindly.
+- **Zipping again** after `Archives:ZipAfterMinutes` encrypts it with the password in memory, if the configuration still has the hash that password was found right for. A changed password is never used blindly.
 - **What was unzipped is overwritten** with random data (`Archives:OverwritePasses` times, 3 by default) before it is deleted, as a deleted file stays readable on the disk until something else is written there. So is what a crash left in the work of zipping, and the old archive when encryption is turned on. On an SSD, a copy-on-write file system (btrfs, ZFS, APFS) or with snapshots, the disk may keep the old blocks anyway: encrypting the whole disk is what helps there.
 - **If the app stops while it is unzipped**, the unzipped copy stays (it counts, as always) until someone unlocks the directory again; then it is zipped, encrypted. The log says so.
-- **Moving, renaming, deleting or downloading it as it is** zips it first. If the app doesn't know the password then (someone still has it unlocked from before), the dialog asks for it, and it goes on once it is typed.
+- **Moving, renaming, deleting or downloading it as it is** zips it first. If the password isn't in memory then (someone still has it unlocked from before), the dialog asks for it, and it goes on once it is typed.
 
 **Turning it on** needs the password known: unlocked (as the editor of a protected directory is anyway), or typed into `"password"`. A directory that is zipped is encrypted right away (in the background): unzipped, zipped encrypted, its old archive overwritten. An unzipped one is encrypted the next time it is zipped.
 

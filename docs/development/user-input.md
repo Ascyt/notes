@@ -104,7 +104,7 @@ The options themselves (in a configuration or in a user's preferences) are check
 The password an archive is encrypted with is the one secret a user types into the app, so it is kept as short a time and in as few places as can be:
 
 - It is sent in the body of a `POST`, never in an address (which would end up in the history of the browser, the logs of proxies and the `Referer`), and the download of the finished archive (`GET ?archive=<id>`) carries only the id.
-- It is used to encrypt the archive and nothing else: it is not logged, not stored, not shown, and not kept in the browser (the dialog forgets it once it is closed; the format and compression it keeps). The field is a password field that password managers are told not to fill in (`autocomplete="new-password"`), and it can be shown while typing.
+- It is used to encrypt the archive and nothing else: it is not logged, not stored, not shown, and not kept in the browser (the field is emptied once the dialog is closed; the format and compression are saved). The field is a password field that password managers are told not to fill in (`autocomplete="new-password"`), and it can be shown while typing.
 - A 7z is encrypted with AES-256, its names included (nothing about what is in it can be read without the password); a zip with AES-256 too (WinZip's AES, which 7-Zip and most programs open, not zip's old encryption, which is easily broken), with its names readable, as zip has no way to hide them.
 - The finished archive is a file in the app's data (`_/temp/archive`) until it is deleted, an hour after it was made at the latest. It is as safe as its password: the app doesn't check how strong that is.
 
@@ -203,6 +203,6 @@ Requests run at the same time, and a check is only worth something if what it ch
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |
-| The browser's own preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
+| The local preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
 | Names in any case | `EntryLocations.IsFree` (`src/Notes/Features/Bridges/EntryLocations.cs`) |
 | The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs`, `AddressOptionsTests.cs`, `PreferencesPageTests.cs`, `RedirectTests.cs`; `tests/Notes.Tests.Unit/OptionsParserTests.cs`, `UserPreferencesTests.cs` |

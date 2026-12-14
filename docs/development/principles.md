@@ -70,6 +70,17 @@ Texts in the app and in the documents are neutral, descriptive and informative. 
 
 They are also short, without the words that only bind the others together: "Incorrect password." rather than "The password is wrong.", "Enter password" rather than "Enter the password", "Password-protected" rather than "Protected by a password, which opening it asks for". What a text has to say stays; only the padding goes.
 
+Things are not described as if they had a mind or belongings of their own. A browser, a page, the app, the configuration or the history doesn't know, remember, forget, want, choose or keep something for itself; a text says what is done, or where something is:
+
+| Not | But |
+|---|---|
+| What this browser keeps for itself | Preferences saved in this browser |
+| Not logged in: only the preferences of this browser, which the server never sees | Not logged in: preferences are saved in this browser only, not on the server |
+| The configuration leaves this file out of the history | This file is left out of the history (set in the configuration) |
+| The app doesn't know the password right now | The password is needed |
+
+What a program really does may still be said as such ("The server sends the new state to every page").
+
 ### 12. Plain, without fluff
 
 No animations: things appear, move and go away at once, without sliding, fading or growing. The only exception is what shows that something is still going on, such as a spinner. The same goes for other decoration that only makes the interface look busier (shadows that pulse, effects on hovering beyond a change of color, transitions between states): it hides what is going on rather than making it clearer. Something like it may come later, done properly and on purpose, but not by the way.

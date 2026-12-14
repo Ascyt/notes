@@ -38,10 +38,10 @@ public sealed class OpeningAndNavbarUiTests(UiFixture fixture) : UiTest(fixture)
         await OpenAsync("/docs");
 
         await Expect(Page.Locator("#open-tabs-button")).ToBeVisibleAsync();
-        await Expect(Page.Locator("#navbar-menu [data-logout-form]")).ToBeHiddenAsync();
+        await Expect(Page.Locator("#navbar-menu #account-link")).ToBeHiddenAsync();
         // ...and from sm up, all of it is shown in one row
         await Page.SetViewportSizeAsync(1200, 800);
-        await Expect(Page.Locator("#navbar-menu [data-logout-form]")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#navbar-menu #account-link")).ToBeVisibleAsync();
         await Expect(Page.Locator("#open-tabs-button")).ToBeVisibleAsync();
     }
 }

@@ -2,6 +2,9 @@
 
 // The row of icons under the breadcrumb (_Toolbar.cshtml)
 
+// Above the icons, as what scrolls cuts off the frame of a focused one. Taken from the space below the breadcrumb, so that nothing moves.
+$room-for-focus: 0.25rem;
+
 // Stays at the top of the screen while the page scrolls under it, right below the navbar and the breadcrumb (if the page has one), whose heights
 // site.ts keeps up to date
 .toolbar {
@@ -11,14 +14,19 @@
   min-height: 1.5rem;
   // Across the whole width like the breadcrumb, over the side padding of the page
   margin: 0 calc(var(--bs-gutter-x, 1.5rem) * -0.5);
-  padding: 0 calc(var(--bs-gutter-x, 1.5rem) * 0.5) 0.5rem;
+  padding: $room-for-focus calc(var(--bs-gutter-x, 1.5rem) * 0.5) 0.5rem;
   background: var(--bs-body-bg);
   box-sizing: content-box; // its min-height is that of the icons
+  // Always one line: where the icons don't fit (a phone), it scrolls sideways
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 
 // Below a breadcrumb, the two are one block: the line between it and the page is the toolbar's
 .sticky-breadcrumb:has(+ .toolbar) {
   margin-bottom: 0;
+  padding-bottom: calc(0.5rem - $room-for-focus);
   border-bottom: 0;
 }
 
@@ -30,6 +38,7 @@
 // Buttons that are about the same thing (ToolbarGroup), with a faint line before each group but the first
 .toolbar-group {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.25rem;
 

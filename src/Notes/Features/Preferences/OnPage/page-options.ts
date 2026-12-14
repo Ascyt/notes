@@ -1,9 +1,9 @@
 // The options the page applies itself (theme, editor, zoom, autoSave, downloadArchive), as they apply on this page: what the server decided
-// (#page-options), with the browser's own preferences (local-preferences.ts) where they come first, and what only the browser can infer.
+// (#page-options), with the local preferences (local-preferences.ts) where they come first, and what only the browser can infer.
 //
 //   pageOptions.value('zoom')                what applies now
 //   pageOptions.disabledReason('zoom')       why the page can't set it otherwise (forced, or set in the address), or null
-//   pageOptions.save({ zoom: 120 })          what the user chose on the page, as a preference of this browser for everywhere
+//   pageOptions.save({ zoom: 120 })          what the user chose on the page, as a local preference for everywhere
 //   pageOptions.inferred('theme')            what the browser can tell the option is where it is left to the app, or undefined
 //   pageOptions.onInferredChange('theme', f) calls f when that changes (the system's theme)
 //
@@ -40,13 +40,13 @@
         const local = setting.disabledReason === null ? localPreferences.valueOf(setting, options.paths) : undefined;
         if (local && local.value !== null)
             return local.value;
-        // (Set to automatic by the browser's own, it is no longer what the server decided)
+        // (Set to automatic by a local preference, it is no longer what the server decided)
         if (local || setting.automatic)
             return inferred(name) ?? setting.default;
         return setting.value;
     }
 
-    // Only what isn't so already: what applies from elsewhere (the configuration, say) isn't made the browser's own
+    // Only what isn't so already: what applies from elsewhere (the configuration, say) isn't made a local preference
     function save(values: Record<string, unknown>): void {
         const changed = Object.entries(values).filter(([name, chosen]) => settingOf(name).disabledReason === null && chosen !== value(name));
         if (changed.length === 0)

@@ -43,7 +43,7 @@ public class PreferencesTexts : OptionTexts
     // What the schema of the account page says about each part of the preferences
 
     public virtual string SchemaPreferences => "Your preferences: your profile, and options for paths of the notes.";
-    public virtual string SchemaVersion => "The version of this format. The app keeps it up to date.";
+    public virtual string SchemaVersion => "The version of this format. It is kept up to date automatically.";
     public virtual string SchemaProfile => "About you, shown to others.";
     public virtual string SchemaDisplayName => "Shown to others in place of your user name, which stays in its tooltip. null: your user name.";
     public virtual string SchemaColor => "Marks your cursor and your name where others see you, like \"#3b82f6\". null: picked from your id.";

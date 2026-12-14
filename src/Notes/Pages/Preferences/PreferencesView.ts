@@ -62,7 +62,7 @@
     const texts = textsOf('preferences-texts');
     const errorBox = document.getElementById('preferences-errors')!;
     const saveButton = document.getElementById('save-button')!;
-    // Layers below the browser's own, which it may decide over
+    // Layers below the local preferences, which these may decide over
     const BELOW_LOCAL = ['user', 'options', 'default'];
 
     let applies = options.applies;
@@ -78,7 +78,7 @@
         return Object.keys(block).length === 0 ? '{}' : JSON.stringify(block, null, 4);
     }
 
-    // ---- Checking the browser's own preferences, with the rules the server has for them (OptionsParser, place Local)
+    // ---- Checking the local preferences, with the rules the server has for them (OptionsParser, place Local)
 
     // JSON with comments: the comments are taken out, strings left as they are
     function withoutComments(text: string): string {
@@ -163,7 +163,7 @@
         return errors.length > 0 ? { block: null, errors } : { block: parsed, errors };
     }
 
-    // ---- What applies: what the server decided, with the browser's own preferences where they come first
+    // ---- What applies: what the server decided, with the local preferences where they come first
 
     /** What the app can tell the setting is where it is left to it, or undefined if nothing can be told. */
     function inferredOf(setting: AppliedSetting): unknown {
@@ -508,7 +508,7 @@
     onClickOf('save-button', save);
     onClickOf('reset-button', reset);
 
-    // The browser's own preferences changed, here (also by the theme button or the zoom) or in another tab: what applies follows, and so does
+    // The local preferences changed, here (also by the theme button or the zoom) or in another tab: what applies follows, and so does
     // the left editor where it shows them, unless something is typed in it
     function onLocalChange(): void {
         showApplies();

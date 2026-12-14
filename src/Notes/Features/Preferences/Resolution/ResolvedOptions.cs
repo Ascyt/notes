@@ -45,7 +45,7 @@ public sealed record EntryOnlyOptions(string? Title, bool Pinned);
 /// <summary>A keyword of a directory, and where it comes from.</summary>
 public sealed record ResolvedRedirect(string Keyword, Redirect Redirect, OptionSource Source);
 
-/// <summary>Every option of one entry, as the server decides them (all layers but the browser's own, see <see cref="OptionResolver"/>).</summary>
+/// <summary>Every option of one entry, as the server decides them (all layers but the local preferences, see <see cref="OptionResolver"/>).</summary>
 public sealed class ResolvedOptions(IReadOnlyDictionary<string, ResolvedSetting> settings)
 {
     public IReadOnlyDictionary<string, ResolvedSetting> Settings { get; } = settings;

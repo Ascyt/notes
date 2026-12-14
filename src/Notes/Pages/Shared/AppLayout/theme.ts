@@ -1,7 +1,7 @@
 // Light and dark mode. Bootstrap does the styling: it follows the `data-bs-theme` attribute of <html>.
 //
 // The theme is the option `theme` (page-options.ts): where nothing sets it, that of the system, which keeps being followed until the theme
-// is toggled for the first time. Toggling saves the choice as a preference of this browser; where the configuration or the address sets the
+// is toggled for the first time. Toggling saves the choice as a local preference; where the configuration or the address sets the
 // theme, the button is disabled.
 //
 //   getTheme()      'light' or 'dark'

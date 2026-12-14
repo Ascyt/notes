@@ -229,7 +229,7 @@ interface CheckedSetting {
 /** A block of options as it is written: inherit, then the options. */
 type OptionsBlock = Record<string, unknown>;
 
-/** One path of the browser's own preferences, in the form of the entries of a user's preferences.json. */
+/** One path of the local preferences, in the form of the entries of a user's preferences.json. */
 interface LocalEntry {
     path: string;
     inherit?: boolean;

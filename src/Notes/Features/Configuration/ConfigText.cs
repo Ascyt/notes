@@ -37,7 +37,7 @@ public static partial class ConfigText
         StringBuilder text = new();
         text.Append($$"""
                     {
-                        // The version of this file's format. The app keeps it up to date: don't change it.
+                        // The version of this file's format. Kept up to date automatically: don't change it.
                         "version": "{{version}}",
                         // Who may do what in this folder. Subfolders and files start from these permissions.
                         // "inherit": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.
@@ -52,7 +52,7 @@ public static partial class ConfigText
                             {{DefaultListed}}
                         },
                         // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
-                        // A subfolder with a configuration of its own decides for itself.
+                        // What a subfolder sets in its own configuration counts there instead.
                         "gitignore": {{(gitignore ? "true" : "false")}},
                         // {{PasswordComment(FolderProtects)}}
                         // {{FilesHavePasswordsToo}}
@@ -65,7 +65,7 @@ public static partial class ConfigText
                         {{NoOptions}},
                         // {{ForcedOptionsComment}}
                         {{NoForcedOptions}},
-                        // The files of this folder, which the app keeps up to date. A file with "inherit": true and no other lists has the
+                        // The files of this folder, kept up to date automatically. A file with "inherit": true and no other lists has the
                         // permissions of the folder; each is listed by its own listedAllow.
                         "files": [
                     """);
