@@ -20,6 +20,12 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
 
     private Task<string> ThemeAsync() => Page.EvaluateAsync<string>("() => getTheme()");
 
+    private async Task ChooseThemeAsync(string theme)
+    {
+        await ThemeButton.ClickAsync();
+        await Page.Locator($"#theme-menu [data-theme-choice='{theme}']").ClickAsync();
+    }
+
     /// <summary>What the browser keeps for "/", as JSON ("null" if nothing).</summary>
     private Task<string> KeptAsync() => Page.EvaluateAsync<string>("() => JSON.stringify(localPreferences.blockOf('/'))");
 
@@ -33,7 +39,7 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
         Assert.Equal("dark", await ThemeAsync());
         Assert.Equal(1.2, await Page.EvaluateAsync<double>("() => editorZoom.factor"), 3);
 
-        await ThemeButton.ClickAsync();
+        await ChooseThemeAsync("light");
         await ZoomInButton.ClickAsync();
         Assert.Equal("light", await ThemeAsync());
 
@@ -41,6 +47,26 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
         Assert.Equal("light", await ThemeAsync());
         Assert.Equal(1.3, await Page.EvaluateAsync<double>("() => editorZoom.factor"), 3);
         Assert.Equal("""{"theme":"light","zoom":130}""", await KeptAsync());
+    }
+
+    [Fact]
+    public async Task Midnight_is_chosen_with_the_keyboard_and_is_dark_for_what_only_knows_light_and_dark()
+    {
+        await OpenAsync("/docs");
+
+        // The last theme of the menu
+        await Page.Keyboard.PressAsync("Alt+Shift+A");
+        await Expect(Page.Locator("#theme-menu")).ToBeVisibleAsync();
+        await Page.Keyboard.PressAsync("ArrowUp");
+        await Expect(Page.Locator("#theme-menu [data-theme-choice='midnight']")).ToBeFocusedAsync();
+        await Page.Keyboard.PressAsync("Enter");
+        await Expect(Page.Locator("#theme-menu")).ToBeHiddenAsync();
+
+        await Page.ReloadAsync();
+        Assert.Equal("midnight", await ThemeAsync());
+        Assert.Equal("dark", await Page.EvaluateAsync<string>("() => document.documentElement.dataset.bsTheme"));
+        await Expect(Page.Locator("#theme-menu [data-theme-choice='midnight']")).ToHaveAttributeAsync("aria-pressed", "true");
+        Assert.Equal("""{"theme":"midnight"}""", await KeptAsync());
     }
 
     [Fact]
@@ -57,6 +83,8 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
 
         // Nor by the keyboard, in the editor or outside of it
         await ThemeButton.ClickAsync(new LocatorClickOptions { Force = true });
+        await ThemeButton.PressAsync("ArrowDown");
+        await Expect(Page.Locator("#theme-menu")).ToBeHiddenAsync();
         await Page.Locator("#simple-editor").PressAsync("Control+=");
         Assert.Equal("dark", await ThemeAsync());
         Assert.Equal(1.5, await Page.EvaluateAsync<double>("() => editorZoom.factor"), 3);
@@ -187,11 +215,10 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await OpenAsync("/?preferences");
         await WaitForEditorAsync();
         await Page.Locator("label[for='layer-local']").ClickAsync();
-        string before = await ThemeAsync();
+        string other = await ThemeAsync() == "dark" ? "light" : "dark";
 
-        await ThemeButton.ClickAsync();
+        await ChooseThemeAsync(other);
 
-        string other = before == "dark" ? "light" : "dark";
         _ = await Page.WaitForFunctionAsync("theme => window.editor.getValue().includes('\"theme\": \"' + theme + '\"')", other);
         _ = await Page.WaitForFunctionAsync("theme => monaco.editor.getModels().some(model => model.uri.path === '/applies.json' "
             + "&& model.getValue().includes('\"theme\": \"' + theme + '\"'))", other);

@@ -127,7 +127,7 @@ public static class OptionSettings
         new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true)
             { Min = 50, Max = 200, Step = 10, IsImplemented = true },
         new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true)
-            { Choices = ["light", "dark"], IsImplemented = true }
+            { Choices = ["light", "dark", "midnight"], IsImplemented = true }
     ];
 
     private static readonly Dictionary<string, OptionSetting> ByName = All.ToDictionary(setting => setting.Name, StringComparer.Ordinal);

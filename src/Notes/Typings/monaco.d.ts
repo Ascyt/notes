@@ -163,6 +163,7 @@ interface MonacoApi {
         OverlayWidgetPositionPreference: { TOP_CENTER: number };
         ContentWidgetPositionPreference: { EXACT: number };
         TrackedRangeStickiness: { NeverGrowsWhenTypingAtEdges: number };
+        defineTheme(name: string, theme: { base: string; inherit: boolean; rules: object[]; colors: Record<string, string> }): void;
         setTheme(theme: string): void;
         create(element: HTMLElement, options: MonacoConstructionOptions): MonacoCodeEditor;
         createDiffEditor(element: HTMLElement, options: MonacoEditorOptions): MonacoDiffEditor;

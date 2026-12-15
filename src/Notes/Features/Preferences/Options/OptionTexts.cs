@@ -105,7 +105,7 @@ public class OptionTexts
         "openMarkdownIn" => "What a Markdown file opens in from the listing.",
         "editor" => "The editor of text files.",
         "zoom" => "Size of the text in the editors, in percent.",
-        "theme" => "Light or dark.",
+        "theme" => "Light, dark, or midnight (dark on black).",
         "redirects" => "Keywords in this directory that lead elsewhere. What is in the directory only.",
         _ => ""
     };
@@ -133,7 +133,7 @@ public class OptionTexts
         "openMarkdownIn" => "\"preview\" | \"editor\"",
         "editor" => "null: simple on phones, else code | \"code\" | \"simple\"",
         "zoom" => "50 to 200, in steps of 10",
-        "theme" => "null: as the system | \"light\" | \"dark\"",
+        "theme" => "null: as the system | \"light\" | \"dark\" | \"midnight\"",
         "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"title\": \"text\", \"listed\": true, \"pinned\": true } }",
         _ => ""
     };

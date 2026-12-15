@@ -102,9 +102,15 @@ Once logged in, the user name in the navbar (Alt+U) opens the account page, with
 
 Logging in happens on the login page of the site (Keycloak). With "Remember me" ticked there, the session lasts for days and survives closing the browser; without it, it ends with the browser or after half an hour without use (see [Sessions](../administration/sessions.md)). When a session ends while the app is open, the next page says so.
 
-## Light and dark
+## Themes
 
-The app follows the theme of the system. The button with the moon or sun at the top switches between light and dark, and the choice is kept in the browser, as a local preference. The theme is an option like any other (`theme`, see [The options](../preferences/options.md)): a user's preferences can set it too, for every browser they log in from.
+The app follows the theme of the system, light or dark. The theme button at the top (Alt+Shift+A), whose icon is that of the theme shown, opens a menu with the themes to choose from:
+
+- **Light**
+- **Dark**
+- **Midnight**: as dark, but on a black background (`#000000`). An AMOLED screen turns its black pixels off, which saves power. It is never chosen by the system's theme.
+
+The choice is kept in the browser, as a local preference. The theme is an option like any other (`theme`, see [The options](../preferences/options.md)): a user's preferences can set it too, for every browser they log in from.
 
 ## Preferences
 

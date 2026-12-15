@@ -171,8 +171,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
         _ = Tree.File("docs/diagram.md", "```mermaid\ngraph TD; A-->B\n```");
         await OpenAsync("/docs/diagram.md");
         await Expect(Page.Locator("#markdown-preview .markdown-diagram svg")).ToHaveCountAsync(1);
-        if (await Page.EvaluateAsync<string>("() => getTheme()") != "dark")
-            await Page.Locator("#theme-toggle").ClickAsync();
+        _ = await Page.EvaluateAsync("() => chooseTheme('dark')");
         string title = await Page.TitleAsync();
 
         // The print dialog can't be used from a test: what the page is like when it would open is noted instead

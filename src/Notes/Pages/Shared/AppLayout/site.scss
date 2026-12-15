@@ -48,10 +48,34 @@ body {
   }
 }
 
-// The theme button (see theme.ts) shows the moon in light mode, and the sun in dark mode
-[data-bs-theme="light"] .theme-icon-dark,
-[data-bs-theme="dark"] .theme-icon-light {
+// Midnight (see theme.ts): Bootstrap's dark theme on black, as an AMOLED screen turns black pixels off. What lies on the background keeps
+// its order of brightness, only darker, and lines are darker too.
+[data-app-theme="midnight"] {
+  --bs-body-bg: #000;
+  --bs-body-bg-rgb: 0, 0, 0;
+  --bs-tertiary-bg: #101214;
+  --bs-tertiary-bg-rgb: 16, 18, 20;
+  --bs-secondary-bg: #1c1f22;
+  --bs-secondary-bg-rgb: 28, 31, 34;
+  --bs-border-color: #343a40;
+}
+
+// The theme button shows the icon of the theme shown
+#theme-toggle > i {
   display: none;
+}
+
+@each $theme in light, dark, midnight {
+  [data-app-theme="#{$theme}"] #theme-toggle > .theme-icon-#{$theme} {
+    display: inline-block;
+  }
+}
+
+// The theme shown is marked in its menu in gray
+#theme-menu {
+  --bs-dropdown-min-width: 0;
+  --bs-dropdown-link-active-color: var(--bs-emphasis-color);
+  --bs-dropdown-link-active-bg: var(--bs-secondary-bg);
 }
 
 // A button that does nothing right now (see setButtonDisabled in site.ts). Looks like Bootstrap's disabled button, but keeps

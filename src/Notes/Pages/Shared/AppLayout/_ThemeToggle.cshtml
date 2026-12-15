@@ -1,7 +1,15 @@
 @inject LayoutTexts Texts
-@* The button between the light and the dark theme (theme.ts, which keeps the choice), for a layout that wants it (docs/library.md).
-   Without it the theme follows the system's. It needs nothing of the page; its classes place it, and a layout may give it others. *@
-<button id="theme-toggle" type="button" class="btn btn-sm btn-outline-secondary ms-auto ms-sm-2 me-2 me-sm-0 order-sm-last" key="!+A"
-    data-label-light="@Texts.SwitchToDark" data-label-dark="@Texts.SwitchToLight">
-    <i class="fa-solid fa-moon theme-icon-light"></i><i class="fa-solid fa-sun theme-icon-dark"></i>
-</button>
+@* The button with the menu of the themes (theme.ts, which keeps the choice), for a layout that wants it (docs/library.md). Its icon is that
+   of the theme shown (site.scss). Without it the theme follows the system's. It needs nothing of the page; its classes place it, and a
+   layout may give it others. *@
+<div class="dropdown ms-auto ms-sm-2 me-2 me-sm-0 order-sm-last">
+    <button id="theme-toggle" type="button" class="btn btn-sm btn-outline-secondary" action-label="@Texts.Theme" icon-only
+        data-bs-toggle="dropdown" aria-expanded="false" key="!+A">
+        <i class="fa-solid fa-sun theme-icon-light"></i><i class="fa-solid fa-moon theme-icon-dark"></i><i class="fa-solid fa-star theme-icon-midnight"></i>
+    </button>
+    <div id="theme-menu" class="dropdown-menu dropdown-menu-end" aria-labelledby="theme-toggle">
+        <button type="button" class="dropdown-item" data-theme-choice="light"><i class="fa-solid fa-sun fa-fw me-2"></i>@Texts.LightTheme</button>
+        <button type="button" class="dropdown-item" data-theme-choice="dark"><i class="fa-solid fa-moon fa-fw me-2"></i>@Texts.DarkTheme</button>
+        <button type="button" class="dropdown-item" data-theme-choice="midnight"><i class="fa-solid fa-star fa-fw me-2"></i>@Texts.MidnightTheme</button>
+    </div>
+</div>

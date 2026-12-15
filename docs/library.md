@@ -134,7 +134,7 @@ By default the pages of the notes are shown in the notes' own layout: a menu wit
 | `/Pages/Shared/AppLayout/_AccountMenu.cshtml` | optional | Everything of the account: the two parts below, one after the other. |
 | `/Pages/Shared/AppLayout/_AccountButtons.cshtml` | optional, in place of `_AccountMenu` | The icon buttons of the account: locking again what passwords protect, zipping what is unzipped, the storage operations that run, the open tabs, the kill switch for admins. Small enough to stay outside a collapsed menu on a phone. |
 | `/Pages/Shared/AppLayout/_AccountUser.cshtml` | optional, in place of `_AccountMenu` | Who is logged in, as the way to their account page (where logging out is), or logging in. |
-| `/Pages/Shared/AppLayout/_ThemeToggle.cshtml` | optional | The button between the light and the dark theme; without it the theme is the one the option `theme` sets, else the system's. |
+| `/Pages/Shared/AppLayout/_ThemeToggle.cshtml` | optional | The button with the menu of the [themes](usage/browsing.md#themes); without it the theme is the one the option `theme` sets, else the system's. |
 
 ```cshtml
 <!DOCTYPE html>
