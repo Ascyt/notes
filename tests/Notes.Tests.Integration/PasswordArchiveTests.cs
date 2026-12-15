@@ -134,6 +134,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
     }
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
 
     /// <summary>The configuration of an archived folder, with the password typed (as an admin saves it) if there is one.</summary>
     private static string ArchivedConfig(bool encrypted = false, string? typedPassword = null)
@@ -164,7 +165,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
         string name = $"archived-{format}-{zipped}";
         await ArchivedOuterAsync(name);
         if (zipped)
-            Assert.True(await Archives.ZipAsync(Tree.Physical(name)));
+            Assert.True(await FolderZipper.ZipAsync(Tree.Physical(name)));
 
         (Prepared prepared, List<string> names) = await ArchiveAsync("/" + name, "directory", format);
 
@@ -179,7 +180,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
     {
         string name = $"archived-unlocked-{format}";
         await ArchivedOuterAsync(name);
-        Assert.True(await Archives.ZipAsync(Tree.Physical(name)));
+        Assert.True(await FolderZipper.ZipAsync(Tree.Physical(name)));
         (_, string? cookie) = await UnlockAsync(Users.Alice, $"/{name}/locked", InnerPassword);
 
         (Prepared prepared, List<string> names) = await ArchiveAsync("/" + name, "directory", format, cookie: cookie);
@@ -197,7 +198,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
         Tree.File($"{name}/open.md", "open");
         Tree.File($"{name}/vault/x.md", "x");
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, $"/{name}/vault?config", ArchivedConfig(true, InnerPassword)));
-        Assert.True(await Archives.ZipAsync(Tree.Physical($"{name}/vault")));
+        Assert.True(await FolderZipper.ZipAsync(Tree.Physical($"{name}/vault")));
 
         (Prepared locked, List<string> lockedNames) = await ArchiveAsync("/" + name, "directory", format);
         Assert.Equal(["open.md"], lockedNames);

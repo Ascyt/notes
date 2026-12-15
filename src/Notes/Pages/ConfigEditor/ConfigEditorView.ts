@@ -70,16 +70,27 @@
         errorBox.classList.add('d-none');
         try {
             const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
-            let response: Response | undefined; // undefined: the server wasn't reached
-            try {
-                response = await fetch(options.saveUrl ?? window.location.pathname + '?config', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8' },
-                    body: window.editor.getValue()
-                });
-            } catch {
-                response = undefined;
-            }
+            const body = window.editor.getValue();
+            const send = async function (headers: Record<string, string> = {}): Promise<Response | undefined> {
+                try {
+                    return await fetch(options.saveUrl ?? window.location.pathname + '?config', {
+                        method: 'POST',
+                        headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', ...headers },
+                        body
+                    });
+                } catch {
+                    return undefined; // the server wasn't reached
+                }
+            };
+            // The configuration of an entry: turning archiving off unzips its archive, which may take long. The page is covered meanwhile,
+            // showing that operation (by the id sent along) with Cancel
+            const response = options.saveUrl
+                ? await send()
+                : await whileBusy(async function (cover) {
+                    const operation = live.newId();
+                    cover.follow(operation);
+                    return await send(live.operationHeaders(operation));
+                }, { blockPage: true, message: texts.saving });
 
             const message = response ? await response.text() : '';
             const status = response ? response.status : 'network error';

@@ -27,11 +27,13 @@ async function renameEntry(): Promise<void> {
 
     const token = document.querySelector<HTMLInputElement>('#rename input[name="__RequestVerificationToken"]')!.value;
     // A directory with much in it takes a while: the page is covered meanwhile, and can't be left before the answer is there
-    const { ok, status, text } = await whileBusy(async function (): Promise<{ ok: boolean; status: number | string; text: string }> {
+    const { ok, status, text } = await whileBusy(async function (cover): Promise<{ ok: boolean; status: number | string; text: string }> {
+        const operation = live.newId();
+        cover.follow(operation);
         try {
             const response = await fetch(window.location.pathname + '?rename=' + encodeURIComponent(newName), {
                 method: 'POST',
-                headers: { 'RequestVerificationToken': token }
+                headers: { 'RequestVerificationToken': token, ...live.operationHeaders(operation) }
             });
             return { ok: response.ok, status: response.status, text: await response.text() };
         } catch {

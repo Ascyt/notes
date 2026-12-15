@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Notes.Features.Configuration;
 using Notes.Features.Passwords;
+using static Notes.Features.Helpers.PhysicalPaths;
 
 namespace Notes.Features.ZippedFolders;
 
@@ -42,6 +43,4 @@ public sealed class ArchivePasswords(FolderConfigStore configs) : IPasswordWitne
     public bool Knows(string folder) => PasswordOf(folder) is not null;
 
     public void Forget(string folder) => _known.TryRemove(Normalize(folder), out _);
-
-    private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

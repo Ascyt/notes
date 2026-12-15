@@ -75,11 +75,14 @@ public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = 
     /// <summary>Whether that archive is encrypted, which a shield in place of the zipper shows.</summary>
     public bool ArchiveEncrypted { get; init; }
 
-    /// <summary>How far its zipping got (0 to 1), while <see cref="Archived"/> is <c>Zipping</c>.</summary>
+    /// <summary>What is wrong with it if it is an archived folder that needs attention, which a triangle after its name shows; otherwise null.</summary>
+    public Features.ZippedFolders.Problems._ProblemMark? Problem { get; init; }
+
+    /// <summary>How far the step got that its zipping is at (0 to 1), while <see cref="Archived"/> is <c>Zipping</c>.</summary>
     public double ZipProgress { get; init; }
 
     /// <summary>
-    /// An uploaded archive being unzipped, with how far that got (0 to 1), which a bar after its name shows; otherwise null. Only for a file
+    /// An uploaded archive being unzipped, with how far the step got that it is at (0 to 1), which a bar after its name shows; otherwise null. Only for a file
     /// that can be opened.
     /// </summary>
     public double? UnzipProgress { get; init; }
@@ -171,6 +174,12 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
     /// <summary>What tells archived folders, for the directory as it is now (none for an earlier state).</summary>
     public Features.ZippedFolders.ArchivedFolders? Archives { get; init; }
+
+    /// <summary>What is wrong with the directory itself, if it is an archived folder that needs attention (as it is now only).</summary>
+    public Features.ZippedFolders.Problems._FolderProblems? Problems { get; init; }
+
+    /// <summary>Tells which of the directories in it need attention.</summary>
+    public Features.ZippedFolders.Problems.ProblemsForUsers? ProblemMarks { get; init; }
 
     /// <summary>What unzips uploaded archives, and the configurations that say which are to be: for the directory as it is now.</summary>
     public Features.Components.Upload.UploadedArchiveUnzipper? Unzipper { get; init; }
@@ -332,7 +341,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         {
             // (After a restart nothing unzips it yet: it starts now)
             Unzipper.EnsureRunning(file.Path);
-            return file with { UnzipProgress = Unzipper.ProgressOf(file.Path) ?? 0 };
+            return file with { UnzipProgress = Unzipper.StatusOf(file.Path)?.Fraction ?? 0 };
         }
         return entry.UnzipError is { } error ? file with { UnzipError = error } : file;
     }
@@ -364,8 +373,10 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
                 OpensInEditor = !isDirectory && kind == ListedKind.Open && Arranger?.OpensInEditor(Viewer, entry) == true,
                 IsUnlocked = kind == ListedKind.Open && Passwords?.HasOwnPassword(entry, isDirectory) == true,
                 Archived = archived,
+                // (Also of one that isn't archived, and holds an archive)
+                Problem = kind is ListedKind.Open or ListedKind.PasswordLocked && isDirectory ? ProblemMarks?.MarkOf(Viewer, entry) : null,
                 ArchiveEncrypted = archived is not null && Archives?.IsEncrypted(entry) == true,
-                ZipProgress = archived == Features.ZippedFolders.ArchiveState.Zipping ? Archives?.ZipProgressOf(entry) ?? 0 : 0,
+                ZipProgress = archived == Features.ZippedFolders.ArchiveState.Zipping ? Archives?.ZipStatusOf(entry)?.Fraction ?? 0 : 0,
                 IsUnlisted = !tree.GetAccess(Viewer, entry, isDirectory).Listed
             };
             return !isDirectory && kind == ListedKind.Open ? WithUnzipping(listed) : listed;

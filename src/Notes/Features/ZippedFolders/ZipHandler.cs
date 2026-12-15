@@ -5,6 +5,7 @@ using Notes.Features.Auth.Locking;
 using Notes.Features.Bridges;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
+using Notes.Features.Operations;
 using Notes.Features.Passwords;
 
 namespace Notes.Features.ZippedFolders;
@@ -15,8 +16,8 @@ namespace Notes.Features.ZippedFolders;
 /// it). The answer is <c>{ "location": "…" }</c>: the folder above the outermost of them that the entry is in, where the page goes (going
 /// into it would unzip it again), or null to stay. The <see cref="ArchiveGate"/> holds no use of anything for it.
 /// </summary>
-public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks, EntryLocations locations,
-    LockedUsers lockedUsers, ILogger<ZipHandler> logger, UnzipTexts texts) : IEntryPostAction
+public sealed class ZipHandler(ArchivedFolders archives, FolderZipper zipper, AccessTree tree, PasswordLocks passwordLocks,
+    EntryLocations locations, LockedUsers lockedUsers, StorageOperations operations, ILogger<ZipHandler> logger, UnzipTexts texts) : IEntryPostAction
 {
     public const string ZipParameter = "zip";
 
@@ -76,11 +77,14 @@ public sealed class ZipHandler(ArchivedFolders archives, AccessTree tree, Passwo
 
     private async Task ZipAllAsync(List<string> folders)
     {
+        if (folders.Count == 0)
+            return;
+        using OperationBatch batch = operations.BeginBatch(OperationKind.Zipping, folders.Select(folder => new BatchItem(folder)));
         foreach (string folder in folders)
         {
             try
             {
-                if (!await archives.ZipAsync(folder, stopsWhenOpened: true))
+                if (!await zipper.ZipAsync(folder, stopsWhenOpened: true, context: new OperationContext(Batch: batch)))
                     logger.LogInformation("The archived folder {folder} stays unzipped for now: it is in use, was opened, or zipping failed",
                         folder);
             }

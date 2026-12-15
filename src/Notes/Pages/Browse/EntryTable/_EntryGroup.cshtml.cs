@@ -132,6 +132,7 @@ public class _EntryGroup : PageModel
             Icon = IconOf(row),
             Kind = entry.Kind,
             Archived = entry.Archived,
+            Problem = entry.Problem,
             ArchiveEncrypted = entry.ArchiveEncrypted,
             ZipProgress = entry.ZipProgress,
             Address = VirtualPaths.ToAddress(Listing.ToVirtualPath(entry.Path)),

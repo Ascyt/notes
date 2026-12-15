@@ -51,6 +51,9 @@ public class _UnopenableEntry : PageModel
     /// <summary>How it is kept, if it is an archived folder a password locks (its zipper goes after the lock); otherwise null.</summary>
     public Features.ZippedFolders.ArchiveState? Archived { get; init; }
 
+    /// <summary>See <see cref="ListedEntry.Problem"/>.</summary>
+    public Features.ZippedFolders.Problems._ProblemMark? Problem { get; init; }
+
     /// <summary>Whether that archive is encrypted (a shield in place of the zipper).</summary>
     public bool ArchiveEncrypted { get; init; }
 

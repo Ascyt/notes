@@ -16,7 +16,7 @@ namespace Notes.Features.Maintenance;
 /// Not done again: what the start puts right after a crash in the work of zipping and unzipping (it may be in use now), and the checks of the
 /// bridges, which stop the start when they fail. The configurations themselves are read again whenever their file changes, without this.
 /// </remarks>
-public sealed class SoftRestartJob(HistoryService history, FolderConfigStore configs, ArchivedFolders archives, EntryLocks entryLocks,
+public sealed class SoftRestartJob(HistoryService history, FolderConfigStore configs, ArchivingReconciler reconciler, EntryLocks entryLocks,
     EntryLocations locations, Markdown.Titles.MarkdownTitleIndex titles, Preferences.Users.UserPreferencesStore preferences,
     ILogger<SoftRestartJob> logger)
 {
@@ -30,7 +30,7 @@ public sealed class SoftRestartJob(HistoryService history, FolderConfigStore con
             history.CommitPending(CommitReason.Startup);
             if (configs.MigrateAll() > 0)
                 history.CommitPending(CommitReason.Migration);
-            await archives.ReconcileEverywhereAsync();
+            await reconciler.ReconcileEverywhereAsync();
             titles.WalkAll();
             preferences.LoadAll();
         }

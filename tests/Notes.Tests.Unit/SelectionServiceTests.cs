@@ -133,20 +133,23 @@ public sealed class SelectionServiceTests : IDisposable
     public void The_progress_of_a_transfer_is_there_only_while_it_runs()
     {
         SelectionSnapshot selection = _selections.Add("u", [File("a.md")])!;
-        _selections.ReportProgress("u", 0.5);
-        Assert.Null(_selections.Get("u").Progress);
+        using WorkProgress work = new(WorkSteps.Copying);
+        work.Begin(WorkPhases.CopyingEntries, files: 4);
+        _selections.ShowProgress("u", work);
+        Assert.Null(_selections.Get("u").Work);
 
         Assert.Equal(TransferBeginOutcome.Started, _selections.TryBeginTransfer("u", selection.Version).Outcome);
-        Assert.Equal(0, _selections.Get("u").Progress);
-        _selections.ReportProgress("u", 0.25);
-        Assert.Equal(0.25, _selections.Get("u").Progress);
+        Assert.Null(_selections.Get("u").Work);
+        _selections.ShowProgress("u", work);
+        work.Add(files: 1);
+        Assert.Equal(0.25, _selections.Get("u").Work!.Fraction);
 
         _selections.EndTransfer("u", clear: false);
-        Assert.Null(_selections.Get("u").Progress);
+        Assert.Null(_selections.Get("u").Work);
 
-        // The next transfer starts again at 0
+        // The next transfer shows nothing of the last one
         Assert.Equal(TransferBeginOutcome.Started, _selections.TryBeginTransfer("u", _selections.Get("u").Version).Outcome);
-        Assert.Equal(0, _selections.Get("u").Progress);
+        Assert.Null(_selections.Get("u").Work);
     }
 
     [Fact]

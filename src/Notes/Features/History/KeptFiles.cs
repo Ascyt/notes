@@ -8,14 +8,23 @@ namespace Notes.Features.History;
 /// <summary>
 /// What the history keeps: every file, unless the configuration of its folder (or of the nearest folder above that has one) says
 /// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. Configuration files are always kept, and the app's own
-/// data (<c>_</c>) never is. The folders above are those of the entries:
+/// data (<c>_</c>) never is, nor is what lies in an archived folder besides its configuration. The folders above are those of the entries:
 /// above a bridge, whose history is a repository of its own, comes the directory it is mounted in.
 /// </summary>
 public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, EntryLocations locations, HistoryConfig settings)
 {
+    private readonly ArchiveSettingsResolver _archives = new(configs, locations);
+
+    /// <summary>What was found out about the folders (physical paths), for as long as many files are looked at.</summary>
+    private sealed class Known
+    {
+        public Dictionary<string, bool> LeftOut { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, bool> InArchivedFolder { get; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Whether the file (git path) is kept.</summary>
     public bool IsKept(string path)
-        => IsKept(path, NewKnown());
+        => IsKept(path, new Known());
 
     /// <summary>
     /// Whether the history keeps the entry (physical path): a file as <see cref="IsKept(string)"/> says, a directory unless its configuration
@@ -23,13 +32,13 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     /// </summary>
     public bool IsEntryKept(string physicalPath, bool isDirectory)
         => isDirectory
-            ? !IsLeftOut(Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath)), NewKnown())
+            ? !IsLeftOut(Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath)), new Known())
             : IsKept(paths.ToGitPath(physicalPath));
 
     /// <summary>The same as <see cref="IsKept(string)"/>, for many files at once: each folder is looked at only once.</summary>
     public Func<string, bool> ForManyFiles()
     {
-        Dictionary<string, bool> known = NewKnown();
+        Known known = new();
         return path => IsKept(path, known);
     }
 
@@ -43,7 +52,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
 
         string folder = Path.GetDirectoryName(paths.ToPhysicalPath(path))!;
         string? parent = locations.ParentOf(folder);
-        Dictionary<string, bool> known = NewKnown();
+        Known known = new();
 
         bool leftOutNow = IsLeftOut(folder, known);
         // (Without a valid configuration the folder above decides, as for the one on disk)
@@ -62,11 +71,11 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     /// </summary>
     /// <remarks>Goes through all folders (not their files).</remarks>
     public List<string> ExcludePatterns()
-        => PatternsInside(paths.Root, "/", NewKnown()) ?? ["/*"];
+        => PatternsInside(paths.Root, "/", new Known()) ?? ["/*"];
 
     /// <summary>The patterns for what is in the folder, or null if nothing in it or below is kept (then it is left out whole).</summary>
     /// <param name="pattern">The folder as a pattern (<c>/media/</c>, <c>/</c> for the root).</param>
-    private List<string>? PatternsInside(string folder, string pattern, Dictionary<string, bool> known)
+    private List<string>? PatternsInside(string folder, string pattern, Known known)
     {
         bool leftOut = IsLeftOut(folder, known);
         bool hasConfig = File.Exists(Path.Combine(folder, PathService.ConfigFileName));
@@ -85,9 +94,9 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
                 continue;
 
             string subfolderPattern = pattern + EscapeForPattern(name) + "/";
-            // What a bridge hides is no part of the entries, so nothing in it is kept. An unzipped archived folder hides its archive too, but
-            // its own configuration is next to it, and kept here (what is in the folder has the history of its unzipped copy).
-            List<string>? inside = IsUnzippedArchiveFolder(subfolder)
+            // What a bridge hides is no part of the entries, so nothing in it is kept. Of an archived folder, only its own configuration is
+            // (what is in the folder has the history of its unzipped copy).
+            List<string>? inside = IsArchivedFolder(subfolder)
                 ? [subfolderPattern + "*", "!" + subfolderPattern + EscapeForPattern(PathService.ConfigFileName)]
                 : locations.IsHiddenByBridge(subfolder) ? null : PatternsInside(subfolder, subfolderPattern, known);
             if (inside is null)
@@ -121,7 +130,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     private static string EscapeForPattern(string name)
         => string.Concat(name.Select(character => character is '\\' or '*' or '?' or '[' ? "\\" + character : character.ToString()));
 
-    private bool IsKept(string path, Dictionary<string, bool> known)
+    private bool IsKept(string path, Known known)
     {
         if (path.Split('/')[0] == PathService.ReservedName)
             return false;
@@ -131,6 +140,11 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         string physicalPath = paths.ToPhysicalPath(path);
         string folder = Path.GetDirectoryName(physicalPath)!;
         if (locations.IsHiddenByBridge(physicalPath) && !(IsConfigFile(path) && IsUnzippedArchiveFolder(folder)))
+            return false;
+
+        // Neither is what lies next to the archive of an archived folder: while it is unzipped that is hidden too, and next to an encrypted one
+        // it may be what that was to protect
+        if (IsConfigFile(path) ? locations.ParentOf(folder) is { } above && IsInArchivedFolder(above, known) : IsInArchivedFolder(folder, known))
             return false;
 
         // The archive of an archived folder never is: what is in it has a history of its own (in it), and it changes as a whole every time.
@@ -148,24 +162,42 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
             StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// Whether the (physical) folder is an archived folder as it is on disk: unzipped, or with its archive in it (also where that can't be told
+    /// for certain, as a configuration isn't valid).
+    /// </summary>
+    private bool IsArchivedFolder(string folder)
+        => IsUnzippedArchiveFolder(folder)
+           || (!_archives.IsLocationRoot(folder) && _archives.Resolve(folder) is { IsCertain: false } or { Settings: not null }
+               && ArchivedFolders.ArchiveFileOf(folder) is not null);
+
+    /// <summary>Whether the (physical) folder, or one above it in its location, is an archived folder whose own directory this is.</summary>
+    private bool IsInArchivedFolder(string folder, Known known)
+    {
+        if (_archives.IsLocationRoot(folder) || locations.BridgeOf(folder) is not null)
+            return false;
+        if (known.InArchivedFolder.TryGetValue(folder, out bool isIn))
+            return isIn;
+        isIn = IsArchivedFolder(folder) || (Path.GetDirectoryName(folder) is { } above && IsInArchivedFolder(above, known));
+        known.InArchivedFolder[folder] = isIn;
+        return isIn;
+    }
+
+    /// <summary>
     /// What the nearest folder with a valid configuration says (an invalid one says nothing here: leaving something out of the history is never
     /// guessed). Nothing is left out without any.
     /// </summary>
-    private bool IsLeftOut(string folder, Dictionary<string, bool> known)
+    private bool IsLeftOut(string folder, Known known)
     {
-        if (known.TryGetValue(folder, out bool leftOut))
+        if (known.LeftOut.TryGetValue(folder, out bool leftOut))
             return leftOut;
 
         string? parent = locations.ParentOf(folder);
         leftOut = configs.Get(folder).Config is { } config ? config.Gitignore
             : parent is not null && IsLeftOut(parent, known);
-        known[folder] = leftOut;
+        known.LeftOut[folder] = leftOut;
         return leftOut;
     }
 
     private static bool IsConfigFile(string path)
         => string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase);
-
-    private static Dictionary<string, bool> NewKnown()
-        => new(StringComparer.OrdinalIgnoreCase);
 }

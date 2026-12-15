@@ -58,18 +58,18 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
     /// <see cref="IOException"/> if it fails: the copy is then still there (and counts), and the archive is the old one, or, if only taking the
     /// copy away failed, the new one, which holds the same.
     /// </summary>
-    /// <param name="cancellationToken">
-    /// Stops it until the new archive takes the old one's place (the copy is then as it was); from there on it is finished either way.
+    /// <param name="work">
+    /// Told how far it got, by its steps (<see cref="WorkSteps.Zipping"/>). Stops it, also in the middle of a file, until the new archive takes
+    /// the old one's place (the copy is then as it was); from there on it is finished.
     /// </param>
-    /// <param name="progress">Told how much is done (0 to 1) as it goes: writing the archive, then reading it back.</param>
-    /// <param name="status">Told what it is doing as it goes (<see cref="WorkStatus"/>), for the text under the bar.</param>
-    public async Task ZipAsync(ArchivedFolder folder, ArchiveOptions options, CancellationToken cancellationToken,
-        IProgress<double>? progress = null, Action<WorkStatus>? status = null)
+    /// <returns>How many bytes the files of the copy had together.</returns>
+    public async Task<long> ZipAsync(ArchivedFolder folder, ArchiveOptions options, WorkProgress work)
     {
         if (!Directory.Exists(folder.UnzippedDirectory))
             throw new DirectoryNotFoundException($"{folder.UnzippedDirectory} is not there to be zipped.");
 
         DeleteIfThere(folder.NewArchivePath);
+        long bytes;
         try
         {
             FolderManifest zipped = new();
@@ -80,41 +80,33 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
                     Reached(ArchiveStep.WritingArchive);
             }
 
-            // Writing takes the most of it, reading it back (unpacking and hashing) the rest
-            ArchiveProgress? writing = null;
-            if (progress is not null || status is not null)
-            {
-                // (Off the caller's thread: it may be a request, which shouldn't wait for a big folder to be walked)
-                status?.Invoke(new WorkStatus(WorkPhases.Measuring));
-                (long bytes, int files) = await Task.Run(() => MeasureCopy(folder.UnzippedDirectory), cancellationToken);
-                writing = new ArchiveProgress(bytes, files, done => progress?.Report(done * WritingShare), status,
-                    options.Password is null ? WorkPhases.Writing : WorkPhases.Encrypting);
-            }
-            await ArchiveWriter.WriteAsync(ContentsOf(folder.UnzippedDirectory, "", zipped, Opened), options, folder.NewArchivePath,
-                cancellationToken, writing);
+            // (Off the caller's thread: it may be a request, which shouldn't wait for a big folder to be walked)
+            work.Begin(WorkPhases.Measuring);
+            (bytes, int files) = await Task.Run(() => MeasureCopy(folder.UnzippedDirectory, work.Token), work.Token);
+            work.Begin(WorkPhases.Writing, files, bytes, options.Password is null ? null : WorkPhases.Encrypting);
+            await ArchiveWriter.WriteAsync(ContentsOf(folder.UnzippedDirectory, "", zipped, Opened), options, folder.NewArchivePath, work);
             DurableFiles.FlushFile(folder.NewArchivePath);
             Reached(ArchiveStep.ArchiveWritten);
 
-            int checkedFiles = 0;
-            int toCheck = Math.Max(1, zipped.FileCount);
-            status?.Invoke(new WorkStatus(WorkPhases.Checking, 0, zipped.FileCount));
-            void Checked()
-            {
-                // (Counted apart from the report, which may be left out)
-                checkedFiles++;
-                progress?.Report(WritingShare + (1 - WritingShare) * Math.Min(0.999, (double)checkedFiles / toCheck));
-                status?.Invoke(new WorkStatus(WorkPhases.Checking, Math.Min(checkedFiles, zipped.FileCount), zipped.FileCount));
-            }
+            work.Begin(WorkPhases.Checking, zipped.FileCount, bytes);
             FolderManifest inArchive = await Task.Run(() => ArchiveReading.ManifestOf(folder.NewArchivePath, options.Format, options.Password,
-                cancellationToken, Checked), cancellationToken);
+                work), work.Token);
             if (!inArchive.SameAs(zipped))
                 throw new ArchiveUnreadableException($"The new archive of {folder.UnzippedDirectory} doesn't hold what was zipped.");
             Reached(ArchiveStep.ArchiveChecked);
 
-            // The archive it replaces wasn't encrypted: overwritten first (the copy, which counts, is still there)
-            status?.Invoke(new WorkStatus(WorkPhases.Replacing));
+            // (Once more: writing takes long for a big one)
+            string folderPath = Path.GetDirectoryName(folder.ArchivePath)!;
+            if (KnownArchives.UnknownIn(folderPath, folder.UnzippedDirectory).Count > 0)
+                throw new ArchiveChangedException(folderPath);
+
+            // The archive it replaces wasn't encrypted: overwritten first (the copy, which counts, is still there). There is no way back from
+            // here, so it is finished.
+            work.Finish();
+            KnownArchives.Forget(folder.UnzippedDirectory);
+            work.Begin(WorkPhases.Replacing, bytes: folder.ShredsReplacedArchives ? BytesToOverwrite(folder.ArchivePath, folder.FormerArchivePath) : 0);
             if (folder.ShredsReplacedArchives)
-                Shredding.Overwrite(folder.ArchivePath, OverwritePasses);
+                Shredding.Overwrite(folder.ArchivePath, OverwritePasses, work);
             File.Move(folder.NewArchivePath, folder.ArchivePath, overwrite: true);
             DurableFiles.FlushDirectory(Path.GetDirectoryName(folder.ArchivePath)!);
             Reached(ArchiveStep.ArchiveReplaced);
@@ -132,7 +124,7 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
             && File.Exists(former))
         {
             if (folder.ShredsReplacedArchives)
-                Shredding.Overwrite(former, OverwritePasses);
+                Shredding.Overwrite(former, OverwritePasses, work);
             File.Delete(former);
             DurableFiles.FlushDirectory(Path.GetDirectoryName(folder.ArchivePath)!);
         }
@@ -147,34 +139,45 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
 
         // (The copy of an encrypted one is what the encryption is for: overwritten before it is deleted)
         bool shred = options.Password is not null;
-        string deleting = shred ? WorkPhases.Overwriting : WorkPhases.Deleting;
-        int toDelete = status is null ? 0 : CountFiles(trash);
-        status?.Invoke(new WorkStatus(deleting, 0, toDelete));
-        DeleteTrash(trash, afterDeletingSome: () => Reached(ArchiveStep.DeletingUnzipped), shred,
-            deleted => status?.Invoke(new WorkStatus(deleting, Math.Min(deleted, toDelete), toDelete)));
+        (int toDelete, long toOverwrite) = SizeOfTrash(trash);
+        work.Begin(WorkPhases.Deleting, toDelete, shred ? toOverwrite : 0, shred ? WorkPhases.Overwriting : null);
+        DeleteTrash(trash, afterDeletingSome: () => Reached(ArchiveStep.DeletingUnzipped), shred, work);
+        return bytes;
     }
 
-    /// <summary>How many files are in the directory (for telling how far deleting it got), 0 if it can't be told.</summary>
-    private static int CountFiles(string directory)
+    /// <summary>
+    /// How many files are in the directory, and how much is written to overwrite them (for telling how far deleting it got); 0 if it can't
+    /// be told.
+    /// </summary>
+    private (int Files, long ToOverwrite) SizeOfTrash(string directory)
     {
         try
         {
-            return Directory.EnumerateFiles(directory, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }).Count();
+            int files = 0;
+            long bytes = 0;
+            foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*", DiskEntries.AllWithoutLinks))
+            {
+                files++;
+                bytes += file.Length;
+            }
+            return (files, bytes * OverwritePasses);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return 0;
+            return (0, 0);
         }
     }
 
-    /// <summary>How much of zipping's progress is writing the archive; reading it back is the rest.</summary>
-    private const double WritingShare = 0.7;
+    /// <summary>How much is written to overwrite those of the files that are there.</summary>
+    private long BytesToOverwrite(params string?[] files)
+        => files.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Select(file => new FileInfo(file)).Where(file => file.Exists)
+            .Sum(file => file.Length) * OverwritePasses;
 
     /// <summary>
     /// What the files of the unzipped copy have together, as <see cref="ContentsOf"/> takes them (no links, not <c>_/temp</c>): only for
     /// telling how far zipping got, so what can't be read is skipped (the writer fails on it).
     /// </summary>
-    private static (long Bytes, int Files) MeasureCopy(string root)
+    private static (long Bytes, int Files) MeasureCopy(string root, CancellationToken cancellationToken)
     {
         long bytes = 0;
         int files = 0;
@@ -183,6 +186,7 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
         Stack<string> pending = new([root]);
         while (pending.TryPop(out string? directory))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 foreach (FileSystemInfo entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
@@ -218,6 +222,9 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
                 // it, which are zipped into their own archives first) are never part of it
                 if (entry is DirectoryInfo && relativePath == PathService.ReservedName && entry.Name == "temp")
                     return false;
+                // (Nor is the folder's own data, where that is all there is in it)
+                if (entry is DirectoryInfo && relativePath == "" && entry.Name == PathService.ReservedName && HoldsOnlyTemp(entry.FullName))
+                    return false;
                 if (!PathService.IsLink(entry))
                     return true;
                 logger.LogWarning("{link} is a link, which is left out of the archive", entry.FullName);
@@ -239,16 +246,21 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
                 });
             }));
 
+    private static bool HoldsOnlyTemp(string data)
+        => Directory.EnumerateFileSystemEntries(data, "*", ListOptions).All(entry => Path.GetFileName(entry) == "temp");
+
     // ---- Unzipping
 
     /// <summary>
     /// Unzips the archive into the unzipped copy, which must not be there yet. Throws an <see cref="IOException"/> if it fails
     /// (<see cref="ArchiveUnreadableException"/> if the archive can't be read, also for a wrong password), nothing being unzipped then.
     /// </summary>
-    /// <param name="progress">Told how much is done (0 to 1) as it goes.</param>
-    /// <param name="status">Told what it is doing as it goes (<see cref="WorkStatus"/>), for the text under the bar.</param>
-    public async Task UnzipAsync(ArchivedFolder folder, string? password, IProgress<double>? progress, CancellationToken cancellationToken,
-        Action<WorkStatus>? status = null)
+    /// <param name="work">
+    /// Told how far it got, by its steps (<see cref="WorkSteps.Unzipping"/>). Stops it, also in the middle of a file, until what was unzipped
+    /// is put in place.
+    /// </param>
+    /// <returns>How many bytes the files have together, unzipped.</returns>
+    public async Task<long> UnzipAsync(ArchivedFolder folder, string? password, WorkProgress work)
     {
         if (Directory.Exists(folder.UnzippedDirectory))
             throw new IOException($"{folder.UnzippedDirectory} is unzipped already.");
@@ -257,34 +269,42 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
         _ = Directory.CreateDirectory(staging);
         try
         {
-            await Task.Run(() => Extract(folder, password, staging, progress, status, cancellationToken), cancellationToken);
-            status?.Invoke(new WorkStatus(WorkPhases.Placing));
-            DurableFiles.FlushTree(staging);
+            // (As it is before it is read: one that is replaced meanwhile is another one)
+            ArchiveStamp archive = ArchiveStamp.Of(folder.ArchivePath);
+            (long bytes, int files) = await Task.Run(() => Extract(folder, password, staging, work), work.Token);
+            KnownArchives.Record(staging, [archive]);
+            work.Begin(WorkPhases.Placing, files);
+            DurableFiles.FlushTree(staging, work);
             Reached(ArchiveStep.Unzipped);
 
+            work.Finish();
             _ = Directory.CreateDirectory(Path.GetDirectoryName(folder.UnzippedDirectory)!);
             Directory.Move(staging, folder.UnzippedDirectory);
             DurableFiles.FlushDirectory(Path.GetDirectoryName(folder.UnzippedDirectory)!);
             Reached(ArchiveStep.UnzippedInPlace);
+            return bytes;
         }
         catch
         {
-            DeleteTrash(staging, afterDeletingSome: null, shred: password is not null);
+            DeleteTrash(staging, afterDeletingSome: null, shred: password is not null, WorkProgress.Unseen());
             throw;
         }
     }
 
-    private void Extract(ArchivedFolder folder, string? password, string staging, IProgress<double>? progress, Action<WorkStatus>? status,
-        CancellationToken cancellationToken)
+    /// <returns>How many bytes the files have together, and how many there are.</returns>
+    private (long Bytes, int Files) Extract(ArchivedFolder folder, string? password, string staging, WorkProgress work)
     {
-        int entries = ArchiveReading.CountEntries(folder.ArchivePath, folder.Format, password);
-        int total = Math.Max(1, entries);
-        int done = 0;
-        status?.Invoke(new WorkStatus(WorkPhases.Unzipping, 0, entries));
+        long bytes = 0;
         int files = 0;
+        work.Begin(WorkPhases.Unzipping);
+        (int entries, long declared) = ArchiveReading.DeclaredSize(folder.ArchivePath, folder.Format, password);
+        work.SetTotal(entries, declared);
         ArchiveReading.ForEachEntry(folder.ArchivePath, folder.Format, password, (entry, contents) =>
         {
             string target = TargetOf(staging, entry.Path, folder.ArchivePath);
+            // (Where the folder's own data goes)
+            if (contents is not null && entry.Path == PathService.ReservedName)
+                throw new ArchiveUnreadableException($"{folder.ArchivePath} has an entry that can't be unzipped: {entry.Path}");
             if (contents is null)
                 _ = Directory.CreateDirectory(target);
             else
@@ -293,16 +313,18 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
                 // CreateNew: an entry that is there twice (or twice but for case, where the file system doesn't tell them apart) fails rather
                 // than one replacing the other
                 using (FileStream file = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
-                    contents.CopyTo(file);
+                {
+                    work.Copy(contents, file);
+                    bytes += file.Length;
+                }
                 if (entry.LastWriteTimeUtc is { } time)
                     File.SetLastWriteTimeUtc(target, time);
                 if (++files == 1)
                     Reached(ArchiveStep.Unzipping);
             }
-            done++;
-            progress?.Report(Math.Min(1, (double)done / total));
-            status?.Invoke(new WorkStatus(WorkPhases.Unzipping, Math.Min(done, entries), entries));
-        }, cancellationToken);
+            work.Add(files: 1);
+        }, work.Token);
+        return (bytes, files);
     }
 
     /// <summary>
@@ -341,8 +363,9 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
         {
             // Both formats: the app stopped while the filetype was changed, between the new archive taking its place and the old one being
             // deleted. The copy counts; the older archive is the one that was being replaced.
+            // (One put there on the server is neither: it stays, and is told)
             string[] archives = [.. ArchivedFolder.ArchivePathsIn(folderPath).Where(File.Exists)];
-            if (archives.Length == 2)
+            if (archives.Length == 2 && KnownArchives.UnknownIn(folderPath, folder.UnzippedDirectory).Count == 0)
             {
                 string older = archives.MinBy(File.GetLastWriteTimeUtc)!;
                 logger.LogWarning("Deleting {archive}, which was being replaced by the other format when the app stopped", older);
@@ -354,15 +377,15 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
     }
 
     /// <summary>
-    /// What is left in the work directory: copies that were being unzipped (the archive still counts for them) and unzipped copies that were
-    /// being deleted (their archive holds everything). Whatever is there is never needed, and is deleted by <see cref="DeleteLeftovers"/>.
+    /// What is left in the work directory: copies that were being unzipped (the archive still counts for them), unzipped copies that were
+    /// being deleted (their archive holds everything), and archives that were unpacked from another one to be read. Whatever is there is never needed, and is deleted by <see cref="DeleteLeftovers"/>.
     /// Only what is there now is found: what zipping and unzipping make later is theirs, and mustn't be deleted by the one that runs behind
     /// the start.
     /// </summary>
     public List<string> FindLeftovers(string workDirectory)
     {
         List<string> found = [];
-        foreach (string kind in new[] { StagingName, TrashName })
+        foreach (string kind in new[] { StagingName, TrashName, CheckingName })
         {
             string directory = Path.Combine(workDirectory, kind);
             if (Directory.Exists(directory))
@@ -375,35 +398,38 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
     /// Deletes what <see cref="FindLeftovers"/> found, logging how far it got: with many files, and each overwritten first, it takes long.
     /// What isn't deleted when it is cancelled (or fails) is found again at the next start.
     /// </summary>
-    /// <param name="progress">Told how much is done (0 to 1) as it goes.</param>
-    /// <param name="status">Told what it is doing as it goes (<see cref="WorkStatus"/>), for the text under the bar.</param>
+    /// <param name="work">Told how far it got, by its steps (<see cref="WorkSteps.DeletingLeftovers"/>), and what stops it.</param>
     /// <exception cref="OperationCanceledException">If it was cancelled.</exception>
-    public void DeleteLeftovers(IReadOnlyList<string> leftovers, Action<double>? progress, Action<WorkStatus>? status,
-        CancellationToken cancellationToken)
+    public void DeleteLeftovers(IReadOnlyList<string> leftovers, WorkProgress work)
     {
-        status?.Invoke(new WorkStatus(WorkPhases.Measuring));
-        int total = leftovers.Sum(CountFiles);
+        work.Begin(WorkPhases.Measuring);
+        List<(int Files, long ToOverwrite)> sizes = [];
+        foreach (string left in leftovers)
+        {
+            work.ThrowIfCancelled();
+            sizes.Add(SizeOfTrash(left));
+        }
+        int total = sizes.Sum(size => size.Files);
         logger.LogInformation("Deleting {count} folder(s) with {files} file(s) which zipping or unzipping left when the app stopped; each file is "
             + "overwritten {passes} time(s) first", leftovers.Count, total, OverwritePasses);
 
         Stopwatch stopwatch = Stopwatch.StartNew();
         TimeSpan lastReport = TimeSpan.Zero;
         int done = 0;
+        work.Begin(WorkPhases.DeletingLeftovers, total, sizes.Sum(size => size.ToOverwrite));
         foreach (string left in leftovers)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            work.ThrowIfCancelled();
             logger.LogInformation("Deleting {directory}", left);
             // (Whether it was of an encrypted folder isn't known any more: overwritten in any case. Called after each file.)
-            DeleteTrash(left, afterDeletingSome: null, shred: true, _ =>
+            DeleteTrash(left, afterDeletingSome: null, shred: true, work, deletedOne: () =>
             {
                 done++;
-                progress?.Invoke(Math.Min(1, (double)done / Math.Max(1, total)));
-                status?.Invoke(new WorkStatus(WorkPhases.DeletingLeftovers, Math.Min(done, total), total));
                 if (stopwatch.Elapsed - lastReport < LeftoverReportInterval)
                     return;
                 lastReport = stopwatch.Elapsed;
                 logger.LogInformation("Deleted {deleted} of {count} file(s) so far ({seconds:0} s)", done, total, stopwatch.Elapsed.TotalSeconds);
-            }, cancellationToken);
+            });
         }
         logger.LogInformation("Deleted what zipping or unzipping left, after {seconds:0.0} s", stopwatch.Elapsed.TotalSeconds);
     }
@@ -411,13 +437,55 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
     /// <summary>How often <see cref="DeleteLeftovers"/> says how far it got.</summary>
     private static readonly TimeSpan LeftoverReportInterval = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Deletes the files and directories, which nobody needs any more: they are renamed into the work directory first, so that they are gone at
+    /// once, and what a crash leaves of them is deleted at the next start (<see cref="DeleteLeftovers"/>). From the rename on it is finished.
+    /// </summary>
+    /// <param name="shred">Whether each file is overwritten first (<see cref="Shredding"/>).</param>
+    /// <param name="work">Told how far deleting got, in the step <see cref="WorkPhases.DeletingEntries"/>.</param>
+    /// <exception cref="IOException">If one can't be renamed (in use): those renamed before it are deleted, the others stay.</exception>
+    public void DeleteForGood(string workDirectory, IReadOnlyList<string> entries, bool shred, WorkProgress work)
+    {
+        string trash = Path.Combine(workDirectory, TrashName, Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(trash);
+        work.Finish();
+        try
+        {
+            foreach (string entry in entries)
+            {
+                string target = Path.Combine(trash, Path.GetFileName(entry));
+                if (Directory.Exists(entry))
+                    Directory.Move(entry, target);
+                else
+                    File.Move(entry, target);
+            }
+            foreach (string directory in entries.Select(entry => Path.GetDirectoryName(entry)!).Distinct())
+                DurableFiles.FlushDirectory(directory);
+        }
+        finally
+        {
+            (int files, long toOverwrite) = SizeOfTrash(trash);
+            work.Begin(WorkPhases.DeletingEntries, files, shred ? toOverwrite : 0, shred ? WorkPhases.OverwritingEntries : null);
+            DeleteTrash(trash, afterDeletingSome: null, shred, work);
+        }
+    }
+
     // ---- The work directory
 
     private const string StagingName = "unzipping";
     private const string TrashName = "deleting";
+    private const string CheckingName = "checking";
 
     private static string StagingDirectory(ArchivedFolder folder) => Path.Combine(folder.WorkDirectory, StagingName);
     private static string TrashDirectory(ArchivedFolder folder) => Path.Combine(folder.WorkDirectory, TrashName);
+
+    /// <summary>A new directory for an archive that is in another one, while it is read (<see cref="ZippedContentsReader"/>).</summary>
+    internal string NewCheckingDirectory(string workDirectory)
+        => Directory.CreateDirectory(Path.Combine(workDirectory, CheckingName, Guid.NewGuid().ToString("N"))).FullName;
+
+    /// <param name="shred">Whether it is overwritten first: it is readable here, and wasn't where it came from.</param>
+    internal void DeleteCheckingDirectory(string directory, bool shred)
+        => DeleteTrash(directory, afterDeletingSome: null, shred, WorkProgress.Unseen());
 
     private void Reached(ArchiveStep step) => StepReached?.Invoke(step);
 
@@ -438,25 +506,25 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
     /// </summary>
     /// <param name="afterDeletingSome">Called once the first file is deleted (for the tests: a copy that is partly deleted).</param>
     /// <param name="shred">Whether each file is overwritten first (<see cref="Shredding"/>).</param>
-    /// <param name="deleted">Told how many files were deleted so far, after each.</param>
-    /// <param name="cancellationToken">Stops it between two files (<see cref="OperationCanceledException"/>); what is left stays.</param>
-    private void DeleteTrash(string directory, Action? afterDeletingSome, bool shred, Action<int>? deleted = null,
-        CancellationToken cancellationToken = default)
+    /// <param name="work">Told each file, and the bytes overwritten; stops it if it is cancelled (what is left stays).</param>
+    /// <param name="deletedOne">Called after each file.</param>
+    private void DeleteTrash(string directory, Action? afterDeletingSome, bool shred, WorkProgress work, Action? deletedOne = null)
     {
-        int count = 0;
         try
         {
             if (!Directory.Exists(directory))
                 return;
             bool first = true;
-            foreach (string file in Directory.EnumerateFiles(directory, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+            // (A link in it is deleted at the end, with the directory: what it leads to is none of the folder's, and stays)
+            foreach (string file in Directory.EnumerateFiles(directory, "*", DiskEntries.AllWithoutLinks))
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                work.ThrowIfCancelled();
                 File.SetAttributes(file, FileAttributes.Normal);
                 if (shred)
-                    Shredding.Overwrite(file, OverwritePasses);
+                    Shredding.Overwrite(file, OverwritePasses, work);
                 File.Delete(file);
-                deleted?.Invoke(++count);
+                work.Add(files: 1);
+                deletedOne?.Invoke();
                 if (first)
                     afterDeletingSome?.Invoke();
                 first = false;

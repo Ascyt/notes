@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Caching.Memory;
+using Notes.Features.Helpers;
 
 namespace Notes.Features.Components.Selection;
 
@@ -10,9 +11,9 @@ namespace Notes.Features.Components.Selection;
 /// <param name="DirectoryCount">How many of the <paramref name="Paths"/> are directories (the rest are files).</param>
 /// <param name="CanDelete">Whether the user may delete (and so move away) every selected entry itself, as far as was known when it was selected.
 /// Not what is inside a directory: that is up to the transfer.</param>
-/// <param name="Progress">While <paramref name="Busy"/>: how much of the transfer is done, from 0 to 1. Otherwise null.</param>
+/// <param name="Work">While <paramref name="Busy"/>: how far the transfer got. Otherwise null.</param>
 public sealed record SelectionSnapshot(long Version, bool Busy, IReadOnlyList<string> Paths, int DirectoryCount, bool CanDelete,
-    double? Progress = null)
+    WorkStatus? Work = null)
 {
     public static SelectionSnapshot Empty { get; } = new(0, false, [], 0, true);
 }
@@ -71,8 +72,8 @@ public interface ISelectionService
     /// </summary>
     TransferBegin TryBeginTransfer(string userId, long version);
 
-    /// <summary>How much of the running transfer is done (0 to 1), for the pages to show. Ignored when no transfer is running.</summary>
-    void ReportProgress(string userId, double progress);
+    /// <summary>What says how far the running transfer got, for the pages to show. Ignored when no transfer is running.</summary>
+    void ShowProgress(string userId, WorkProgress work);
 
     /// <summary>Ends what <see cref="TryBeginTransfer"/> started; the selection is cleared when it was transferred successfully.</summary>
     void EndTransfer(string userId, bool clear);
@@ -174,7 +175,6 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
                 return new TransferBegin(TransferBeginOutcome.Empty, []);
 
             state.Busy = true;
-            state.Progress = 0;
             state.Version++; // pages showing the selection as it was before are outdated now
             _transferring[userId] = state;
             begin = new TransferBegin(TransferBeginOutcome.Started, state.Snapshot().Paths);
@@ -183,13 +183,13 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         return begin;
     }
 
-    public void ReportProgress(string userId, double progress)
+    public void ShowProgress(string userId, WorkProgress work)
     {
         State state = GetState(userId);
         lock (state)
         {
             if (state.Busy)
-                state.Progress = Math.Clamp(progress, 0, 1);
+                state.Work = work;
         }
     }
 
@@ -199,7 +199,7 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         lock (state)
         {
             state.Busy = false;
-            state.Progress = 0;
+            state.Work = null;
             if (clear)
                 state.Paths.Clear();
             state.Version++;
@@ -240,12 +240,13 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         public Dictionary<string, SelectionEntry> Paths { get; } = new(StringComparer.OrdinalIgnoreCase);
         public long Version { get; set; } = version;
         public bool Busy { get; set; }
-        public double Progress { get; set; }
+        /// <summary>The running transfer's, once it began.</summary>
+        public WorkProgress? Work { get; set; }
 
         public SelectionSnapshot Snapshot()
             => new(Version, Busy, [..Paths.Keys.Order(StringComparer.OrdinalIgnoreCase)],
                 Paths.Values.Count(entry => entry.IsDirectory),
                 Paths.Values.All(entry => entry.CanDelete),
-                Busy ? Progress : null);
+                Work?.Status);
     }
 }

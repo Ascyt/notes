@@ -5,10 +5,12 @@ namespace Notes.Features.ZippedFolders;
 
 /// <summary>
 /// <c>GET /folder?zipping</c>: how the archived folder is kept now, for the bar of the listing while it is zipped (_Unzipping.ts asks until it
-/// is no longer being zipped): <c>{ "state": "zipping" | "zipped" | "unzipped" | null, "progress": 0…1, "status": … }</c> (status: what the
-/// zipping is doing, see <see cref="Helpers.WorkStatus"/>), null for a folder that isn't archived. The <see cref="ArchiveGate"/> holds no use of it and unzips nothing for it: asking must not stop the zipping it asks about.
+/// is no longer being zipped): <c>{ "state": "zipping" | "zipped" | "unzipped" | null, "status": … }</c>. The status says how far the zipping
+/// got (<see cref="Helpers.WorkStatus"/>); the state is null for a folder that isn't archived. The <see cref="ArchiveGate"/> holds no use of
+/// it and unzips nothing for it: asking must not stop the zipping it asks about.
 /// </summary>
-public sealed class ZippingHandler(ArchivedFolders archives, Auth.AccessTree tree, Passwords.PasswordLocks passwordLocks) : IEntryGetAction
+public sealed class ZippingHandler(ArchivedFolders archives, Auth.AccessTree tree, Passwords.PasswordLocks passwordLocks,
+    Operations.StorageOperations operations) : IEntryGetAction
 {
     public const string ZippingParameter = "zipping";
 
@@ -29,7 +31,6 @@ public sealed class ZippingHandler(ArchivedFolders archives, Auth.AccessTree tre
                 return Task.FromResult<IActionResult>(new StatusCodeResult(StatusCodes.Status403Forbidden));
 
         ArchiveState? state = Directory.Exists(request.PhysicalPath) ? archives.ArchiveStateOf(request.PhysicalPath) : null;
-        double progress = state == ArchiveState.Zipping ? archives.ZipProgressOf(request.PhysicalPath) ?? 0 : 0;
         string? name = state switch
         {
             ArchiveState.Zipping => "zipping",
@@ -37,7 +38,9 @@ public sealed class ZippingHandler(ArchivedFolders archives, Auth.AccessTree tre
             ArchiveState.Unzipped => "unzipped",
             _ => null
         };
-        Helpers.WorkStatus? status = state == ArchiveState.Zipping ? archives.ZipStatusOf(request.PhysicalPath) : null;
-        return Task.FromResult<IActionResult>(new JsonResult(new { state = name, progress, status }));
+        Helpers.WorkStatus? status = state == ArchiveState.Zipping && archives.ZipStatusOf(request.PhysicalPath) is { } zipping
+            ? operations.StatusFor(request.User, zipping, tree)
+            : null;
+        return Task.FromResult<IActionResult>(new JsonResult(new { state = name, status }));
     }
 }

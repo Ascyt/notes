@@ -15,7 +15,8 @@ namespace Notes.Features.Components.Selection;
 /// still forgotten, while its pages are open. They are then told an empty one, which they only show once they change it.
 /// </remarks>
 public sealed class SelectionLiveUpdates(ISelectionService selection, SelectionStatusReader status, StorageOperations operations,
-    Auth.AccessTree tree, Bridges.EntryLocations locations, LiveConnections connections, PasswordLocks locks, TimeProvider time, ILogger<SelectionLiveUpdates> logger)
+    Auth.AccessTree tree, Bridges.EntryLocations locations, LiveConnections connections, PasswordLocks locks, TimeProvider time,
+    ILogger<SelectionLiveUpdates> logger)
     : LiveUpdates(connections, locks, time, logger)
 {
     public const string MessageName = "selection";
@@ -34,6 +35,8 @@ public sealed class SelectionLiveUpdates(ISelectionService selection, SelectionS
         // (As GET ?selection: without Read on the root there is no selection)
         bool hasOne = connection.UserId is not null && tree.GetAccess(connection.User, locations.Root.PhysicalPath).CanRead;
         SelectionSnapshot snapshot = (hasOne ? selection.Peek(connection.UserId!) : null) ?? SelectionSnapshot.Empty;
+        if (snapshot.Work is { } work)
+            snapshot = snapshot with { Work = operations.StatusFor(connection.User, work, tree) };
         return SelectionView.Of(snapshot, status.Of(snapshot.Paths));
     }
 }

@@ -5,6 +5,7 @@ using Notes.Features.Configuration.Migrations;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.Operations;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
 using Notes.Features.ZippedFolders;
@@ -27,8 +28,10 @@ namespace Notes.Features.Configuration;
 /// </remarks>
 public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, EntryLocks entryLocks, HistoryService history,
     ConfigSchema schema, ConfigTexts texts, EntryTexts entryTexts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
-    IPathService paths, ZippedFolders.ArchivedFolders archives, Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges,
-    Redirects.RedirectChecks redirectChecks, ILogger<ConfigHandler> logger)
+    IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
+    ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
+    Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
+    ZippedFolders.Problems.ProblemsForUsers problems, ILogger<ConfigHandler> logger)
     : IEntryPostAction
 {
     public const string ConfigParameter = "config";
@@ -124,6 +127,22 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
     }
 
+    /// <summary>
+    /// Saves the configuration of the folder (physical) with archiving turned on, as if an admin had typed that: with everything that is checked
+    /// for it (<see cref="ZippedFolders.Problems.ProblemSolution.TurnOn"/>). An archive that is in it is what it holds then.
+    /// </summary>
+    public async Task<IActionResult> TurnArchivingOnAsync(HttpContext context, string folder)
+    {
+        using (await entryLocks.EnterAsync(folder))
+        {
+            // (Without a configuration: what its page would begin with)
+            string text = store.ReadText(folder) ?? ConfigText.Default(FolderConfigStore.FileNamesOf(folder), migrator.Current);
+            return ConfigText.SetProperty(text, "archive", "{ \"enabled\": true }") is { } changed
+                ? await SaveFolderAsync(context, folder, changed)
+                : Failed(StatusCodes.Status409Conflict, texts.CantArchiveNow);
+        }
+    }
+
     private async Task<IActionResult> SaveFolderAsync(HttpContext context, string folder, string text)
     {
         // The files of a zipped folder are in its archive: their entries are neither checked nor added until it is unzipped
@@ -145,6 +164,11 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
 
         text = migrated.Text;
+        // Archived from now on, with an archive that is there already (from a backup, say): what is in that is what the entries are for
+        if (files is not null && archives.MountedAt(folderPath) is null && ArchivedFolders.ArchiveFileOf(folderPath) is not null
+            && ConfigParser.ParseFolder(text, existingFiles: null, texts, allowsPlainPasswords: true).Value?.OwnArchive
+                is { Enabled: true, OnLowestLevel: false })
+            files = null;
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, files, texts, allowsPlainPasswords: true,
             maxPathBytes: config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
@@ -161,11 +185,15 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             return refused;
         if (RefusedArchiveChange(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) is { } refusedArchive)
             return refusedArchive;
-        // Encryption on or off, or a new password of an encrypted folder: its archives are unzipped first where they have to be
+        // What needs attention would be taken for what was archived, or lost with its archive
+        if (TurnsArchivingOff(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) && problems.WhyNotTurnedOff(folderPath) is { } needsAttention)
+            return Failed(StatusCodes.Status409Conflict, needsAttention + " " + texts.NothingSaved);
+        // Encryption on or off, or a new password of an encrypted folder: its archives are unzipped first where they have to be. Refused over
+        // archives that couldn't be opened afterwards
         EncryptionChange encryption = await encryptionChanges.BeforeSaveAsync(folderPath, before, parsed.Value!, text);
         if (encryption.Refusal is { } refusedEncryption)
             return Failed(encryption.Status, refusedEncryption);
-        // (Encryption turned off: the password that was typed to prove it is known is saved as the hash it had, not as a new one)
+        // (The password the folder has already, typed again, is saved as the hash it had, not as a new one)
         string? typedPassword = ConfigText.FolderPassword(text);
         text = encryption.KeptHash is { } keptHash
             ? ConfigText.HashPasswords(text, password => password == typedPassword ? keptHash
@@ -191,7 +219,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         Write(context.User, folder, text);
         UnlockNewPasswords(context, folder, before, completed.Value!);
 
-        // What is on disk follows the configurations (ArchivedFolders.ReconcileAsync): archiving on makes what is in the folder its unzipped
+        // What is on disk follows the configurations (ArchivingReconciler.ReconcileAsync): archiving on makes what is in the folder its unzipped
         // copy, off puts it back, onLowestLevel archives the folders below that hold files. A new filetype or compressionLevel is used from the
         // next zipping on.
         if (!Equals(before?.OwnArchive, completed.Value!.OwnArchive))
@@ -200,15 +228,24 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             if (IsLowestLevel(completed.Value!.OwnArchive) && !IsLowestLevel(before?.OwnArchive))
                 LeaveArchivingToAbove(context.User, folderPath);
 
-            List<string> failed = await archives.ReconcileAsync(folderPath);
-            if (failed.Any(path => string.Equals(path, Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath)), StringComparison.OrdinalIgnoreCase)))
+            // (Turning it off is an operation, which the page follows by the id it sent: docs/development/storage-operations.md)
+            Dictionary<string, OperationEnd> failed = await reconciler.ReconcileAsync(folderPath, operationId: StorageOperations.IdNamedBy(context.Request));
+            if (failed.GetValueOrDefault(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath))) is { } notDone)
             {
                 // Nothing of the folder itself changed: neither does its configuration
                 logger.LogWarning("Could not change whether {folder} is archived now", folderPath);
                 if (textBefore is not null)
                     Write(context.User, folder, textBefore);
-                _ = await archives.ReconcileAsync(folderPath);
-                return Failed(StatusCodes.Status409Conflict, completed.Value!.Archive.Enabled ? texts.CantArchiveNow : texts.CantUnarchiveNow);
+                _ = await reconciler.ReconcileAsync(folderPath);
+                if (completed.Value!.Archive.Enabled)
+                    return Failed(StatusCodes.Status409Conflict, texts.CantArchiveNow);
+                return Failed(StatusCodes.Status409Conflict, notDone switch
+                {
+                    { Reason: OperationReason.Cancelled } => texts.UnarchivingCancelled,
+                    _ when NamesTakenIn(folderPath) is { Count: > 0 } taken => texts.CantUnarchiveOver(taken),
+                    { Outcome: OperationOutcome.Failed, Reason: not OperationReason.InUse } => texts.CouldNotUnarchive,
+                    _ => texts.CantUnarchiveNow
+                });
             }
 
             // Saved, but archiving inside an archived folder only adds work: what is in it is in that archive already
@@ -217,6 +254,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
 
         encryptionChanges.AfterSave(folderPath, encryption, completed.Value!.PasswordHash);
+        // (Archiving or its password may be what solves a problem, or brings one to light)
+        _ = problemFinder.LookForProblems(folderPath);
         return Saved(text);
     }
 
@@ -231,6 +270,27 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 return true;
         return false;
     }
+
+    /// <summary>What keeps archiving of the folder from being turned off (<see cref="ArchivingSwitch.NamesTakenIn"/>), as far as it can be told.</summary>
+    private List<string> NamesTakenIn(string folderPath)
+    {
+        try
+        {
+            return archivingSwitch.NamesTakenIn(folderPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Whether the folder itself, or those below that it archives with <c>onLowestLevel</c>, may be no longer archived with what is sent.
+    /// </summary>
+    private bool TurnsArchivingOff(string folderPath, ArchiveSettings? before, ArchiveSettings? after)
+        => before is { Enabled: true } ? after is not { Enabled: true } || after.OnLowestLevel != before.OnLowestLevel
+            // (Cut off from a folder above that archived it)
+            : before is null && after is { Enabled: false } && archives.IsArchived(folderPath);
 
     private static bool IsLowestLevel(ArchiveSettings? archive)
         => archive is { Enabled: true, OnLowestLevel: true };

@@ -88,7 +88,7 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
     /// </summary>
     public Protection? FirstLocked(string physicalPath)
     {
-        bool isDirectory = Directory.Exists(physicalPath);
+        bool isDirectory = locations.IsShownDirectory(physicalPath) || Directory.Exists(physicalPath);
         bool exists = isDirectory || File.Exists(physicalPath);
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
         return ProtectionsOf(path, store.Get, isDirectory)

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 
@@ -31,6 +32,11 @@ public static class UserClaims
 
     /// <summary>The realm roles the user has (also those they have through their groups).</summary>
     public const string Roles = "roles";
+
+    public static string? IdOf(ClaimsPrincipal? user) => user?.FindFirst(UserId)?.Value;
+
+    /// <summary>The name the user is shown by to others: the one they log in with (the id, if they have none).</summary>
+    public static string? NameOf(ClaimsPrincipal? user) => user?.FindFirst(UserName)?.Value ?? IdOf(user);
 }
 
 /// <summary>

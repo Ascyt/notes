@@ -1,0 +1,7 @@
+@model _ProblemMark
+@inject ProblemTexts Texts
+@{
+    string title = string.Join(". ", Model.Kinds.Select(Texts.Name));
+}
+<i class="fa-solid fa-triangle-exclamation fa-xs ms-1 @(Model.KeepsItClosed ? "text-danger" : "text-warning")" title="@title" aria-label="@title"
+    data-problem-mark></i>

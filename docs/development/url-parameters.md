@@ -60,11 +60,12 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 
 | Parameter | On | Does |
 |---|---|---|
-| `operations` (`GET`), `operations=cancel` (`POST`) | Any, *action* | The running storage operations; cancelling one. |
-| `archive=directory\|selection` (`POST`), `archive=<id>` (`GET`), with `progress` | Entry, *action* | Making an archive to download, downloading it, how far it got. |
+| `operations=cancel` (`POST`) | Any, *action* | Cancelling a running storage operation. (The list of them comes over the [live connection](live-connection.md).) |
+| `archive=directory\|selection` (`POST`), `archive=<id>` (`GET`), with `progress` | Entry, *action* | Making an archive to download, downloading it, how far it got (its step, or how it ended; 409 if it was cancelled). |
 | `zip`, `zip=entry` | Entry, *action* | Zips the unzipped archived directories (the archive button), or only that of the page. |
 | `zipping` | Archived directory, *action* | How its zipping ended. |
 | `unzip` | Archived directory | Unzips it (the page that waits for it). |
+| `problem=<way>` (`POST`), `problem=compare` (`GET`) | Archived directory, *action* | Solves a [problem](storage-operations.md#directories-that-need-attention) of it (`putIn`, `deleteFiles`, `unzipHere`, `turnOn`, `deleteArchive`, `openWithPassword`, `tryToOpen`, `deleteDirectory`, `keepCopy`, `keepArchive`, `confirm`, `unlock`), or says which files next to its archive it has already. |
 
 ## Passwords
 

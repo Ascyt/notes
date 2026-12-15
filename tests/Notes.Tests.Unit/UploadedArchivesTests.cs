@@ -41,7 +41,7 @@ public sealed class UploadedArchivesTests : IDisposable
 
     private int Extract(string archive, LimitsConfig? limits = null)
         => UploadedArchives.Extract(archive, ArchiveFormat.Zip, Staging, "upload.zip", limits ?? new LimitsConfig(), new UploadTexts(),
-            new NameTexts(), CancellationToken.None);
+            new NameTexts(), WorkProgress.Unseen());
 
     [Theory]
     [InlineData("../evil.md")]

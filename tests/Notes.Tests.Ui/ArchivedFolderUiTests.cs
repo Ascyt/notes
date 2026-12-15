@@ -15,6 +15,9 @@ public sealed class NoWaitForUnzippingFixture() : UiFixture(new NoWaitForUnzippi
 public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : UiTest(fixture), IClassFixture<NoWaitForUnzippingFixture>
 {
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private ArchivingSwitch ArchivingSwitch => App.Services.GetRequiredService<ArchivingSwitch>();
+    private FolderUnzipper FolderUnzipper => App.Services.GetRequiredService<FolderUnzipper>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
 
     /// <summary>docs/&lt;name&gt; with note.md, archived and zipped.</summary>
     private async Task<string> ZippedFolderAsync(string name)
@@ -24,8 +27,8 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         config["archive"] = new JsonObject { ["enabled"] = true };
         Tree.Config($"docs/{name}", config.ToJsonString());
         string folder = Tree.Physical($"docs/{name}");
-        await Archives.ConvertAsync(folder);
-        Assert.True(await Archives.ZipAsync(folder));
+        await ArchivingSwitch.ConvertAsync(folder);
+        Assert.True(await FolderZipper.ZipAsync(folder));
         return folder;
     }
 
@@ -60,7 +63,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         await OpenAsync("/docs");
         await Expect(Page.Locator(".entry-row[data-path='docs/vault-marks'] [data-archived-mark='zipped']")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-primary"));
 
-        _ = await Archives.Unzip(folder).Finished;
+        _ = await FolderUnzipper.Unzip(folder).Finished;
         await OpenAsync("/docs");
         await Expect(Page.Locator(".entry-row[data-path='docs/vault-marks'] [data-archived-mark='unzipped']")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("fa-regular"));
     }
@@ -69,7 +72,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
     public async Task The_archive_button_zips_the_folder_the_page_is_in_and_goes_out_of_it()
     {
         string folder = await ZippedFolderAsync("vault-button");
-        _ = await Archives.Unzip(folder).Finished;
+        _ = await FolderUnzipper.Unzip(folder).Finished;
 
         await OpenAsync("/docs/vault-button");
         await Expect(Page.Locator("#zip-button")).ToBeVisibleAsync();
@@ -77,7 +80,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         await Page.Keyboard.PressAsync("Alt+l");
 
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/docs$"));
-        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipProgressOf(folder) is null, "it is zipped");
+        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipStatusOf(folder) is null, "it is zipped");
         // (No toast: the page it goes to shows the folder being zipped)
         await Expect(ToastOf("info")).ToHaveCountAsync(0);
     }
@@ -86,7 +89,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
     public async Task An_admin_downloads_it_as_it_is_kept_unless_ticked_and_the_options_are_greyed_out_meanwhile()
     {
         string folder = await ZippedFolderAsync("vault-as-is");
-        _ = await Archives.Unzip(folder).Finished;
+        _ = await FolderUnzipper.Unzip(folder).Finished;
         IBrowserContext adminContext = await NewContextAsync(Users.Admin);
         IPage admin = await adminContext.NewPageAsync();
         await admin.GotoAsync("/docs/vault-as-is");
@@ -107,7 +110,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         IResponse made = await admin.RunAndWaitForResponseAsync(() => admin.Locator("#archive-confirm").ClickAsync(),
             response => response.Url.Contains("?archive=as-is"));
         Assert.Equal(202, made.Status);
-        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipProgressOf(folder) is null, "it is zipped for it");
+        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipStatusOf(folder) is null, "it is zipped for it");
         await adminContext.DisposeAsync();
 
         // Not for others: no boxes, but they are told it is unzipped for it
@@ -122,20 +125,20 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
     public async Task The_toolbar_zips_the_folder_of_the_page()
     {
         string folder = await ZippedFolderAsync("vault-toolbar");
-        _ = await Archives.Unzip(folder).Finished;
+        _ = await FolderUnzipper.Unzip(folder).Finished;
 
         await OpenAsync("/docs/vault-toolbar");
         await Page.Locator("#zip-entry-button").ClickAsync();
 
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/docs$"));
-        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipProgressOf(folder) is null, "it is zipped");
+        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipStatusOf(folder) is null, "it is zipped");
     }
 
     [Fact]
     public async Task A_folder_being_zipped_has_a_bar_in_the_listing_that_turns_into_the_zipper_once_it_is()
     {
         string folder = await ZippedFolderAsync("vault-zipping");
-        _ = await Archives.Unzip(folder).Finished;
+        _ = await FolderUnzipper.Unzip(folder).Finished;
         FolderArchiver archiver = App.Services.GetRequiredService<FolderArchiver>();
         using ManualResetEventSlim reached = new();
         using ManualResetEventSlim release = new();
@@ -149,14 +152,16 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         };
         try
         {
-            Task<bool> zipping = Task.Run(() => Archives.ZipAsync(folder, stopsWhenOpened: true));
+            Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(folder, stopsWhenOpened: true));
             Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
 
             await OpenAsync("/docs");
             ILocator row = Page.Locator(".entry-row[data-path='docs/vault-zipping']");
             await Expect(row.Locator("[data-archived-mark='zipping'] .progress")).ToBeVisibleAsync();
-            // ...with what it is doing next to it, once the page asked (held right after writing)
-            await Expect(row.Locator(".archived-zipping-detail")).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"^Writing the archive: \d+ of \d+ files, .* \(70%\)$"));
+            // ...with the step it is at next to it (held right after writing), and all of it as its tooltip
+            await Expect(row.Locator(".archived-zipping-detail")).ToHaveTextAsync("2/5");
+            await Expect(row.Locator(".archived-zipping-detail")).ToHaveAttributeAsync("title",
+                new System.Text.RegularExpressions.Regex(@"^Step 2 of 5: Writing the archive: \d+ of \d+ files, .* \(100%\)$"));
 
             release.Set();
             Assert.True(await zipping);
@@ -180,7 +185,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         await Expect(Page.Locator("#save-button")).ToHaveAttributeAsync("aria-disabled", "true");
 
         // Zipped behind the page's back (as after a while without use)
-        Assert.True(await Archives.ZipAsync(folder));
+        Assert.True(await FolderZipper.ZipAsync(folder));
         await Page.Keyboard.PressAsync("Control+End");
         await Page.Keyboard.TypeAsync(" and more");
         await Page.Keyboard.PressAsync("Control+s");

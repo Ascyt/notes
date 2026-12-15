@@ -108,6 +108,27 @@ public sealed class EntryLocksTests : IDisposable
     }
 
     [Fact]
+    public async Task One_that_is_cancelled_while_it_waits_gives_up_and_lets_those_behind_it_go_on()
+    {
+        using WorkProgress waiting = new(WorkSteps.Copying);
+        IDisposable held = await OtherAsync("a/b");
+        Task<IDisposable> whole = Task.Run(() => _locks.EnterAsync([P("a")], waiting), Cancel);
+        await Task.Delay(Soon, Cancel);
+        Task<IDisposable> behind = OtherAsync("a/c.md");
+        await Task.Delay(Soon, Cancel);
+        Assert.False(behind.IsCompleted);
+        Assert.True(waiting.Status.IsWaiting);
+
+        Assert.True(waiting.TryCancel());
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => whole);
+        using IDisposable got = await behind.WaitAsync(TimeSpan.FromSeconds(10), Cancel);
+        held.Dispose();
+        // Nothing of it is left behind
+        using IDisposable all = await OtherAsync("a/b").WaitAsync(TimeSpan.FromSeconds(10), Cancel);
+    }
+
+    [Fact]
     public async Task Trying_never_waits()
     {
         using IDisposable held = await OtherAsync("a");

@@ -15,6 +15,7 @@ namespace Notes.Tests.Ui;
 public sealed class SelectionStatusUiTests(NoWaitForUnzippingFixture fixture) : UiTest(fixture), IClassFixture<NoWaitForUnzippingFixture>
 {
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private ArchivingSwitch ArchivingSwitch => App.Services.GetRequiredService<ArchivingSwitch>();
     private ILocator Box(string path) => Page.Locator($".entry-row[data-path='{path}'] .entry-select");
     private ILocator Count => Page.Locator("#selection-count");
 
@@ -36,7 +37,7 @@ public sealed class SelectionStatusUiTests(NoWaitForUnzippingFixture fixture) : 
         config["archive"] = new JsonObject { ["enabled"] = true };
         Tree.Config($"docs/{name}", config.ToJsonString());
         string folder = Tree.Physical($"docs/{name}");
-        await Archives.ConvertAsync(folder);
+        await ArchivingSwitch.ConvertAsync(folder);
         return folder;
     }
 
@@ -107,7 +108,7 @@ public sealed class SelectionStatusUiTests(NoWaitForUnzippingFixture fixture) : 
 
         await Expect(Page.Locator("#selection-unzip")).ToBeHiddenAsync();
         await Page.Locator("#selection-zip").ClickAsync();
-        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipProgressOf(folder) is null, "it is zipped");
+        await Eventually(() => Archives.IsZipped(folder) && Archives.ZipStatusOf(folder) is null, "it is zipped");
 
         _ = await Page.ReloadAsync();
         // (A reload of one's own clears the selection: selected again)

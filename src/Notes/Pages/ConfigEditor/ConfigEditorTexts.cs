@@ -23,4 +23,7 @@ public class ConfigEditorTexts
 
     /// <summary>Where the server says nothing about why.</summary>
     public virtual string SaveFailed => "Failed to save ({status}).";
+
+    /// <summary>On the cover while it saves: turning archiving off may take long, with the archive to unzip.</summary>
+    public virtual string Saving => "Saving the configuration…";
 }

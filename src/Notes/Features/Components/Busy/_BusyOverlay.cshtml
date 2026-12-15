@@ -11,10 +11,21 @@
                 <span id="busy-overlay-spinner" class="spinner-border text-secondary" role="status" aria-label="@Texts.Working"></span>
                 <span id="busy-overlay-message"></span>
             </div>
-            @* Only for what tells how far it got (setProgress of whileBusy), in place of the spinner *@
-            <progress-bar id="busy-overlay-progress" class="busy-overlay-progress mt-3" label="@Texts.Working" percent="0" hidden/>
-            @* What it is doing, in words (setProgress's second argument, see describeProgress) *@
-            <div id="busy-overlay-detail" class="small text-secondary mt-2" aria-live="polite" hidden></div>
+            @* Only for what tells how far it got (the cover of whileBusy), in place of the spinner: its bar, and in words *@
+            <div id="busy-overlay-work" class="mt-3" hidden>
+                <progress-bar id="busy-overlay-progress" class="busy-overlay-progress" label="@Texts.Working" percent="0"/>
+                <div id="busy-overlay-detail" class="small text-secondary mt-2" aria-live="polite"></div>
+            </div>
+            @* The part of it that runs now, if any (an archived directory being zipped for a move) *@
+            <div id="busy-overlay-part" class="busy-overlay-part mt-3" hidden>
+                <div id="busy-overlay-part-title" class="small text-break mb-1"></div>
+                <progress-bar id="busy-overlay-part-progress" class="busy-overlay-progress" label="@Texts.Working" percent="0"/>
+                <div id="busy-overlay-part-detail" class="small text-secondary mt-1"></div>
+            </div>
+            @* For a storage operation the user may cancel *@
+            <div id="busy-overlay-actions" class="text-end mt-3" hidden>
+                <button type="button" id="busy-overlay-cancel" class="btn btn-sm btn-outline-danger"></button>
+            </div>
         </div>
     </div>
 </div>

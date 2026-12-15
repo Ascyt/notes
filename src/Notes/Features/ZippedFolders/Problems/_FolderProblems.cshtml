@@ -1,0 +1,95 @@
+@using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.Toolbar
+@model _FolderProblems
+@inject BreadcrumbStarts BreadcrumbStarts
+@inject ToolbarButtons Buttons
+@inject ProblemTexts Texts
+
+@* What is wrong with an archived folder: which problem, and for admins which files it is about, with a button for each way out
+   (_FolderProblems.ts). Above its listing, or all there is of its page where it can't be opened. *@
+@if (Model.IsWholePage)
+{
+    <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
+    {
+        Start = BreadcrumbStarts.Of(Model.Display),
+        IsFile = false,
+        VirtualPath = Model.Display,
+        RenameDisabledReason = Texts.ClosedCantBeRenamed
+    }"/>
+    @if (Model.CanSolve)
+    {
+        <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = [Buttons.Config(isFile: false)] }"/>
+    }
+}
+
+<div id="folder-problems" class="d-flex flex-column gap-2 @(Model.IsWholePage ? "mt-3" : "mb-3")" data-address="@Model.Address">
+    @foreach (ShownProblem problem in Model.Problems)
+    {
+        string passwordId = $"problem-password-{problem.Kind}".ToLowerInvariant();
+        <section class="alert @(problem.IsRed ? "alert-danger" : "alert-warning") mb-0" data-problem="@problem.Kind" data-found="@problem.Found"
+            data-compares="@(problem.ComparesContents ? "true" : "false")">
+            <p class="fw-semibold mb-1"><i class="fa-solid fa-triangle-exclamation"></i> @problem.Name</p>
+            <p class="mb-0">@problem.What</p>
+            @if (problem.Details.Count > 0)
+            {
+                <ul class="small mb-0 mt-2 folder-problem-details">
+                    @foreach (ShownDetail detail in problem.Details)
+                    {
+                        if (detail.EntryName is null)
+                        {
+                            <li>@detail.Text</li>
+                        }
+                        else
+                        {
+                            @* (Which of them the directory has already is asked for by the script) *@
+                            <li data-entry="@detail.EntryName">@detail.Text<span class="fw-semibold" data-same-contents hidden>, @Texts.SameContents</span></li>
+                        }
+                    }
+                </ul>
+            }
+            @if (problem.Note is not null)
+            {
+                <p class="small mb-0 mt-2">@problem.Note</p>
+            }
+            @if (problem.Solutions.Any(solution => solution.UsesPassword))
+            {
+                <div class="folder-problem-password mt-2">
+                    <password-field id="@passwordId" toggle-id="@(passwordId)-toggle" label="@Texts.ArchivePassword" show-label="@Texts.ShowPassword"
+                        max-length="1024" autocomplete="off" label-class="small mb-1"/>
+                </div>
+            }
+            @if (problem.Solutions.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    @foreach (ShownSolution solution in problem.Solutions)
+                    {
+                        if (solution.Href is not null)
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" href="@solution.Href">@solution.Label</a>
+                        }
+                        else if (solution.Way is { } way)
+                        {
+                            <button type="button" class="btn btn-sm @(solution.Deletes ? "btn-outline-danger" : "btn-outline-secondary")"
+                                data-solution="@ProblemHandler.NameOf(way)" data-question="@solution.Question" data-then="@solution.ThenAddress"
+                                data-password-field="@(solution.UsesPassword ? passwordId : null)">@solution.Label</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-zip-again>@solution.Label</button>
+                        }
+                    }
+                    @if (problem.OffersToCompare)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-compare>@Texts.Compare</button>
+                    }
+                </div>
+            }
+            else if (!Model.CanSolve)
+            {
+                <p class="small mb-0 mt-2">@Texts.OnlyAdmins</p>
+            }
+        </section>
+    }
+</div>
+<script-texts id="problem-texts" texts="@Texts"/>
+<script component-asset="@_FolderProblems.Script"></script>

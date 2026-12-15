@@ -1,17 +1,21 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Notes.Features.Bridges;
 using Notes.Features.Components.Archive;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
-using Notes.Features.History;
+using Notes.Features.Operations;
+using Notes.Features.Passwords;
+using Notes.Features.ZippedFolders.Problems;
 
 namespace Notes.Features.ZippedFolders;
 
-public sealed partial class ArchivedFolders
+/// <summary>
+/// Puts right what a crash left of zipping, unzipping and turning archiving on or off, when the app starts.
+/// </summary>
+public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchiver archiver, FolderStates states, ArchivedFolders archives,
+    UnzippedCopies copies, FolderContentsMover contentsMover, ArchivingSwitch archivingSwitch, ArchivingReconciler reconciler,
+    IHostApplicationLifetime lifetime, ILogger<ArchivedFolderRecovery> logger, StorageOperations? operations = null)
 {
-    // ---- After a crash, when the app starts
-
     /// <summary>
     /// Finds what zipping, unzipping or turning archiving on left when the app stopped, in every location, and puts it right: half done work
     /// is deleted, copies that are there are mounted (they hold everything), and a folder that was being turned into an archived one gets its
@@ -28,7 +32,7 @@ public sealed partial class ArchivedFolders
         DeleteLeftoversInBackground(leftovers);
 
         // What the configurations say now, also where they were changed while the app didn't run (or it stopped right after one was saved)
-        await ReconcileEverywhereAsync();
+        await reconciler.ReconcileEverywhereAsync();
     }
 
     /// <summary>
@@ -41,15 +45,15 @@ public sealed partial class ArchivedFolders
         if (leftovers.Count == 0)
             return;
 
-        LeftoverDeletionJob job = new(lifetime.ApplicationStopping);
-        Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.DeletingLeftovers, locations.Root.PhysicalPath, () => job.Progress,
-            () => job.Status, job.Cancel, adminsOnly: true);
+        WorkProgress work = new(WorkSteps.DeletingLeftovers, lifetime.ApplicationStopping);
+        Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.DeletingLeftovers, locations.Root.PhysicalPath, work,
+            adminsOnly: true);
         logger.LogInformation("Deleting what zipping and unzipping left ({count} folder(s)) in the background; the app starts meanwhile", leftovers.Count);
         _ = Task.Run(() =>
         {
             try
             {
-                archiver.DeleteLeftovers(leftovers, job.Report, job.SetStatus, job.Token);
+                archiver.DeleteLeftovers(leftovers, work);
             }
             catch (OperationCanceledException)
             {
@@ -58,11 +62,12 @@ public sealed partial class ArchivedFolders
             catch (Exception e)
             {
                 logger.LogError(e, "Could not delete what zipping and unzipping left; it is deleted at the next start");
-                operation?.EndAs(Operations.OperationOutcome.Failed);
+                operation?.EndAs(Operations.OperationEnd.Failed(e));
             }
             finally
             {
                 operation?.Dispose();
+                work.Dispose();
             }
         });
     }
@@ -71,11 +76,11 @@ public sealed partial class ArchivedFolders
     {
         string data = location.DataDirectory;
         logger.LogInformation("Recovering archived folders in {location}: looking at what zipping and unzipping left", location.PhysicalPath);
-        leftovers.AddRange(archiver.FindLeftovers(Path.Combine(data, "temp", ZippingKind)));
-        RecoverTurningOff(location);
+        leftovers.AddRange(archiver.FindLeftovers(Path.Combine(data, "temp", ArchivedFolders.ZippingKind)));
+        contentsMover.RecoverTurningOff(location);
 
         // Copies whose folder is gone: the app stopped while a folder was turned into an archived one
-        string unzippedRoot = Path.Combine(data, "temp", UnzippedKind);
+        string unzippedRoot = Path.Combine(data, "temp", ArchivedFolders.UnzippedKind);
         if (Directory.Exists(unzippedRoot))
             foreach (string copy in CopyRootsIn(location, unzippedRoot))
             {
@@ -83,30 +88,33 @@ public sealed partial class ArchivedFolders
                 if (!Directory.Exists(folder))
                 {
                     logger.LogWarning("{copy} was being made an archived folder when the app stopped; it is put back at {folder}", copy, folder);
-                    PutBackConfiguration(folder, copy);
+                    archivingSwitch.PutBackConfiguration(folder, copy);
                 }
             }
 
         // (Walks every directory of the location, which takes a while with many)
         logger.LogInformation("Recovering archived folders in {location}: looking for archived folders", location.PhysicalPath);
         Stopwatch stopwatch = Stopwatch.StartNew();
-        List<string> archivedFolders = ArchivedFoldersIn(location.PhysicalPath);
+        List<string> archivedFolders = archives.ArchivedFoldersIn(location.PhysicalPath);
         logger.LogInformation("Found {count} archived folder(s) in {location} after {seconds:0.0} s", archivedFolders.Count, location.PhysicalPath,
             stopwatch.Elapsed.TotalSeconds);
 
         foreach (string folder in archivedFolders)
         {
-            ArchivedFolder archived = FolderOf(folder);
+            ArchivedFolder archived = archives.FolderOf(folder);
             switch (archiver.Recover(archived))
             {
+                case ArchivedFolderState.Unzipped when UnzippedCopies.IsLost(folder, archived.UnzippedDirectory):
+                    copies.TakeAwayLostCopy(folder, archived.UnzippedDirectory, states.StateOf(folder));
+                    break;
                 case ArchivedFolderState.Unzipped:
                     logger.LogWarning("The archived folder {folder} was unzipped when the app stopped; its copy counts, and is zipped later", folder);
-                    EntryLocation mounted = Mount(folder, archived.UnzippedDirectory, StateOf(folder));
+                    EntryLocation mounted = copies.Mount(folder, archived.UnzippedDirectory, states.StateOf(folder));
                     await RecoverInAsync(mounted, leftovers);
                     break;
                 case ArchivedFolderState.Missing:
                     // Turned on, but not converted yet (the app stopped right after the configuration was saved)
-                    await ConvertAsync(folder);
+                    await archivingSwitch.ConvertAsync(folder);
                     break;
             }
         }
@@ -126,7 +134,7 @@ public sealed partial class ArchivedFolders
             {
                 string folder = Path.Combine(location.PhysicalPath, Path.GetRelativePath(unzippedRoot, inner));
                 bool isCopy = Directory.Exists(folder)
-                    ? IsArchived(folder) || ArchiveSettingsResolver.HoldsOnlyItsOwn(folder)
+                    ? archives.IsArchived(folder) || ArchiveSettingsResolver.HoldsOnlyItsOwn(folder)
                     : File.Exists(Path.Combine(inner, PathService.ConfigFileName));
                 if (isCopy)
                     yield return inner;
@@ -134,29 +142,5 @@ public sealed partial class ArchivedFolders
                     pending.Push(inner);
             }
         }
-    }
-
-    /// <summary>The archived folders in the directory (not its own data, nor what a bridge hides or what is inside archived ones).</summary>
-    private List<string> ArchivedFoldersIn(string root)
-    {
-        List<string> found = [];
-        Stack<string> pending = new([root]);
-        EnumerationOptions options = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
-        while (pending.TryPop(out string? directory))
-        {
-            foreach (string inner in Directory.EnumerateDirectories(directory, "*", options))
-            {
-                // (An archived folder that is unzipped is hidden by its copy too: it is found all the same, its copy is looked into by
-                // the callers that need it)
-                if ((IsSame(directory, root) && Path.GetFileName(inner) == PathService.ReservedName)
-                    || (locations.IsHiddenByBridge(inner) && MountedAt(inner) is null))
-                    continue;
-                if (IsArchived(inner))
-                    found.Add(inner);
-                else
-                    pending.Push(inner);
-            }
-        }
-        return found;
     }
 }

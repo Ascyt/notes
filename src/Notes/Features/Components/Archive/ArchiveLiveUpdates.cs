@@ -5,7 +5,7 @@ namespace Notes.Features.Components.Archive;
 
 /// <summary>
 /// Tells each page the archives being made for its user (the message <see cref="MessageName"/>), for the page that waits for one to download
-/// it (_ArchiveModal.ts): <c>[ { id, done, progress, status, leftOutUnreadable, failure, failureStatus } ]</c>, those being made and those
+/// it (_ArchiveModal.ts): <c>[ { id, done, status, leftOutUnreadable, failure, failureStatus } ]</c>, those being made and those
 /// that finished within <see cref="FinishedShownFor"/>. Again when one begins or finishes, and while any is being made, how far it got every
 /// <see cref="LiveUpdates.ProgressEvery"/>.
 /// </summary>
@@ -13,8 +13,8 @@ namespace Notes.Features.Components.Archive;
 /// It also keeps one being made while the page that asked for it is open (<see cref="ArchiveJob.PageId"/>, for a connection of the same
 /// user): otherwise it is cancelled once nothing asked about it for <see cref="PreparedArchives.AbandonAfter"/>.
 /// </remarks>
-public sealed class ArchiveLiveUpdates(PreparedArchives archives, TimeProvider time, LiveConnections connections, PasswordLocks locks,
-    ILogger<ArchiveLiveUpdates> logger) : LiveUpdates(connections, locks, time, logger)
+public sealed class ArchiveLiveUpdates(PreparedArchives archives, Operations.StorageOperations operations, Auth.AccessTree tree,
+    TimeProvider time, LiveConnections connections, PasswordLocks locks, ILogger<ArchiveLiveUpdates> logger) : LiveUpdates(connections, locks, time, logger)
 {
     public const string MessageName = "archives";
 
@@ -50,8 +50,7 @@ public sealed class ArchiveLiveUpdates(PreparedArchives archives, TimeProvider t
             {
                 id = job.Id,
                 done,
-                progress = job.Progress,
-                status = job.Status,
+                status = operations.StatusFor(connection.User, job.Work.Status, tree),
                 leftOutUnreadable = result?.LeftOutUnreadable ?? false,
                 failure = failed ? result?.Failure ?? "" : null,
                 failureStatus = failed ? (result?.FailureStatus is > 0 and var status ? status : StatusCodes.Status500InternalServerError) : (int?)null

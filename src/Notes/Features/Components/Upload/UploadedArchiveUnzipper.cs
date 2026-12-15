@@ -17,7 +17,8 @@ public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string
 
 /// <summary>An uploaded archive that is being unzipped (<see cref="Outcome"/> null), or was lately.</summary>
 /// <param name="PhysicalPath">Where the archive is (or was).</param>
-public sealed record UploadUnzipping(string PhysicalPath, double Progress, WorkStatus? Status, UnzipOutcome? Outcome);
+/// <param name="Status">How far it got, while it is being unzipped.</param>
+public sealed record UploadUnzipping(string PhysicalPath, WorkStatus? Status, UnzipOutcome? Outcome);
 
 /// <summary>
 /// Unzips uploaded archives in the background, one after the other, each into a new folder next to it named after it ("name (n)" if taken),
@@ -34,7 +35,8 @@ public sealed record UploadUnzipping(string PhysicalPath, double Progress, WorkS
 /// </remarks>
 public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, UploadTexts texts, NameTexts nameTexts, HistoryService history, ILogger<UploadedArchiveUnzipper> logger,
-    IHostApplicationLifetime lifetime, ArchivedFolders? archives = null, Operations.StorageOperations? operations = null)
+    IHostApplicationLifetime lifetime, FolderUses? folderUses = null, ArchivedFolders? archives = null,
+    ArchivingReconciler? reconciler = null, Operations.StorageOperations? operations = null)
 {
     public const string StagingKind = "unzip";
 
@@ -46,24 +48,16 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         public string PhysicalPath { get; } = physicalPath;
         public ClaimsPrincipal User { get; } = user;
 
-        /// <summary>Stops it when the app stops, or when it is cancelled (in the list of operations).</summary>
-        public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        /// <summary>How far it got, and what stops it: the app stopping, or who cancels it.</summary>
+        public WorkProgress Work { get; } = new(WorkSteps.UnzippingUpload, stopping);
 
         public Operations.RunningOperation? Operation { get; set; }
-        private double _progress;
-        public double Progress
-        {
-            get => Volatile.Read(ref _progress);
-            set => Volatile.Write(ref _progress, value);
-        }
 
-        // (Waiting for its turn until it begins: one archive is unzipped at a time)
-        private WorkStatus _status = new(WorkPhases.Waiting);
-        public WorkStatus Status
-        {
-            get => Volatile.Read(ref _status);
-            set => Volatile.Write(ref _status, value);
-        }
+        /// <summary>Why it failed, for the toast of the operation, if it did (the mark of the upload says it in more words).</summary>
+        public Operations.OperationReason FailedAs { get; set; } = Operations.OperationReason.ToldElsewhere;
+
+        /// <summary>How many entries the archive says it has, once that is known.</summary>
+        public int? Entries { get; set; }
     }
 
     private readonly ConcurrentDictionary<string, Job> _jobs = new(StringComparer.OrdinalIgnoreCase);
@@ -82,8 +76,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         if (!_jobs.TryAdd(physicalPath, job))
             return;
         // (In the list of operations from now on, also while it waits for its turn; one started after a restart is the app's)
-        job.Operation = operations?.Begin(Operations.OperationKind.UnzippingUpload, physicalPath, () => job.Progress, () => job.Status,
-            () => job.Cancellation.Cancel(), job.User);
+        job.Operation = operations?.Begin(Operations.OperationKind.UnzippingUpload, physicalPath, job.Work, job.User);
         _ = Task.Run(() => RunAsync(job));
     }
 
@@ -94,13 +87,9 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
             Start(physicalPath, user: null);
     }
 
-    /// <summary>How far unzipping it got (0 to 1), or null if it isn't being unzipped.</summary>
-    public double? ProgressOf(string physicalPath)
-        => _jobs.TryGetValue(physicalPath, out Job? job) ? job.Progress : null;
-
-    /// <summary>What unzipping it is doing now, or null if it isn't being unzipped.</summary>
+    /// <summary>How far unzipping it got, or null if it isn't being unzipped.</summary>
     public WorkStatus? StatusOf(string physicalPath)
-        => _jobs.TryGetValue(physicalPath, out Job? job) ? job.Status : null;
+        => _jobs.TryGetValue(physicalPath, out Job? job) ? job.Work.Status : null;
 
     /// <summary>Whether any is being unzipped now (or waits for its turn).</summary>
     public bool AnyRunning => !_jobs.IsEmpty;
@@ -111,9 +100,9 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         DateTime since = DateTime.UtcNow - KeepOutcomes;
         return
         [
-            .. _jobs.Values.Select(job => new UploadUnzipping(job.PhysicalPath, job.Progress, job.Status, null)),
+            .. _jobs.Values.Select(job => new UploadUnzipping(job.PhysicalPath, job.Work.Status, null)),
             .. _outcomes.Where(ended => ended.Value.At >= since && !_jobs.ContainsKey(ended.Key))
-                .Select(ended => new UploadUnzipping(ended.Key, 1, null, ended.Value.Outcome))
+                .Select(ended => new UploadUnzipping(ended.Key, null, ended.Value.Outcome))
         ];
     }
 
@@ -144,21 +133,23 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
     private async Task RunAsync(Job job)
     {
-        CancellationToken stopping = job.Cancellation.Token;
+        CancellationToken stopping = job.Work.Token;
         UnzipOutcome? outcome = null;
         bool broken = false;
         try
         {
             // Pending while another one is unzipped: which one is said
-            if (_oneAtATime.CurrentCount == 0)
-                job.Status = new WorkStatus(WorkPhases.Waiting, WaitingFor: operations?.WaitingFor(Operations.OperationKind.UnzippingUpload,
+            if (!_oneAtATime.Wait(0, CancellationToken.None))
+            {
+                job.Work.BeginWaiting(forId: operations?.EarliestOf(Operations.OperationKind.UnzippingUpload,
                     other => string.Equals(other.PhysicalPath, job.PhysicalPath, StringComparison.OrdinalIgnoreCase)));
-            await _oneAtATime.WaitAsync(stopping);
+                await _oneAtATime.WaitAsync(stopping);
+                job.Work.EndWaiting();
+            }
             try
             {
-                job.Status = new WorkStatus(WorkPhases.Measuring);
                 // (The archived folder it is in, if any, isn't zipped meanwhile: the archive is in its unzipped copy)
-                using IDisposable uses = archives is null ? new NoUses() : await archives.UseAllAroundAsync([job.PhysicalPath]);
+                using IDisposable uses = folderUses is null ? new NoUses() : await folderUses.UseAllAroundAsync([job.PhysicalPath], job.Work);
                 outcome = await UnzipAsync(job, stopping);
             }
             finally
@@ -179,17 +170,20 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         {
             logger.LogError(e, "Unzipping the uploaded archive {path} failed", job.PhysicalPath);
             broken = true;
+            job.FailedAs = Operations.OperationEnd.ReasonOf(e);
         }
         finally
         {
             if (outcome is not null)
                 Remember(job.PhysicalPath, outcome);
             // (Without an outcome, and not broken: cancelled, the app stopping, or the archive gone meanwhile)
-            job.Operation?.EndAs(broken || outcome?.Error is not null ? Operations.OperationOutcome.Failed
-                : outcome is null ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Done);
+            job.Operation?.EndAs(broken || outcome?.Error is not null
+                ? new Operations.OperationEnd(Operations.OperationOutcome.Failed, job.FailedAs)
+                : new Operations.OperationEnd(outcome is null ? Operations.OperationOutcome.Stopped : Operations.OperationOutcome.Done)
+                    { Entries = outcome is null ? null : job.Entries });
             _ = _jobs.TryRemove(job.PhysicalPath, out _);
             job.Operation?.Dispose();
-            job.Cancellation.Dispose();
+            job.Work.Dispose();
         }
     }
 
@@ -202,6 +196,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
         string staging = Path.Combine(locations.TempDirectoryFor(directory, StagingKind), Guid.NewGuid().ToString("N"));
         string? error;
+        job.Work.Begin(WorkPhases.Measuring);
         try
         {
             if (UploadedArchives.FormatOf(name) is not { } format)
@@ -210,16 +205,14 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
                 error = why;
             else
             {
-                job.Status = new WorkStatus(WorkPhases.Measuring);
-                (long declared, int entries) = await Task.Run(() => UploadedArchives.DeclaredSize(job.PhysicalPath, format), stopping);
-                job.Status = new WorkStatus(WorkPhases.Unzipping, 0, entries, 0, declared);
+                (int entries, long declared) = await Task.Run(() => UploadedArchives.DeclaredSize(job.PhysicalPath, format), stopping);
+                job.Entries = entries;
+                job.Work.Begin(WorkPhases.Unzipping, entries, declared);
                 int leftOut = await Task.Run(() => UploadedArchives.Extract(job.PhysicalPath, format, staging, name, limits, texts, nameTexts,
-                    stopping, (written, files) =>
-                    {
-                        job.Progress = declared == 0 ? 0 : Math.Min(0.99, (double)written / declared);
-                        job.Status = new WorkStatus(WorkPhases.Unzipping, Math.Min(files, entries), entries, Math.Min(written, declared), declared);
-                    }), stopping);
-                job.Status = new WorkStatus(WorkPhases.Placing);
+                    job.Work), stopping);
+                // On the disk before the archive is deleted, which is all there is of it otherwise
+                job.Work.Begin(WorkPhases.Placing, DiskEntries.CountFiles(staging));
+                await Task.Run(() => DurableFiles.FlushTree(staging, job.Work), stopping);
                 return await PutInPlaceAsync(job, staging, leftOut);
             }
         }
@@ -229,11 +222,13 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         }
         catch (ArchiveUnreadableException)
         {
+            job.FailedAs = Operations.OperationReason.Damaged;
             error = texts.ArchiveDamaged(name);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             logger.LogError(e, "Unzipping the uploaded archive {path} failed", job.PhysicalPath);
+            job.FailedAs = Operations.OperationEnd.ReasonOf(e);
             error = texts.UnzipFailed(name);
         }
         finally
@@ -262,7 +257,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
         string archivePath;
         string finalPath;
-        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
+        using (await entryLocks.EnterAsync([Path.GetDirectoryName(job.PhysicalPath)!], job.Work))
         {
             // The folder may have been made an archived folder meanwhile: then the archive is in its unzipped copy now
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
@@ -270,6 +265,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
             if (!File.Exists(archivePath) || !IsPending(directory, name))
                 return null;
 
+            job.Work.Finish();
             string finalName = folderName;
             for (int n = 1; ; n++)
             {
@@ -301,11 +297,12 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
                 finalName = $"{folderName} ({n})";
             }
 
+            DurableFiles.FlushDirectory(directory);
             File.Delete(archivePath);
             configs.FileRemoved(directory, name);
             // Below an onLowestLevel folder, the folders that hold files now are archived right away
-            if (archives is not null)
-                await archives.ArchiveLowestLevelAfterChangeAsync(finalPath);
+            if (reconciler is not null)
+                await reconciler.ArchiveLowestLevelAfterChangeAsync(finalPath);
         }
 
         history.AfterChange(job.User, [archivePath, finalPath, configs.ConfigPathOf(Path.GetDirectoryName(archivePath)!)],

@@ -14,6 +14,7 @@ How the app is built and how to work on it.
 - [Live connection](development/live-connection.md): how the server tells the open pages what happens, instead of them asking again and again.
 - [History specification](development/history-specification.md): who may see which earlier state of the notes, and how they are shown.
 - [Zipped folders](development/zipped-folders.md): how a folder kept as an archive is zipped and unzipped without ever losing anything, and its edge cases.
+- [Storage operations](development/storage-operations.md): long work on the storage, how it is shown and cancelled, and what happens when the disk is not as it was left.
 
 ## How the app is put together
 

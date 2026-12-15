@@ -57,7 +57,10 @@ public sealed class FolderArchiverTests : IDisposable
 
     // ---- What a folder holds
 
-    /// <summary>Every file (by its path, with "/") with its text, and every empty directory (with a "/" at the end).</summary>
+    /// <summary>
+    /// Every file (by its path, with "/") with its text, and every empty directory (with a "/" at the end). Not the app's own work
+    /// (<c>_/temp</c>, which no archive holds).
+    /// </summary>
     private static SortedDictionary<string, string> Read(string directory)
     {
         SortedDictionary<string, string> tree = new(StringComparer.Ordinal);
@@ -66,6 +69,8 @@ public sealed class FolderArchiverTests : IDisposable
         foreach (string inner in Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories))
             if (!Directory.EnumerateFileSystemEntries(inner).Any())
                 tree[Path.GetRelativePath(directory, inner).Replace('\\', '/') + "/"] = "";
+        foreach (string path in tree.Keys.Where(path => path.StartsWith("_/temp/", StringComparison.Ordinal)).ToList())
+            _ = tree.Remove(path);
         return tree;
     }
 
@@ -111,7 +116,7 @@ public sealed class FolderArchiverTests : IDisposable
     {
         string elsewhere = Path.Combine(_root, "check", Guid.NewGuid().ToString("N"));
         ArchivedFolder copy = folder with { UnzippedDirectory = Path.Combine(elsewhere, "unzipped"), WorkDirectory = Path.Combine(elsewhere, "work") };
-        await new FolderArchiver(NullLogger<FolderArchiver>.Instance).UnzipAsync(copy, password, null, TestContext.Current.CancellationToken);
+        await new FolderArchiver(NullLogger<FolderArchiver>.Instance).UnzipAsync(copy, password, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         return Read(copy.UnzippedDirectory);
     }
 
@@ -120,7 +125,7 @@ public sealed class FolderArchiverTests : IDisposable
     {
         ArchivedFolder folder = Folder(options);
         Write(folder.UnzippedDirectory, Original);
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken);
+        await _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         return folder;
     }
 
@@ -137,7 +142,7 @@ public sealed class FolderArchiverTests : IDisposable
         Assert.False(Directory.Exists(folder.UnzippedDirectory));
         Assert.False(File.Exists(folder.NewArchivePath));
 
-        await _archiver.UnzipAsync(folder, password, null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, password, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         Assert.Equal(new SortedDictionary<string, string>(Original, StringComparer.Ordinal), Read(folder.UnzippedDirectory));
         // Nothing is left behind in the work directory
         Assert.Empty(Directory.EnumerateFiles(folder.WorkDirectory, "*", SearchOption.AllDirectories));
@@ -149,11 +154,11 @@ public sealed class FolderArchiverTests : IDisposable
     {
         ArchiveOptions options = Options(format, password);
         ArchivedFolder folder = await ZippedOriginal(options);
-        await _archiver.UnzipAsync(folder, password, null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, password, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         TestDirectories.Delete(folder.UnzippedDirectory);
         Write(folder.UnzippedDirectory, Changed());
 
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken);
+        await _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.Equal(Changed(), await ContentsOfArchive(folder, password));
     }
@@ -166,9 +171,9 @@ public sealed class FolderArchiverTests : IDisposable
         Write(folder.UnzippedDirectory, Original);
         DateTime then = new(2020, 5, 17, 10, 30, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(Path.Combine(folder.UnzippedDirectory, "note.md"), then);
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken);
+        await _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
-        await _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.Equal(then, File.GetLastWriteTimeUtc(Path.Combine(folder.UnzippedDirectory, "note.md")), TimeSpan.FromSeconds(2));
     }
@@ -182,7 +187,7 @@ public sealed class FolderArchiverTests : IDisposable
         ArchivedFolder folder = Folder(options);
         _ = Directory.CreateDirectory(folder.UnzippedDirectory);
 
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken);
+        await _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.Empty(await ContentsOfArchive(folder, null));
     }
@@ -191,33 +196,50 @@ public sealed class FolderArchiverTests : IDisposable
     public async Task Unzipping_tells_how_far_it_got()
     {
         ArchivedFolder folder = await ZippedOriginal(Options("7z", null));
-        List<double> told = [];
+        (WorkProgress work, List<WorkStatus> told) = Watched(WorkSteps.Unzipping);
 
-        await _archiver.UnzipAsync(folder, null, new SynchronousProgress(told.Add), TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, null, work);
 
-        Assert.NotEmpty(told);
-        Assert.Equal(1, told[^1]);
-        Assert.Equal(told.Order(), told);
+        double[] unzipped = [.. told.Where(status => status.Phase == WorkPhases.Unzipping).Select(status => status.Fraction).OfType<double>()];
+        Assert.NotEmpty(unzipped);
+        Assert.Equal(1, unzipped[^1]);
+        Assert.Equal(unzipped.Order(), unzipped);
     }
 
     [Theory]
     [InlineData("7z")]
     [InlineData("zip")]
-    public async Task Zipping_tells_how_far_it_got_through_writing_and_checking(string format)
+    public async Task Each_step_of_zipping_goes_from_nothing_to_all_of_it(string format)
     {
         ArchiveOptions options = Options(format, null);
         ArchivedFolder folder = Folder(options);
         Write(folder.UnzippedDirectory, Original);
-        List<double> told = [];
+        (WorkProgress work, List<WorkStatus> told) = Watched(WorkSteps.Zipping);
 
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken, new SynchronousProgress(told.Add));
+        await _archiver.ZipAsync(folder, options, work);
 
-        Assert.NotEmpty(told);
-        Assert.Equal(told.Order(), told);
-        // Writing is the first 70 %, reading it back the rest; it never says it is done before the caller does
-        Assert.Contains(told, value => value < 0.7);
-        Assert.Contains(told, value => value > 0.7);
-        Assert.True(told[^1] < 1);
+        foreach (string step in new[] { WorkPhases.Writing, WorkPhases.Checking, WorkPhases.Deleting })
+        {
+            double[] fractions = [.. told.Where(status => status.Phase == step).Select(status => status.Fraction).OfType<double>()];
+            Assert.Equal(0, fractions[0]);
+            Assert.Equal(1, fractions[^1]);
+            Assert.Equal(fractions.Order(), fractions);
+        }
+        // Always the same number of steps, and which one it is only goes up
+        Assert.All(told, status => Assert.Equal(5, status.Steps));
+        Assert.Equal(told.Select(status => status.Step).Order(), told.Select(status => status.Step));
+        // It can't be cancelled from when the old archive is replaced (said once more between the two steps)
+        Assert.All(told.Where(status => status.Step < 4).SkipLast(1), status => Assert.False(status.IsFinishing));
+        Assert.All(told.Where(status => status.Step >= 4), status => Assert.True(status.IsFinishing));
+    }
+
+    /// <summary>Work that keeps each status it told.</summary>
+    private static (WorkProgress Work, List<WorkStatus> Told) Watched(IReadOnlyList<string> steps)
+    {
+        WorkProgress work = new(steps, TestContext.Current.CancellationToken);
+        List<WorkStatus> told = [];
+        work.Changed += () => told.Add(work.Status);
+        return (work, told);
     }
 
     [Theory]
@@ -227,7 +249,7 @@ public sealed class FolderArchiverTests : IDisposable
     {
         ArchiveOptions options = Options(format, null);
         ArchivedFolder folder = await ZippedOriginal(options);
-        await _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         File.WriteAllText(Path.Combine(folder.UnzippedDirectory, "note.md"), "changed");
         // As when the folder is opened while it is zipped: stopped once the new archive is written, before it is checked
         using CancellationTokenSource stop = new();
@@ -237,7 +259,7 @@ public sealed class FolderArchiverTests : IDisposable
                 stop.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _archiver.ZipAsync(folder, options, stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _archiver.ZipAsync(folder, options, WorkProgress.Unseen(stop.Token)));
 
         Assert.False(File.Exists(folder.NewArchivePath));
         Assert.Equal("changed", File.ReadAllText(Path.Combine(folder.UnzippedDirectory, "note.md")));
@@ -254,9 +276,9 @@ public sealed class FolderArchiverTests : IDisposable
         ArchiveOptions options = Options(format, password);
         ArchivedFolder folder = Folder(options);
         Write(folder.UnzippedDirectory, Original);
-        List<Notes.Features.Helpers.WorkStatus> zipping = [];
+        (WorkProgress zippingWork, List<WorkStatus> zipping) = Watched(WorkSteps.Zipping);
 
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken, status: zipping.Add);
+        await _archiver.ZipAsync(folder, options, zippingWork);
 
         string writing = password is null ? WorkPhases.Writing : WorkPhases.Encrypting;
         string deleting = password is null ? WorkPhases.Deleting : WorkPhases.Overwriting;
@@ -264,26 +286,21 @@ public sealed class FolderArchiverTests : IDisposable
             zipping.Select(status => status.Phase).Distinct());
         // Each counts up to all of the files (and writing to all of the bytes); the empty folder is no file
         int files = Original.Keys.Count(key => !key.EndsWith('/'));
-        Assert.All(zipping.Where(status => status.Phase != WorkPhases.Measuring && status.Phase != WorkPhases.Replacing),
-            status => Assert.Equal(files, status.TotalFiles));
+        Assert.Equal(files, zipping.Last(status => status.Phase == writing).TotalFiles);
+        Assert.Equal(files, zipping.Last(status => status.Phase == WorkPhases.Checking).TotalFiles);
         Assert.Equal(files, zipping.Last(status => status.Phase == WorkPhases.Checking).Files);
         Assert.Equal(files, zipping.Last(status => status.Phase == deleting).Files);
-        Notes.Features.Helpers.WorkStatus written = zipping.Last(status => status.Phase == writing);
+        WorkStatus written = zipping.Last(status => status.Phase == writing);
         Assert.Equal(written.TotalBytes, written.Bytes);
         Assert.True(written.TotalBytes > 0);
 
-        List<Notes.Features.Helpers.WorkStatus> unzipping = [];
-        await _archiver.UnzipAsync(folder, password, null, TestContext.Current.CancellationToken, unzipping.Add);
+        (WorkProgress unzippingWork, List<WorkStatus> unzipping) = Watched(WorkSteps.Unzipping);
+        await _archiver.UnzipAsync(folder, password, unzippingWork);
 
         Assert.Equal([WorkPhases.Unzipping, WorkPhases.Placing], unzipping.Select(status => status.Phase).Distinct());
-        Notes.Features.Helpers.WorkStatus unzipped = unzipping.Last(status => status.Phase == WorkPhases.Unzipping);
+        WorkStatus unzipped = unzipping.Last(status => status.Phase == WorkPhases.Unzipping);
         Assert.Equal(unzipped.TotalFiles, unzipped.Files);
         Assert.True(unzipped.TotalFiles >= files);
-    }
-
-    private sealed class SynchronousProgress(Action<double> report) : IProgress<double>
-    {
-        public void Report(double value) => report(value);
     }
 
     [Theory]
@@ -293,7 +310,7 @@ public sealed class FolderArchiverTests : IDisposable
     {
         ArchiveOptions options = Options(format, null);
         ArchivedFolder folder = await ZippedOriginal(options);
-        await _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken));
         File.WriteAllText(Path.Combine(folder.UnzippedDirectory, "note.md"), "changed");
         // As a disk could damage it: once written, part of it is overwritten
         _archiver.StepReached = step =>
@@ -305,7 +322,7 @@ public sealed class FolderArchiverTests : IDisposable
             archive.Write(new byte[64]);
         };
 
-        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         // The old archive and the copy (with the change) are as they were
         Assert.False(File.Exists(folder.NewArchivePath));
@@ -325,7 +342,7 @@ public sealed class FolderArchiverTests : IDisposable
         ArchivedFolder folder = await ZippedOriginal(Options(format, "right"));
 
         await Assert.ThrowsAsync<ArchiveUnreadableException>(
-            () => _archiver.UnzipAsync(folder, "wrong", null, TestContext.Current.CancellationToken));
+            () => _archiver.UnzipAsync(folder, "wrong", WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.False(Directory.Exists(folder.UnzippedDirectory));
         Assert.Empty(Directory.EnumerateFiles(folder.WorkDirectory, "*", SearchOption.AllDirectories));
@@ -340,7 +357,7 @@ public sealed class FolderArchiverTests : IDisposable
         byte[] bytes = File.ReadAllBytes(folder.ArchivePath);
         File.WriteAllBytes(folder.ArchivePath, bytes[..(bytes.Length / 2)]);
 
-        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.False(Directory.Exists(folder.UnzippedDirectory));
     }
@@ -359,7 +376,7 @@ public sealed class FolderArchiverTests : IDisposable
                 writer.Write("evil");
         }
 
-        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.False(Directory.Exists(folder.UnzippedDirectory));
         Assert.Empty(Directory.EnumerateFiles(_root, "outside.txt", SearchOption.AllDirectories));
@@ -374,7 +391,7 @@ public sealed class FolderArchiverTests : IDisposable
                 using (StreamWriter writer = new(zip.CreateEntry("same.txt").Open()))
                     writer.Write(text);
 
-        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<IOException>(() => _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.False(Directory.Exists(folder.UnzippedDirectory));
     }
@@ -403,11 +420,11 @@ public sealed class FolderArchiverTests : IDisposable
     {
         ArchiveOptions options = Options(format, "secret");
         ArchivedFolder folder = await ZippedOriginal(options);
-        await _archiver.UnzipAsync(folder, "secret", null, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, "secret", WorkProgress.Unseen(TestContext.Current.CancellationToken));
         TestDirectories.Delete(folder.UnzippedDirectory);
         Write(folder.UnzippedDirectory, Changed());
 
-        string snapshot = await SnapshotAt(step, () => _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken));
+        string snapshot = await SnapshotAt(step, () => _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.Equal(Changed(), await RecoveredContents(snapshot, options, "secret"));
     }
@@ -419,7 +436,7 @@ public sealed class FolderArchiverTests : IDisposable
         ArchiveOptions options = Options(format, "secret");
         ArchivedFolder folder = await ZippedOriginal(options);
 
-        string snapshot = await SnapshotAt(step, () => _archiver.UnzipAsync(folder, "secret", null, TestContext.Current.CancellationToken));
+        string snapshot = await SnapshotAt(step, () => _archiver.UnzipAsync(folder, "secret", WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.Equal(new SortedDictionary<string, string>(Original, StringComparer.Ordinal), await RecoveredContents(snapshot, options, "secret"));
     }
@@ -432,8 +449,8 @@ public sealed class FolderArchiverTests : IDisposable
         List<ArchiveStep> reached = [];
         _archiver.StepReached = reached.Add;
 
-        await _archiver.UnzipAsync(folder, null, null, TestContext.Current.CancellationToken);
-        await _archiver.ZipAsync(folder, options, TestContext.Current.CancellationToken);
+        await _archiver.UnzipAsync(folder, null, WorkProgress.Unseen(TestContext.Current.CancellationToken));
+        await _archiver.ZipAsync(folder, options, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.Equal(Enum.GetValues<ArchiveStep>().Order(), reached.Order());
     }
@@ -470,7 +487,7 @@ public sealed class FolderArchiverTests : IDisposable
             ArchivedFolder folder = FolderUnder(snapshot, options.Format);
             FolderArchiver archiver = new(NullLogger<FolderArchiver>.Instance);
             ArchivedFolderState state = archiver.Recover(folder);
-            archiver.DeleteLeftovers(archiver.FindLeftovers(folder.WorkDirectory), progress: null, status: null, CancellationToken.None);
+            archiver.DeleteLeftovers(archiver.FindLeftovers(folder.WorkDirectory), WorkProgress.Unseen());
 
             Assert.False(File.Exists(folder.NewArchivePath));
             Assert.Empty(Directory.EnumerateFiles(folder.WorkDirectory, "*", SearchOption.AllDirectories));

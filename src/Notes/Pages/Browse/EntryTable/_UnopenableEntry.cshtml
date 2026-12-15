@@ -37,7 +37,8 @@
             }
             <i class="fa-solid @mark fa-xs ms-1" aria-label="@reason"></i>@if (Model.Archived is { } archived)
             {<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml" model="new Notes.Features.ZippedFolders._ArchivedMark
-                { State = archived, Encrypted = Model.ArchiveEncrypted, Progress = Model.ZipProgress, Address = Model.Address }"/>}</td>;
+                { State = archived, Encrypted = Model.ArchiveEncrypted, Progress = Model.ZipProgress, Address = Model.Address }"/>}@if (Model.Problem is { } problem)
+            {<partial name="/Features/ZippedFolders/Problems/_ProblemMark.cshtml" model="problem"/>}</td>;
 }
 
 @* Not an .entry-row (the selection script leaves it alone), but for one a password locks, which can be selected like the others. Otherwise the

@@ -183,8 +183,8 @@
         const fraction = total === 0 ? 1 : Math.min(1, done / total);
         bar.style.width = fraction * 100 + '%';
         detail.textContent = describeProgress({
-            phase: 'uploading', files: queue.filter(item => item.state !== 'todo').length, totalFiles: queue.length, bytes: done, totalBytes: total
-        }, fraction);
+            phase: 'uploading', step: 1, steps: 1, fraction, files: queue.filter(item => item.state !== 'todo').length, totalFiles: queue.length, bytes: done, totalBytes: total
+        });
     }
 
     function openModal(): void {

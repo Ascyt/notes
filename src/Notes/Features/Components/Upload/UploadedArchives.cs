@@ -35,11 +35,11 @@ public static class UploadedArchives
     /// <summary>
     /// How large its files say they are, unpacked, and how many entries it has, for telling how far unzipping it got (0 if it can't tell).
     /// </summary>
-    public static (long Bytes, int Entries) DeclaredSize(string archivePath, ArchiveFormat format)
+    public static (int Entries, long Bytes) DeclaredSize(string archivePath, ArchiveFormat format)
     {
         try
         {
-            return (ArchiveReading.DeclaredSize(archivePath, format, password: null), ArchiveReading.CountEntries(archivePath, format, password: null));
+            return ArchiveReading.DeclaredSize(archivePath, format, password: null);
         }
         catch (ArchiveUnreadableException)
         {
@@ -70,9 +70,9 @@ public static class UploadedArchives
     /// <see cref="UploadRefusedException"/> for what it holds that can't be uploaded, and an <see cref="ArchiveUnreadableException"/> if it
     /// can't be read (damaged).
     /// </summary>
-    /// <param name="written">Told how many bytes were written so far, and how many entries were gone through, after each.</param>
+    /// <param name="work">Told the bytes written and the entries gone through. Stops it, also in the middle of a file.</param>
     public static int Extract(string archivePath, ArchiveFormat format, string staging, string name, LimitsConfig limits,
-        UploadTexts texts, NameTexts nameTexts, CancellationToken cancellationToken, Action<long, int>? written = null)
+        UploadTexts texts, NameTexts nameTexts, WorkProgress work)
     {
         _ = Directory.CreateDirectory(staging);
         string root = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
@@ -95,6 +95,7 @@ public static class UploadedArchives
             if (++entries > limits.MaxUnzippedEntries)
                 throw new UploadRefusedException(StatusCodes.Status413PayloadTooLarge, texts.TooManyEntries(limits.MaxUnzippedEntries));
 
+            work.Add(files: 1);
             string[] parts = entry.Path.Split('/');
             if (entry.Path.Length == 0 || parts.Any(part => part is "" or "." or ".."))
                 throw new UploadRefusedException(StatusCodes.Status400BadRequest, texts.ArchiveDamaged(name));
@@ -126,26 +127,27 @@ public static class UploadedArchives
                 throw new UploadRefusedException(StatusCodes.Status400BadRequest, texts.ArchiveDamaged(name));
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using (FileStream file = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
-                total += CopyAtMost(contents, file, limits.MaxUnzippedBytes - total, limits, texts);
-            written?.Invoke(total, entries);
+                total += CopyAtMost(contents, file, limits.MaxUnzippedBytes - total, limits, texts, work);
             if (entry.LastWriteTimeUtc is { } time)
                 File.SetLastWriteTimeUtc(target, time);
-        }, cancellationToken);
+        }, work.Token);
     }
 
     /// <summary>Copies it, but never more than <paramref name="maxBytes"/>: more is refused. Returns how much was copied.</summary>
-    private static long CopyAtMost(Stream source, Stream destination, long maxBytes, LimitsConfig limits, UploadTexts texts)
+    private static long CopyAtMost(Stream source, Stream destination, long maxBytes, LimitsConfig limits, UploadTexts texts, WorkProgress work)
     {
         byte[] buffer = new byte[81920];
         long copied = 0;
         int read;
         while ((read = source.Read(buffer)) > 0)
         {
+            work.ThrowIfCancelled();
             copied += read;
             if (copied > maxBytes)
                 throw new UploadRefusedException(StatusCodes.Status413PayloadTooLarge,
                     texts.UnzippedTooLarge(ByteSizes.Format(limits.MaxUnzippedBytes)));
             destination.Write(buffer, 0, read);
+            work.Add(bytes: read);
         }
         return copied;
     }

@@ -20,8 +20,8 @@
         busy: boolean;
         canDelete: boolean;
         directoryCount: number;
-        /** How far a running copy or move is (0 to 1). */
-        progress?: number | null;
+        /** How far a running copy, move or delete got. */
+        work?: WorkStatus | null;
         status?: SelectionStatus;
     }
 
@@ -43,6 +43,7 @@
     const deleteModal = document.getElementById('selection-delete-modal')!;
     const spinner = document.getElementById('selection-spinner')!;
     const progress = document.getElementById('selection-progress')!;
+    const progressGroup = document.getElementById('selection-progress-group')!;
     const clearButton = document.getElementById('selection-clear')!;
     const directory = bar.dataset.directory!;
     const createDeniedReason = bar.dataset.createDenied || null; // nothing may be copied or moved into this directory
@@ -171,14 +172,14 @@
         renderProgress();
     }
 
-    // What the server last said about the running transfer. Once it is over the bar stays as it was, as the page reloads anyway.
+    // What the server last said about the running transfer, if it was started elsewhere (what covers this page says it of one started here)
     function renderProgress(): void {
-        progress.classList.toggle('d-none', !isBusy());
-        if (state.progress === null || state.progress === undefined)
+        const isShown = isBusy() && !isTransferring;
+        progressGroup.classList.toggle('d-none', !isShown);
+        if (!isShown || !state.work)
             return;
-        const percent = Math.round(state.progress * 100);
-        (progress.firstElementChild as HTMLElement).style.width = percent + '%';
-        progress.setAttribute('aria-valuenow', String(percent));
+        showStatus(progress, state.work);
+        progressGroup.title = describeProgress(state.work);
     }
 
     // Shows or hides one of the card's buttons. Its shortcut only exists while it is shown (a hidden button's would still work).
@@ -266,15 +267,16 @@
 
         const transferred = [...selected];
         isTransferring = true;
-        state.progress = 0;
         render();
-        // The answer only comes when it is done; meanwhile the selection the server tells says how far it is (on the card, which stays above
-        // what covers the page), and the page can't be used or left, so that the answer is not lost
-        const { leftOutUnreadable, message } = await whileBusy(async function (): Promise<{ message: string | null; leftOutUnreadable?: boolean }> {
+        // The answer only comes when it is done; meanwhile the page is covered with how far it got, and can't be used or left, so that the
+        // answer is not lost
+        const { leftOutUnreadable, message } = await whileBusy(async function (cover): Promise<{ message: string | null; leftOutUnreadable?: boolean }> {
+            const operation = live.newId();
+            cover.follow(operation);
             try {
                 const response = await fetch(window.location.pathname + '?transfer=' + kind, {
                     method: 'POST',
-                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json' },
+                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', ...live.operationHeaders(operation) },
                     body: JSON.stringify({ version: state.version })
                 });
                 if (response.ok)
@@ -453,10 +455,7 @@
         const addresses = [...statusOf().zipped];
         for (let i = 0; i < addresses.length; i++) {
             const entry = decodeURIComponent(addresses[i]).replace(/^\//, '');
-            const failure = await whileBusy(setProgress => {
-                setProgress(0);
-                return archiveUnzipping.waitUntilUnzipped(addresses[i], setProgress);
-            }, { blockPage: true, message: fillIn(texts.unzippingOf, { entry, number: i + 1, count: addresses.length }) });
+            const failure = await whileBusy(cover => archiveUnzipping.waitUntilUnzipped(addresses[i], cover), { blockPage: true, message: fillIn(texts.unzippingOf, { entry, number: i + 1, count: addresses.length }) });
             if (failure !== null) {
                 notify(failure, 'danger');
                 return;

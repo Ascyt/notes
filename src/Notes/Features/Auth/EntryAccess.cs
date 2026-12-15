@@ -142,7 +142,8 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         => user.IsInRole(AppAccess.AdminRole);
 
     public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath)
-        => Resolve(user, physicalPath, store.Get, isDirectory: lookups is null ? Directory.Exists : lookups.IsDirectory);
+        => Resolve(user, physicalPath, store.Get,
+            isDirectory: path => locations.IsShownDirectory(path) || (lookups?.IsDirectory(path) ?? Directory.Exists(path)));
 
     public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => Resolve(user, physicalPath, store.Get, isDirectory: _ => isDirectory);

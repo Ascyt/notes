@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Notes.Features.Helpers;
 
 namespace Notes.Features.ZippedFolders;
 
@@ -15,7 +16,8 @@ public static class Shredding
     private const int BufferSize = 1 << 20;
 
     /// <summary>Overwrites the file's contents (as long as it is) <paramref name="passes"/> times, each pass flushed to the disk.</summary>
-    public static void Overwrite(string file, int passes)
+    /// <param name="work">Told the bytes written (those of every pass); stops it in the middle of the file if it is cancelled.</param>
+    public static void Overwrite(string file, int passes, WorkProgress? work = null)
     {
         if (passes <= 0 || !File.Exists(file))
             return;
@@ -28,9 +30,11 @@ public static class Shredding
             stream.Position = 0;
             for (long written = 0; written < length; written += buffer.Length)
             {
+                work?.ThrowIfCancelled();
                 int count = (int)Math.Min(buffer.Length, length - written);
                 RandomNumberGenerator.Fill(buffer.AsSpan(0, count));
                 stream.Write(buffer, 0, count);
+                work?.Add(bytes: count);
             }
             stream.Flush(flushToDisk: true);
         }

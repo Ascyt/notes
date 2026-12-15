@@ -46,6 +46,7 @@ public class UnzipTexts
     public virtual string ZipLoginRequired => "Login required to zip archived directories.";
 
     public virtual string Failed => "Unzipping failed. Try again; if it keeps failing, the archive may be damaged.";
+    public virtual string Cancelled => "Unzipping was cancelled.";
     public virtual string ConnectionLost => "Connection lost while unzipping.";
 
     /// <summary>Where the server says nothing about why.</summary>

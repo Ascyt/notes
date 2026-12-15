@@ -20,7 +20,7 @@ public sealed class UploadAndConfigUiTests(UiFixture fixture) : UiTest(fixture),
                     () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(contents)))]);
             await Notes.Features.Components.Archive.ArchiveWriter.WriteAsync(root, new Notes.Features.Components.Archive.ArchiveOptions(
                 Notes.Features.Components.Archive.ArchiveFormat.Zip, Notes.Features.Components.Archive.ArchiveCompression.Store, password),
-                target, CancellationToken.None);
+                target, Notes.Features.Helpers.WorkProgress.Unseen());
             return await System.IO.File.ReadAllBytesAsync(target);
         }
         finally
@@ -44,6 +44,8 @@ public sealed class UploadAndConfigUiTests(UiFixture fixture) : UiTest(fixture),
         Assert.Equal("A", Tree.Read("docs/plain-ui/a.md"));
         // The encrypted one stays a file, with a red mark that says why
         await Eventually(() => Tree.ReadConfig("docs")?.Contains("unzipError") == true, "the encrypted one failed");
+        // (The page loads itself again once the plain one is unzipped: two loads at once would end one of them)
+        await Expect(Page.Locator("tr.entry-row[data-path='docs/plain-ui']")).ToBeVisibleAsync();
         _ = await Page.ReloadAsync();
         await Expect(Page.Locator("[data-unzip-failed]")).ToHaveAttributeAsync("title", new System.Text.RegularExpressions.Regex("encrypted"));
         Assert.True(Tree.IsFile("docs/secret-ui.zip"));

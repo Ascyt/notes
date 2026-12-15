@@ -1,4 +1,6 @@
-﻿namespace Notes.Features.Operations;
+﻿using Notes.Features.Helpers;
+
+namespace Notes.Features.Operations;
 
 /// <summary>
 /// The texts of the list of operations (<see cref="_Operations"/>) and of what it answers. A site with texts of its own derives from this class
@@ -25,6 +27,9 @@ public class OperationTexts
 
     public virtual string NotFound => "That operation is no longer running.";
 
+    /// <summary>Past the point where it can be cancelled (under the bar of it, and the server's answer to a Cancel that came too late).</summary>
+    public virtual string IsFinishing => "Almost done: it can't be cancelled any more.";
+
     /// <summary>
     /// The toast of a page where an operation began (<see cref="OperationNotifications"/>): what it is and where (<see cref="TitleOf"/>), and
     /// who started it (null: the user of the page).
@@ -32,13 +37,61 @@ public class OperationTexts
     public virtual string Began(string title, string? startedBy)
         => startedBy is null ? $"{title}: started by you" : $"{title}: started by {startedBy}";
 
-    /// <summary>The toast of a page where an operation ended.</summary>
-    public virtual string Ended(string title, OperationOutcome outcome) => outcome switch
+    /// <summary>The toast of a page where an operation ended: how, and what came of it or why not.</summary>
+    /// <param name="isCancelledByReader">Whether the user of the page cancelled it.</param>
+    /// <param name="isForAdmin">Whether the user of the page is an admin, who is told what is about how the site is run too.</param>
+    public virtual string Ended(string title, OperationEnd end, bool isCancelledByReader, bool isForAdmin) => end switch
     {
-        OperationOutcome.Done => $"{title}: done",
-        OperationOutcome.Stopped => $"{title}: stopped",
-        _ => $"{title}: failed"
+        { Outcome: OperationOutcome.Done } => $"{title}: done{ResultOf(end)}",
+        { Outcome: OperationOutcome.Stopped, Reason: OperationReason.Cancelled } => isCancelledByReader ? $"{title}: cancelled by you"
+            : end.CancelledByName is { } name ? $"{title}: cancelled by {name}" : $"{title}: cancelled",
+        { Outcome: OperationOutcome.Stopped } => $"{title}: stopped{end.Reason switch
+        {
+            OperationReason.Opened => ", as it was opened",
+            OperationReason.InUse => ", as it is in use",
+            OperationReason.NeedsPassword => ", as it has to be unlocked with its password first",
+            OperationReason.NeedsAttention => ", as it needs attention first",
+            _ => ""
+        }}",
+        _ => $"{title}: failed{end.Reason switch
+        {
+            OperationReason.InUse => ", as something in it is in use",
+            OperationReason.Damaged => ", as its archive can't be read",
+            OperationReason.NeedsPassword => ", as it has to be unlocked with its password first",
+            OperationReason.NeedsAttention => ", as a directory in it needs attention first",
+            OperationReason.NoSpace when isForAdmin => ", as there is no space left on the disk",
+            OperationReason.Unknown when isForAdmin => ". The log says why.",
+            _ => ""
+        }}"
     };
+
+    /// <summary>The toast where several that were done in one go ended.</summary>
+    public virtual string ManyEnded(string title, IReadOnlyList<OperationEnd> ends)
+    {
+        int done = ends.Count(end => end.IsDone);
+        int failed = ends.Count(end => end.Outcome == OperationOutcome.Failed);
+        int stopped = ends.Count - done - failed;
+        if (done == ends.Count)
+            return $"{title}: done{ResultOf(new OperationEnd(OperationOutcome.Done)
+            {
+                BytesBefore = ends.Sum(end => end.BytesBefore ?? 0),
+                BytesAfter = ends.Sum(end => end.BytesAfter ?? 0)
+            })}";
+        (int Count, string How)[] counts = [(done, "done"), (stopped, "stopped"), (failed, "failed")];
+        return $"{title}: {string.Join(", ", counts.Where(count => count.Count > 0).Select(count => $"{count.Count} {count.How}"))}";
+    }
+
+    /// <summary>What an operation came to, after "done": sizes before and after, the size of what it made, or the number of entries.</summary>
+    protected virtual string ResultOf(OperationEnd end) => end switch
+    {
+        { BytesBefore: > 0 and { } before, BytesAfter: > 0 and { } after } => $", {ByteSizes.Format(before)} to {ByteSizes.Format(after)}",
+        { BytesAfter: > 0 and { } size } => $", {ByteSizes.Format(size)}",
+        { Entries: { } entries } => entries == 1 ? ", 1 entry" : $", {entries} entries",
+        _ => ""
+    };
+
+    /// <summary>The link of a toast about one that failed, to where it is.</summary>
+    public virtual string OpenLink => "Open";
 
     /// <summary>What an operation is called in the list (where it runs is next to it).</summary>
     public virtual string Name(OperationKind kind) => kind switch
@@ -49,8 +102,24 @@ public class OperationTexts
         OperationKind.UnzippingUpload => "Unzipping an uploaded archive",
         OperationKind.Copying => "Copying selected entries here",
         OperationKind.Moving => "Moving selected entries here",
+        OperationKind.Renaming => "Renaming a directory",
         OperationKind.DeletingLeftovers => "Deleting what zipping or unzipping left",
+        OperationKind.PuttingIntoArchived => "Putting the files next to an archive into its directory",
+        OperationKind.DeletingNextToArchive => "Deleting the files next to an archive",
+        OperationKind.UnzippingIntoDirectory => "Unzipping an archive into its directory",
+        OperationKind.DeletingArchive => "Deleting the archive in a directory",
+        OperationKind.DeletingUnzippedCopy => "Deleting an unzipped copy",
+        OperationKind.TurningOff => "Turning off archiving of a directory",
         _ => "Deleting selected entries"
+    };
+
+    /// <summary>What several operations that are done in one go are called in the toasts.</summary>
+    public virtual string TitleOfMany(OperationKind kind, int count) => kind switch
+    {
+        OperationKind.Zipping => $"Zipping {count} directories",
+        OperationKind.Unzipping => $"Unzipping {count} directories",
+        OperationKind.TurningOff => $"Turning off archiving of {count} directories",
+        _ => $"{Name(kind)} ({count})"
     };
 
     /// <summary>What an operation is called where something waits for it: what it does, and where.</summary>
@@ -62,7 +131,14 @@ public class OperationTexts
         OperationKind.UnzippingUpload => $"Unzipping the upload {where}",
         OperationKind.Copying => $"Copying into {where}",
         OperationKind.Moving => $"Moving into {where}",
+        OperationKind.Renaming => $"Renaming {where}",
         OperationKind.DeletingLeftovers => "Deleting what zipping or unzipping left",
+        OperationKind.PuttingIntoArchived => $"Putting the files next to its archive into {where}",
+        OperationKind.DeletingNextToArchive => $"Deleting the files next to the archive of {where}",
+        OperationKind.UnzippingIntoDirectory => $"Unzipping the archive in {where}",
+        OperationKind.DeletingArchive => $"Deleting the archive in {where}",
+        OperationKind.DeletingUnzippedCopy => $"Deleting the unzipped copy of {where}",
+        OperationKind.TurningOff => $"Turning off archiving of {where}",
         _ => $"Deleting in {where}"
     };
 }

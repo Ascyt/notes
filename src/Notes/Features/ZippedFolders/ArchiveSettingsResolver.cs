@@ -1,6 +1,7 @@
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
+using static Notes.Features.Helpers.PhysicalPaths;
 
 namespace Notes.Features.ZippedFolders;
 
@@ -89,7 +90,8 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
         // (The root and a bridge never are: "their copy" would be the folder of all copies. A directory of the copies that is only on the way
         // to those of folders inside this one isn't its copy: this one then holds those folders)
         => !IsLocationRoot(folderPath)
-           && (locations.UnzippedArchives.Any(archive => string.Equals(archive.MountPath, Normalize(folderPath), StringComparison.OrdinalIgnoreCase))
+           && (locations.ShownEntriesIn(folderPath)?.Any(entry => entry is FileInfo && ArchivedFolder.IsArchiveFileName(entry.Name)) == true
+               || locations.UnzippedArchives.Any(archive => string.Equals(archive.MountPath, Normalize(folderPath), StringComparison.OrdinalIgnoreCase))
                || ArchivedFolder.ArchivePathsIn(folderPath).Any(File.Exists)
                || (Directory.Exists(UnzippedDirectoryOf(folderPath)) && HoldsOnlyItsOwn(folderPath)));
 
@@ -132,7 +134,4 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
     public bool IsLocationRoot(string physicalPath)
         => locations.All.Any(location => !location.IsArchive
                                          && string.Equals(location.PhysicalPath, Normalize(physicalPath), StringComparison.OrdinalIgnoreCase));
-
-    private static string Normalize(string path)
-        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

@@ -8,7 +8,7 @@ namespace Notes.Features.ZippedFolders;
 
 /// <summary>
 /// Tells each page the archived folders being unzipped or zipped now (the message <see cref="MessageName"/>), for what waits for one to be
-/// unzipped and for the bars of the listing (_Unzipping.ts): <c>[ { address, state: "unzipping" | "zipping", progress, status } ]</c>. Again
+/// unzipped and for the bars of the listing (_Unzipping.ts): <c>[ { address, state: "unzipping" | "zipping", status } ]</c>. Again
 /// when one begins or ends, and while any is, how far they got every <see cref="LiveUpdates.ProgressEvery"/>. How one ended isn't told: the
 /// page asks once (<c>?unzip</c>, <c>?zipping</c>) when it is no longer in the list.
 /// </summary>
@@ -16,8 +16,8 @@ namespace Notes.Features.ZippedFolders;
 /// Only those the user may read, as the listing marks them (whether one is unzipped tells whether someone used it lately), also while a
 /// password locks them.
 /// </remarks>
-public sealed class ArchivedFolderLiveUpdates(StorageOperations operations, IPathService paths, AccessTree tree, LiveConnections connections,
-    PasswordLocks locks, TimeProvider time, ILogger<ArchivedFolderLiveUpdates> logger) : LiveUpdates(connections, locks, time, logger)
+public sealed class ArchivedFolderLiveUpdates(StorageOperations operations, IPathService paths, AccessTree tree,
+    LiveConnections connections, PasswordLocks locks, TimeProvider time, ILogger<ArchivedFolderLiveUpdates> logger) : LiveUpdates(connections, locks, time, logger)
 {
     public const string MessageName = "archivedFolders";
 
@@ -44,8 +44,7 @@ public sealed class ArchivedFolderLiveUpdates(StorageOperations operations, IPat
             {
                 address = VirtualPaths.ToAddress(operation.VirtualPath),
                 state = operation.Kind == OperationKind.Unzipping ? "unzipping" : "zipping",
-                progress = operation.Progress,
-                status = operation.Status
+                status = operations.StatusFor(connection.User, operation.Work.Status, tree)
             }).ToList();
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Notes.Features.Helpers;
+using static Notes.Features.Helpers.PhysicalPaths;
 
 namespace Notes.Features.Bridges;
 
@@ -56,8 +57,8 @@ public sealed class EntryLocations
             if (all.Any(other => string.Equals(other.VirtualPath, virtualPath, StringComparison.OrdinalIgnoreCase)))
                 throw Invalid(bridge.Virtual, "another bridge has the same virtual path");
             // Two virtual paths for the same files would give them two sets of permissions
-            if (all.FirstOrDefault(other => IsSameOrInsidePhysical(physicalPath, other.PhysicalPath)
-                || IsSameOrInsidePhysical(other.PhysicalPath, physicalPath)) is { } overlapping)
+            if (all.FirstOrDefault(other => PhysicalPaths.IsSameOrInside(physicalPath, other.PhysicalPath)
+                || PhysicalPaths.IsSameOrInside(other.PhysicalPath, physicalPath)) is { } overlapping)
                 throw Invalid(bridge.Virtual,
                     $"its physical directory overlaps that of {(overlapping.IsRoot ? "the entries (Config:Dir)" : "the bridge /" + overlapping.VirtualPath)}");
 
@@ -66,34 +67,68 @@ public sealed class EntryLocations
             all.Add(new EntryLocation(virtualPath, physicalPath, mountPath, bridge.History.Enabled));
         }
 
-        _configured = all;
+        _configured = new MountedLocations(all);
         Bridges = [.. all.Skip(1)];
     }
 
     /// <summary>The root and the bridges of the configuration, each bridge after the one it is in.</summary>
-    private readonly List<EntryLocation> _configured;
+    private readonly MountedLocations _configured;
 
     /// <summary>
     /// The archived folders that are unzipped now, each after the one it is in (an archived folder inside another is only unzipped once that
     /// one is). Replaced as a whole when one comes or goes, so that a reader always sees one state of them.
     /// </summary>
-    private volatile IReadOnlyList<EntryLocation> _archives = [];
+    private volatile MountedLocations _archives = new([]);
 
     private readonly Lock _archivesLock = new();
+
+    /// <summary>What is shown as unzipped besides those, to the work on this flow only (<see cref="Show"/>).</summary>
+    private readonly AsyncLocal<Showing?> _shown = new();
+
+    private ShownArchives? Shown => _shown.Value?.Archives;
+
+    /// <summary>
+    /// Until the result is disposed, the archived folders count as unzipped for what is asked on this flow (for a check that doesn't wait:
+    /// nothing else may be done with them, as they aren't on the disk).
+    /// </summary>
+    public IDisposable Show(ShownArchives archives)
+    {
+        Showing? before = _shown.Value;
+        return _shown.Value = new Showing(archives, () => _shown.Value = before);
+    }
+
+    private sealed class Showing(ShownArchives archives, Action end) : IDisposable
+    {
+        /// <summary>Null once it ended, also for work that was started meanwhile and goes on (which keeps the values of the flow it began on).</summary>
+        public ShownArchives? Archives { get; private set; } = archives;
+
+        public void Dispose()
+        {
+            Archives = null;
+            end();
+        }
+    }
+
+    /// <summary>Whether the path (physical) is a directory of those that are only shown (<see cref="Show"/>), where the disk can't be asked.</summary>
+    public bool IsShownDirectory(string physicalPath) => Shown?.IsDirectory(physicalPath) == true;
+
+    /// <summary>What is in the directory (physical), if it is one of those that are only shown (<see cref="Show"/>); null otherwise.</summary>
+    public IReadOnlyList<FileSystemInfo>? ShownEntriesIn(string physicalDirectory) => Shown?.EntriesIn(physicalDirectory);
 
     public EntryLocation Root { get; }
 
     /// <summary>The root, the bridges, and the archived folders that are unzipped now; each after the one it is in.</summary>
-    public IReadOnlyList<EntryLocation> All => [.. _configured, .. _archives];
+    public IReadOnlyList<EntryLocation> All => [.. _configured.All, .. UnzippedArchives];
 
     /// <summary>The bridges of the configuration (not the archived folders, which come and go).</summary>
     public IReadOnlyList<EntryLocation> Bridges { get; }
 
-    /// <summary>What is mounted somewhere among the entries: the bridges, and the archived folders that are unzipped now.</summary>
-    private IEnumerable<EntryLocation> Mounted => [.. Bridges, .. _archives];
+    /// <summary>What finds them: those of the configuration, the archived folders that are unzipped now, and those that are shown so.</summary>
+    private IEnumerable<MountedLocations> Mounts
+        => Shown is { } shown ? [_configured, _archives, shown.Mounted] : [_configured, _archives];
 
     /// <summary>The archived folders that are unzipped now.</summary>
-    public IReadOnlyList<EntryLocation> UnzippedArchives => _archives;
+    public IReadOnlyList<EntryLocation> UnzippedArchives => Shown is { } shown ? [.. _archives.All, .. shown.Mounted.All] : _archives.All;
 
     /// <summary>
     /// Mounts the unzipped copy of an archived folder where the folder is, so that what is in it is found there (as for a bridge). The
@@ -105,12 +140,12 @@ public sealed class EntryLocations
         EntryLocation location = new(ToVirtualPath(folderPath), Normalize(unzippedPath), Normalize(folderPath), keepsHistory, IsArchive: true);
         lock (_archivesLock)
         {
-            if (_archives.Any(other => IsSamePhysical(other.PhysicalPath, location.PhysicalPath)))
+            if (_archives.OfPhysicalPath(location.PhysicalPath) is not null)
                 throw new InvalidOperationException($"{unzippedPath} is mounted already.");
-            _archives = [.. _archives, location];
+            _archives = new MountedLocations([.. _archives.All, location]);
         }
         // (Its configurations are now those of its folder's path)
-        Helpers.RequestLookups.Changed();
+        RequestLookups.Changed();
         return location;
     }
 
@@ -118,8 +153,8 @@ public sealed class EntryLocations
     public void UnmountArchive(EntryLocation archive)
     {
         lock (_archivesLock)
-            _archives = [.. _archives.Where(other => !IsSameOrInsidePhysical(other.PhysicalPath, archive.PhysicalPath))];
-        Helpers.RequestLookups.Changed();
+            _archives = new MountedLocations(_archives.All.Where(other => !PhysicalPaths.IsSameOrInside(other.PhysicalPath, archive.PhysicalPath)));
+        RequestLookups.Changed();
     }
 
     /// <summary>
@@ -127,9 +162,7 @@ public sealed class EntryLocations
     /// folder, whose own configuration stays with the archive (so that it can be read while the folder is zipped).
     /// </summary>
     public string ConfigDirectoryOf(string physicalDirectory)
-        => _archives.FirstOrDefault(archive => IsSamePhysical(archive.PhysicalPath, physicalDirectory)) is { } location
-            ? location.MountPath!
-            : physicalDirectory;
+        => BridgeOf(physicalDirectory) is { IsArchive: true } archive ? archive.MountPath! : physicalDirectory;
 
     /// <summary>
     /// Checks on disk what the configuration can't say by itself, once the root exists: every bridge's physical directory exists (and is no link,
@@ -148,7 +181,7 @@ public sealed class EntryLocations
 
             string parentVirtual = ParentOfVirtual(bridge.VirtualPath);
             string? parent = findDirectory(parentVirtual);
-            if (parent is null || !Directory.Exists(parent) || !IsSamePhysical(parent, Path.GetDirectoryName(bridge.MountPath)!))
+            if (parent is null || !Directory.Exists(parent) || !IsSame(parent, Path.GetDirectoryName(bridge.MountPath)!))
                 throw Invalid(bridge.VirtualPath, $"the directory it is in (/{parentVirtual}) does not exist, or is spelled differently on disk");
 
             if (Path.Exists(bridge.MountPath))
@@ -160,9 +193,13 @@ public sealed class EntryLocations
     /// <summary>The location whose physical directory the path is in (or is), or null if it is outside of all of them.</summary>
     public EntryLocation? LocationOf(string physicalPath)
     {
-        string path = Normalize(physicalPath);
-        // The bridges first: those inside another are listed after it
-        return All.Reverse().FirstOrDefault(location => IsSameOrInsidePhysical(path, location.PhysicalPath));
+        // The nearest one above: those inside another are in its directory
+        MountedLocations[] mounts = [.. Mounts];
+        for (string? path = Normalize(physicalPath); path is not null; path = Path.GetDirectoryName(path))
+            foreach (MountedLocations mounted in mounts)
+                if (mounted.OfPhysicalPath(path) is { } location)
+                    return location;
+        return null;
     }
 
     /// <summary>The location the virtual path is in: the deepest bridge it is at or below, or the root.</summary>
@@ -173,14 +210,14 @@ public sealed class EntryLocations
     public EntryLocation? BridgeAt(string virtualPath)
     {
         string path = string.Join('/', SegmentsOf(virtualPath));
-        return Mounted.FirstOrDefault(bridge => string.Equals(bridge.VirtualPath, path, StringComparison.OrdinalIgnoreCase));
+        return All.FirstOrDefault(bridge => !bridge.IsRoot && string.Equals(bridge.VirtualPath, path, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The bridge (or unzipped archived folder) whose physical directory this is, or null.</summary>
     public EntryLocation? BridgeOf(string physicalDirectory)
     {
         string path = Normalize(physicalDirectory);
-        return Mounted.FirstOrDefault(bridge => IsSamePhysical(path, bridge.PhysicalPath));
+        return Mounts.Select(mounted => mounted.OfPhysicalPath(path)).FirstOrDefault(location => location is { IsRoot: false });
     }
 
     /// <summary>
@@ -189,8 +226,11 @@ public sealed class EntryLocations
     /// </summary>
     public bool IsHiddenByBridge(string physicalPath)
     {
-        string path = Normalize(physicalPath);
-        return Mounted.Any(bridge => IsSameOrInsidePhysical(path, bridge.MountPath!));
+        MountedLocations[] mounts = [.. Mounts];
+        for (string? path = Normalize(physicalPath); path is not null; path = Path.GetDirectoryName(path))
+            if (mounts.Any(mounted => mounted.IsMountedAt(path)))
+                return true;
+        return false;
     }
 
     /// <summary>Whether the path (that may not exist) is part of the entries: in one of the locations, and not hidden by a bridge.</summary>
@@ -214,7 +254,7 @@ public sealed class EntryLocations
         string path = Normalize(physicalPath);
         if (BridgeOf(path) is { } bridge)
             return Path.GetDirectoryName(bridge.MountPath);
-        return IsSamePhysical(path, Root.PhysicalPath) ? null : Path.GetDirectoryName(path);
+        return IsSame(path, Root.PhysicalPath) ? null : Path.GetDirectoryName(path);
     }
 
     /// <summary>The virtual name of the entry (for a bridge, not that of its physical directory).</summary>
@@ -225,7 +265,7 @@ public sealed class EntryLocations
     public IEnumerable<EntryLocation> BridgesIn(string physicalDirectory)
     {
         string path = Normalize(physicalDirectory);
-        return Mounted.Where(bridge => IsSamePhysical(Path.GetDirectoryName(bridge.MountPath)!, path));
+        return Mounts.SelectMany(mounted => mounted.In(path));
     }
 
     /// <summary>
@@ -310,9 +350,10 @@ public sealed class EntryLocations
     public IEnumerable<ChildEntry> ListDirectory(DirectoryInfo directory, EnumerationOptions options)
     {
         List<EntryLocation> mounted = [.. BridgesIn(directory.FullName)];
-        foreach (FileSystemInfo entry in directory.EnumerateFileSystemInfos("*", options))
+        HashSet<string> hidden = new(mounted.Select(bridge => bridge.MountPath!), StringComparer.OrdinalIgnoreCase);
+        foreach (FileSystemInfo entry in ShownEntriesIn(directory.FullName) ?? directory.EnumerateFileSystemInfos("*", options))
         {
-            if (!mounted.Any(bridge => IsSamePhysical(entry.FullName, bridge.MountPath!)))
+            if (!hidden.Contains(entry.FullName))
                 yield return new ChildEntry(entry, entry.Name);
         }
 
@@ -337,9 +378,6 @@ public sealed class EntryLocations
     private static InvalidOperationException Invalid(string? virtualPath, string why)
         => new($"Config:Bridges: the bridge '{virtualPath}' is not valid: {why}.");
 
-    private static string Normalize(string physicalPath)
-        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(physicalPath));
-
     private static string[] SegmentsOf(string virtualPath)
         => virtualPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 
@@ -349,14 +387,4 @@ public sealed class EntryLocations
     private static bool IsSameOrInsideVirtual(string inner, string outer)
         => outer == "" || string.Equals(inner, outer, StringComparison.OrdinalIgnoreCase) || inner.StartsWith(outer + "/",
             StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsSamePhysical(string a, string b)
-        => string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsSameOrInsidePhysical(string inner, string outer)
-    {
-        string normalizedOuter = Normalize(outer);
-        return IsSamePhysical(inner, normalizedOuter) || Normalize(inner).StartsWith(Path.TrimEndingDirectorySeparator(normalizedOuter)
-            + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-    }
 }

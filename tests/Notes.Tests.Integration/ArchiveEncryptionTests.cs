@@ -17,6 +17,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
     private ArchivePasswords Passwords => App.Services.GetRequiredService<ArchivePasswords>();
 
     private string Vault => Tree.Physical("docs/vault");
@@ -97,7 +98,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     {
         await EncryptedVaultAsync();
 
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
 
         Assert.False(NamesAreReadable());
         // Forgotten once nothing needs it: a program that brings it along gets the folder unzipped with it
@@ -114,7 +115,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
         await EncryptedVaultAsync();
         Passwords.Forget(Vault);
 
-        Assert.False(await Archives.ZipAsync(Vault));
+        Assert.False(await FolderZipper.ZipAsync(Vault));
 
         Assert.NotNull(Archives.MountedAt(Vault));
         Assert.False(File.Exists(ArchivePath));
@@ -124,7 +125,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task Unlocked_but_the_app_forgot_the_password_asks_for_it_again()
     {
         await EncryptedVaultAsync();
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         (HttpResponseMessage unlocked, string? cookie) = await UnlockAsync(Users.Alice, "/docs/vault", Secret);
         await AssertStatus(HttpStatusCode.NoContent, unlocked);
         Passwords.Forget(Vault);
@@ -152,7 +153,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task Turning_encryption_off_needs_the_right_password_typed_and_keeps_its_hash()
     {
         await EncryptedVaultAsync();
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         string hash = HashOfVault();
 
         await AssertStatus(HttpStatusCode.BadRequest,
@@ -165,7 +166,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
 
         Assert.Equal(hash, HashOfVault());
         Assert.NotNull(Archives.MountedAt(Vault));
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         Assert.True(NamesAreReadable());
     }
 
@@ -174,13 +175,13 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     {
         Tree.File("docs/vault/note.md", "inside");
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?config", VaultConfig(false, Secret)));
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         Assert.True(NamesAreReadable());
 
         HttpResponseMessage response = await SaveUnlockedAsync(VaultConfig(true, Secret));
 
         await AssertStatus(HttpStatusCode.OK, response);
-        await Eventually(() => File.Exists(ArchivePath) && Archives.MountedAt(Vault) is null && Archives.ZipProgressOf(Vault) is null
+        await Eventually(() => File.Exists(ArchivePath) && Archives.MountedAt(Vault) is null && Archives.ZipStatusOf(Vault) is null
                                && !NamesAreReadable(), "the archive is encrypted");
     }
 
@@ -188,7 +189,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task A_new_password_encrypts_it_with_that_one_from_then_on()
     {
         await EncryptedVaultAsync();
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         // (Changing the password needs it unlocked, which tells the app the old one)
         (_, string? cookie) = await UnlockAsync(Users.Admin, "/docs/vault", Secret);
         AntiforgeryTokens tokens = App.TokensFor(Users.Admin);
@@ -199,7 +200,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
         // Unzipped with the old one before it was saved
         Assert.NotNull(Archives.MountedAt(Vault));
 
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
 
         await AssertStatus(HttpStatusCode.Forbidden, await ReadWithPasswordAsync("/docs/vault/note.md", Secret));
         Assert.Equal("inside", await BodyOf(await ReadWithPasswordAsync("/docs/vault/note.md", "the new one")));
@@ -209,7 +210,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task The_lock_button_zips_the_encrypted_folders_it_locks()
     {
         await EncryptedVaultAsync();
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
         (_, string? cookie) = await UnlockAsync(Users.Alice, "/docs/vault", Secret);
         HttpResponseMessage opened;
         while ((opened = await GetWithCookieAsync(Users.Alice, "/docs/vault/note.md?download", cookie!)).StatusCode == HttpStatusCode.ServiceUnavailable)
@@ -219,7 +220,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
 
         await AssertStatus(HttpStatusCode.NoContent, await PostWithCookieAsync(Users.Alice, "/docs?lock", cookie!));
 
-        await Eventually(() => Archives.MountedAt(Vault) is null && Archives.ZipProgressOf(Vault) is null && File.Exists(ArchivePath),
+        await Eventually(() => Archives.MountedAt(Vault) is null && Archives.ZipStatusOf(Vault) is null && File.Exists(ArchivePath),
             "it is zipped");
         Assert.False(NamesAreReadable());
     }
@@ -235,7 +236,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
         string lowest = Tree.Physical("docs/media/a");
         Assert.NotNull(Archives.MountedAt(lowest));
 
-        Assert.True(await Archives.ZipAsync(lowest));
+        Assert.True(await FolderZipper.ZipAsync(lowest));
 
         Assert.False(Passwords.Knows(Tree.Physical("docs/media")));
         await AssertStatus(HttpStatusCode.Forbidden, await ReadWithPasswordAsync("/docs/media/a/x.md", "wrong"));
@@ -248,7 +249,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task The_listing_shows_both_its_password_and_its_zipper()
     {
         await EncryptedVaultAsync();
-        Assert.True(await Archives.ZipAsync(Vault));
+        Assert.True(await FolderZipper.ZipAsync(Vault));
 
         // Zipped: the whole shield in place of the zipper
         string locked = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
@@ -278,7 +279,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
             _ = release.Wait(TimeSpan.FromSeconds(30));
         };
         // (As the lock button does: the browser has it locked again while it is zipped)
-        Task<bool> zipping = Task.Run(() => Archives.ZipAsync(Vault, stopsWhenOpened: true), Cancellation);
+        Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(Vault, stopsWhenOpened: true), Cancellation);
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));

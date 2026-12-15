@@ -57,8 +57,10 @@
             </button>
         </div>
         <span id="selection-spinner" class="spinner-border spinner-border-sm text-secondary d-none" role="status" aria-label="@Texts.Working"></span>
-        @* While a copy, move or delete runs: how much of it is done (striped and moving, so it shows it is working even while it is at 0) *@
-        <progress-bar id="selection-progress" class="d-none" label="@Texts.Progress" percent="0" striped bar-class="bg-secondary"/>
+        @* While a copy, move or delete runs that was started in another tab: how far it got *@
+        <span id="selection-progress-group" class="d-none">
+            <progress-bar id="selection-progress" label="@Texts.Progress" percent="0" striped bar-class="bg-secondary"/>
+        </span>
         <button type="button" id="selection-clear" class="btn-close" aria-label="@Texts.ClearSelection" title="@Texts.ClearSelection" data-key="Escape"></button>
     </div>
 </div>

@@ -25,3 +25,8 @@
 .busy-overlay-progress {
   @include waiting-progress;
 }
+
+.busy-overlay-part {
+  padding-left: 1rem;
+  border-left: var(--bs-border-width) solid var(--bs-border-color);
+}

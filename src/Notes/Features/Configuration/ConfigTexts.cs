@@ -83,6 +83,18 @@ public class ConfigTexts : OptionTexts
     public virtual string CantUnzipEncryptedNow
         => "The encrypted archives couldn't be unzipped right now (in use, or damaged). Nothing was saved; try again.";
 
+    /// <summary>Archives that are there can't be opened with the folder's password (the typed one, or the one it has).</summary>
+    public virtual string ArchivesWithAnotherPassword(IEnumerable<string> folders)
+        => "archive.encrypted: the archive in these folders is encrypted with another password, or damaged: " + Quoted(folders)
+           + ". Type the password it was encrypted with into \"password\". Nothing was saved.";
+
+    /// <summary>Archives that are there are encrypted, but archiving was turned on without encryption.</summary>
+    public virtual string ArchivesAreEncrypted(IEnumerable<string> folders)
+        => "archive.encrypted: the archive in these folders is encrypted, or damaged: " + Quoted(folders)
+           + ". Set encrypted to true, and type the password it was encrypted with into \"password\". Nothing was saved.";
+
+    private static string Quoted(IEnumerable<string> names) => string.Join(", ", names.Select(name => $"'{name}'"));
+
     public virtual string EncryptedNeedsPassword(string where, string passwordKey)
         => $"{where}: the archive is encrypted with the folder's password, and it has none. Set \"{passwordKey}\" too.";
 
@@ -127,8 +139,22 @@ public class ConfigTexts : OptionTexts
     public virtual string PasswordChangeNeedsUnlock(string display)
         => $"The password of '{display}' can only be changed or removed while '{display}' is unlocked. Nothing was saved.";
 
+    /// <summary>After why something is refused.</summary>
+    public virtual string NothingSaved => "Nothing was saved.";
+
     public virtual string CantUnarchiveNow
         => "Archiving can't be turned off right now: something in the folder is in use. Nothing was saved; try again.";
+
+    public virtual string UnarchivingCancelled => "Turning archiving off was cancelled. Nothing was saved.";
+
+    /// <summary>Turning archiving off failed for another reason than something in use (its archive can't be read, the disk is full).</summary>
+    public virtual string CouldNotUnarchive
+        => "Archiving couldn't be turned off: what is in the folder couldn't be put back (the log says why). Nothing was saved.";
+
+    /// <summary>Files next to the archive on the server have the names of what is in it.</summary>
+    public virtual string CantUnarchiveOver(IEnumerable<string> names)
+        => "Archiving can't be turned off: these are in the archive, but also next to it on the server: " + Quoted(names)
+           + ". Rename or move those next to it on the server first. Nothing was saved.";
 
     /// <summary>onLowestLevel would archive folders below whose password then couldn't be checked by the app alone.</summary>
     public virtual string LowestLevelWithPasswords(IEnumerable<string> protectedEntries)

@@ -36,8 +36,8 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
     /// path again and again, each of which goes through the same directories.
     /// </summary>
     private FileSystemInfo? FindEntryOnce(string directory, string name)
-        => lookups is null
-            ? FindEntry(directory, name)
+        => locations.ShownEntriesIn(directory) is { } shown ? Listing.Of(shown).Find(name)
+            : lookups is null ? FindEntry(directory, name)
             : lookups.Get("entry", directory + Path.DirectorySeparatorChar + name, _ => FindEntry(directory, name) is { } entry && !IsLink(entry)
                 ? entry
                 : null);
@@ -54,7 +54,7 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
                 return known;
 
             if (!listings.TryGetValue(directory, out Listing? listing))
-                listings[directory] = listing = Listing.Of(directory);
+                listings[directory] = listing = locations.ShownEntriesIn(directory) is { } shown ? Listing.Of(shown) : Listing.Of(directory);
 
             // Looked at for links only once, not for every path that goes through it
             FileSystemInfo? entry = listing.Find(name);
@@ -85,7 +85,8 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
             walked = walked == "" ? name : walked + "/" + name;
             if (locations.BridgeAt(walked) is { } bridge)
             {
-                if (!(lookups?.IsDirectory(bridge.PhysicalPath) ?? Directory.Exists(bridge.PhysicalPath)))
+                if (!locations.IsShownDirectory(bridge.PhysicalPath)
+                    && !(lookups?.IsDirectory(bridge.PhysicalPath) ?? Directory.Exists(bridge.PhysicalPath)))
                     return null;
                 current = new DirectoryInfo(bridge.PhysicalPath);
                 continue;
@@ -161,20 +162,24 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
 
         public static Listing Of(string directory)
         {
-            Listing listing = new();
             try
             {
-                foreach (FileSystemInfo entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", ListOptions))
-                {
-                    listing._exact[entry.Name] = entry;
-                    _ = listing._caseless.TryAdd(entry.Name, entry);
-                }
+                return Of(new DirectoryInfo(directory).EnumerateFileSystemInfos("*", ListOptions));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return new Listing();
             }
+        }
 
+        public static Listing Of(IEnumerable<FileSystemInfo> entries)
+        {
+            Listing listing = new();
+            foreach (FileSystemInfo entry in entries)
+            {
+                listing._exact[entry.Name] = entry;
+                _ = listing._caseless.TryAdd(entry.Name, entry);
+            }
             return listing;
         }
 

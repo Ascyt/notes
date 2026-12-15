@@ -20,11 +20,11 @@ public sealed record SelectionStatus(IReadOnlyList<string> Locked, IReadOnlyList
 }
 
 /// <summary>The selection as the pages get it: the user's (<see cref="SelectionSnapshot"/>), with what it is like for this browser.</summary>
-public sealed record SelectionView(long Version, bool Busy, IReadOnlyList<string> Paths, int DirectoryCount, bool CanDelete, double? Progress,
+public sealed record SelectionView(long Version, bool Busy, IReadOnlyList<string> Paths, int DirectoryCount, bool CanDelete, WorkStatus? Work,
     SelectionStatus Status)
 {
     public static SelectionView Of(SelectionSnapshot snapshot, SelectionStatus status)
-        => new(snapshot.Version, snapshot.Busy, snapshot.Paths, snapshot.DirectoryCount, snapshot.CanDelete, snapshot.Progress, status);
+        => new(snapshot.Version, snapshot.Busy, snapshot.Paths, snapshot.DirectoryCount, snapshot.CanDelete, snapshot.Work, status);
 }
 
 /// <summary>Tells the <see cref="SelectionStatus"/> of selected entries, inside a request (the unlocks are those of its browser).</summary>

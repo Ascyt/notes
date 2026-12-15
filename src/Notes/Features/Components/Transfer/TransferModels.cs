@@ -17,10 +17,13 @@ public enum TransferKind
 public sealed record TransferResult(int StatusCode, string Message, bool LeftOutUnreadable = false)
 {
     /// <summary>
-    /// The password to ask for, when an encrypted archived folder couldn't be zipped for a move or delete as the app doesn't know it
-    /// (<see cref="ZippedFolders.ArchivePasswordNeededException"/>): the request is answered with the password prompt, and sent again.
+    /// The password to ask for, when an encrypted archived folder couldn't be zipped or read for a move or delete as the app doesn't know it
+    /// now: the request is answered with the password prompt, and sent again.
     /// </summary>
-    public Passwords.Protection? PasswordNeeded { get; init; }
+    public ZippedFolders.ArchivePasswordNeededException? PasswordNeeded { get; init; }
+
+    /// <summary>Why it failed, for the toast of the operation (the user who asked for it is told with <see cref="Message"/>).</summary>
+    public Operations.OperationReason FailedAs { get; init; } = Operations.OperationReason.ToldElsewhere;
 
     public bool IsSuccess => StatusCode == StatusCodes.Status200OK;
 

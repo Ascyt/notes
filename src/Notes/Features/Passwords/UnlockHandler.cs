@@ -101,7 +101,8 @@ public sealed class UnlockHandler(PasswordLocks locks, PasswordUnlocks unlocks, 
 /// The encrypted archived folders those passwords encrypt are zipped right away (in the background), so that what was unlocked is encrypted
 /// again, not only locked.
 /// </remarks>
-public sealed class LockHandler(PasswordUnlocks unlocks, PasswordLocks locks, EntryLocations locations, ZippedFolders.ArchivedFolders archives)
+public sealed class LockHandler(PasswordUnlocks unlocks, PasswordLocks locks, EntryLocations locations,
+    ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchiveEncryption encryption)
     : IEntryPostAction
 {
     public const string LockParameter = "lock";
@@ -144,7 +145,7 @@ public sealed class LockHandler(PasswordUnlocks unlocks, PasswordLocks locks, En
             outermostUnlocked = locks.UnlockedAlong(request.PhysicalPath, isDirectory).FirstOrDefault();
             unlocks.LockAll(request.Context);
         }
-        archives.ZipEncryptedInBackground([.. unlocked.Select(protection => protection.PhysicalPath)]);
+        encryption.ZipEncryptedInBackground([.. unlocked.Select(protection => protection.PhysicalPath)]);
 
         if (outermostUnlocked is null || locations.ParentOf(outermostUnlocked) is not { } folder)
             return Task.FromResult<IActionResult>(new NoContentResult());

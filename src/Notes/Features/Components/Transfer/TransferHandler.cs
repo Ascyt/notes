@@ -90,7 +90,8 @@ public sealed class TransferHandler(ISelectionService selection, ITransferServic
         TransferResult result = new(StatusCodes.Status500InternalServerError, texts.FailedUnexpectedly);
         try
         {
-            result = await transfer.RunAsync(user, kind, physicalDirectory, begin.Paths, progress => selection.ReportProgress(userId, progress));
+            result = await transfer.RunAsync(user, kind, physicalDirectory, begin.Paths, work => selection.ShowProgress(userId, work),
+                Operations.StorageOperations.IdNamedBy(request));
         }
         finally
         {

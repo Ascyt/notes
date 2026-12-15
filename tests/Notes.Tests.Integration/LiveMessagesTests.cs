@@ -66,8 +66,8 @@ public sealed class LiveMessagesTests() : IntegrationTest(new NotesAppFactory())
             reached.Set();
             _ = release.Wait(TimeSpan.FromSeconds(30));
         };
-        ArchivedFolders archives = App.Services.GetRequiredService<ArchivedFolders>();
-        Task<bool> zipping = Task.Run(() => archives.ZipAsync(Tree.Physical("vault")), Cancellation);
+        FolderZipper zipper = App.Services.GetRequiredService<FolderZipper>();
+        Task<bool> zipping = Task.Run(() => zipper.ZipAsync(Tree.Physical("vault")), Cancellation);
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
         JsonElement told = await carols.WaitForAsync(ArchivedFolderLiveUpdates.MessageName, sent => sent.GetArrayLength() == 1, Cancellation);

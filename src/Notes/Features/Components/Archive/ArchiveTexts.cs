@@ -77,6 +77,7 @@ public class ArchiveTexts
 
     public virtual string ServerCantRead => "Part of what was to go into the archive can't be read by the server.";
     public virtual string ArchiveGone => "The archive is no longer there. Downloading again prepares a new one.";
+    public virtual string Cancelled => "Preparing the archive was cancelled. Nothing was downloaded.";
     public virtual string StillPreparing => "The archive is still being prepared.";
     public virtual string AsIsAdminsOnly => "Only admins may download an archived folder as it is kept.";
     public virtual string NotArchived => "This directory isn't kept as an archive.";

@@ -110,6 +110,12 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
             return new FolderConfigState(null, [(texts ?? ConfigTexts.Default).CantBeRead]);
         }
 
+        return Parse(text, physicalDirectory);
+    }
+
+    /// <summary>What the text of a configuration says, also of one that isn't on the disk (it is in an archive).</summary>
+    internal FolderConfigState Parse(string text, string physicalDirectory)
+    {
         MigrationResult migrated = migrator.Migrate(text);
         if (migrated.Error is not null)
         {
@@ -363,11 +369,15 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         return reader.ReadToEnd();
     }
 
-    /// <summary>The names of the files in the folder, which is what the entries of its configuration are for.</summary>
+    /// <summary>
+    /// The names of the files in the folder, which is what the entries of its configuration are for. Not the archive of an archived folder
+    /// (also one that is there before archiving is turned on): its name is reserved, so an entry for it would make the configuration invalid.
+    /// </summary>
     public static IReadOnlySet<string> FileNamesOf(string physicalDirectory)
         => Directory.EnumerateFiles(physicalDirectory)
             .Select(path => Path.GetFileName(path))
-            .Where(name => !string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+            .Where(name => !string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
+                           && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // ---- Keeping the entries in step. A folder without a configuration file stays without one, and a failure here never fails what

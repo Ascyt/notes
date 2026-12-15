@@ -12,15 +12,56 @@ type Texts = Record<string, string>;
 /** What long work is doing (WorkStatus of the server, see describeProgress). */
 interface WorkStatus {
     phase: string;
+    /** The number of the step it is at (from 1), of `steps`. */
+    step: number;
+    steps: number;
+    /** How much of the step is done (0 to 1); null where that can't be told. */
+    fraction: number | null;
     files: number;
     totalFiles: number;
     bytes: number;
     totalBytes: number;
+    /** Whether it waits (`phase` says for what), rather than being at its step. */
+    isWaiting?: boolean;
     waitingFor?: string | null;
+    /** Whether it can't be cancelled any more. */
+    isFinishing?: boolean;
 }
 
-/** Shows how far work is (0 to 1; null for no bar) and, as the server tells it, what it is doing. */
-type SetProgress = (fraction: number | null, status?: WorkStatus | null) => void;
+/** A running storage operation, as the server lists it (the live message 'operations'). */
+interface RunningOperation {
+    id: string;
+    partOf: string | null;
+    title: string;
+    directory: string;
+    user: string;
+    cancelling: boolean;
+    canCancel: boolean;
+    status: WorkStatus;
+}
+
+/** The operations that run now and the user may see (_Operations.ts). */
+interface RunningOperations {
+    find(id: string): RunningOperation | undefined;
+    /** What runs as a part of it, the most recent first. */
+    partsOf(id: string): RunningOperation[];
+    /** Runs the handler each time the server told them. */
+    onChange(handler: () => void): void;
+    /** Asks the server to cancel it; says so if it can't be. */
+    cancel(id: string): Promise<void>;
+    /** Whether it was seen being cancelled, also once it is over. */
+    wasCancelled(id: string): boolean;
+    /** How its button Cancel is: whether it can be used, and why not. */
+    showCancel(button: HTMLButtonElement, operation: RunningOperation): void;
+}
+
+/** What covers the page while something runs (whileBusy): how far it got. */
+interface BusyCover {
+    /** Shows its bar and what it does; null: only that it runs. */
+    show(status: WorkStatus | null): void;
+    /** Shows the operation of that id from now on, with Cancel. */
+    follow(operationId: string): void;
+}
 
 interface BusyOptions {
     /** The page is covered until the work is done. */
@@ -111,7 +152,9 @@ interface ArchiveDownload {
 
 interface ArchiveUnzipping {
     /** Asks until the archived folder is unzipped: null once it is, otherwise what went wrong. */
-    waitUntilUnzipped(address: string, setProgress: (fraction: number, status?: WorkStatus | null) => void): Promise<string | null>;
+    waitUntilUnzipped(address: string, cover: BusyCover): Promise<string | null>;
+    /** Sends the zip request (?zip, ?zip=entry) and goes where the page is to go then; the button spins meanwhile. */
+    zipAndLeave(query: string, button: HTMLElement): Promise<void>;
 }
 
 interface PasswordPrompt {
@@ -180,15 +223,19 @@ interface Document {
 
 declare var setButtonDisabled: (button: HTMLElement, reason: string | null | undefined) => void;
 declare var setButtonBusy: (button: HTMLElement, busy: boolean) => void;
-declare var whileBusy: <T>(work: (setProgress: SetProgress) => Promise<T> | T, options?: BusyOptions) => Promise<T>;
+declare var whileBusy: <T>(work: (cover: BusyCover) => Promise<T> | T, options?: BusyOptions) => Promise<T>;
 declare var isBusy: () => boolean;
 declare var isAppAddress: (pathname: string) => boolean;
 declare var onClickOf: (id: string, handler: () => void) => void;
 declare var textsOf: (id: string) => Texts;
 declare var fillIn: (text: string, values: Record<string, string | number>) => string;
-declare var showPending: (bar: HTMLElement, status: WorkStatus | null | undefined) => boolean;
+declare var showStatus: (bar: HTMLElement, status: WorkStatus, detail?: Element | null) => void;
 declare var formatSize: (bytes: number) => string;
-declare var describeProgress: (status: WorkStatus | null | undefined, fraction?: number | null) => string;
+declare var describeProgress: (status: WorkStatus | null | undefined) => string;
+declare var describeStep: (status: WorkStatus | null | undefined) => string;
+
+// _Operations.ts (only where someone is logged in)
+declare var runningOperations: RunningOperations | undefined;
 
 // live.ts: what the server tells the page as it happens
 interface Live {
@@ -196,6 +243,10 @@ interface Live {
     pageId: string;
     /** The header that names the page, for a request of work that is kept while the page is open. */
     pageHeaders(): Record<string, string>;
+    /** A new random id. */
+    newId(): string;
+    /** The header that gives the operation of a request its id, by which the page then finds it among those running. */
+    operationHeaders(id: string): Record<string, string>;
     /** Runs the handler for each message of that name; the server sends what is current right after the page (re)connects. */
     on(message: string, handler: (data: unknown) => void): void;
     /** Runs the handler each time the page is connected (again), and now if it is. */

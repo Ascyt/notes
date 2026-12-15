@@ -8,7 +8,7 @@ namespace Notes.Features.Operations;
 /// <summary>
 /// Tells each page the storage operations that run now which its user may see (<see cref="StorageOperations.VisibleTo"/>), the most recent
 /// first, for the button of the navbar and its dialog (_Operations.ts): the message <see cref="Message"/> with <c>[ { id, title, directory,
-/// user, progress, status, canCancel, cancelling } ]</c>. Again at once when one begins, ends or is told to stop, and while any run, how far
+/// user, status, canCancel, cancelling, partOf } ]</c> (status: <see cref="WorkStatus"/>). Again at once when one begins, ends or is told to stop, and while any run, how far
 /// they got every <see cref="LiveUpdates.ProgressEvery"/>.
 /// </summary>
 public sealed class OperationsLiveUpdates(StorageOperations operations, LiveConnections connections, AccessTree tree, PasswordLocks locks,
@@ -27,12 +27,13 @@ public sealed class OperationsLiveUpdates(StorageOperations operations, LiveConn
         => operations.VisibleTo(connection.User, tree).Select(operation => new
         {
             id = operation.Id,
+            // (Shown under the one it is a part of, which is what can be cancelled)
+            partOf = operation.PartOf?.Id,
             title = texts.Name(operation.Kind),
             directory = DirectoryOf(operation),
             user = operation.UserName ?? texts.TheApp,
-            progress = operation.Progress,
-            status = operation.Status,
-            canCancel = StorageOperations.MayCancel(connection.User, operation),
+            status = operations.StatusFor(connection.User, operation.Work.Status, tree),
+            canCancel = operation.PartOf is null && StorageOperations.MayCancel(connection.User, operation),
             cancelling = operation.IsCancelled
         }).ToList();
 

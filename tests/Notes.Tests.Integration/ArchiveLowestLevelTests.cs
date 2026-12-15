@@ -23,6 +23,7 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
 
     private static string WithArchive(JsonObject? archive)
     {
@@ -70,7 +71,7 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
         Assert.Equal("w", await ContentsOf("/docs/media/2025/c/sub/w.md"));
 
         // Zipped like any other, with the settings of media
-        Assert.True(await Archives.ZipAsync(Tree.Physical("docs/media/2024/a")));
+        Assert.True(await FolderZipper.ZipAsync(Tree.Physical("docs/media/2024/a")));
         Assert.True(File.Exists(Tree.Physical("docs/media/2024/a/_.7z")));
         Assert.Equal("x", await ContentsOf("/docs/media/2024/a/x.md"));
     }
@@ -193,7 +194,7 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
     {
         MakeMedia();
         await AssertStatus(HttpStatusCode.OK, await SaveAsync("docs/media", LowestLevel));
-        Assert.True(await Archives.ZipAsync(Tree.Physical("docs/media/2025/c")));
+        Assert.True(await FolderZipper.ZipAsync(Tree.Physical("docs/media/2025/c")));
 
         // Cut off below
         await AssertStatus(HttpStatusCode.OK, await SaveAsync("docs/media/2025", WithArchive(new JsonObject { ["enabled"] = false })));

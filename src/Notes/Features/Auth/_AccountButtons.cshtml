@@ -3,6 +3,7 @@
 @inject Notes.Features.Passwords.PasswordTexts PasswordTexts
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
 @inject Notes.Features.Operations.OperationTexts OperationTexts
+@inject Notes.Features.ZippedFolders.Problems.ProblemTexts ProblemTexts
 @inject Notes.Features.Live.Tabs.OpenTabsTexts OpenTabsTexts
 
 @* Always a row, also on a phone, where it stays next to the menu button *@
@@ -24,11 +25,13 @@
     </li>
     @if (Model.IsAuthenticated)
     {
-        @* The storage operations that run now (_Operations.cshtml): there while any that the user may see does (its script keeps it so) *@
-        <li class="nav-item" data-operations-item hidden="@(!Model.HasOperations)">
+        @* The storage operations that run now, and the archived folders that need attention (_Operations.cshtml): there while there are any that
+           the user may see (its script keeps it so) *@
+        <li class="nav-item" data-operations-item hidden="@(!Model.HasOperations && !Model.HasProblems)">
             <button type="button" id="operations-button" class="btn btn-sm btn-outline-secondary" title="@OperationTexts.Title"
                 aria-label="@OperationTexts.Title" key="!O">
-                <i class="fa-solid fa-hard-drive"></i>
+                <i class="fa-solid fa-hard-drive"></i><i class="fa-solid fa-triangle-exclamation text-warning ms-1" data-problems-mark
+                    title="@ProblemTexts.Title" aria-label="@ProblemTexts.Title" hidden="@(!Model.HasProblems)"></i>
             </button>
         </li>
         @* The open tabs (_OpenTabs.cshtml): the user's own, or for an admin everyone's *@

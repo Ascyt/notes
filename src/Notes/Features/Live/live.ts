@@ -14,7 +14,8 @@
 // The page names itself with a random id (live.pageId), the same for all its connections: a request for work that is kept while the page is
 // open (an archive being made) sends it along in the header X-Notes-Page (live.pageHeaders()). It also says which entry it has open (its
 // path, none on the app's own pages), for what the server tells the pages of an entry (work that begins or ends there), and when it was
-// loaded, for the list of open tabs. live.stop() ends the connection for good (the tab was closed from another one).
+// loaded, for the list of open tabs. A request that is a storage operation can say by which id the server lists it (X-Notes-Operation,
+// live.operationHeaders(live.newId())), so that the page finds it there while it waits for the answer. live.stop() ends the connection for good (the tab was closed from another one).
 //
 // It names the tab it is in as well, by a random id the tab keeps, for what was recently opened: a tab goes from page to page.
 //
@@ -23,6 +24,7 @@
 (function () {
     const LONGEST_WAIT_MS = 30000;
     const PAGE_HEADER = 'X-Notes-Page';
+    const OPERATION_HEADER = 'X-Notes-Operation';
     const TAB_KEY = 'notes.tab';
     const handlers: Array<[string, (data: unknown) => void]> = [];
     const connectedHandlers: Array<() => void> = [];
@@ -81,6 +83,8 @@
     window.live = {
         pageId,
         pageHeaders: () => ({ [PAGE_HEADER]: pageId }),
+        newId,
+        operationHeaders: id => ({ [OPERATION_HEADER]: id }),
         on(message, handler) {
             handlers.push([message, handler]);
             if (connection)

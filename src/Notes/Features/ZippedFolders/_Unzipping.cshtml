@@ -7,7 +7,7 @@
    page again once it is done. *@
 @{
     string unzipping = Texts.Unzipping.Replace("{entry}", Model.Display);
-    int percent = (int)Math.Round(Model.Progress * 100);
+    int percent = (int)Math.Round((Model.Status.Fraction ?? 0) * 100);
 }
 
 <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
@@ -23,7 +23,9 @@
     <p class="text-secondary mb-0">
         <i class="fa-solid fa-file-zipper"></i> @unzipping
     </p>
-    <progress-bar id="unzipping-progress" class="unzipping-progress" label="@unzipping" percent="percent"/>
-    @* What it is doing, in words (describeProgress) *@
-    <p id="unzipping-detail" class="small text-secondary mb-0" aria-live="polite"></p>
+    @* Its bar, and what it is doing, in words (showStatus) *@
+    <div id="unzipping-work">
+        <progress-bar id="unzipping-progress" class="unzipping-progress" label="@unzipping" percent="percent"/>
+        <p id="unzipping-detail" class="small text-secondary mt-3 mb-0" aria-live="polite"></p>
+    </div>
 </div>

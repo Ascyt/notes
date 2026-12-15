@@ -47,15 +47,14 @@ public sealed record ArchivedFolderInDownload(string Path, string Label, bool Zi
 /// </list>
 /// </summary>
 public sealed class ArchiveHandler(EntryLocations locations, IPathService path, AccessTree tree, ISelectionService selection,
-    PreparedArchives archives, DownloadHandler downloads, ArchiveTexts texts, EntryTexts entryTexts, ZippedFolders.ArchivedFolders archivedFolders,
-    ZippedFolders.ArchivePasswordPrompt passwordPrompt, Passwords.PasswordLocks passwordLocks, ILogger<ArchiveHandler> logger)
+    PreparedArchives archives, DownloadHandler downloads, ArchiveTexts texts, EntryTexts entryTexts,
+    ZippedFolders.ArchivedFolders archivedFolders, ZippedFolders.FolderPasswords folderPasswords, ZippedFolders.FolderZipper zipper,
+    ZippedFolders.FolderUnzipper unzipper, ZippedFolders.FolderUses folderUses, ZippedFolders.ArchivePasswordPrompt passwordPrompt,
+    Passwords.PasswordLocks passwordLocks, Operations.StorageOperations operations, ILogger<ArchiveHandler> logger)
     : IEntryGetAction, IEntryPostAction
 {
     public const string ArchiveParameter = "archive";
     public const string AsIsValue = "as-is";
-
-    /// <summary>How much of the as-is download's bar is zipping the folder (where it is unzipped); copying the archive is the rest.</summary>
-    private const double AsIsZipShare = 0.8;
 
     /// <summary>The options and a version are all a body has: far less than this.</summary>
     private const long MaxBodyBytes = 4096;
@@ -79,7 +78,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             return Task.FromResult<IActionResult>(new BadRequestObjectResult(entryTexts.InvalidRequest));
 
         if (request.Request.Query.ContainsKey(ProgressParameter))
-            return Task.FromResult(ProgressOf(userId, id));
+            return Task.FromResult(ProgressOf(request.User, userId, id));
 
         if (archives.Find(userId, id) is not { } archive)
             return Task.FromResult<IActionResult>(archives.FindJob(userId, id) is { Finished.IsCompleted: false }
@@ -144,7 +143,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
                 }
                 keptAsIs.Add(archivedFolders.OuterOf(physical));
             }
-            if (archivedFolders.UnknownPasswordToZipAtOrBelow(keptAsIs.Select(folder => archivedFolders.MountedAt(folder)?.PhysicalPath ?? folder))
+            if (folderPasswords.UnknownPasswordToZipAtOrBelow(keptAsIs.Select(folder => archivedFolders.MountedAt(folder)?.PhysicalPath ?? folder))
                 is { } passwordNeeded)
             {
                 claim.Dispose();
@@ -153,26 +152,17 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         }
         contents!.KeepAsIs(keptAsIs, archivedFolders.OuterOf);
 
-        // The others in it are unzipped for it (those the user may open, with their password unlocked), now, as whether a password is
-        // unlocked is a matter of this request. A folder kept as it is, and what is in it, stays as it is.
+        // The others in it are unzipped for it: those the user may open, with their password unlocked (the job carries the unlocks of this
+        // request). A folder kept as it is, and what is in it, stays as it is.
         bool IsKeptAsIs(string folder) => keptAsIs.Any(kept => locations.IsSameOrInside(folder, kept)
                                                              || locations.IsSameOrInside(folder, archivedFolders.MountedAt(kept)?.PhysicalPath ?? kept));
-        try
-        {
-            await archivedFolders.UnzipAllAtOrBelowAsync(topLevel!, folder => !IsKeptAsIs(folder) && tree.CanOpen(request.User, folder)
-                                                                              && topLevel!.Any(top => tree.IsReachedFrom(request.User, folder, top))
-                                                                              && passwordLocks.FirstLocked(folder) is null);
-        }
-        catch (IOException e)
-        {
-            claim.Dispose();
-            logger.LogError(e, "An archived folder in a download of {path} could not be unzipped", request.PhysicalPath);
-            return new ObjectResult(texts.ArchivedFolderUnzipFailed) { StatusCode = StatusCodes.Status500InternalServerError };
-        }
+        ClaimsPrincipal user = request.User;
+        bool IsUnzippedForIt(string folder) => !IsKeptAsIs(folder) && tree.CanOpen(user, folder)
+            && topLevel!.Any(top => tree.IsReachedFrom(user, folder, top)) && passwordLocks.FirstLocked(folder) is null;
 
         string fileName = name! + options.Extension;
-        return await StartAsync(request, userId, claim,
-            (job, cancellationToken) => MakeAsync(job, userId, contents!, topLevel!, keptAsIs, fileName, options, cancellationToken));
+        return await StartAsync(request, userId, claim, WorkSteps.Downloading,
+            job => MakeAsync(job, userId, contents!, topLevel!, IsUnzippedForIt, keptAsIs, fileName, options));
     }
 
     /// <summary>
@@ -221,16 +211,16 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     /// Starts making it, apart from the request (which may be cut off by a proxy long before a big archive is done), and answers at once
     /// (where the request asks for that) or once it is made.
     /// </summary>
-    private async Task<IActionResult> StartAsync(EntryRequest request, string userId, IDisposable claim,
-        Func<ArchiveJob, CancellationToken, Task<ArchiveJobResult>> work)
+    private async Task<IActionResult> StartAsync(EntryRequest request, string userId, IDisposable claim, IReadOnlyList<string> steps,
+        Func<ArchiveJob, Task<ArchiveJobResult>> make)
     {
         // What goes in is only read as the archive gets to it, which may be after this request was answered (respond-async): it reads with the
         // unlocks of this request's browser, as they are then (outside a request, nothing would be unlocked)
         Func<Passwords.Protection, bool> unlocks = passwordLocks.UnlocksForLater();
-        ArchiveJob job = archives.Start(Guid.NewGuid(), userId, claim, async (job, cancellationToken) =>
+        ArchiveJob job = archives.Start(Guid.NewGuid(), userId, claim, steps, async job =>
         {
             using IDisposable carried = passwordLocks.WithUnlocks(unlocks);
-            return await work(job, cancellationToken);
+            return await make(job);
         }, request.PhysicalPath, Live.LiveConnection.PageOf(request.Request));
 
         if (RespondsAtOnce(request.Request))
@@ -256,58 +246,56 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             return new BadRequestObjectResult(texts.NotArchived);
 
         // Unzipped and encrypted, with a password the app doesn't know: asked for now, as it couldn't be zipped
-        if (archivedFolders.UnknownPasswordToZipAtOrBelow([request.PhysicalPath]) is { } passwordNeeded)
+        if (folderPasswords.UnknownPasswordToZipAtOrBelow([request.PhysicalPath]) is { } passwordNeeded)
             return passwordPrompt.Ask(request.Context, passwordNeeded, request.PhysicalPath);
 
         if (archives.TryClaimMaking(userId) is not { } claim)
             return new ConflictObjectResult(texts.AlreadyPreparing);
 
         string name = downloads.DownloadNameOf(request.VirtualPath, locations.NameOf(folder));
-        return await StartAsync(request, userId, claim, (job, cancellationToken) => GuardedAsync(job, async keepTarget =>
+        return await StartAsync(request, userId, claim, WorkSteps.DownloadingAsIs, job => GuardedAsync(job, async keepTarget =>
         {
-            // Where there is zipping to do, it is most of the wait: the bar goes through it, then through the copy
-            double zipShare = archivedFolders.ArchiveStateOf(folder) == ZippedFolders.ArchiveState.Zipped ? 0 : AsIsZipShare;
-
+            job.Work.Begin(WorkPhases.ZippingKept);
             // (Waits for what uses it, a while at most: the request that asked for this holds no use of it, see ArchiveGate. Opening the
             // folder meanwhile stops it: who opens it needs it now, and this ends as "in use")
-            if (!await archivedFolders.ZipAsync(folder, stopsWhenOpened: true, report: done => job.Report(done * zipShare), status: job.SetStatus))
-                return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.ArchivedFolderInUse);
+            if (!await IsZippedForAsync(job, folder))
+                return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.ArchivedFolderInUse)
+                    { FailedAs = Operations.OperationReason.InUse };
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is not { } kept)
                 return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.NotArchived);
 
             string extension = Path.GetExtension(kept);
             string target = keepTarget(archives.NewPath(job.Id, extension));
-            long size = new FileInfo(kept).Length;
-            await CopyAsync(kept, target, done =>
-            {
-                job.Report(zipShare + done * (1 - zipShare));
-                job.SetStatus(new WorkStatus(WorkPhases.Copying, Bytes: (long)(done * size), TotalBytes: size));
-            }, cancellationToken);
+            Copy(kept, target, job.Work);
             if (job.IsAbandoned)
                 throw new OperationCanceledException();
+            job.Work.Finish();
             return new ArchiveJobResult(archives.Add(job.Id, userId, target, name + extension), false);
         }));
+    }
+
+    /// <summary>
+    /// Zips the folder for the download, if it is unzipped; whether it is zipped then. Opening it meanwhile stops that, as who opens it needs
+    /// it now.
+    /// </summary>
+    private async Task<bool> IsZippedForAsync(ArchiveJob job, string folder)
+    {
+        bool isZipped = await zipper.ZipAsync(folder, stopsWhenOpened: true, context: Operations.OperationContext.For(job.Operation));
+        // (Stopped with the download, rather than as it is in use)
+        job.Work.ThrowIfCancelled();
+        return isZipped;
     }
 
     /// <summary>
     /// Copies the archive, saying how far it got. Read so that it may be replaced or deleted meanwhile (zipping the folder again renames a new
     /// archive over it), which leaves what is read as it was.
     /// </summary>
-    private static async Task CopyAsync(string source, string target, Action<double> report, CancellationToken cancellationToken)
+    private static void Copy(string source, string target, WorkProgress work)
     {
-        const int bufferSize = 1 << 20;
-        await using FileStream from = new(source, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize, useAsync: true);
-        await using FileStream to = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize, useAsync: true);
-        long total = Math.Max(1, from.Length);
-        long copied = 0;
-        byte[] buffer = new byte[bufferSize];
-        int read;
-        while ((read = await from.ReadAsync(buffer, cancellationToken)) > 0)
-        {
-            await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            copied += read;
-            report((double)copied / total);
-        }
+        using FileStream from = new(source, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 0);
+        using FileStream to = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0);
+        work.Begin(WorkPhases.Copying, bytes: from.Length);
+        work.Copy(from, to);
     }
 
     /// <summary>Whether the request asks to be answered before the archive is made (RFC 7240), to then ask how far it got.</summary>
@@ -315,19 +303,19 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         => request.Headers["Prefer"].Any(value => value?.Split(',').Any(part => part.Trim().Equals("respond-async",
             StringComparison.OrdinalIgnoreCase)) == true);
 
-    private IActionResult ProgressOf(string userId, Guid id)
+    private IActionResult ProgressOf(ClaimsPrincipal user, string userId, Guid id)
     {
         if (archives.FindJob(userId, id) is not { } job)
             return new NotFoundObjectResult(texts.ArchiveGone);
 
         job.Asked();
         if (!job.Finished.IsCompleted)
-            return new JsonResult(new { done = false, progress = job.Progress, status = job.Status });
+            return new JsonResult(new { done = false, status = operations.StatusFor(user, job.Work.Status, tree) });
 
         ArchiveJobResult result = job.Finished.Result;
         return result.Archive is null
             ? new ObjectResult(result.Failure) { StatusCode = result.FailureStatus }
-            : new JsonResult(new { done = true, progress = 1.0, result.LeftOutUnreadable });
+            : new JsonResult(new { done = true, result.LeftOutUnreadable });
     }
 
     /// <summary>The answer once it is made: its id, or the refusal it ended with.</summary>
@@ -382,26 +370,40 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             [.. entries.Select(entry => entry.FullName)], null);
     }
 
+    /// <param name="isUnzippedForIt">Whether that archived folder is unzipped, for what is in it to go in.</param>
     private Task<ArchiveJobResult> MakeAsync(ArchiveJob job, string userId, ArchiveContents contents, IReadOnlyList<string> topLevel,
-        IReadOnlyList<string> keptAsIs, string fileName, ArchiveOptions options, CancellationToken cancellationToken)
+        Func<string, bool> isUnzippedForIt, IReadOnlyList<string> keptAsIs, string fileName, ArchiveOptions options)
         => GuardedAsync(job, async keepTarget =>
         {
+            job.Work.Begin(WorkPhases.UnzippingInside);
+            try
+            {
+                await unzipper.UnzipAllAtOrBelowAsync(topLevel, isUnzippedForIt, job.Operation);
+            }
+            catch (IOException e)
+            {
+                logger.LogError(e, "An archived folder in the download {id} could not be unzipped", job.Id);
+                return new ArchiveJobResult(null, false, StatusCodes.Status500InternalServerError, texts.ArchivedFolderUnzipFailed)
+                    { FailedAs = Operations.OperationEnd.ReasonOf(e) };
+            }
+
             // What goes in as it is kept is its archive: zipped first, where it is unzipped (opening it meanwhile stops that, as for the
             // as-is download of the folder itself)
+            job.Work.Begin(WorkPhases.ZippingKept);
             foreach (string folder in keptAsIs)
-                if (!await archivedFolders.ZipAsync(folder, stopsWhenOpened: true,
-                        status: zipping => job.SetStatus(new WorkStatus(WorkPhases.ZippingKept, zipping.Files, zipping.TotalFiles))))
-                    return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.ArchivedFolderInUse);
+                if (!await IsZippedForAsync(job, folder))
+                    return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.ArchivedFolderInUse)
+                        { FailedAs = Operations.OperationReason.InUse };
 
             string target = keepTarget(archives.NewPath(job.Id, options.Extension));
             // The archived folders it reads stay unzipped until it is done (the request that asked for it may be answered long before)
-            using IDisposable uses = await archivedFolders.UseAllAroundAsync(topLevel);
-            using (await archives.WaitForTurnAsync(cancellationToken, job))
+            using IDisposable uses = await folderUses.UseAllAroundAsync(topLevel, job.Work);
+            using (await archives.WaitForTurnAsync(job))
             {
-                job.SetStatus(new WorkStatus(WorkPhases.Measuring));
-                (long bytes, int files) = ArchiveProgress.Measure(locations, topLevel);
-                await ArchiveWriter.WriteAsync(contents.Folder, options, target, cancellationToken,
-                    new ArchiveProgress(bytes, files, job.Report, job.SetStatus, options.Password is null ? WorkPhases.Writing : WorkPhases.Encrypting));
+                job.Work.Begin(WorkPhases.Measuring);
+                (long bytes, int files) = ArchiveSize.Measure(locations, topLevel, job.Work.Token);
+                job.Work.Begin(WorkPhases.Writing, files, bytes, options.Password is null ? null : WorkPhases.Encrypting);
+                await ArchiveWriter.WriteAsync(contents.Folder, options, target, job.Work);
             }
 
             // (The progress only says so when it moves: the last of it may have been read after the page was left)
@@ -415,6 +417,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
                 return new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.PermissionsChanged);
             }
 
+            job.Work.Finish();
             return new ArchiveJobResult(archives.Add(job.Id, userId, target, fileName), contents.LeftOutUnreadable);
         });
 
@@ -433,19 +436,23 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         {
             logger.LogWarning(e, "Could not make the archive {id} at {path}", job.Id, target);
             DeleteQuietly(target);
-            return new ArchiveJobResult(null, false, StatusCodes.Status500InternalServerError, texts.ServerCantRead);
+            return new ArchiveJobResult(null, false, StatusCodes.Status500InternalServerError, texts.ServerCantRead)
+                { FailedAs = Operations.OperationEnd.ReasonOf(e) };
         }
         catch (OperationCanceledException)
         {
-            // The page was left (nobody asked for it a while), or the app stops: nothing is kept of it
+            // Cancelled, or the page was left (nobody asked for it a while), or the app stops: nothing is kept of it
             DeleteQuietly(target);
-            return new ArchiveJobResult(null, false, StatusCodes.Status410Gone, texts.ArchiveGone);
+            return job.Operation?.IsCancelled == true
+                ? new ArchiveJobResult(null, false, StatusCodes.Status409Conflict, texts.Cancelled)
+                : new ArchiveJobResult(null, false, StatusCodes.Status410Gone, texts.ArchiveGone);
         }
         catch (Exception e)
         {
             logger.LogError(e, "Making the archive {id} at {path} failed", job.Id, target);
             DeleteQuietly(target);
-            return new ArchiveJobResult(null, false, StatusCodes.Status500InternalServerError, texts.ServerCantRead);
+            return new ArchiveJobResult(null, false, StatusCodes.Status500InternalServerError, texts.ServerCantRead)
+                { FailedAs = Operations.OperationReason.Unknown };
         }
     }
 

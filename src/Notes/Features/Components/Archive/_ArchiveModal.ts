@@ -44,8 +44,7 @@
     interface ArchiveJobState {
         id: string;
         done: boolean;
-        progress: number;
-        status?: WorkStatus;
+        status: WorkStatus;
         leftOutUnreadable: boolean;
         /** Why it ended without an archive (null if it didn't). */
         failure: string | null;
@@ -250,7 +249,7 @@
         password.value = ''; // not kept in the page longer than needed
         bootstrap.Modal.getOrCreateInstance(modal).hide();
 
-        const answer = await whileBusy(async function (setProgress): Promise<ArchiveAnswer> {
+        const answer = await whileBusy(async function (cover): Promise<ArchiveAnswer> {
             try {
                 // Answered at once; the archive is made meanwhile, and asked about until it is done
                 const response = await fetch(window.location.pathname + '?archive=' + kind, {
@@ -262,8 +261,8 @@
                 if (!response.ok)
                     return { message: await messageOf(response) };
                 const { id } = await response.json();
-                setProgress(0);
-                return await waitUntilMade(id, setProgress);
+                cover.follow(id);
+                return await waitUntilMade(id, cover);
             } catch {
                 return { message: texts.connectionLost };
             }
@@ -292,15 +291,16 @@
 
     // Until the server tells that the archive is done: { id, leftOutUnreadable }, or { message } if it failed. (One that isn't told of yet is
     // told once it began; a connection that is lost meanwhile is made again, and told what is current.)
-    function waitUntilMade(id: string, setProgress: SetProgress): Promise<ArchiveAnswer> {
+    function waitUntilMade(id: string, cover: BusyCover): Promise<ArchiveAnswer> {
         return new Promise(function (resolve) {
             const check = function (): void {
                 const job = jobs.find(job => job.id === id);
                 if (!job)
                     return;
-                setProgress(job.progress, job.status);
-                if (!job.done)
+                if (!job.done) {
+                    cover.show(job.status);
                     return;
+                }
                 waiting.delete(check);
                 resolve(job.failure !== null
                     ? { message: job.failure || fillIn(texts.failed, { status: job.failureStatus ?? 0 }) }

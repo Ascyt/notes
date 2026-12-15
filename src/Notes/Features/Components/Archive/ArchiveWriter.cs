@@ -1,5 +1,6 @@
 using ICSharpCode.SharpZipLib.Zip;
 using Notes.Features.Components.Download;
+using Notes.Features.Helpers;
 using SharpCompress.Common;
 using SharpCompress.Compressors.LZMA;
 using SharpCompress.Writers.SevenZip;
@@ -19,18 +20,18 @@ public static class ArchiveWriter
     /// Writes the archive to a new file at <paramref name="targetPath"/>. Each entry of the folder is listed and opened when the writer gets to
     /// it (see <see cref="ZipFolderEntry.ListContents"/>).
     /// </summary>
-    /// <param name="progress">Counts what is read, to tell how far it got; none if nobody waits to see that.</param>
+    /// <param name="work">Told what is read (in the step it is at), and what stops it, also in the middle of a file.</param>
     public static async Task WriteAsync(ZipFolderEntry folder, ArchiveOptions options, string targetPath,
-        CancellationToken cancellationToken, ArchiveProgress? progress = null)
+        WorkProgress work)
     {
         // ReadWrite: the 7z writer goes back to the start to fill in where its header is. (Others may read it meanwhile: the tests of
         // zipped folders copy what is on disk while it is written.)
         await using FileStream file = new(targetPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 81920, useAsync: true);
-        Func<ZipFileEntry, Stream> open = progress is null ? entry => entry.OpenRead() : entry => progress.Counting(entry.OpenRead());
+        Func<ZipFileEntry, Stream> open = entry => new CountingReadStream(entry.OpenRead(), work);
         if (options.Format == ArchiveFormat.SevenZip)
-            await WriteSevenZipAsync(folder, options, file, open, cancellationToken);
+            await WriteSevenZipAsync(folder, options, file, open, work.Token);
         else
-            await WriteZipAsync(folder, options, file, open, cancellationToken);
+            await WriteZipAsync(folder, options, file, open, work.Token);
     }
 
     // ---- 7z

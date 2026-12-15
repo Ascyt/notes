@@ -9,15 +9,15 @@ namespace Notes.Features.ZippedFolders;
 /// It waits for nothing: a folder that an operation of a user holds (its lock), or that is being zipped or unzipped (its gate), is left for
 /// the next run. Waiting would hold what it took meanwhile, and keep whatever waits for that waiting too (a zipping can take hours).
 /// </remarks>
-public sealed class ZipIdleArchivesJob(ArchivedFolders archives, ILogger<ZipIdleArchivesJob> logger)
+public sealed class ZipIdleArchivesJob(ArchivingReconciler reconciler, FolderZipper zipper, ILogger<ZipIdleArchivesJob> logger)
 {
     public const string Id = "zip-idle-archives";
 
     public async Task RunAsync()
     {
-        await archives.ReconcileLowestLevelsAsync();
+        await reconciler.ReconcileLowestLevelsAsync();
 
-        int zipped = await archives.ZipIdleAsync();
+        int zipped = await zipper.ZipIdleAsync();
         if (zipped > 0)
             logger.LogInformation("Zipped {count} archived folder(s) that weren't used for a while", zipped);
     }

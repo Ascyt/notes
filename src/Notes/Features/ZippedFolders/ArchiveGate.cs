@@ -3,6 +3,7 @@ using Notes.Extensions;
 using Notes.Features.Auth;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
+using Notes.Features.ZippedFolders.Problems;
 
 namespace Notes.Features.ZippedFolders;
 
@@ -10,7 +11,9 @@ namespace Notes.Features.ZippedFolders;
 /// <param name="Result">The answer instead, or null to go on.</param>
 /// <param name="Page">For a page: what it shows while the folder is unzipped (with <see cref="Result"/> null).</param>
 /// <param name="LoginNeeded">For a page of someone who isn't logged in: what it shows instead of unzipping (with <see cref="Result"/> null).</param>
-public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, _ZippedNeedsLogin? LoginNeeded = null)
+/// <param name="Problems">For a page: why the folder can't be opened (with <see cref="Result"/> null).</param>
+public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, _ZippedNeedsLogin? LoginNeeded = null,
+    _FolderProblems? Problems = null)
 {
     public static ArchiveGateAnswer GoOn { get; } = new(null, null);
 }
@@ -28,17 +31,20 @@ public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, 
 /// Only who may open the folder (and has its password, where it has one) gets it unzipped. For everyone else the request goes on as if it
 /// were zipped: what is in it isn't found, which is answered as for anything that isn't there (or with the password prompt). Someone who
 /// isn't logged in starts no work, so they don't get it unzipped either, though they may open it: they are told to log in (the page
-/// <see cref="_ZippedNeedsLogin"/>, anything else 401). One that is unzipped already they may read.
+/// <see cref="_ZippedNeedsLogin"/>, anything else 401). One that is unzipped already they may read. One whose archive can't be opened (damaged,
+/// or encrypted with another password) is answered with what is wrong: the page <see cref="_FolderProblems"/>, anything else 409.
 /// </summary>
-public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, PasswordLocks passwordLocks, PasswordUnlocks unlocks,
-    Configuration.FolderConfigStore configs, IPathService paths, ArchivesConfig settings, UnzipTexts texts)
+public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder problemFinder, FolderUnzipper unzipper, AccessTree tree,
+    PasswordLocks passwordLocks, PasswordUnlocks unlocks, Configuration.FolderConfigStore configs, IPathService paths,
+    ArchivesConfig settings, UnzipTexts texts, Operations.StorageOperations operations, ProblemPages problemPages,
+    ProblemTexts problemTexts)
 {
     public const string UnzipParameter = "unzip";
     public const string UnzippingHeader = "X-Notes-Unzipping";
     private const string RenameParameter = "rename";
 
     /// <summary>
-    /// The actions that work on an archived folder as a whole (its configuration, its name, its place in the selection, its password), for
+    /// The actions that work on an archived folder as a whole (its configuration, its place in the selection, its password), for
     /// which it isn't unzipped when it is the entry of the request. Anything else (listing it, downloading what is in it, putting something
     /// into it) needs what is in it.
     /// </summary>
@@ -64,23 +70,24 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
 
         bool asksProgress = HttpMethods.IsGet(request.Method) && request.Query.ContainsKey(UnzipParameter);
         bool worksOnWholeFolder = HttpMethods.IsDelete(request.Method)
+            // (A rename reads what it has to know of what is in it from its archive, as a delete does)
+            || (HttpMethods.IsPost(request.Method) && request.Query.ContainsKey(RenameParameter))
             || WholeFolderParameters.Any(parameter => request.Query.ContainsKey(parameter))
+            || (request.Query.ContainsKey(ProblemHandler.ProblemParameter) && !ProblemHandler.NeedsContents(request))
             || (request.Query.TryGetValue(ArchiveParameter, out var archive) && !ArchivesOfContents.Contains(archive.ToString()));
         bool includingTarget = asksProgress || !worksOnWholeFolder;
-        // A rename checks what is in the entry (unzipped for it), then zips it itself (it moves as its archive): no use of it is held
-        bool usingTarget = !(HttpMethods.IsPost(request.Method) && request.Query.ContainsKey(RenameParameter));
 
         // (Real time: this is how long a person waits, not something the app's clock decides)
         Task waited = Task.Delay(TimeSpan.FromSeconds(settings.WaitSeconds));
 
         for (;;)
         {
-            (string? zipped, IDisposable uses) = await archives.EnterAsync(virtualPath, includingTarget, usingTarget);
+            (string? zipped, IDisposable uses) = await folderUses.EnterAsync(virtualPath, includingTarget);
             if (zipped is null)
             {
                 // Held until the answer is sent (a download is read while it is)
                 context.Response.RegisterForDispose(uses);
-                return asksProgress ? new ArchiveGateAnswer(new JsonResult(new { done = true, progress = 1.0 }), null) : ArchiveGateAnswer.GoOn;
+                return asksProgress ? new ArchiveGateAnswer(new JsonResult(new { done = true }), null) : ArchiveGateAnswer.GoOn;
             }
             uses.Dispose();
 
@@ -96,7 +103,11 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
                     : new ArchiveGateAnswer(new ObjectResult(texts.LoginRequired.Replace("{entry}", display))
                         { StatusCode = StatusCodes.Status401Unauthorized }, null);
 
-            UnzipJob job = archives.Unzip(zipped);
+            // (Known not to open, and its archive and password are still the same: it isn't tried over and over, which its page would wait for)
+            if (problemFinder.LookForProblems(zipped).FirstOrDefault(problem => problem.KeepsItClosed) is { } known)
+                return Closed(known);
+
+            UnzipJob job = unzipper.Unzip(zipped);
             if (await Task.WhenAny(job.Finished, waited) == job.Finished)
             {
                 // Encrypted, and its password isn't known (the app restarted, say) though the browser has it unlocked: asked for it again,
@@ -106,6 +117,9 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
                     unlocks.Lock(context, new Protection(passwordFolder, hash));
                     return ArchiveGateAnswer.GoOn;
                 }
+                if (await job.Finished is not null
+                    && problemFinder.ProblemsOf(zipped).FirstOrDefault(problem => problem.KeepsItClosed) is { } found)
+                    return Closed(found);
                 if (await job.Finished is not null)
                     return new ArchiveGateAnswer(new ObjectResult(texts.Failed) { StatusCode = StatusCodes.Status500InternalServerError }, null);
                 // Unzipped: looked at again (an archived folder inside it may be next)
@@ -113,16 +127,22 @@ public sealed class ArchiveGate(ArchivedFolders archives, AccessTree tree, Passw
             }
 
             string address = VirtualPaths.ToAddress(paths.ToVirtualPath(zipped));
+            WorkStatus status = operations.StatusFor(context.User, job.Work.Status, tree);
+            // (With the operation it is, by which the page finds it in the list of those running, and cancels it)
             if (asksProgress)
-                return new ArchiveGateAnswer(new JsonResult(new { done = false, progress = job.Progress, status = job.Status }), null);
+                return new ArchiveGateAnswer(new JsonResult(new { done = false, status, operation = job.Work.OperationId }), null);
             if (isPage)
-                return new ArchiveGateAnswer(null, new _Unzipping { Address = address, Display = display, Progress = job.Progress,
-                    Status = job.Status });
+                return new ArchiveGateAnswer(null, new _Unzipping { Address = address, Display = display, Status = status });
 
             context.Response.Headers[UnzippingHeader] = address;
             context.Response.Headers.RetryAfter = "2";
             return new ArchiveGateAnswer(new ObjectResult(texts.Unzipping.Replace("{entry}", display))
                 { StatusCode = StatusCodes.Status503ServiceUnavailable }, null);
+
+            ArchiveGateAnswer Closed(FolderProblem problem)
+                => isPage && problemPages.Of(context.User, zipped, looksAgain: false) is { } problems
+                    ? new ArchiveGateAnswer(null, null, Problems: problems)
+                    : new ArchiveGateAnswer(new ConflictObjectResult(problemTexts.CantBeOpened("/" + display, problem.Kind)), null);
         }
     }
 }

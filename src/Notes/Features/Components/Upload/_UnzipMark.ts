@@ -1,5 +1,5 @@
 // The bars after uploaded archives of the listing that are being unzipped (_UnzipMark.cshtml): how it goes, as the server tells it (the
-// live message 'uploadUnzips': those being unzipped and those that ended lately, each { directory, name, state, progress, folder, leftOut,
+// live message 'uploadUnzips': those being unzipped and those that ended lately, each { directory, name, state, status, folder, leftOut,
 // error }), until it ended. Unzipped: the page is loaded again, where the archive is a folder now (unless a dialog is open: then once it
 // closes). Failed: the bar becomes the red mark. No longer told of (it was cancelled, or the archive is gone): the bar goes.
 (function () {
@@ -10,8 +10,8 @@
         directory: string;
         name: string;
         state: 'unzipping' | 'failed' | 'unzipped' | string;
-        progress: number;
-        status?: WorkStatus;
+        /** How far it got, while it is being unzipped. */
+        status: WorkStatus | null;
         folder?: string;
         leftOut: number;
         error?: string;
@@ -42,12 +42,12 @@
     function show(mark: HTMLElement, state: UnzippingState | undefined): void {
         const name = mark.dataset.unzippingName!;
         if (state?.state === 'unzipping') {
-            const bar = mark.querySelector<HTMLElement>('.progress')!;
-            const percent = Math.round(Math.min(1, Math.max(0, state.progress)) * 100);
-            bar.setAttribute('aria-valuenow', String(percent));
-            bar.querySelector<HTMLElement>('.progress-bar')!.style.width = percent + '%';
-            showPending(bar, state.status);
-            mark.querySelector('.upload-unzipping-detail')!.textContent = describeProgress(state.status, state.progress);
+            if (state.status) {
+                showStatus(mark.querySelector<HTMLElement>('.progress')!, state.status);
+                const detail = mark.querySelector<HTMLElement>('.upload-unzipping-detail')!;
+                detail.textContent = describeStep(state.status);
+                detail.title = describeProgress(state.status);
+            }
             return;
         }
         if (state?.state === 'failed')

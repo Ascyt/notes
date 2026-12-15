@@ -71,6 +71,11 @@
     <partial name="/Features/HistoryViewing/Commits/_CommitSidebar.cshtml" model='Model.CommitSidebar ?? new _CommitSidebar { Kind = "directory" }'/>
 }
 
+@if (Model.Problems is not null)
+{
+    <partial name="/Features/ZippedFolders/Problems/_FolderProblems.cshtml" model="Model.Problems"/>
+}
+
 <div>
     @if (Model.IsEmpty)
     {

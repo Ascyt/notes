@@ -21,7 +21,9 @@ namespace Notes.Features.Components.Transfer;
 public sealed class TransferPlanner(Config config, EntryLocations locations, IPathService path, AccessTree tree, AppAddresses appAddresses,
     TransferTexts texts, NameTexts nameTexts, Preferences.Resolution.EntryOptions entryOptions)
 {
-    public TransferPlan Plan(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
+    /// <exception cref="OperationCanceledException">If it was cancelled, which is looked at before each entry.</exception>
+    public TransferPlan Plan(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths,
+        CancellationToken cancellationToken)
     {
         // Everything inside the selected directories asks about the same folders: read their configuration once
         using IDisposable scope = ConfigReadScope.Begin();
@@ -41,7 +43,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         foreach (TransferItem item in items)
         {
             string? destination = kind == TransferKind.Delete ? null : Path.Combine(physicalTarget, item.Name);
-            planned.Add(CheckTree(user, kind, What(kind), item, destination, ref leftOutUnreadable));
+            planned.Add(CheckTree(user, kind, What(kind), item, destination, ref leftOutUnreadable, cancellationToken));
         }
 
         return new TransferPlan(planned, leftOutUnreadable);
@@ -52,12 +54,13 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
     /// <see cref="TransferException"/> if not. Must run under the locks of the entry, its new name and the configuration of its
     /// directory (<see cref="EntryLocks"/>), together with the renaming.
     /// </summary>
-    public void CheckRename(ClaimsPrincipal user, string source, string destination)
+    /// <exception cref="OperationCanceledException">If it was cancelled, which is looked at before each entry.</exception>
+    public void CheckRename(ClaimsPrincipal user, string source, bool isDirectory, string destination, CancellationToken cancellationToken)
     {
         using IDisposable scope = ConfigReadScope.Begin();
         bool leftOutUnreadable = false;
-        _ = CheckTree(user, TransferKind.Move, WhatIsDone.Rename, new TransferItem(source, Path.GetFileName(destination), Directory.Exists(source)),
-            destination, ref leftOutUnreadable);
+        _ = CheckTree(user, TransferKind.Move, WhatIsDone.Rename, new TransferItem(source, Path.GetFileName(destination), isDirectory),
+            destination, ref leftOutUnreadable, cancellationToken);
     }
 
     /// <summary>Whether <paramref name="inner"/> is somewhere below <paramref name="outer"/> among the entries (also across bridges).</summary>
@@ -141,7 +144,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
     /// <param name="destination">Physical path the entry will have afterwards; null if it goes away (delete).</param>
     /// <returns>The item, for a copy with the <see cref="TransferItem.Contents"/> to copy.</returns>
     private TransferItem CheckTree(ClaimsPrincipal user, TransferKind kind, WhatIsDone what, TransferItem item, string? destination,
-        ref bool leftOutUnreadable)
+        ref bool leftOutUnreadable, CancellationToken cancellationToken)
     {
         FileSystemInfo root = item.IsDirectory ? new DirectoryInfo(item.Source) : new FileInfo(item.Source);
         EntryAccessInfo rootAccess = tree.GetAccess(user, item.Source, item.IsDirectory);
@@ -156,7 +159,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         if (!item.IsDirectory)
             return item;
 
-        TransferItem checkedItem = CheckContents(user, kind, what, item, root, destination, ref leftOutUnreadable);
+        TransferItem checkedItem = CheckContents(user, kind, what, item, root, destination, ref leftOutUnreadable, cancellationToken);
         // A bridge stays where the configuration puts it. Asked once everything inside is known to be readable, as the reason may name it.
         if (kind != TransferKind.Copy && tree.FixedPlaceReason(user, item.Source) is { } fixedPlace)
             throw new TransferException(StatusCodes.Status403Forbidden, fixedPlace);
@@ -165,7 +168,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
 
     /// <summary>The part of <see cref="CheckTree"/> about what is inside the directory.</summary>
     private TransferItem CheckContents(ClaimsPrincipal user, TransferKind kind, WhatIsDone what, TransferItem item, FileSystemInfo root,
-        string? destination, ref bool leftOutUnreadable)
+        string? destination, ref bool leftOutUnreadable, CancellationToken cancellationToken)
     {
         List<InsideEntry> contents = [];
         List<string> hidden = [];
@@ -173,6 +176,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         {
             foreach (WalkedEntry walked in tree.Walk(user, (DirectoryInfo)root))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // What the user doesn't know of: not copied, left where it is by a move, and deleted with the rest, all without a word (a
                 // message would tell them it is there). A rename takes it along, as the directory itself is renamed.
                 if (walked.IsHidden)
@@ -181,6 +185,10 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
                         hidden.Add(walked.RelativePath);
                     continue;
                 }
+
+                // The archive of one that is left zipped as it is damaged, which only an admin deletes (TransferService): it goes with its folder
+                if (kind == TransferKind.Delete && tree.CanManageConfiguration(user) && IsArchiveOfItsDirectory(walked.Entry))
+                    continue;
 
                 // Its name is no secret (it is listed in a directory the user may read), but what is in it is
                 if (!walked.Access.CanRead)
@@ -206,6 +214,11 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
 
         return item with { Contents = contents, StaysBehind = hidden };
     }
+
+    private bool IsArchiveOfItsDirectory(FileSystemInfo entry)
+        => entry is FileInfo { DirectoryName: { } directory } && (locations.IsShownDirectory(directory)
+            ? ZippedFolders.ArchivedFolder.IsArchiveFileName(entry.Name)
+            : ZippedFolders.ArchivedFolders.ArchiveFileOf(directory) == entry.FullName);
 
     private void CheckEntry(ClaimsPrincipal user, TransferKind kind, WhatIsDone what, FileSystemInfo entry, EntryAccessInfo access, string? destination)
     {

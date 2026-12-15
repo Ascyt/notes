@@ -152,7 +152,7 @@ public sealed class ArchiveTimingTests() : ArchiveTest(new NotesAppFactory()), I
         Assert.False((await ToldOf(page, id, job => job.GetProperty("done").GetBoolean())).GetProperty("failure").ValueKind == JsonValueKind.String);
     }
 
-    private sealed record ProgressDto(bool Done, double Progress, bool LeftOutUnreadable);
+    private sealed record ProgressDto(bool Done, Notes.Features.Helpers.WorkStatus? Status, bool LeftOutUnreadable);
 
     private async Task<HttpResponseMessage> ProgressAsync(TestUser user, Guid id)
         => await Client.GetAsync(user, "/docs?archive=" + id + "&progress");
@@ -168,14 +168,15 @@ public sealed class ArchiveTimingTests() : ArchiveTest(new NotesAppFactory()), I
 
         ProgressDto running = (await (await ProgressAsync(Users.Alice, id)).Content.ReadFromJsonAsync<ProgressDto>(Cancellation))!;
         Assert.False(running.Done);
-        Assert.InRange(running.Progress, 0, 0.999);
+        Assert.Equal((Notes.Features.Helpers.WorkPhases.Writing, 4, 4), (running.Status!.Phase, running.Status.Step, running.Status.Steps));
+        Assert.InRange(running.Status.Fraction!.Value, 0, 0.999);
         // Not to be downloaded yet, and nobody else's to ask about
         await AssertStatus(HttpStatusCode.Conflict, await Client.GetAsync(Users.Alice, "/docs?archive=" + id));
         await AssertStatus(HttpStatusCode.NotFound, await ProgressAsync(Users.Carol, id));
         release();
 
         ProgressDto done = await WaitUntilDoneAsync(id);
-        Assert.Equal(1, done.Progress);
+        Assert.Null(done.Status);
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs?archive=" + id));
     }
 

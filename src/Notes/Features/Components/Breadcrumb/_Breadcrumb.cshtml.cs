@@ -107,6 +107,23 @@ public class _Breadcrumb : PageModel
     }
 
     /// <summary>
+    /// The archived folders along the way that need attention, by virtual path, as far as the user may know: each gets a triangle after its
+    /// name. Of the entries as they are now, as they were found last.
+    /// </summary>
+    public Dictionary<string, ZippedFolders.Problems._ProblemMark> PathsWithProblems(ZippedFolders.Problems.ProblemsForUsers problems,
+        System.Security.Claims.ClaimsPrincipal user, IPathService paths)
+    {
+        Dictionary<string, ZippedFolders.Problems._ProblemMark> marks = new(StringComparer.OrdinalIgnoreCase);
+        IEnumerable<string> along = Parents.Select(parent => parent.Path);
+        if (!IsFile && !IsRoot)
+            along = along.Append(VirtualPath.Trim('/'));
+        foreach (string virtualPath in along)
+            if (paths.ToPhysicalPath(virtualPath) is { } physical && problems.MarkOf(user, physical) is { } mark)
+                marks[virtualPath] = mark;
+        return marks;
+    }
+
+    /// <summary>
     /// The entries along the way (the parents and the entry itself) that the listing of their directory doesn't show the user, by virtual path:
     /// each gets a crossed-out link after its name. Of the entries as they are now.
     /// </summary>

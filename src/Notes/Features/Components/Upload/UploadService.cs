@@ -58,7 +58,7 @@ public sealed class UploadRefusedException(int statusCode, string message) : Exc
 /// <param name="archives">The archived folders (the app always has them; the tests of uploads alone go without).</param>
 public sealed class UploadService(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, TimeProvider time, UploadTexts texts, NameTexts nameTexts, ILogger<UploadService> logger,
-    ZippedFolders.ArchivedFolders? archives = null)
+    ZippedFolders.ArchivedFolders? archives = null, ZippedFolders.ArchivingReconciler? reconciler = null)
     : IUploadService
 {
     public string StartUpload(string userId)
@@ -188,8 +188,8 @@ public sealed class UploadService(EntryLocations locations, IPathService path, E
                             logger.LogWarning("{path} was uploaded to be unzipped, but its entry can't say so: it stays a file", finalPath);
                         string virtualPath = path.ToVirtualPath(finalPath);
                         // Below an onLowestLevel folder, a directory that holds a file now is archived right away
-                        if (archives is not null)
-                            await archives.ArchiveLowestLevelAfterChangeAsync(physicalDirectory);
+                        if (reconciler is not null)
+                            await reconciler.ArchiveLowestLevelAfterChangeAsync(physicalDirectory);
                         return virtualPath;
                     }
                     catch (FileNotFoundException) when (!File.Exists(tempPath))

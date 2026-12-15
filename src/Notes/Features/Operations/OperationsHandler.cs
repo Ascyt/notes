@@ -49,7 +49,6 @@ public sealed class OperationsHandler(StorageOperations operations, AccessTree t
         if (!StorageOperations.MayCancel(request.User, operation))
             return new ObjectResult(texts.MayNotCancel) { StatusCode = StatusCodes.Status403Forbidden };
 
-        operation.Cancel();
-        return new OkResult();
+        return StorageOperations.OutermostOf(operation).Cancel(request.User) ? new OkResult() : new ConflictObjectResult(texts.IsFinishing);
     }
 }

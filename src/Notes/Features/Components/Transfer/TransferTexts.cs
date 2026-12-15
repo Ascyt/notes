@@ -29,6 +29,8 @@ public class TransferTexts
 
     public virtual string ArchivedFolderUnzipFailed
         => "An archived folder in what was selected could not be unzipped, so what is in it couldn't be checked. Nothing was changed.";
+    public virtual string ArchivedFolderUnreadable
+        => "The archive of an archived folder could not be read, so what is in it couldn't be checked. Nothing was changed.";
     public virtual string SameNameTwice(string name) => $"More than one of the selected entries is called '{name}'.";
     public virtual string NoReadAccess(string display, WhatIsDone what) => $"No read access to '{display}', so it can't be {Done(what)}.";
 
@@ -45,6 +47,10 @@ public class TransferTexts
     // While it is done
     public virtual string CreatedInTheMeantime(string name) => $"'{name}' was created in this directory in the meantime. Nothing was changed.";
 
+    /// <summary>A file that a move copied was changed on the server, not through the app, before the move was done.</summary>
+    public virtual string ChangedInTheMeantime(string name)
+        => $"'{name}' was changed on the server while it was moved. Nothing was moved. Trying again may help.";
+
     public virtual string DeleteNotUndone
         => "The deletion failed and could not be fully undone. Entries that could not be put back are kept on the server (an admin finds "
             + "where in its log).";
@@ -60,6 +66,11 @@ public class TransferTexts
     public virtual string MoveNotUndone
         => "The move failed and could not be fully undone. Nothing was lost: copies of everything are in this directory, and originals that "
             + "could not be put back are kept on the server (an admin finds where in its log).";
+
+    /// <summary>A move within one location, whose entries are renamed: those that couldn't be renamed back.</summary>
+    public virtual string MoveNotPutBack
+        => "The move failed and could not be fully undone. Nothing was lost: what could not be put back is in this directory (an admin finds "
+            + "what it is in the log of the server).";
 
     public virtual string FailedAndUndone(WhatIsDone what)
         => $"The {Verb(what)} failed and was undone: the server could not change one of the entries (it may be in use). Retrying in a moment "

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Notes.Features.Helpers;
 using Notes.Features.Operations;
 using Notes.Features.ZippedFolders;
 
@@ -24,6 +25,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
     }
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
 
     /// <summary>The folder (virtual path) archived by an admin, with a file in it, readable as the permissions say.</summary>
     private async Task ArchivedAsync(string folder, JsonObject perms)
@@ -99,7 +101,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         release.Set();
 
         // Stopped: it stays unzipped, as before
-        await Eventually(() => Archives.ZipProgressOf(Tree.Physical("docs/arch")) is null, "the zipping ended");
+        await Eventually(() => Archives.ZipStatusOf(Tree.Physical("docs/arch")) is null, "the zipping ended");
         Assert.NotNull(Archives.MountedAt(Tree.Physical("docs/arch")));
         Assert.Empty(await OperationsOf(Users.Alice, list => list.Count == 0));
     }
@@ -110,7 +112,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         await ArchivedAsync("vault", Cfg.Perms(inherit: false, rwAllow: ["u:carol"], cdAllow: ["u:carol"]));
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
         // (As the job that zips idle ones does: no request, so the app's)
-        Task<bool> zipping = Task.Run(() => Archives.ZipAsync(Tree.Physical("vault")), Cancellation);
+        Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(Tree.Physical("vault")), Cancellation);
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
         Assert.Empty(await OperationsOf(Users.Alice));
@@ -130,19 +132,19 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
     [Fact]
     public async Task What_a_crash_left_is_deleted_in_view_of_admins_only_wherever_it_is()
     {
-        bool cancelled = false;
+        using WorkProgress work = new(WorkSteps.DeletingLeftovers);
         // (As the start does it: where the notes are, which Alice may read, but it says something about how the site is run)
         using IDisposable operation = App.Services.GetRequiredService<StorageOperations>().Begin(OperationKind.DeletingLeftovers,
-            Tree.Physical("docs"), () => 0.5, () => null, () => cancelled = true, adminsOnly: true);
+            Tree.Physical("docs"), work, adminsOnly: true);
 
         Assert.Empty(await OperationsOf(Users.Alice));
         JsonNode listed = Assert.Single(await OperationsOf(Users.Admin))!;
         Assert.Equal("the app", (string)listed["user"]!);
         string id = (string)listed["id"]!;
         await AssertStatus(HttpStatusCode.NotFound, await CancelAsync(Users.Alice, id));
-        Assert.False(cancelled);
+        Assert.False(work.IsCancelled);
         await AssertStatus(HttpStatusCode.OK, await CancelAsync(Users.Admin, id));
-        Assert.True(cancelled);
+        Assert.True(work.IsCancelled);
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
         JsonElement ended = await inside.WaitForAsync(OperationNotifications.MessageName,
             sent => sent.GetProperty("outcome").ValueKind == JsonValueKind.String, Cancellation);
         Assert.Equal("done", ended.GetProperty("outcome").GetString());
-        Assert.Equal("Zipping /docs/arch: done", ended.GetProperty("text").GetString());
+        Assert.Matches("^Zipping /docs/arch: done, .+ to .+$", ended.GetProperty("text").GetString());
         _ = await above.WaitForAsync(OperationNotifications.MessageName, sent => sent.GetProperty("outcome").GetString() == "done", Cancellation);
         Assert.False(elsewhere.WasTold(OperationNotifications.MessageName));
         Assert.False(appPage.WasTold(OperationNotifications.MessageName));

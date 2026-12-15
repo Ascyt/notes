@@ -32,8 +32,12 @@ The messages there are:
 | `archives` | The archives being made for the user, and those made lately (`ArchiveLiveUpdates`) | `_ArchiveModal.ts` |
 | `archivedFolders` | The archived folders being unzipped or zipped (`ArchivedFolderLiveUpdates`) | `_Unzipping.ts` |
 | `uploadUnzips` | The uploaded archives being unzipped, and those unzipped lately (`UploadUnzipLiveUpdates`) | `_UnzipMark.ts` |
-| `operationEvent` | A storage operation began or ended (done, stopped, failed) at the page's entry, inside it or above it (`OperationNotifications`): sent once as it happens, not as state | `_Operations.ts` (a toast) |
+| `operationEvent` | Storage operations began or ended (done, stopped, failed) at the page's entry, inside it or above it (`OperationNotifications`), several done in one go as one: sent once as it happens, not as state. What is said, and what isn't told at all, is in [Storage operations](storage-operations.md#toasts). | `_Operations.ts` (a toast) |
+| `problems` | The archived directories that need attention (`ProblemLiveUpdates`): address, link, which problem, and whether it can't be opened | `_Operations.ts` |
+| `problemFound` | One of them was found at the page's entry, inside it or above it (`ProblemNotifications`): sent once as it happens, not as state | `_Operations.ts` (a toast) |
 | `recentlyOpened` | To the page of a directory: what its user opened last further down in it (`RecentlyOpenedLiveUpdates`, see [Recently opened](#recently-opened)) | `_RecentlyOpened.ts` |
+
+How far something got is told the same way in each of them, as `status` (`WorkStatus`): the step, how many there are, the fraction of the step, and what it waits for. See [Storage operations](storage-operations.md#steps-and-bars).
 
 What only says how something ended, once, may still be asked of the server once when a page learns that it ended (no longer in the list): the mark an archived folder ended as (`?zipping`), whether one was unzipped (`?unzip`). That is one request for what the user waits for, not asking again and again.
 
@@ -41,7 +45,7 @@ What only says how something ended, once, may still be asked of the server once 
 
 The page also says which entry it has open when it connects (`&path=`, its virtual path; none on the app's own pages), as `LiveConnection.EntryPath`. It is the page's own word: it only picks, among what the user may know anyway, what concerns that page. A message that is for the pages of an entry (`operationEvent`) goes to the connections whose entry is the one concerned, inside it or above it, and whose user may see it.
 
-A storage operation says how it ended (`RunningOperation.EndAs`: done, stopped, failed; done unless said otherwise, stopped if it was cancelled), and what else it works on besides its own path (`alsoAt`: what a move or delete takes), for the pages that have that open.
+A storage operation says how it ended (`RunningOperation.EndAs` with an `OperationEnd`: done, stopped or failed, why, and what came of it; done unless said otherwise, stopped if it was cancelled), and what else it works on besides its own path (`alsoAt`: what a move or delete takes), for the pages that have that open.
 
 ### The tab of the page
 
@@ -50,6 +54,10 @@ The page also names the tab it is in by a random id (`&tab=`, `LiveConnection.Ta
 ### Work that is kept while the page is open
 
 The page names itself with a random id when it connects (`live.pageId`, the same for all its connections). A request for work that should go on only while the page waits for it sends that id along (`live.pageHeaders()`, the header `X-Notes-Page`), and the work counts as wanted while a connection of the same user has it (`LiveConnection.PageId`). An archive being made is the one so far: without it, it would have to be asked about to be kept.
+
+### Work the page shows while it waits
+
+A request that starts a storage operation and is answered once that is done (a copy, a move, a delete, a rename) names it by a new id (`live.newId()`, sent with `live.operationHeaders(id)` as the header `X-Notes-Operation`). The page finds it by that id in the message `operations`, shows its step in the cover (`cover.follow(id)` of `whileBusy`) and can cancel it there. The id only names the operation: who may see and cancel it is decided as for any other.
 
 The script of the page listens by the name:
 

@@ -40,7 +40,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
         try
         {
             await ArchiveWriter.WriteAsync(root, new ArchiveOptions(format,
-                format == ArchiveFormat.Zip ? ArchiveCompression.Store : ArchiveCompression.Min, password), target, CancellationToken.None);
+                format == ArchiveFormat.Zip ? ArchiveCompression.Store : ArchiveCompression.Min, password), target, Notes.Features.Helpers.WorkProgress.Unseen());
             return await File.ReadAllBytesAsync(target);
         }
         finally

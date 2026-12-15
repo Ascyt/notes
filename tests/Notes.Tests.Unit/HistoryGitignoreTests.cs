@@ -26,6 +26,29 @@ public sealed class HistoryGitignoreTests : HistoryTest
     }
 
     [Fact]
+    public void Of_an_archived_folder_only_its_configuration_is_kept_not_what_lies_next_to_its_archive()
+    {
+        Notes.Files.Config("vault", Cfg.Folder(Cfg.Perms()).TrimEnd().TrimEnd('}') + ", \"archive\": { \"enabled\": true } }");
+        Notes.Files.File("vault/_.7z", [1, 2, 3]);
+        Notes.Files.File("vault/beside.md", "next to it\n");
+        Notes.Files.File("vault/deeper/beside.md", "next to it\n");
+        // (An archive in a directory that isn't archived says nothing about the others)
+        Notes.Files.Config("mixed", Cfg.Folder(Cfg.Perms()));
+        Notes.Files.File("mixed/_.7z", [1, 2, 3]);
+        Notes.Files.File("mixed/kept.md", "kept\n");
+        HistoryService history = History();
+
+        history.CommitPending(CommitReason.Startup);
+
+        IReadOnlyDictionary<string, string> files = Commits(history)[0].Files;
+        Assert.Contains("vault/.config.json", files.Keys);
+        Assert.DoesNotContain("vault/beside.md", files.Keys);
+        Assert.DoesNotContain("vault/deeper/beside.md", files.Keys);
+        Assert.Contains("mixed/kept.md", files.Keys);
+        Assert.DoesNotContain("mixed/_.7z", files.Keys);
+    }
+
+    [Fact]
     public void Whether_an_entry_is_kept_is_what_the_configuration_says_now_for_files_and_directories()
     {
         Notes.Files.Config("media", Cfg.Folder(gitignore: true, Cfg.Perms()));

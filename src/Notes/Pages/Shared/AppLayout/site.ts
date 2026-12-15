@@ -44,44 +44,96 @@ window.setButtonBusy = function (button, busy) {
 //   const response = await whileBusy(() => fetch(…), { blockPage: true, message: texts.renaming });
 //
 // It returns what the work returns (and throws what it throws). Leaving the page afterwards (to show the result) asks nothing, as long as
-// nothing else is still running. Work that knows how far it got is given setProgress (0 to 1), which shows a bar in place of the spinner,
-// and, with what it is doing (a WorkStatus of the server, see describeProgress), that in words under it:
+// nothing else is still running. The work is given the cover, to show how far it got in place of the spinner. Work that is a storage operation
+// has it followed, by its id (live.newId, or what the server answered): the cover then shows it as the server tells it, with the part of it
+// that runs now, and Cancel for whoever may cancel it. Without the list of operations (nobody is logged in), that does nothing.
 //
-//   await whileBusy(async setProgress => { … setProgress(0.4, state.status); … }, { blockPage: true, message: texts.preparing });
+//   await whileBusy(async cover => { cover.follow(id); … }, { blockPage: true, message: texts.renaming });
+//
+// What else is known of how far it got (a WorkStatus of the server) is shown with cover.show(status), until the operation is told of.
 (function () {
     let running = 0;
     let blocking = 0;
+    let followed: string | null = null;
+    let known: WorkStatus | null = null; // what it was shown with cover.show
+    let message = '';
 
-    function showOverlay(message: string): void {
+    const part = (name: string) => document.getElementById('busy-overlay-' + name)!;
+
+    function showOverlay(newMessage: string): void {
         const overlay = document.getElementById('busy-overlay');
         if (!overlay)
             return;
-        document.getElementById('busy-overlay-message')!.textContent = message || '';
-        showProgress(null);
+        message = newMessage;
+        followed = known = null;
+        showWork(null);
+        showPart(undefined);
+        showCancel(undefined);
         overlay.hidden = blocking === 0;
         if (blocking > 0)
             overlay.focus(); // so that Enter doesn't press the button that started it again
     }
 
-    // null hides the bar (and shows the spinner again), and the text under it
-    function showProgress(fraction: number | null, status?: WorkStatus | null): void {
-        const bar = document.getElementById('busy-overlay-progress');
-        if (!bar)
-            return;
-        const detail = document.getElementById('busy-overlay-detail')!;
-        const text = typeof fraction === 'number' ? describeProgress(status, fraction) : '';
-        detail.textContent = text;
-        detail.hidden = text === '';
-        const known = typeof fraction === 'number';
-        bar.hidden = !known;
-        showPending(bar, known ? status : null);
-        document.getElementById('busy-overlay-spinner')!.hidden = known;
-        const percent = known ? Math.round(Math.min(1, Math.max(0, fraction)) * 100) : 0;
-        bar.setAttribute('aria-valuenow', String(percent));
-        bar.querySelector<HTMLElement>('.progress-bar')!.style.width = percent + '%';
+    // What it does and its bar, in place of the spinner; null: the spinner again
+    function showWork(status: WorkStatus | null, title = ''): void {
+        part('message').textContent = message || title;
+        part('spinner').hidden = status !== null;
+        part('work').hidden = status === null;
+        if (status !== null)
+            showStatus(part('progress'), status, part('detail'));
     }
 
-    window.whileBusy = async function <T>(work: (setProgress: SetProgress) => Promise<T> | T, options?: BusyOptions): Promise<T> {
+    // The part of it that runs now (an archived directory being zipped for a move), with its own steps
+    function showPart(operation: RunningOperation | undefined): void {
+        part('part').hidden = operation === undefined;
+        if (operation === undefined)
+            return;
+        part('part-title').textContent = operation.title + ' ' + decodeURIComponent(operation.directory);
+        showStatus(part('part-progress'), operation.status, part('part-detail'));
+    }
+
+    function showCancel(operation: RunningOperation | undefined): void {
+        part('actions').hidden = !operation?.canCancel;
+        if (operation?.canCancel)
+            runningOperations!.showCancel(part('cancel') as HTMLButtonElement, operation);
+    }
+
+    function showFollowed(): void {
+        if (followed === null)
+            return;
+        // (None while it isn't told of yet, and once it is over: then its answer comes)
+        const operation = window.runningOperations?.find(followed);
+        if (operation)
+            showWork(operation.status, operation.title);
+        else if (known)
+            showWork(known);
+        showPart(operation && runningOperations!.partsOf(operation.id)[0]);
+        showCancel(operation);
+    }
+
+    const cover: BusyCover = {
+        show(status) {
+            known = status;
+            // (What the server tells of the operation says more)
+            if (followed === null || !window.runningOperations?.find(followed))
+                showWork(status);
+        },
+        follow(id) {
+            followed = id;
+            showFollowed();
+        }
+    };
+    const noCover: BusyCover = { show() { }, follow() { } };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        window.runningOperations?.onChange(showFollowed);
+        onClickOf('busy-overlay-cancel', function () {
+            if (followed !== null)
+                void window.runningOperations?.cancel(followed);
+        });
+    });
+
+    window.whileBusy = async function <T>(work: (cover: BusyCover) => Promise<T> | T, options?: BusyOptions): Promise<T> {
         const { blockPage = false, message = '' } = options || {};
         running++;
         if (blockPage) {
@@ -89,7 +141,7 @@ window.setButtonBusy = function (button, busy) {
             showOverlay(message);
         }
         try {
-            return await work(blockPage ? showProgress : () => { });
+            return await work(blockPage && document.getElementById('busy-overlay') ? cover : noCover);
         } finally {
             running--;
             if (blockPage) {
@@ -109,11 +161,17 @@ window.setButtonBusy = function (button, busy) {
     // While the page is covered, its shortcuts do nothing either (this runs before those of shortcuts.ts, which listen on the document).
     // What is shown above the cover (data-above-busy-overlay: the dialog for a password that what runs needs) still gets its keys.
     window.addEventListener('keydown', function (e) {
-        if (blocking > 0 && !(e.target instanceof Element && e.target.closest('[data-above-busy-overlay]'))
-            && !document.querySelector('[data-above-busy-overlay].show')) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-        }
+        if (blocking === 0 || (e.target instanceof Element && e.target.closest('[data-above-busy-overlay]'))
+            || document.querySelector('[data-above-busy-overlay].show'))
+            return;
+        e.stopImmediatePropagation();
+        // (The cover's Cancel is all that Tab gets to, and Enter and Space press it)
+        const cancel = document.getElementById('busy-overlay-cancel');
+        if (cancel && document.activeElement === cancel && (e.key === 'Enter' || e.key === ' '))
+            return;
+        e.preventDefault();
+        if (e.key === 'Tab')
+            cancel?.focus(); // (does nothing while it isn't shown)
     }, true);
 })();
 
@@ -202,24 +260,45 @@ window.fillIn = function (text, values) {
     return String(text).replace(/\{(\w+)\}/g, (whole, name) => name in values ? String(values[name]) : whole);
 };
 
-// Where work is pending (its status is "waiting"): an hourglass in place of its bar, whose tooltip says so (and for what, where that is
-// known). The hourglass goes right before the bar, and the bar is back once the work begins.
-window.showPending = function (bar, status) {
-    const pending = !!status && status.phase === 'waiting';
-    let mark = bar.previousElementSibling as HTMLElement | null;
-    if (!mark || !mark.classList.contains('pending-mark')) {
-        mark = document.createElement('i');
-        mark.className = 'fa-solid fa-hourglass-half text-secondary pending-mark';
-        bar.before(mark);
-    }
+// Shows how far long work got (a WorkStatus of the server) on its bar: how much of its step is done, an hourglass in place of the bar while it
+// waits (the tooltip says for what), or a spinner for a step of which nothing can be counted. With an element for the text, that says it in
+// words (describeProgress).
+window.showStatus = function (bar, status, detail) {
     const texts = textsOf('progress-texts');
-    mark.hidden = !pending;
-    mark.title = !pending ? '' : status.waitingFor ? fillIn(texts.pendingFor, { operation: status.waitingFor }) : texts.pending;
-    mark.setAttribute('aria-label', mark.title);
+    const kind = status.isWaiting ? 'waiting' : status.fraction === null ? 'working' : 'counted';
+
+    // The hourglass or spinner goes right before the bar. (Only made where it is another one than before: a spinner goes on turning.)
+    let mark = bar.previousElementSibling as HTMLElement | null;
+    if (!mark?.dataset.progressMark)
+        mark = null;
+    if (mark?.dataset.progressMark !== kind) {
+        mark?.remove();
+        mark = null;
+        if (kind !== 'counted') {
+            mark = document.createElement(kind === 'waiting' ? 'i' : 'span');
+            mark.className = kind === 'waiting' ? 'fa-solid fa-hourglass-half text-secondary pending-mark'
+                : 'spinner-border spinner-border-sm text-secondary working-mark';
+            mark.dataset.progressMark = kind;
+            bar.before(mark);
+        }
+    }
+    if (mark) {
+        mark.title = kind === 'working' ? describeProgress(status)
+            : status.waitingFor ? fillIn(texts.pendingFor, { operation: status.waitingFor })
+            : status.phase === 'inUse' ? texts.inUse : texts.pending;
+        mark.setAttribute('aria-label', mark.title);
+    }
     // (Not the hidden attribute: the bars are flex boxes, which their class shows whatever it says)
-    bar.style.display = pending ? 'none' : '';
-    return pending;
+    bar.style.display = kind === 'counted' ? '' : 'none';
+
+    const percent = percentOf(status.fraction ?? 0);
+    bar.setAttribute('aria-valuenow', String(percent));
+    bar.querySelector<HTMLElement>('.progress-bar')!.style.width = percent + '%';
+    if (detail)
+        detail.textContent = describeProgress(status);
 };
+
+const percentOf = (fraction: number) => Math.round(Math.min(1, Math.max(0, fraction)) * 100);
 
 // A size in bytes as people read it: "1.2 MiB"
 window.formatSize = function (bytes) {
@@ -232,22 +311,28 @@ window.formatSize = function (bytes) {
     return (i === 0 ? bytes : bytes.toFixed(1)) + ' ' + units[i];
 };
 
-// What long work is doing, in words, for the text under its bar: the status the server tells (WorkStatus: { phase, files, totalFiles, bytes,
-// totalBytes }), with how far it got (0 to 1) if known: "Writing the archive: 12 of 340 files, 1.2 of 40.0 MiB (35%)". '' for none.
-window.describeProgress = function (status, fraction) {
+// What long work is doing, in words, for the text under its bar (a WorkStatus of the server): "Step 2 of 5: Writing the archive: 12 of 340
+// files, 1.2 of 40.0 MiB (35%)", or what it waits for. '' for none.
+window.describeProgress = function (status) {
     if (!status || !status.phase)
         return '';
     const texts = textsOf('progress-texts');
-    if (status.phase === 'waiting' && status.waitingFor)
-        return fillIn(texts.waitingFor, { operation: status.waitingFor });
+    if (status.isWaiting)
+        return status.waitingFor ? fillIn(texts.waitingFor, { operation: status.waitingFor }) : texts[status.phase] || status.phase;
     const phase = texts[status.phase] || status.phase;
     const counts = [];
     if (status.totalFiles > 0)
         counts.push(fillIn(status.phase === 'unzipping' ? texts.entries : texts.files, { done: status.files, total: status.totalFiles }));
     if (status.totalBytes > 0)
         counts.push(fillIn(texts.bytes, { done: formatSize(status.bytes), total: formatSize(status.totalBytes) }));
-    const text = counts.length === 0 ? phase : fillIn(texts.withCounts, { phase, counts: counts.join(', ') });
-    return typeof fraction === 'number'
-        ? fillIn(texts.withPercent, { text, percent: fillIn(texts.percent, { percent: Math.round(Math.min(1, Math.max(0, fraction)) * 100) }) })
-        : text;
+    let text = counts.length === 0 ? phase : fillIn(texts.withCounts, { phase, counts: counts.join(', ') });
+    if (status.fraction !== null)
+        text = fillIn(texts.withPercent, { text, percent: fillIn(texts.percent, { percent: percentOf(status.fraction) }) });
+    return status.steps > 1 ? fillIn(texts.withStep, { step: status.step, steps: status.steps, text }) : text;
+};
+
+// The number of its step alone ("3/5"), where there is little room (next to the bar in a listing). '' while it waits, or has only one.
+window.describeStep = function (status) {
+    return !status || status.isWaiting || status.steps <= 1 ? ''
+        : fillIn(textsOf('progress-texts').shortStep, { step: status.step, steps: status.steps });
 };

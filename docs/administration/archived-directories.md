@@ -20,7 +20,7 @@ Saving it moves what is in the directory into its unzipped copy at once (in one 
 
 The directory's own configuration stays next to the archive, so it can be edited while the directory is zipped, and says who may see it without unzipping it. The configurations of the directories inside it are in the archive.
 
-**Copying, moving, renaming, deleting** work as for any directory: what is in it is unzipped to be checked first (which may take a moment for a big one). A moved or renamed archived directory stays archived; a copy is a normal directory (archive it again if it should be).
+**Copying, moving, renaming, deleting** work as for any directory, and need the same permissions for what is in it. Only a copy unzips it; for the others, what is in it is looked up in the archive ([Storage operations](../development/storage-operations.md#moving-renaming-and-deleting-without-unzipping)). A moved or renamed archived directory stays archived; a copy is a normal directory (archive it again if it should be).
 
 **Downloading:** the download dialog (of a directory, or of the selection) lists the archived directories in what is downloaded.
 
@@ -37,7 +37,7 @@ The root, a bridge, and a directory that holds a bridge can't be archived (with 
 
 ## Turning it off
 
-Set `enabled` to `false` (or remove `archive`, or set it to `null`). Saving it puts what is in the directory back as ordinary files, where they were: an unzipped directory at once, a zipped one once its archive is unzipped (which takes a moment for a big one). Its archive is deleted. If something in it is in use on the server, nothing changes (the configuration neither) and the editor says so.
+Set `enabled` to `false` (or remove `archive`, or set it to `null`). Saving it puts what is in the directory back as ordinary files, where they were: an unzipped directory at once, a zipped one once its archive is unzipped (which takes a moment for a big one). Its archive is deleted. The editor waits for it, and it is in the list of operations meanwhile, where it can be cancelled. If something in it is in use on the server, or the directory [needs attention](#when-something-isnt-as-it-should-be) first, or it is cancelled, nothing changes (the configuration neither) and the editor says so. Where it turns off several directories (`onLowestLevel`), the configuration is saved anyway: one that can't be turned off now, or is cancelled, stays archived until it is tried again ([Storage operations](../development/storage-operations.md#turning-archiving-off)).
 
 Its own history from while it was archived can't become part of the history around it: it is set aside, never deleted, in `_/archived-history/<path of the directory>/<date and time>` of its location, a git repository like the others ([History](history.md) says how to read one). Archived directories inside it stay archived.
 
@@ -65,9 +65,9 @@ The password is only kept while it is needed, **in memory, never on disk**: from
 - **Opening it** asks for the password, as for any protected directory, then unzips it (with a bar). If the password is no longer in memory (the app restarted, or the directory was zipped and someone still had it unlocked), it asks again.
 - **The lock button** (Alt+L) locks what the browser unlocked and zips the encrypted directories behind those passwords right away.
 - **Zipping again** after `Archives:ZipAfterMinutes` encrypts it with the password in memory, if the configuration still has the hash that password was found right for. A changed password is never used blindly.
-- **What was unzipped is overwritten** with random data (`Archives:OverwritePasses` times, 3 by default) before it is deleted, as a deleted file stays readable on the disk until something else is written there. So is what a crash left in the work of zipping, and the old archive when encryption is turned on. On an SSD, a copy-on-write file system (btrfs, ZFS, APFS) or with snapshots, the disk may keep the old blocks anyway: encrypting the whole disk is what helps there.
+- **What was unzipped is overwritten** with random data (`Archives:OverwritePasses` times, 1 by default) before it is deleted, as a deleted file stays readable on the disk until something else is written there. So is what a crash left in the work of zipping, and the old archive when encryption is turned on. On an SSD, a copy-on-write file system (btrfs, ZFS, APFS) or with snapshots, the disk may keep the old blocks anyway: encrypting the whole disk is what helps there.
 - **If the app stops while it is unzipped**, the unzipped copy stays (it counts, as always) until someone unlocks the directory again; then it is zipped, encrypted. The log says so.
-- **Moving, renaming, deleting or downloading it as it is** zips it first. If the password isn't in memory then (someone still has it unlocked from before), the dialog asks for it, and it goes on once it is typed.
+- **Moving, renaming, deleting or downloading it as it is** zips it first, if it is unzipped. If the password isn't in memory then (someone still has it unlocked from before), the dialog asks for it, and it goes on once it is typed.
 
 **Turning it on** needs the password known: unlocked (as the editor of a protected directory is anyway), or typed into `"password"`. A directory that is zipped is encrypted right away (in the background): unzipped, zipped encrypted, its old archive overwritten. An unzipped one is encrypted the next time it is zipped.
 
@@ -83,8 +83,20 @@ In the listing and the breadcrumb, an encrypted directory has a shield in place 
 
 - **Unzipping** happens when someone goes into it (or lists it) who may open it, and has its password if it has one. Everyone else finds it as it is: they can't see into it either way. A small one is unzipped before the page shows; a big one shows a page with a bar until it is done.
 - **The archive button** (a gray zipper in the navbar, Alt+L) zips at once every archived directory that is unzipped and that the user may open, instead of waiting; a page inside one goes to the directory above it. It is shown only while something is unzipped and nothing is unlocked: the lock button (same place, same shortcut) goes first.
-- **Zipping again** happens once nothing has used it for `Archives:ZipAfterMinutes` (10 by default; the job looks every minute, see [Background jobs](jobs.md)). It waits for whatever is going on in it. A file that is open in the editor while that happens is saved anyway: the page unzips it again first, and nothing typed is lost.
+- **Zipping again** happens once nothing has used it for `Archives:ZipAfterMinutes` (30 by default; the job looks every minute, see [Background jobs](jobs.md)). It waits for whatever is going on in it. A file that is open in the editor while that happens is saved anyway: the page unzips it again first, and nothing typed is lost.
 - **History:** an archived directory has a history of its own, which is in its archive (in its `_/history`), like a bridge has its own, unless `gitignore` leaves it out. What is pending in it is committed before it is zipped. The history of the directory it is in keeps its configuration, but neither the archive nor what is in it.
+
+## An archive that is there already
+
+A directory may hold an archive before it is turned on: one put there from an as-is download or a backup, named `_.7z` or `_.zip`. Saving the configuration with `archive` enabled takes it as the directory's archive. If it is encrypted, `"encrypted": true` and its password are needed (typed into `"password"`); a password that doesn't open it is refused, and nothing is saved.
+
+## When something isn't as it should be
+
+The files on the server can be changed outside of the app, by hand or by a sync tool. Where that leaves unclear what a directory holds, the app changes nothing there: a triangle after the directory's name says that it needs attention, and its page says why and, for admins, offers the ways out. The list of running operations has all of them.
+
+For example, a sync tool puts `note.md` next to the archive of `docs/vault`. `docs/vault` can still be opened and is zipped as always, but not moved, renamed, deleted or turned off until `note.md` is either put into it or deleted.
+
+What is found, what still works and how each is solved is in [Storage operations](../development/storage-operations.md#directories-that-need-attention).
 
 ## Settings
 
@@ -92,9 +104,9 @@ In `appsettings.json`, under `Config:Archives`:
 
 | Setting | Default | |
 |---|---|---|
-| `ZipAfterMinutes` | `10` | How long an unzipped directory stays unzipped after it was last used. |
-| `WaitSeconds` | `1.5` | How long a request waits for unzipping before the page shows how far it got instead. |
-| `OverwritePasses` | `3` | How often what was unzipped from an encrypted directory is overwritten with random data before it is deleted (0 to 35; 0 only deletes it). |
+| `ZipAfterMinutes` | `30` | How long an unzipped directory stays unzipped after it was last used. |
+| `WaitSeconds` | `1` | How long a request waits for unzipping before the page shows how far it got instead. |
+| `OverwritePasses` | `1` | How often what was unzipped from an encrypted directory is overwritten with random data before it is deleted (0 to 35; 0 only deletes it). |
 
 ## On disk
 

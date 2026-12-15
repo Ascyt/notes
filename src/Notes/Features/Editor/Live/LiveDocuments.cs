@@ -26,9 +26,9 @@ namespace Notes.Features.Editor.Live;
 /// kept in the app's temporary files if it had changes that weren't written (<see cref="KeptKind"/>), and the pages join again, which gives
 /// them the file as it is now with their own changes that weren't confirmed yet.
 /// </remarks>
-public sealed partial class LiveDocuments(LiveConnections connections, IPathService paths, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    FileContentsWriter writer, EntryLocations locations, OpenTabs openTabs, Config config, EditorTexts texts, TimeProvider time,
-    ILogger<LiveDocuments> logger)
+public sealed partial class LiveDocuments(LiveConnections connections, IPathService paths, AccessTree tree, PasswordLocks locks,
+    FolderUses folderUses, FileContentsWriter writer, EntryLocations locations, OpenTabs openTabs, Config config, EditorTexts texts,
+    TimeProvider time, ILogger<LiveDocuments> logger)
     : IHostedService
 {
     /// <summary>A change of a document, to its pages (see <see cref="LiveEdit.ToMessage"/>).</summary>
@@ -204,7 +204,7 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
     {
         // (Held while it is edited: none of the archived folders it is in is zipped meanwhile. One that is zipped by now is unzipped by
         // loading the page again)
-        (string? zipped, IDisposable uses) = await archives.EnterAsync(virtualPath, includingTarget: false);
+        (string? zipped, IDisposable uses) = await folderUses.EnterAsync(virtualPath, includingTarget: false);
         try
         {
             if (zipped is not null || paths.ToPhysicalPath(virtualPath) is not { } physicalPath || !File.Exists(physicalPath))

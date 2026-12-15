@@ -51,6 +51,8 @@ public sealed class IndexModel(Config config,
     PasswordGate passwordGate,
     ArchiveGate archiveGate,
     ArchivedFolders archivedFolders,
+    Features.ZippedFolders.Problems.ProblemPages problemPages,
+    Features.ZippedFolders.Problems.ProblemsForUsers problems,
     Features.Components.Upload.UploadedArchiveUnzipper unzipper,
     Features.Configuration.FolderConfigStore configs,
     SelectionStatusReader selectionStatus,
@@ -65,6 +67,9 @@ public sealed class IndexModel(Config config,
 
     /// <summary>What tells someone who isn't logged in that an archived folder on the way to the entry is zipped, instead of the entry.</summary>
     public _ZippedNeedsLogin? ZippedNeedsLogin { get; private set; }
+
+    /// <summary>Why an archived folder on the way to the entry can't be opened, instead of the entry.</summary>
+    public Features.ZippedFolders.Problems._FolderProblems? ClosedByProblems { get; private set; }
 
     public string VirtualPath { get; private set; } = "";
     public string PhysicalPath { get; private set; } = "";
@@ -127,6 +132,13 @@ public sealed class IndexModel(Config config,
             {
                 ZippedNeedsLogin = loginNeeded;
                 Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Page();
+            }
+
+            if (unzip.Problems is { } closedByProblems)
+            {
+                ClosedByProblems = closedByProblems;
+                Response.StatusCode = StatusCodes.Status409Conflict;
                 return Page();
             }
 
@@ -281,6 +293,9 @@ public sealed class IndexModel(Config config,
                 CanBrowse = access.CanRead,
                 Passwords = passwordLocks,
                 Archives = archivedFolders,
+                // (Looked for now, as it is opened; the marks of what is in it are from memory)
+                Problems = access.CanRead ? problemPages.Of(User, PhysicalPath) : null,
+                ProblemMarks = problems,
                 Unzipper = unzipper,
                 Configs = configs,
                 Arranger = arranger,

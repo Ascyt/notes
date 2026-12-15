@@ -39,7 +39,7 @@ public sealed class RunnerArchiveTests() : IntegrationTest(new NotesAppFactory()
         Assert.Equal("/docs/vault/note.md", await RunAsync("docs/vault/inside"));
 
         ArchivedFolders archives = App.Services.GetRequiredService<ArchivedFolders>();
-        Assert.True(await archives.ZipAsync(Tree.Physical("docs/vault")));
+        Assert.True(await App.Services.GetRequiredService<FolderZipper>().ZipAsync(Tree.Physical("docs/vault")));
 
         Assert.Null(await RunAsync("docs/vault/inside"));
         Assert.Equal("/docs/vault", await RunAsync("docs/vau"));

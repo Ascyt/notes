@@ -26,6 +26,10 @@ Also:
 
 - The target of a redirect is checked against `Config:Limits:MaxPathBytes` only where a configuration or a user's preferences is saved, not where one is read.
 
+### Storage operations
+
+Specified in [Storage operations](storage-operations.md). All of it is built.
+
 ## Where the code doesn't match the documents
 
 - [Editing preferences](../preferences/editing.md):

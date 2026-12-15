@@ -10,14 +10,14 @@ namespace Notes.Tests.Integration;
 
 /// <summary>
 /// What the app finds of an archived folder when it starts after it stopped (a crash, a power cut): whatever it was doing, nothing is lost.
-/// What is on disk is laid out, then what the app does when it starts (<see cref="ArchivedFolders.RecoverAsync"/>) is done (the app of the
+/// What is on disk is laid out, then what the app does when it starts (<see cref="ArchivedFolderRecovery.RecoverAsync"/>) is done (the app of the
 /// test is already started by then, with nothing to recover).
 /// </summary>
 public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesAppFactory()), IAsyncDisposable
 {
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
 
-    private Task StartAsync() => App.Services.GetRequiredService<ArchivedFolders>().RecoverAsync();
+    private Task StartAsync() => App.Services.GetRequiredService<ArchivedFolderRecovery>().RecoverAsync();
 
     private string Outer => Tree.Physical("docs/vault");
     private string Copy => Tree.Physical("_/temp/unzipped/docs/vault");
@@ -38,7 +38,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
         await File.WriteAllTextAsync(Path.Combine(staging, "note.md"), text, Cancellation);
         ArchivedFolder folder = new(Path.Combine(Outer, "_.7z"), staging, Tree.Physical("_/temp/zipping"));
         await new FolderArchiver(NullLogger<FolderArchiver>.Instance).ZipAsync(folder,
-            new ArchiveOptions(ArchiveFormat.SevenZip, ArchiveCompression.Min, Password: null), Cancellation);
+            new ArchiveOptions(ArchiveFormat.SevenZip, ArchiveCompression.Min, Password: null), Notes.Features.Helpers.WorkProgress.Unseen(Cancellation));
     }
 
     private async Task<string> ContentsOf(string address)
@@ -84,7 +84,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
         List<string> found = App.Services.GetRequiredService<FolderArchiver>().FindLeftovers(Tree.Physical("_/temp/zipping"));
         // (Made after they were found)
         Tree.File("_/temp/zipping/deleting/new/note.md", "of work that runs");
-        App.Services.GetRequiredService<FolderArchiver>().DeleteLeftovers(found, progress: null, status: null, Cancellation);
+        App.Services.GetRequiredService<FolderArchiver>().DeleteLeftovers(found, Notes.Features.Helpers.WorkProgress.Unseen(Cancellation));
 
         Assert.False(Directory.Exists(Tree.Physical("_/temp/zipping/deleting/old")));
         Assert.True(File.Exists(Tree.Physical("_/temp/zipping/deleting/new/note.md")));
@@ -130,6 +130,24 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
         Assert.Empty(Directory.EnumerateFileSystemEntries(Tree.Physical("_/temp/zipping/turning-off")));
         // Its own history set aside, not deleted
         Assert.Single(Directory.EnumerateFiles(Tree.Physical("_/archived-history/docs/vault"), "HEAD", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task What_cannot_be_put_back_when_it_is_turned_off_is_kept_whole()
+    {
+        await ZippedVaultAsync("in the archive");
+        Tree.Config("docs/vault", Cfg.Folder(Cfg.Perms()));
+        Tree.File("docs/vault/note.md", "next to the archive");
+        Tree.File("_/temp/zipping/turning-off/abc/first.md", "moved, and back");
+        Tree.File("_/temp/zipping/turning-off/abc/note.md", "in the copy");
+        Tree.File("_/temp/zipping/turning-off/abc.target", "docs/vault");
+        await StartAsync();
+
+        // Neither half of it in the directory, nor anything deleted or replaced
+        Assert.Equal([".config.json", "_.7z", "note.md"], Directory.EnumerateFileSystemEntries(Outer).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("next to the archive", await File.ReadAllTextAsync(Path.Combine(Outer, "note.md"), Cancellation));
+        Assert.Equal("moved, and back", await File.ReadAllTextAsync(Tree.Physical("_/temp/zipping/turning-off/abc/first.md"), Cancellation));
+        Assert.Equal("in the copy", await File.ReadAllTextAsync(Tree.Physical("_/temp/zipping/turning-off/abc/note.md"), Cancellation));
     }
 
     [Fact]

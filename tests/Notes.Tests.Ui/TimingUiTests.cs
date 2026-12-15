@@ -63,12 +63,16 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
         using (await Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(App.NotesDir)))
         {
             await Page.Locator("#selection-copy").ClickAsync();
-            await Expect(Page.Locator("#selection-progress")).ToBeVisibleAsync();
+            // What covers the tab says that it waits, with the hourglass
+            await MoveClockUntilAsync(async () => await Page.Locator("#busy-overlay .pending-mark").IsVisibleAsync());
+            await Expect(Page.Locator("#busy-overlay .pending-mark")).ToBeVisibleAsync();
             await Eventually(() => App.Services.GetRequiredService<ISelectionService>().Get(Users.Alice.Sub!).Busy, "the transfer has started");
 
-            // Both tabs show how far it is (told every second by the app's clock, which only the test moves)
-            App.Services.GetRequiredService<ISelectionService>().ReportProgress(Users.Alice.Sub!, 0.5);
-            await MoveClockUntilAsync(Page.Locator("#selection-progress"), "aria-valuenow", "50");
+            // As if it had copied half of it, for the other tab (told every second by the app's clock, which only the test moves)
+            WorkProgress half = new(WorkSteps.Copying);
+            half.Begin(WorkPhases.CopyingEntries, files: 2);
+            half.Add(files: 1);
+            App.Services.GetRequiredService<ISelectionService>().ShowProgress(Users.Alice.Sub!, half);
 
             // The other tab sees that the selection is busy: no actions, the progress, the boxes disabled
             _ = await other.GotoAsync("/docs");
@@ -76,7 +80,8 @@ public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixtur
             await Assertions.Expect(other.Locator("#selection-spinner")).ToBeHiddenAsync();
             await Assertions.Expect(other.Locator("#selection-actions")).ToBeHiddenAsync();
             await Assertions.Expect(other.Locator("tr.entry-row[data-path='docs/a.md'] .entry-select")).ToBeDisabledAsync();
-            copied = Expect(ToastOf("success")).ToBeVisibleAsync();
+            // (The copy waits for the first commit of the new app's history, which can take longer than usual while other tests run)
+            copied = Expect(ToastOf("success")).ToBeVisibleAsync(new() { Timeout = 30_000 });
         }
 
         await copied;

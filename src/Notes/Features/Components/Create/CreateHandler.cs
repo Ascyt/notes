@@ -17,7 +17,7 @@ namespace Notes.Features.Components.Create;
 /// </summary>
 public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
-    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, EntryOptions entryOptions) : IEntryPostAction
+    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler, EntryOptions entryOptions) : IEntryPostAction
 {
     public const string CreateParameter = "create";
 
@@ -82,7 +82,7 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
 
             // Below an onLowestLevel folder, a directory that holds a file now is archived right away
             if (isFile)
-                await archives.ArchiveLowestLevelAfterChangeAsync(physicalDirectory);
+                await reconciler.ArchiveLowestLevelAfterChangeAsync(physicalDirectory);
 
             // A new file is there to be written: it opens in the editor, not as the (empty) preview of a markdown file
             return new RedirectResult(VirtualPaths.ToAddress(path.ToVirtualPath(newPhysicalPath)) + (isFile ? "?edit" : ""));

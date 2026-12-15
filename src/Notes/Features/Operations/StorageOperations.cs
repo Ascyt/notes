@@ -5,69 +5,46 @@ using Notes.Features.Helpers;
 
 namespace Notes.Features.Operations;
 
-/// <summary>What a <see cref="StorageOperation"/> is, for its title.</summary>
-public enum OperationKind
-{
-    /// <summary>An archived folder being zipped.</summary>
-    Zipping,
-
-    /// <summary>An archived folder being unzipped.</summary>
-    Unzipping,
-
-    /// <summary>An archive being made to be downloaded.</summary>
-    PreparingDownload,
-
-    /// <summary>An uploaded archive being unzipped into a folder.</summary>
-    UnzippingUpload,
-
-    Copying,
-    Moving,
-    Deleting,
-
-    /// <summary>What zipping or unzipping left when the app stopped being overwritten and deleted (at the start, in the background).</summary>
-    DeletingLeftovers
-}
-
-/// <summary>How an operation ended.</summary>
-public enum OperationOutcome
-{
-    Done,
-
-    /// <summary>Cancelled, or stopped before it was done without anything going wrong (a zipping stopped as the folder was opened).</summary>
-    Stopped,
-
-    Failed
-}
-
-/// <summary>An operation began (<see cref="Outcome"/> null) or ended, for <see cref="StorageOperations.Happened"/>.</summary>
-public sealed record OperationEvent(StorageOperation Operation, OperationOutcome? Outcome);
-
 /// <summary>
 /// A <see cref="StorageOperation"/> from <see cref="StorageOperations.Begin"/> until it is disposed, which ends it. How it ended is said with
-/// <see cref="EndAs"/> first; without it, it ended <see cref="OperationOutcome.Done"/> (or <see cref="OperationOutcome.Stopped"/>, if it was
-/// told to stop).
+/// <see cref="EndAs(OperationEnd)"/> first; without it, it ended <see cref="OperationOutcome.Done"/> (or <see cref="OperationOutcome.Stopped"/>,
+/// if it was told to stop).
 /// </summary>
 public sealed class RunningOperation : IDisposable
 {
-    private readonly Action<OperationOutcome> _end;
-    private OperationOutcome? _outcome;
+    private readonly Action _announce;
+    private readonly Action<OperationEnd> _end;
+    private OperationEnd? _endedAs;
     private int _ended;
 
-    internal RunningOperation(StorageOperation operation, Action<OperationOutcome> end)
+    internal RunningOperation(StorageOperation operation, Action announce, Action<OperationEnd> end)
     {
         Operation = operation;
+        _announce = announce;
         _end = end;
     }
 
     public StorageOperation Operation { get; }
 
+    /// <summary>
+    /// Its work begins now, which is told (once): for one that was begun without being announced, as it wasn't known yet whether there is
+    /// anything to do. One that ends without this isn't told of at all. For a part of another operation, that one is announced.
+    /// </summary>
+    public void Announce() => _announce();
+
     /// <summary>How it ended, said before it is disposed.</summary>
-    public void EndAs(OperationOutcome outcome) => _outcome = outcome;
+    public void EndAs(OperationEnd end) => _endedAs = end;
+
+    public void EndAs(OperationOutcome outcome) => EndAs(new OperationEnd(outcome));
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _ended, 1) == 0)
-            _end(_outcome ?? (Operation.IsCancelled ? OperationOutcome.Stopped : OperationOutcome.Done));
+        if (Interlocked.Exchange(ref _ended, 1) != 0)
+            return;
+        OperationEnd end = _endedAs ?? new OperationEnd(Operation.IsCancelled ? OperationOutcome.Stopped : OperationOutcome.Done);
+        _end(end.Outcome == OperationOutcome.Stopped && Operation.IsCancelled
+            ? end with { Reason = OperationReason.Cancelled, CancelledById = Operation.CancelledById, CancelledByName = Operation.CancelledByName }
+            : end);
     }
 }
 
@@ -77,31 +54,33 @@ public sealed class RunningOperation : IDisposable
 /// </summary>
 public sealed class StorageOperation
 {
-    private readonly Func<double> _progress;
-    private readonly Func<WorkStatus?> _status;
-    private readonly Action _cancel;
-    private readonly Action _changed;
-    private int _cancelled;
+    private readonly Action<StorageOperation> _cancelled;
+    private int _isCancelled;
+    private int _announced;
 
-    internal StorageOperation(OperationKind kind, string physicalPath, string virtualPath, ClaimsPrincipal? user, DateTimeOffset started,
-        Func<double> progress, Func<WorkStatus?> status, Action cancel, bool adminsOnly, Action changed, IReadOnlyList<string> alsoAt)
+    internal StorageOperation(Guid id, OperationKind kind, string physicalPath, string virtualPath, ClaimsPrincipal? user, DateTimeOffset started,
+        WorkProgress work, bool adminsOnly, Action<StorageOperation> cancelled, IReadOnlyList<string> alsoAt, OperationContext? context,
+        Func<bool>? isNeededElsewhere)
     {
+        Id = id;
+        PartOf = context?.PartOf;
+        Batch = context?.Batch;
         Kind = kind;
         AlsoAt = alsoAt;
         AdminsOnly = adminsOnly;
         PhysicalPath = physicalPath;
         VirtualPath = virtualPath;
         IsOfFile = File.Exists(physicalPath);
-        UserId = user?.FindFirst(UserClaims.UserId)?.Value;
-        UserName = user?.FindFirst(UserClaims.UserName)?.Value ?? UserId;
+        // (Part of something someone asked for: theirs, also once the request that asked for it was answered)
+        UserId = context is null ? UserClaims.IdOf(user) : PartOf?.UserId ?? Batch?.UserId;
+        UserName = context is null ? UserClaims.NameOf(user) : PartOf?.UserName ?? Batch?.UserName;
         Started = started;
-        _progress = progress;
-        _status = status;
-        _cancel = cancel;
-        _changed = changed;
+        Work = work;
+        IsNeededElsewhere = isNeededElsewhere;
+        _cancelled = cancelled;
     }
 
-    public Guid Id { get; } = Guid.NewGuid();
+    public Guid Id { get; }
     public OperationKind Kind { get; }
 
     /// <summary>
@@ -124,6 +103,18 @@ public sealed class StorageOperation
     /// </summary>
     public IReadOnlyList<string> AlsoAt { get; }
 
+    /// <summary>The operation it is a part of (the zipping that a move needs), if any: under which the list shows it.</summary>
+    public StorageOperation? PartOf { get; }
+
+    /// <summary>Those it is done with in one go, if any.</summary>
+    public OperationBatch? Batch { get; }
+
+    /// <summary>
+    /// Where what it worked on is now (physical), if it isn't where it was (a rename): who may see that may see that this ended. (Where it was,
+    /// nothing says any more who may know of it.)
+    /// </summary>
+    public string? MovedTo { get; set; }
+
     /// <summary>Whether it is of a file (an uploaded archive), not a directory.</summary>
     public bool IsOfFile { get; }
 
@@ -132,18 +123,41 @@ public sealed class StorageOperation
 
     public string? UserName { get; }
     public DateTimeOffset Started { get; }
-    public double Progress => _progress();
-    public WorkStatus? Status => _status();
 
-    /// <summary>Whether it was told to stop (it may take a moment, or be past the point where it can).</summary>
-    public bool IsCancelled => Volatile.Read(ref _cancelled) != 0;
+    /// <summary>How far it got, what it does now, and what stops it.</summary>
+    public WorkProgress Work { get; }
 
-    public void Cancel()
+    /// <summary>Whether something else waits for it too, besides what it is a part of: it goes on then when that is cancelled.</summary>
+    internal Func<bool>? IsNeededElsewhere { get; }
+
+    /// <summary>Whether someone cancelled it (it may take a moment to stop).</summary>
+    public bool IsCancelled => Volatile.Read(ref _isCancelled) != 0;
+
+    /// <summary>Who told it to stop, if someone did.</summary>
+    public string? CancelledById { get; private set; }
+
+    public string? CancelledByName { get; private set; }
+
+    /// <summary>Whether it was told that it began.</summary>
+    internal bool IsAnnounced => Volatile.Read(ref _announced) != 0;
+
+    /// <summary>Whether it is to be told now that it began: only the first time.</summary>
+    internal bool MarkAnnounced() => Interlocked.Exchange(ref _announced, 1) == 0;
+
+    /// <summary>Stops it, and what is done for it, as soon as it safely can. False if it is past the point where it can: it finishes.</summary>
+    public bool Cancel(ClaimsPrincipal? by = null)
     {
-        if (Interlocked.Exchange(ref _cancelled, 1) != 0)
-            return;
-        _cancel();
-        _changed();
+        if (Interlocked.Exchange(ref _isCancelled, 1) != 0)
+            return true;
+        // (Said first: it may have ended by the time cancelling returns)
+        (CancelledById, CancelledByName) = (UserClaims.IdOf(by), UserClaims.NameOf(by));
+        if (!Work.TryCancel())
+        {
+            Volatile.Write(ref _isCancelled, 0);
+            return false;
+        }
+        _cancelled(this);
+        return true;
     }
 }
 
@@ -158,35 +172,114 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
     /// <summary>One began, ended or was told to stop (how far one got changes all the time, and says nothing here).</summary>
     public event Action? Changed;
 
-    /// <summary>One began or ended (with how), after <see cref="Changed"/>.</summary>
-    public event Action<OperationEvent>? Happened;
+    /// <summary>One, or several together, began or ended (with how), after <see cref="Changed"/>: what is told in toasts.</summary>
+    public event Action<OperationAnnouncement>? Announced;
 
     /// <summary>
     /// Registers work that runs from now until the result is disposed. <paramref name="user"/> is who started it; by default the user of the
     /// request this is called in (none outside of one: the app).
     /// </summary>
-    /// <param name="cancel">Stops it (as soon as it safely can; past the point where it can't, it finishes).</param>
+    /// <param name="work">How far it got, and what stops it: the caller's, which says in it what it does.</param>
     /// <param name="adminsOnly">See <see cref="StorageOperation.AdminsOnly"/>.</param>
     /// <param name="alsoAt">See <see cref="StorageOperation.AlsoAt"/>.</param>
-    public RunningOperation Begin(OperationKind kind, string physicalPath, Func<double> progress, Func<WorkStatus?> status, Action cancel,
-        ClaimsPrincipal? user = null, bool adminsOnly = false, IReadOnlyList<string>? alsoAt = null)
+    /// <param name="context">What it is done for, if it isn't asked for on its own.</param>
+    /// <param name="announced">
+    /// Whether it is told at once that it began; otherwise with <see cref="RunningOperation.Announce"/>, once there is something to do.
+    /// </param>
+    /// <param name="id">Its id, if it has one already: what the page that waits for it knows it by (<see cref="IdNamedBy"/>).</param>
+    /// <param name="isNeededElsewhere">See <see cref="StorageOperation.IsNeededElsewhere"/>.</param>
+    public RunningOperation Begin(OperationKind kind, string physicalPath, WorkProgress work, ClaimsPrincipal? user = null,
+        bool adminsOnly = false, IReadOnlyList<string>? alsoAt = null, OperationContext? context = null, bool announced = true,
+        Guid? id = null, Func<bool>? isNeededElsewhere = null)
     {
-        user ??= accessor.HttpContext?.User is { Identity.IsAuthenticated: true } requester ? requester : null;
-        if (user is { Identity.IsAuthenticated: false })
-            user = null;
-        string virtualPath = path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
-        StorageOperation operation = new(kind, physicalPath, virtualPath, user, time.GetUtcNow(), progress, status, cancel, adminsOnly,
-            () => Changed?.Invoke(), [.. (alsoAt ?? []).Select(other => other.Trim('/'))]);
-        _running[operation.Id] = operation;
+        StorageOperation Create(Guid itsId) => new(itsId, kind, physicalPath, VirtualPathOf(physicalPath), Starter(user), time.GetUtcNow(), work,
+            adminsOnly, CancelParts, [.. (alsoAt ?? []).Select(other => other.Trim('/'))], context, isNeededElsewhere);
+
+        StorageOperation operation = Create(id ?? Guid.NewGuid());
+        // (A page names each with a new id; one that names one that is taken gets another)
+        if (!_running.TryAdd(operation.Id, operation))
+        {
+            operation = Create(Guid.NewGuid());
+            _running[operation.Id] = operation;
+        }
+        work.OperationId = operation.Id;
+        // What it is a part of was cancelled just before this was there to be cancelled with it
+        if (operation.PartOf?.IsCancelled == true)
+            _ = operation.Cancel();
         Changed?.Invoke();
-        Happened?.Invoke(new OperationEvent(operation, null));
-        return new RunningOperation(operation, outcome =>
+        if (announced)
+            Announce(operation);
+        return new RunningOperation(operation, () => Announce(operation), end =>
         {
             if (!_running.TryRemove(operation.Id, out _))
                 return;
             Changed?.Invoke();
-            Happened?.Invoke(new OperationEvent(operation, outcome));
+            if (operation.PartOf is null)
+                operation.Batch?.Ended(operation.VirtualPath, end);
+            if (operation.IsAnnounced)
+                Announced?.Invoke(AnnouncementOf(operation, end));
         });
+    }
+
+    /// <summary>One was cancelled: what is done for it stops with it.</summary>
+    private void CancelParts(StorageOperation operation)
+    {
+        foreach (StorageOperation part in _running.Values.Where(other => other.PartOf?.Id == operation.Id))
+            if (part.IsNeededElsewhere?.Invoke() != true)
+                _ = part.Cancel();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The header with which a page names the operation that its request starts, by a new id (a UUID): to show how far it got, and cancel it,
+    /// while it waits for the answer.
+    /// </summary>
+    public const string IdHeader = "X-Notes-Operation";
+
+    /// <summary>The id the request names its operation by (<see cref="IdHeader"/>), or null.</summary>
+    public static Guid? IdNamedBy(HttpRequest request)
+        => Guid.TryParse(request.Headers[IdHeader].ToString(), out Guid id) ? id : null;
+
+    /// <summary>
+    /// Several operations of the kind that are done in one go, told together (see <see cref="OperationBatch"/>): each is begun with this as its
+    /// <see cref="OperationContext.Batch"/>. Who started them is the user of the request this is called in, if any.
+    /// </summary>
+    public OperationBatch BeginBatch(OperationKind kind, IEnumerable<BatchItem> items)
+    {
+        ClaimsPrincipal? user = Starter(null);
+        return new OperationBatch(kind, items, VirtualPathOf, UserClaims.IdOf(user), UserClaims.NameOf(user),
+            announcement => Announced?.Invoke(announcement));
+    }
+
+    /// <summary>
+    /// Whether what is begun now is asked for by a user (it is called in a request): in the list at once, also while it waits. Otherwise the app
+    /// does it by itself, and begins it once nothing keeps it from being done (docs/development/storage-operations.md, When an operation begins).
+    /// </summary>
+    public bool IsAskedFor => accessor.HttpContext is not null;
+
+    /// <summary>Who starts something: the user given, or that of the request this is called in; null for nobody who is logged in (the app).</summary>
+    private ClaimsPrincipal? Starter(ClaimsPrincipal? user)
+        => (user ?? accessor.HttpContext?.User) is { Identity.IsAuthenticated: true } starter ? starter : null;
+
+    private string VirtualPathOf(string physicalPath)
+        => path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
+
+    private void Announce(StorageOperation operation)
+    {
+        // A part of something else tells that that began; one of several is told with them
+        if (operation.PartOf is { } outer)
+            Announce(outer);
+        else if (operation.Batch is null && operation.MarkAnnounced())
+            Announced?.Invoke(AnnouncementOf(operation, end: null));
+    }
+
+    private OperationAnnouncement AnnouncementOf(StorageOperation operation, OperationEnd? end)
+    {
+        // (One that moved is told where it is now too: the page of who renamed it is there by then)
+        AnnouncedOperation announced = operation.MovedTo is { } now
+            ? new(operation.Kind, operation.VirtualPath, now, [.. operation.AlsoAt, VirtualPathOf(now)], operation.AdminsOnly, end) { HasMoved = true }
+            : new(operation.Kind, operation.VirtualPath, operation.PhysicalPath, operation.AlsoAt, operation.AdminsOnly, end);
+        return new OperationAnnouncement(operation.Id, [announced], operation.UserId, operation.UserName, HasEnded: end is not null);
     }
 
     /// <summary>All that run now, the most recent first.</summary>
@@ -199,11 +292,17 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
     public IReadOnlyList<StorageOperation> VisibleTo(ClaimsPrincipal user, AccessTree tree)
         => [.. Running.Where(operation => MaySee(user, operation, tree))];
 
+    private bool MaySee(ClaimsPrincipal user, StorageOperation operation, AccessTree tree)
+        => MaySee(user, operation.AdminsOnly, operation.MovedTo ?? path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
+
     /// <summary>Whether the user may see the operation (also one that ended): as for <see cref="VisibleTo"/>.</summary>
-    public bool MaySee(ClaimsPrincipal user, StorageOperation operation, AccessTree tree)
+    public bool MaySee(ClaimsPrincipal user, AnnouncedOperation operation, AccessTree tree)
+        => MaySee(user, operation.AdminsOnly,
+            operation.HasMoved ? operation.PhysicalPath : path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
+
+    private static bool MaySee(ClaimsPrincipal user, bool adminsOnly, string physicalPath, AccessTree tree)
         => user.Identity?.IsAuthenticated == true
-           && (user.IsInRole(AppAccess.AdminRole)
-               || (!operation.AdminsOnly && tree.GetAccess(user, path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath).CanRead));
+           && (user.IsInRole(AppAccess.AdminRole) || (!adminsOnly && tree.GetAccess(user, physicalPath).CanRead));
 
     public StorageOperation? Find(Guid id) => _running.GetValueOrDefault(id);
 
@@ -212,12 +311,21 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
         => texts.TitleOf(operation.Kind, VirtualPaths.ToAddress(operation.VirtualPath));
 
     /// <summary>
-    /// The title of the earliest one that runs now and is of the kind (and not <paramref name="except"/>), for what waits for it: null if none
-    /// does.
+    /// The id of the earliest one that runs now and is of the kind (and not <paramref name="except"/>), for what waits for it: null if none does.
     /// </summary>
-    public string? WaitingFor(OperationKind kind, Func<StorageOperation, bool>? except = null)
-        => _running.Values.Where(operation => operation.Kind == kind && except?.Invoke(operation) != true).MinBy(operation => operation.Started)
-            is { } running ? TitleOf(running) : null;
+    public Guid? EarliestOf(OperationKind kind, Func<StorageOperation, bool>? except = null)
+        => _running.Values.Where(operation => operation.Kind == kind && except?.Invoke(operation) != true).MinBy(operation => operation.Started)?.Id;
+
+    /// <summary>
+    /// The status as the user is told it: with the title of the operation it waits for, if that still runs and they may see it (it says where
+    /// that works).
+    /// </summary>
+    public WorkStatus StatusFor(ClaimsPrincipal user, WorkStatus status, AccessTree tree)
+        => status.WaitsForId is { } id && Find(id) is { } other && MaySee(user, other, tree) ? status with { WaitingFor = TitleOf(other) } : status;
+
+    /// <summary>What it is a part of, if it is one: that is what is cancelled, as it can't go on without it.</summary>
+    public static StorageOperation OutermostOf(StorageOperation operation)
+        => operation.PartOf is { } outer ? OutermostOf(outer) : operation;
 
     /// <summary>Whether the user may stop it: who started it, and admins (only admins one the app started).</summary>
     public static bool MayCancel(ClaimsPrincipal user, StorageOperation operation)

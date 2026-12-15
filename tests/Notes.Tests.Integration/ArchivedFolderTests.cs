@@ -16,6 +16,8 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
 
     private ArchivedFolders Archives => App.Services.GetRequiredService<ArchivedFolders>();
+    private FolderUnzipper FolderUnzipper => App.Services.GetRequiredService<FolderUnzipper>();
+    private FolderZipper FolderZipper => App.Services.GetRequiredService<FolderZipper>();
 
     private string Outer => Tree.Physical("docs/vault");
 
@@ -86,7 +88,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.Equal(["/docs/vault"], selection["status"]!["unzipped"]!.AsArray().Select(item => (string)item!));
         Assert.Empty(selection["status"]!["zipped"]!.AsArray());
 
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         selection = System.Text.Json.Nodes.JsonNode.Parse(await BodyOf(await Client.GetAsync(Users.Alice, "/?selection")))!;
 
         Assert.Equal(["/docs/vault"], selection["status"]!["zipped"]!.AsArray().Select(item => (string)item!));
@@ -98,7 +100,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     {
         await ArchiveVaultAsync();
 
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         Assert.Equal([".config.json", "_.7z"], OnDiskInOuter());
         Assert.True(Archives.IsZipped(Outer));
@@ -110,7 +112,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Anonymous_users_see_it_but_get_nothing_unzipped_or_zipped_for_them()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         // Listed, and its page tells them to log in, instead of unzipping it
         Assert.Contains("vault", await BodyOf(await Client.GetAsync(Users.Anonymous, "/docs")));
@@ -135,7 +137,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/vault/note.md", "changed"));
 
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         Assert.True(Archives.IsZipped(Outer));
         Assert.Equal("changed", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
     }
@@ -170,7 +172,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     {
         await ArchiveVaultAsync();
         Tree.Config("docs/vault", ArchivedWith(Cfg.Perms(inherit: false, rwAllow: ["u:alice"])));
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Carol, "/docs/vault/note.md"));
 
@@ -181,7 +183,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Asked_how_far_it_got_it_is_unzipped_and_says_so()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         string answer = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/vault?unzip"));
 
@@ -193,7 +195,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Its_configuration_can_be_edited_while_it_is_zipped_without_unzipping_it()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         string editor = await BodyOf(await Client.GetAsync(Users.Admin, "/docs/vault?config"));
 
@@ -225,7 +227,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Turning_it_off_while_it_is_zipped_unzips_it_into_place()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config",
             ArchivedWith(Cfg.Perms()).Replace("\"enabled\":true", "\"enabled\":false"));
@@ -235,11 +237,34 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.Equal("more", await ContentsOf(Users.Alice, "/docs/vault/deeper/more.md"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task It_is_not_turned_off_over_files_next_to_its_archive(bool zipped)
+    {
+        await ArchiveVaultAsync();
+        Assert.True(await FolderZipper.ZipAsync(Outer));
+        if (!zipped)
+            Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
+        // (Put there on the server)
+        await File.WriteAllTextAsync(Path.Combine(Outer, "Note.md"), "another", Cancellation);
+
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config", Cfg.Folder(Cfg.Perms()));
+
+        await AssertStatus(HttpStatusCode.Conflict, response);
+        Assert.Contains("/docs/vault needs attention", await BodyOf(response));
+        Assert.Equal([".config.json", "Note.md", "_.7z"], OnDiskInOuter());
+        Assert.Equal("another", await File.ReadAllTextAsync(Path.Combine(Outer, "Note.md"), Cancellation));
+        // Still archived as before
+        Assert.Equal(zipped ? ArchiveState.Zipped : ArchiveState.Unzipped, Archives.ArchiveStateOf(Outer));
+        Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
+    }
+
     [Fact]
     public async Task A_new_filetype_is_written_at_the_next_zipping_in_place_of_the_old_archive()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         Assert.Equal([".config.json", "_.7z"], OnDiskInOuter());
 
         string zip = ArchivedWith(Cfg.Perms()).Replace("\"enabled\":true", "\"enabled\":true,\"filetype\":\"zip\"");
@@ -248,7 +273,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.Equal([".config.json", "_.7z"], OnDiskInOuter());
 
         Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         Assert.Equal([".config.json", "_.zip"], OnDiskInOuter());
         Assert.Equal("more", await ContentsOf(Users.Alice, "/docs/vault/deeper/more.md"));
@@ -272,7 +297,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         HistoryService history = App.Services.GetRequiredService<HistoryService>();
         history.CommitPending(CommitReason.Startup);
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         history.CommitPending(CommitReason.Startup);
 
         using (Repository outer = new(history.GitDirectory))
@@ -309,7 +334,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     {
         await ArchiveVaultAsync();
         if (zippedFirst)
-            Assert.True(await Archives.ZipAsync(Outer));
+            Assert.True(await FolderZipper.ZipAsync(Outer));
 
         await AssertStatus(HttpStatusCode.OK, await Client.DeleteAsync(Users.Admin, "/docs/vault"));
 
@@ -337,7 +362,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         // (In its unzipped copy, which is what the folder holds now)
         await File.WriteAllTextAsync(Path.Combine(Archives.MountedAt(Outer)!.PhysicalPath, "deeper", ".config.json"),
             Cfg.Folder(Cfg.Perms(inherit: false)), Cancellation);
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         HttpResponseMessage response = await Client.DeleteAsync(Users.Alice, "/docs/vault");
 
@@ -376,7 +401,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task A_copy_is_a_normal_folder_with_what_is_in_it_and_the_original_stays()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         await AssertStatus(HttpStatusCode.OK, await TransferAsync(Users.Admin, "copy", "team", "docs/vault"));
 
@@ -389,7 +414,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Renaming_what_holds_a_zipped_one_checks_what_is_in_it_and_it_moves_along()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?rename=papers2", ""));
 
@@ -401,7 +426,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Its_archive_is_never_handed_out_as_a_file_also_not_to_admins_in_a_download_of_what_holds_it()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/vault/_.7z?download"));
         foreach (TestUser user in new[] { Users.Admin, Users.Alice })
@@ -417,7 +442,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Downloading_it_unzips_it_and_gives_what_is_in_it()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         HttpResponseMessage response = await Client.GetAsync(Users.Alice, "/docs/vault?download");
 
@@ -493,7 +518,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task A_zipped_one_in_a_download_of_what_holds_it_is_unzipped_for_it()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         List<string> names = await NamesInDownloadOfDocsAsync(Users.Alice, []);
 
@@ -522,7 +547,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task The_dialog_is_told_which_archived_folders_are_in_the_download()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
 
         FoldersDto admin = (await (await Client.GetAsync(Users.Admin, "/docs?archive=folders")).Content.ReadFromJsonAsync<FoldersDto>(Cancellation))!;
         FoldersDto alice = (await (await Client.GetAsync(Users.Alice, "/docs?archive=folders")).Content.ReadFromJsonAsync<FoldersDto>(Cancellation))!;
@@ -550,7 +575,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
 
         await AssertStatus(HttpStatusCode.OK, zipped);
         Assert.Contains("\"/docs\"", await BodyOf(zipped));
-        await Eventually(() => Archives.IsZipped(Outer) && Archives.ZipProgressOf(Outer) is null, "it is zipped");
+        await Eventually(() => Archives.IsZipped(Outer) && Archives.ZipStatusOf(Outer) is null, "it is zipped");
         Assert.NotNull(Archives.MountedAt(other));
         Assert.DoesNotContain("id=\"zip-entry-button\"", await BodyOf(await Client.GetAsync(Users.Alice, "/docs")));
     }
@@ -559,7 +584,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Zipping_one_that_is_zipped_already_is_done_at_once_and_one_that_isnt_archived_is_refused()
     {
         await ArchiveVaultAsync();
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         Tree.File("docs/plain/a.md", "a");
 
         // (A page that still showed it unzipped)
@@ -591,7 +616,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
 
         await AssertStatus(HttpStatusCode.OK, response);
         Assert.Equal("/docs", (await response.Content.ReadFromJsonAsync<ZippedDto>(Cancellation))!.Location);
-        await Eventually(() => Archives.IsZipped(Outer) && Archives.ZipProgressOf(Outer) is null, "it is zipped");
+        await Eventually(() => Archives.IsZipped(Outer) && Archives.ZipStatusOf(Outer) is null, "it is zipped");
     }
 
     [Fact]
@@ -603,7 +628,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.Contains("data-archived-mark=\"unzipped\"", unzipped);
         Assert.Contains("<li class=\"nav-item\" data-zip-item>", unzipped);
 
-        Assert.True(await Archives.ZipAsync(Outer));
+        Assert.True(await FolderZipper.ZipAsync(Outer));
         string zipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
         Assert.Contains("data-archived-mark=\"zipped\"", zipped);
         Assert.Contains("data-zip-item hidden", zipped);
@@ -611,7 +636,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
 
     // ---- While it is being zipped
 
-    private sealed record ZippingDto(string? State, double Progress, Notes.Features.Helpers.WorkStatus? Status = null);
+    private sealed record ZippingDto(string? State, Notes.Features.Helpers.WorkStatus? Status = null);
 
     /// <summary>
     /// Holds every zipping once its new archive is written (before it is checked), until <c>release</c> is set; <c>reached</c> is set when one
@@ -650,9 +675,9 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
 
         ZippingDto state = await ZippingOf("/docs/vault");
         Assert.Equal("zipping", state.State);
-        // Written: 70 % (writing is that part of it), and it says what it is doing
-        Assert.InRange(state.Progress, 0.6, 0.71);
+        // All of it is written, which is the second of its five steps
         Assert.Equal(Notes.Features.Helpers.WorkPhases.Writing, state.Status?.Phase);
+        Assert.Equal((2, 5, 1d), (state.Status!.Step, state.Status.Steps, state.Status.Fraction));
         // (Its own history goes into its archive too, so there are more files than the two the user made)
         Assert.True(state.Status!.TotalFiles >= 2);
         Assert.Equal(state.Status.TotalFiles, state.Status.Files);
@@ -677,7 +702,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
         // What a request into it does (ArchiveGate): it looks zipped, so it is unzipped, which stops the zipping first
-        UnzipJob opening = Archives.Unzip(Outer);
+        UnzipJob opening = FolderUnzipper.Unzip(Outer);
         release.Set();
         await zipping;
 
@@ -695,10 +720,10 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
         // (As WhileZippedAsync zips: it may not be stopped)
-        Task<bool> zipping = Task.Run(() => Archives.ZipAsync(Outer), Cancellation);
+        Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(Outer), Cancellation);
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
-        UnzipJob opening = Archives.Unzip(Outer);
+        UnzipJob opening = FolderUnzipper.Unzip(Outer);
         release.Set();
 
         Assert.True(await zipping);
@@ -736,7 +761,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
         // Not mounted while it is written, and no archive yet: the request must not find the folder empty
-        Task<bool> zipping = Task.Run(() => Archives.ZipAsync(Outer), Cancellation);
+        Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(Outer), Cancellation);
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
 
         Task<string> reading = ContentsOf(Users.Alice, "/docs/vault/note.md");
