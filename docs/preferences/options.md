@@ -51,8 +51,8 @@ Every option there is, as the preferences page shows them with their defaults (s
   // Size of the text in the editors, in percent.
   "zoom": 100, // 50 to 200, in steps of 10
 
-  // Light or dark.
-  "theme": null, // null: as the system | "light" | "dark"
+  // Light, dark, or midnight (dark on black).
+  "theme": null, // null: as the system | "light" | "dark" | "midnight"
 
   // Keywords in this directory that lead elsewhere. What is in the directory only.
   "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "title": "text", "listed": true, "pinned": true } }
@@ -91,7 +91,7 @@ The user's own `displayName` and `color` are no options: they are about the user
 - **`openMarkdownIn`** is where a Markdown file's link in the listing (and the runner) leads: its rendered view, or the editor (`?edit`). Alt-clicking the link opens the other one.
 - **`editor`** is which editor a text file opens in. The phone and keyboard icons of the editor's toolbar set it as a local preference.
 - **`zoom`** is the size of the text in both editors. Zooming (the magnifying glasses, Ctrl+Plus, …) sets it as a local preference.
-- **`theme`** is light or dark. The moon or sun at the top sets it as a local preference.
+- **`theme`** is light, dark or midnight (see [Themes](../usage/browsing.md#themes)). The menu of the theme button at the top sets it as a local preference.
 
 A control that sets an option the configuration forces or the address sets (the theme button under a forced `theme`, the editor's switch with `?editor=` in the address) is disabled, and says which of them decides: the theme button, the editor's switch, the auto-save switch, the zoom (its buttons, and Ctrl+Plus and the like do nothing), and in the download dialog the format or the compression. One exception: where auto-save is set to on but isn't running, as after a [draft](../development/live-connection.md#drafts-in-the-browser) was restored, its switch can still turn it on.
 

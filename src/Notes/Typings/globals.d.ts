@@ -4,7 +4,7 @@
 
 // ---- Types the server and the scripts agree on ----
 
-type Theme = 'light' | 'dark';
+type Theme = 'light' | 'dark' | 'midnight';
 
 /** The texts of a component (see textsOf): every public string property of its texts class, by its name in camelCase. */
 type Texts = Record<string, string>;
@@ -313,7 +313,7 @@ declare var pageOptions: PageOptions;
 // theme.ts
 declare var getTheme: () => Theme;
 declare var showTheme: (theme: Theme) => void;
-declare var toggleTheme: () => void;
+declare var chooseTheme: (theme: Theme) => void;
 
 // _Toasts.ts
 interface NotifyOptions {

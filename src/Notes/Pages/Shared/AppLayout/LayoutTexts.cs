@@ -11,9 +11,10 @@ public class LayoutTexts
     public virtual string About => "About";
     public virtual string Hangfire => "Hangfire";
 
-    /// <summary>The button says what it does, not what is shown.</summary>
-    public virtual string SwitchToDark => "Switch to dark mode";
-    public virtual string SwitchToLight => "Switch to light mode";
+    public virtual string Theme => "Theme";
+    public virtual string LightTheme => "Light";
+    public virtual string DarkTheme => "Dark";
+    public virtual string MidnightTheme => "Midnight";
 
     public virtual string ShortcutsHint => "Holding Right Control shows additional information including keyboard shortcuts.";
 

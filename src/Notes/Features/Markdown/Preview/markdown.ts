@@ -89,7 +89,7 @@
 
     // Strict: mermaid cleans what the diagram contains, and doesn't allow scripts or clicks in it. Its colors are those of the theme.
     function initializeMermaid(): void {
-        window.mermaid!.initialize({ startOnLoad: false, securityLevel: 'strict', theme: getTheme() === 'dark' ? 'dark' : 'default' });
+        window.mermaid!.initialize({ startOnLoad: false, securityLevel: 'strict', theme: getTheme() === 'light' ? 'default' : 'dark' });
     }
 
     async function renderDiagrams(elements: Element[]): Promise<void> {

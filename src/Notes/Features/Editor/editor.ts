@@ -129,7 +129,7 @@
                 loader.src = base + '/loader.js';
                 loader.onload = function () {
                     require.config({ paths: { vs: base } });
-                    require(['vs/editor/editor.main'], function () { resolve(); }, reject);
+                    require(['vs/editor/editor.main'], function () { defineMidnight(); resolve(); }, reject);
                 };
                 loader.onerror = reject;
                 document.head.appendChild(loader);
@@ -157,8 +157,17 @@
     }
 
     // Monaco's theme follows that of the page (see theme.ts); it is global to all editors
-    function monacoTheme(): string {
-        return window.getTheme() === 'dark' ? 'vs-dark' : 'vs';
+    const MONACO_THEMES: Record<Theme, string> = { light: 'vs', dark: 'vs-dark', midnight: 'midnight' };
+    const monacoTheme = () => MONACO_THEMES[window.getTheme()];
+
+    // Monaco's dark theme on black; what it has over the text (suggestions, the search) is as dark as the rest of the page
+    function defineMidnight(): void {
+        monaco.editor.defineTheme('midnight', {
+            base: 'vs-dark',
+            inherit: true,
+            rules: [],
+            colors: { 'editor.background': '#000000', 'editorWidget.background': '#101214' }
+        });
     }
 
     window.addEventListener('themechange', function () {

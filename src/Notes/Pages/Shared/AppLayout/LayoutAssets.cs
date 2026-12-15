@@ -12,7 +12,7 @@ public static class LayoutAssets
     /// <summary>What the scripts of all pages use: the disabled and busy look of buttons, the addresses of the app, their texts.</summary>
     public const string Script = "Pages/Shared/AppLayout/site.js";
 
-    /// <summary>Light and dark, set before the page is painted.</summary>
+    /// <summary>The theme, set before the page is painted.</summary>
     public const string Theme = "Pages/Shared/AppLayout/theme.js";
 
     /// <summary>The keyboard shortcuts of every page (the <c>key</c> attributes).</summary>

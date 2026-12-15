@@ -10,7 +10,7 @@ The app keeps changing, and so does everything around it. Code, comments and doc
 
 - Rules and reasons are written down, not lists of what currently exists. "Admin-only pages use the admin policy" stays true; "the Hangfire policy is the one other place that mentions the admin role" doesn't, as soon as a second admin page comes along.
 - Nothing is left over from an older version: no outdated comments, no code that nothing uses, no text that describes how something used to work.
-- A feature is complete when it comes in, not a draft to be finished later: it works with the keyboard, on phones and in both themes, says why something can't be done, is tested, documented and in the [security specification](security-specification.md) where it touches who may do what.
+- A feature is complete when it comes in, not a draft to be finished later: it works with the keyboard, on phones and in every theme, says why something can't be done, is tested, documented and in the [security specification](security-specification.md) where it touches who may do what.
 
 ### 2. Modular and customizable
 
@@ -43,9 +43,9 @@ Every action has a shortcut: a `key` attribute on the button, link or field (the
 - **Ctrl+Alt with a letter is avoided.** On many keyboard layouts (German, for instance) it is AltGr, which types characters such as € or @.
 - Inside a dialog, Enter confirms and Escape cancels.
 
-### 7. Works on phones, in light and dark
+### 7. Works on phones, in every theme
 
-Every page works at phone width and in both themes. That is why there is a simple editor next to Monaco, which doesn't work well on phones.
+Every page works at phone width and in every [theme](../usage/browsing.md#themes). That is why there is a simple editor next to Monaco, which doesn't work well on phones.
 
 ### 8. Icons first
 
