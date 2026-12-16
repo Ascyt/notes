@@ -211,4 +211,4 @@ Requests run at the same time, and a check is only worth something if what it ch
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |
 | The local preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
 | Names in any case | `EntryLocations.IsFree` (`src/Notes/Features/Bridges/EntryLocations.cs`) |
-| The tests | `tests/Notes.Tests.Integration/NewNameTests.cs`, `UserInputTests.cs`, `LimitsTests.cs`, `PathTraversalTests.cs`, `RequestProtectionTests.cs`, `AddressOptionsTests.cs`, `PreferencesPageTests.cs`, `RedirectTests.cs`; `tests/Notes.Tests.Unit/OptionsParserTests.cs`, `UserPreferencesTests.cs` |
+| The tests | In `tests/Notes.Tests.Integration`: `Requests/*`, `Entries/NewNameTests.cs`, and `AddressOptionsTests.cs`, `PreferencesPageTests.cs` and `RedirectTests.cs` of `Preferences`; in `tests/Notes.Tests.Unit/Preferences`: `OptionsParserTests.cs`, `UserPreferencesTests.cs` |

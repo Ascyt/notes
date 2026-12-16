@@ -18,6 +18,8 @@
     <ItemGroup>
         <Using Include="Xunit" />
         <Using Include="Notes.Tests.Common" />
+        <Using Include="Notes.Tests.Common.Apps" />
+        <Using Include="Notes.Tests.Common.Users" />
     </ItemGroup>
 
 </Project>

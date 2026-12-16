@@ -63,6 +63,9 @@ public class UiFixture : IAsyncLifetime
     }
 }
 
+/// <summary>An app whose requests don't wait for unzipping (see <see cref="NoWaitForUnzippingNotesAppFactory"/>).</summary>
+public sealed class NoWaitForUnzippingFixture() : UiFixture(new NoWaitForUnzippingNotesAppFactory());
+
 /// <summary>A page of the app in the browser, as one of the <see cref="Users"/>, on the <see cref="BaseTree"/> (fresh for every test).</summary>
 public abstract class UiTest : IAsyncLifetime
 {

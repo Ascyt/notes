@@ -19,4 +19,9 @@
         <ProjectReference Include="..\..\src\Notes.Host\Notes.Host.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Using Include="Notes.Tests.Common.Apps" />
+        <Using Include="Notes.Tests.Common.Users" />
+    </ItemGroup>
+
 </Project>

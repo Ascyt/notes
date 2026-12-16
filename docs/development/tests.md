@@ -9,6 +9,8 @@ tests/Notes.Tests.Ui            the scripts of the pages in a real browser (Play
 tests/Notes.Tests.Common        what they share: the app with a fake login and a fake clock, users, the tree of notes they start from
 ```
 
+In each project the tests are grouped in folders by topic, named after the feature they test where there is one (`History`, `Passwords`, `ZippedFolders`, …), and the same topic has the same name in every project. The namespaces follow the folders, as in the rest of the code. A base class that only one topic needs is in its folder (`HistoryStateTest`); what all of a project needs is at its root (`IntegrationTest`, `TimingTest`, `UiTest`). A new test goes into the folder of its topic, and a file that covers several topics is split.
+
 The integration tests check the app against the [security specification](security-specification.md). Users are signed in by a header instead of Keycloak (`TestAuthentication`), and the app's clock (`TimeProvider`) is a fake one that the tests move, so nothing waits for real time. Most tests start from the same tree of notes and users (`BaseTree`, `Users`), in which every kind of entry the specification talks about exists for every kind of user. The tests of [bridges](../administration/bridges.md) start the app with bridges to physical folders outside the notes (`BridgedNotesAppFactory`, `BridgeTest`).
 
 ## Running them
