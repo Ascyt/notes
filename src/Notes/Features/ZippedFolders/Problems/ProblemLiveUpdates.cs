@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Notes.Features.Helpers;
 using Notes.Features.Live;
 using Notes.Features.Operations;
@@ -5,11 +6,28 @@ using Notes.Features.Passwords;
 
 namespace Notes.Features.ZippedFolders.Problems;
 
+/// <summary>An archived folder that needs attention, as the pages of a user get it.</summary>
+/// <param name="Address">Its address as it is read.</param>
+/// <param name="Href">Its address as a link has it.</param>
+/// <param name="IsRed">Whether it can't be opened for it.</param>
+public sealed record ProblemForPage(string Address, string Href, string Text, bool IsRed);
+
+/// <summary>The archived folders that need attention and that a user may read, for the list of operations and what the pages are told of them.</summary>
+public sealed class ProblemsForPages(ProblemsForUsers forUsers, ProblemTexts texts)
+{
+    public IReadOnlyList<ProblemForPage> VisibleTo(ClaimsPrincipal user)
+        => [.. forUsers.VisibleTo(user).Select(found => new ProblemForPage(
+            Address: forUsers.AddressOf(found.Folder),
+            Href: VirtualPaths.ToAddress(forUsers.VirtualPathOf(found.Folder)),
+            Text: texts.Name(found.Problem.Kind),
+            IsRed: found.Problem.KeepsItClosed))];
+}
+
 /// <summary>
 /// Tells each page the archived folders that need attention and that its user may read, for the list of operations and the mark of its button
-/// (_Operations.ts): the message <see cref="MessageName"/> with <c>[ { address, text, isRed } ]</c>, again whenever one is found or gone.
+/// (_Operations.ts): the message <see cref="MessageName"/> with a list of <see cref="ProblemForPage"/>, again whenever one is found or gone.
 /// </summary>
-public sealed class ProblemLiveUpdates(FolderProblems problems, ProblemsForUsers forUsers, ProblemTexts texts, LiveConnections connections,
+public sealed class ProblemLiveUpdates(FolderProblems problems, ProblemsForPages forPages, LiveConnections connections,
     PasswordLocks locks, TimeProvider time, ILogger<ProblemLiveUpdates> logger) : LiveUpdates(connections, locks, time, logger)
 {
     public const string MessageName = "problems";
@@ -22,13 +40,7 @@ public sealed class ProblemLiveUpdates(FolderProblems problems, ProblemsForUsers
         => Listening(() => problems.Changed += wake, () => problems.Changed -= wake);
 
     protected override object DataFor(LiveConnection connection)
-        => forUsers.VisibleTo(connection.User).Select(found => new
-        {
-            address = forUsers.AddressOf(found.Folder),
-            href = VirtualPaths.ToAddress(forUsers.VirtualPathOf(found.Folder)),
-            text = texts.Name(found.Problem.Kind),
-            isRed = found.Problem.KeepsItClosed
-        }).ToList();
+        => forPages.VisibleTo(connection.User);
 }
 
 /// <summary>

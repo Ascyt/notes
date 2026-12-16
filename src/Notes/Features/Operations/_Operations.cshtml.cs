@@ -3,8 +3,8 @@
 namespace Notes.Features.Operations;
 
 /// <summary>
-/// The dialog of the storage operations that run now (opened by the button in the navbar, which its script shows while there are any), on
-/// every page of who is logged in.
+/// What follows the storage operations that run now, on every page of who is logged in: the button in the navbar, which is there while there are
+/// any and opens their list (<see cref="_OperationsModal"/>), and the toasts.
 /// </summary>
 public class _Operations : PageModel
 {

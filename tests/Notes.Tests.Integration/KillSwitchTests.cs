@@ -9,8 +9,8 @@ public sealed class KillSwitchAccessTests(NotesAppFactory app) : IntegrationTest
     [Fact]
     public async Task Only_admins_get_the_kill_switch()
     {
-        Assert.DoesNotContain("kill-switch-modal", await BodyOf(await Client.GetAsync(Users.Alice, "/")));
-        Assert.Contains("kill-switch-modal", await BodyOf(await Client.GetAsync(Users.Admin, "/")));
+        Assert.DoesNotContain("data-open-dialog=\"kill-switch\"", await BodyOf(await Client.GetAsync(Users.Alice, "/")));
+        Assert.Contains("data-open-dialog=\"kill-switch\"", await BodyOf(await Client.GetAsync(Users.Admin, "/")));
     }
 
     [Fact]

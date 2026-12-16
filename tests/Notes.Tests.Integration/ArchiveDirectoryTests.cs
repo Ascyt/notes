@@ -159,9 +159,9 @@ public sealed class ArchiveDirectoryTests(NotesAppFactory app) : ArchiveTest(app
         string alices = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
         string anonymous = await BodyOf(await Client.GetAsync(Users.Anonymous, "/docs"));
 
-        Assert.Contains("id=\"archive-modal\"", alices);
+        Assert.Contains("id=\"archive-texts\"", alices);
         Assert.DoesNotContain("href=\"?download\"", alices);
-        Assert.DoesNotContain("id=\"archive-modal\"", anonymous);
+        Assert.DoesNotContain("id=\"archive-texts\"", anonymous);
         Assert.Contains("href=\"?download\"", anonymous);
     }
 }

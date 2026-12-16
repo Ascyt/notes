@@ -9,7 +9,7 @@ namespace Notes.Tests.Unit;
 /// </summary>
 public sealed class ConfigTextTests
 {
-    private const string Commented = """
+    private static readonly string Commented = """
         {
             // who may do what
             "perms": {
@@ -21,7 +21,7 @@ public sealed class ConfigTextTests
                 { "name": "secret.md", "perms": { "inherit": false, "rwAllow": ["u:carol"] } } // carol's
             ]
         }
-        """;
+        """.ReplaceLineEndings("\n");
 
     private const string CommentedConfig = """
         {

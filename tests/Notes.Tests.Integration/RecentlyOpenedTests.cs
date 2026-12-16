@@ -46,7 +46,7 @@ public sealed class RecentlyOpenedTests() : PasswordTest(new NotesAppFactory()),
     private async Task VisitAsync(TestUser user, string entry, Guid? tab = null, string? cookie = null)
         => await (await OpenAsync(user, entry, tab, cookie)).DisposeAsync();
 
-    private static string[] PathsOf(JsonElement entries) => [.. entries.EnumerateArray().Select(entry => entry.GetProperty("path").GetString()!)];
+    private static string[] PathsOf(JsonElement entries) => [.. entries.EnumerateArray().Select(entry => entry.GetString()!)];
 
     /// <summary>Waits until the page shows exactly these entries.</summary>
     private async Task<JsonElement> ExpectAsync(LiveClient page, params string[] paths)
@@ -70,14 +70,28 @@ public sealed class RecentlyOpenedTests() : PasswordTest(new NotesAppFactory()),
         await VisitAsync(Users.Alice, "docs/nested/b.md");
         await VisitAsync(Users.Alice, "team/plan.md");
 
-        JsonElement entries = await ExpectAsync(root, "team/plan.md", "docs/nested/b.md", "docs/nested");
+        _ = await ExpectAsync(root, "team/plan.md", "docs/nested/b.md", "docs/nested");
 
-        JsonElement file = entries[1];
-        Assert.Equal("/docs/nested/b.md", file.GetProperty("address").GetString());
-        Assert.Equal("docs/nested", file.GetProperty("folder").GetString());
-        Assert.Equal("b.md", file.GetProperty("shownName").GetString());
-        Assert.True(file.GetProperty("hasEditor").GetBoolean());
-        Assert.False(entries[2].GetProperty("hasEditor").GetBoolean());
+        string rows = await BodyOf(await Client.GetAsync(Users.Alice, "/?fragment=recently-opened&max=2"));
+        Assert.Equal(["team/plan.md", "docs/nested/b.md"], Regex.Matches(rows, "data-path=\"([^\"]+)\"").Select(row => row.Groups[1].Value));
+        Assert.Matches("href=\"/docs/nested/b.md\" title=\"docs/nested/b.md\"[^>]*data-has-editor=\"true\"[^>]*>b.md</a>", rows);
+        Assert.Matches("recent-entry-folder[^>]*>docs/nested<", rows);
+        // The page itself only says that they are loading, where there may be some
+        Assert.Contains("loading-extra", await BodyOf(await Client.GetAsync(Users.Alice, "/")));
+        Assert.DoesNotContain("loading-extra", await BodyOf(await Client.GetAsync(Users.Alice, "/mixed")));
+    }
+
+    [Fact]
+    public async Task What_the_tab_showed_before_is_left_out_before_its_page_is_counted()
+    {
+        Guid tab = Guid.NewGuid();
+        await VisitAsync(Users.Alice, "docs/a.md", tab);
+        await VisitAsync(Users.Alice, "team/plan.md");
+
+        string rows = await BodyOf(await Client.GetAsync(Users.Alice, $"/?fragment=recently-opened&max=5&tab={tab}"));
+
+        Assert.Contains("data-path=\"team/plan.md\"", rows);
+        Assert.DoesNotContain("data-path=\"docs/a.md\"", rows);
     }
 
     [Fact]
@@ -227,7 +241,7 @@ public sealed class RecentlyOpenedTests() : PasswordTest(new NotesAppFactory()),
     {
         HttpResponseMessage response = await Client.GetAsync(user, address);
         await AssertStatus(HttpStatusCode.OK, response);
-        Match group = Regex.Match(await BodyOf(response), "id=\"recently-opened-group\"[^>]*data-max-entries=\"(\\d+)\"");
+        Match group = Regex.Match(await BodyOf(response), "id=\"recently-opened\"[^>]*data-max-entries=\"(\\d+)\"");
         return group.Success ? group.Groups[1].Value : null;
     }
 }

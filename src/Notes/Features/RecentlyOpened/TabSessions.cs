@@ -39,13 +39,15 @@ public sealed class TabSessions(LiveConnections connections, TimeProvider time, 
         return Task.CompletedTask;
     }
 
-    /// <summary>The entries the user's tabs showed last, the latest first, each once, as their pages named them.</summary>
-    public IReadOnlyList<string> RecentEntriesOf(string userId)
+    /// <summary>
+    /// The entries the user's tabs (but <paramref name="exceptTab"/>) showed last, the latest first, each once, as their pages named them.
+    /// </summary>
+    public IReadOnlyList<string> RecentEntriesOf(string userId, Guid? exceptTab = null)
     {
         lock (_lock)
         {
             return _byUser.TryGetValue(userId, out Dictionary<Guid, TabSession>? tabs)
-                ? [.. tabs.Values.OrderByDescending(tab => tab.OpenedAt).Select(tab => tab.EntryPath).Distinct(StringComparer.OrdinalIgnoreCase)]
+                ? [.. tabs.Values.Where(tab => tab.Tab != exceptTab).OrderByDescending(tab => tab.OpenedAt).Select(tab => tab.EntryPath).Distinct(StringComparer.OrdinalIgnoreCase)]
                 : [];
         }
     }

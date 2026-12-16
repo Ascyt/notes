@@ -170,10 +170,10 @@
         return el;
     }
 
-    // Elements whose shortcuts are currently live. While a modal is open only its own shortcuts are,
+    // Elements whose shortcuts are currently live. While a modal is open only its own shortcuts are (those of the one on top),
     // so e.g. Escape and Enter reach the modal's buttons instead of whatever is behind it.
     function activeElements(): HTMLElement[] {
-        const modal = document.querySelector('.modal.show');
+        const modal = [...document.querySelectorAll('.modal.show')].at(-1);
         return [...document.querySelectorAll<HTMLElement>('[key]')].filter(el => !modal || modal.contains(el));
     }
 
@@ -211,6 +211,7 @@
         swapHeldTexts(true);
         // For what shows more while the hints are (the names of the others' cursors in an editor)
         document.documentElement.classList.add('key-hints-shown');
+        document.dispatchEvent(new CustomEvent('notes:key-hints', { detail: true }));
     }
 
     // Centered on the element, kept inside the viewport
@@ -239,7 +240,19 @@
         hints = [];
         swapHeldTexts(false);
         document.documentElement.classList.remove('key-hints-shown');
+        document.dispatchEvent(new CustomEvent('notes:key-hints', { detail: false }));
     }
+
+    // For the dialog of a preview: its hints are shown with those of the page in it, which has the keys (preview.ts)
+    window.showKeyHints = shown => shown ? showHints() : hideHints();
+
+    // What can be used now and has the key as its shortcut
+    const usableElements = (isKey: (combo: Combo) => boolean) => activeElements().filter(el => !(el as HTMLButtonElement).disabled
+        && el.getAttribute('aria-disabled') !== 'true' && combosOf(el).some(isKey));
+
+    // Whether Escape would do something in this page: leave a field or an editor, or use what has it as its shortcut
+    window.isEscapeTaken = () => isEditable(document.activeElement)
+        || usableElements(combo => combo.name.toLowerCase() === 'escape' && heldModifiers(combo).length === 0).some(isRendered);
 
     document.addEventListener('keydown', function (e) {
         if (HINT_KEYS.includes(e.code) && !e.repeat) {
@@ -262,11 +275,12 @@
         // The same key may be set on several elements (e.g. Enter confirms whichever dialog or form
         // is relevant, Escape leaves whatever has the focus): prefer one in the area that has the focus
         // (`key-scope`), then one that is visible, in DOM order
-        const candidates = activeElements().filter(el => !(el as HTMLButtonElement).disabled && el.getAttribute('aria-disabled') !== 'true'
-            && combosOf(el).some(combo => matches(combo, e)));
+        const candidates = usableElements(combo => matches(combo, e));
         const scope = document.activeElement instanceof Element ? document.activeElement.closest('[key-scope]') : null;
+        // (What isn't shown can be meant, such as an item of the collapsed menu; but Escape only leaves what is there, and otherwise it is left to
+        // the preview the page is shown in, preview.ts)
         const el = (scope && candidates.find(candidate => scope.contains(candidate) && isRendered(candidate)))
-            || candidates.find(isRendered) || candidates[0];
+            || candidates.find(isRendered) || (e.key === 'Escape' ? undefined : candidates[0]);
         if (!el)
             return;
 
@@ -293,9 +307,11 @@
         hideHints();
     });
 
-    // Expose each shortcut to assistive technology
-    document.addEventListener('DOMContentLoaded', function () {
-        for (const el of document.querySelectorAll('[key]'))
+    // Expose each shortcut to assistive technology, also those of what is fetched later (dialogs.ts, HTMX)
+    function describeShortcutsIn(root: ParentNode): void {
+        for (const el of root.querySelectorAll('[key]'))
             el.setAttribute('aria-keyshortcuts', combosOf(el).map(describe).join(' '));
-    });
+    }
+    document.addEventListener('DOMContentLoaded', () => describeShortcutsIn(document));
+    document.addEventListener('htmx:load', e => describeShortcutsIn(e.target as HTMLElement));
 })();

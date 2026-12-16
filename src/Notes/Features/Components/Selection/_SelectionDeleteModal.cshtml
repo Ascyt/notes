@@ -1,0 +1,19 @@
+@model _SelectionDeleteModal
+@inject SelectionTexts Texts
+
+@{
+    // "{what} will be deleted.", with what is selected in bold
+    string[] aroundWhat = Texts.WillBeDeleted.Split("{what}");
+}
+
+@* Asks before the selection is deleted (_SelectionBar.ts). The version is that of the selection it counted: another one isn't deleted. *@
+<modal id="selection-delete-modal" title="@Texts.ConfirmDeletion" close-label="@Texts.Close" data-version="@Model.Version">
+    <div class="modal-body">
+        @aroundWhat[0]<strong id="selection-delete-count" data-directories="@Model.Directories" data-files="@Model.Files">@Model.What(Texts)</strong>@Model.Inside(Texts)@(aroundWhat.Length > 1 ? aroundWhat[1] : "")
+    </div>
+    <modal-footer cancel-label="@Texts.Cancel">
+        <button type="button" id="selection-delete-confirm" class="btn btn-danger" key="Enter">
+            <i class="fa-regular fa-trash-can"></i> @Texts.DeleteSelected
+        </button>
+    </modal-footer>
+</modal>

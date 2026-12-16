@@ -14,7 +14,7 @@ The app keeps changing, and so does everything around it. Code, comments and doc
 
 ### 2. Modular and customizable
 
-Each feature is self-contained (see [principle 21](#21-code-that-reads-easily)), so that it can be changed or removed without touching the others. What one installation may want differently from another (the title, which features are there) is configuration, not code. What a site's own code changes is a part of a [component](components.md): its texts (a class with virtual members, never settings), its styles, its script or its HTML, each in a file of its own that the site can replace alone. A text a user reads is never written into a view, a script or a handler. Much is still missing here: customizability is a direction to move in, and new code doesn't make it harder.
+Each feature is self-contained (see [principle 22](#22-code-that-reads-easily)), so that it can be changed or removed without touching the others. What one installation may want differently from another (the title, which features are there) is configuration, not code. What a site's own code changes is a part of a [component](components.md): its texts (a class with virtual members, never settings), its styles, its script or its HTML, each in a file of its own that the site can replace alone. A text a user reads is never written into a view, a script or a handler. Much is still missing here: customizability is a direction to move in, and new code doesn't make it harder.
 
 ## Security
 
@@ -101,39 +101,51 @@ On the server, such an operation checks the permissions when it starts and again
 
 Every page of a logged-in user keeps a live connection to the server open (SignalR, over a WebSocket wherever possible, SignalR's own fallbacks where not; see [Live connection](live-connection.md)). What a page shows that changes without the user doing anything (how far long work got, what runs, who else is there, a lock that runs out) the server sends through it as it changes, to each page that may know of it. A page never asks a REST endpoint again and again to find out: no polling, no timer around a `fetch`. (That SignalR itself falls back to long polling where a WebSocket can't be had is fine: the scripts still only listen.) Requests are for what the user does (opening, saving, starting or cancelling something); a page that just connected is told what is current without asking. Nobody who isn't logged in connects: they only read, and start, change or cancel nothing (no unzipping or zipping of an archived folder either: they are told to log in), so they have nothing to be told.
 
+### 15. The server renders the HTML
+
+HTML is made by Razor wherever possible, not put together by a script: a view is easier to read, gets its texts and its permissions where they are, and can be replaced by a site. A script changes what is there (a bar moves, a button is disabled) and fetches HTML when it needs more; it only makes elements itself where the server can't know them (the files chosen for an upload, the cursors of others in an editor).
+
+When a part of a page is rendered depends on who needs it:
+
+- **What the view generally needs comes with the page.** It is never fetched afterwards: a page that fills itself in piece by piece is slower and jumps around.
+- **What opens on demand is fetched when it opens.** This holds for every dialog. The button that opens it shows a spinner from the click until the dialog is there (`openDialog`, see [Components](components.md#dialogs)).
+- **What is only an extra is fetched on its own**, after the page: something that isn't part of the view as such, and that the page shouldn't wait for (what was recently opened, under a listing). Where it will be, a small, low-emphasis spinner says at once what is loading. It is loaded with HTMX (see [Components](components.md#extras)). Where the server knows that there is nothing to show, there is no spinner either.
+
+Where the server tells the page that something changed ([principle 14](#14-the-server-tells-the-page-doesnt-ask)), what only moves (how far work got) is told as data and changed in place. Where rows come or go, the list is fetched again as HTML.
+
 ## Structure
 
-### 15. Addresses are the notes
+### 16. Addresses are the notes
 
 Every address of the notes is their path (a virtual directory or file): `/docs/a.md` is `docs/a.md`, also where a site shows only some of them (`Config:Exposed`); addresses are never translated. The pages of the app itself are at its own address (`Config:AppPath`, `/_/Login`, `/_/About`, … by default), which comes first, and are written in PascalCase. Code never writes these addresses out: links are made with `VirtualPaths.ToAddress` and `asp-page`, the app's own with `AppAddresses`.
 
-### 16. Another view is not another address
+### 17. Another view is not another address
 
 Different ways to look at the same thing share its address. They are told apart by a query parameter (`?edit`, `?raw`, `?config`) or by a choice kept in the browser (the simple editor, the theme), never by another path.
 
-### 17. Data lives with the notes, not in a database
+### 18. Data lives with the notes, not in a database
 
 Notes are files and folders on disk, and what the app keeps about them lives with them: the configuration of a folder in its `.config.json`, its permissions in its `.perms.json`, anything that belongs to all of the notes (or isn't a note, like the temporary files of uploads, or their history) in the `_` directory at their root. Zipping the folder of the notes takes everything along. There is no database to set up, back up or migrate; only Keycloak has one, as it handles the logins. What the app keeps besides that lives in memory (selections, background jobs) and may be lost on a restart.
 
 Some virtual directories are stored in physical directories of their own ([bridges](../administration/bridges.md)), each with its own `_`. Data that belongs to a directory is therefore kept with that directory, and nothing assumes that all of the notes are under one physical root: which directory an entry is in, and what is in a directory, is asked of `EntryLocations` (`src/Notes/Features/Bridges`), not read off the physical paths.
 
-### 18. The app serves its own files
+### 19. The app serves its own files
 
 Scripts, styles and fonts come from the app itself (put in `wwwroot/lib` with LibMan), never from a CDN at runtime, so the browser only talks to the app and to Keycloak. Content that users put into their notes, such as an image in a Markdown file, may come from anywhere.
 
 Scripts and styles are files next to the component they belong to, written in TypeScript and SCSS (`_Name.ts`, `_Name.scss`, see [Components](components.md)) and built into the `_Name.js` and `_Name.css` beside them, which are served as static assets of the app. Scripts are never inline: no `<script>` with code in a view and no `onclick=` and the like, which the site's policy doesn't run (`script-src 'self'`), and no `<style>` in a view. What a script needs from the server goes into `data-` attributes or a `<script type="application/json">` block (its texts with `<script-texts>`), and a toolbar button gets its listener with `onClickOf` (`site.ts`).
 
-### 19. Existing installations keep working
+### 20. Existing installations keep working
 
 A change to a format that is stored raises its version and comes with a migration, as for `.config.json` (see [Configuration](../administration/configuration.md#versions-and-migrations)). Keycloak imports the realm file only once, so a change to `keycloak/notes-realm.json` comes with the steps to make it by hand on a realm imported before (see [Deployment](../administration/deployment.md#a-realm-that-was-imported-before)).
 
 ## Code
 
-### 20. A configuration file says what can be done with it
+### 21. A configuration file says what can be done with it
 
 What can be set in a `.config.json` is clear from reading the file alone, without the documentation: a new file has every setting there is, with its default value even where that is "nothing" (`"password": null`), and a comment above it that says what it does and which values it takes. A setting that is only described somewhere else is one nobody finds.
 
-### 21. Code that reads easily
+### 22. Code that reads easily
 
 - Names say what something is, or what it does: descriptive, and preferably not abstract, without cryptic abbreviations or words that need looking up, and no longer than that takes. `TimesAtWhichEntryCanBeSeen` rather than `OpenTimes`, `CheckWhatDependsOnTheState` rather than `JudgeAt`.
 - Comments are short and simple, and say why rather than what. Code that is hard to follow (a loop that walks a tree, a method that weighs several cases, an algorithm) also gets a short comment for each step, saying what it does, so that it can be read without working it out first.
@@ -144,17 +156,17 @@ What can be set in a `.config.json` is clear from reading the file alone, withou
 - Namespaces always follow the folders: what is in `src/Notes/Features/HistoryViewing/Commits` is in `Notes.Features.HistoryViewing.Commits`. That is why the pages of the app itself are in `Pages/App`, with their `/_/` addresses given in their `@page`: a folder named `_` would make a namespace `_`, which hides the discard.
 - A return value that isn't used is discarded on purpose (`_ = Directory.CreateDirectory(path);`), so that it is clear it wasn't forgotten. Calls that only return what they were called on, to be chained (builders, `StringBuilder.Append`), and assertions are left as they are.
 
-### 22. Few dependencies
+### 23. Few dependencies
 
 Before writing something, look for a built-in ASP.NET feature or an existing library that does it. But every new package, service or container is discussed first: each one has to be kept up to date and trusted.
 
-### 23. As few file operations as possible
+### 24. As few file operations as possible
 
 Every look at the disk costs, and on a slow disk (a hard drive, a network share) it costs a lot. A request reads what it needs once, on the way from the root to the entry: for a file five directories down, the configurations of the root and of those five directories (a file's settings are in the configuration of its folder), each once. A directory's page adds the configuration of each directory it lists. Whatever else the request needs to know (the permissions, the passwords, the archived folders) comes from what was read, not from reading again. Only an operation that works on what is below (a copy, a move, a download) looks below, as part of its work. What is only there to be safe in rare cases (a configuration edited by hand on the server) is caught up with in the background, not by every request.
 
 ## Documentation
 
-### 24. Written for someone new
+### 25. Written for someone new
 
 A feature comes with its documentation in `docs/`, in simple words, so that someone new to the repository can learn what the app is and how it works. The documents are its specification, and are written first: until the code does all they say, what it doesn't do yet is listed in [Not implemented yet](not-implemented.md), as is any place where the code is found not to match them, so that the documents can always be trusted together with that page. The documents form a tree: each topic has an overview (`docs/<topic>.md`) and its details in a folder of the same name (`docs/<topic>/`). The app will show these documents itself, so links between them are relative and stay inside `docs/`, and files elsewhere in the repository are named, not linked.
 
@@ -162,11 +174,11 @@ Examples help more than descriptions. Pictures of the app come from `docs/screen
 
 ## Tests
 
-### 25. Tested, without waiting
+### 26. Tested, without waiting
 
 Every feature gets tests at the level that fits (see [Tests](tests.md)). The integration tests matter most: they test every endpoint as every kind of user, with every kind of attack that applies, much like a penetration test. Time comes from the injected `TimeProvider` wherever a test would otherwise have to wait (a selection that runs out, a background job that runs every hour), so that the test moves a fake clock instead.
 
-### 26. Tests check logic, not wording or looks
+### 27. Tests check logic, not wording or looks
 
 Unit tests check methods, integration tests check endpoints, and UI tests check the scripts of the pages. None of them checks the exact wording of a text or anything about CSS, so that a sentence can be rephrased or a style changed without a test failing. Instead they check:
 

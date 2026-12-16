@@ -5,26 +5,25 @@
 (function () {
     type MediaKind = 'image' | 'video' | 'audio';
 
-    const modalElement = document.getElementById('insert-media-modal')!;
     const texts = textsOf('insert-media-texts');
-    const CHUNK_SIZE = Number(modalElement.dataset.chunkSize);
-    const DEFAULT_FOLDER = modalElement.dataset.defaultFolder!;
-    const NEW_FILE_NAME = modalElement.dataset.newFileName!;
-    // The names of the directories the markdown file is in, from the root
-    const fileDirectory = modalElement.dataset.filePath!.split('/').filter(Boolean).slice(0, -1);
-
-    const form = document.getElementById('insert-media-form')!;
-    const fileInput = document.getElementById('insert-media-file') as HTMLInputElement;
-    const preview = document.getElementById('insert-media-preview')!;
-    const pathInput = document.getElementById('insert-media-path') as HTMLInputElement;
-    const progress = document.getElementById('insert-media-progress')!;
-    const statusText = document.getElementById('insert-media-status')!;
-    const bar = document.getElementById('insert-media-bar')!;
-    const errorBox = document.getElementById('insert-media-error')!;
-    const cancelButton = document.getElementById('insert-media-cancel') as HTMLButtonElement;
-    const confirmButton = document.getElementById('insert-media-confirm') as HTMLButtonElement;
     const monacoElement = document.getElementById('editor')!;
     const simpleElement = document.getElementById('simple-editor') as HTMLTextAreaElement;
+
+    // The parts of the dialog while it is open, and what the server says with it (bind)
+    let modalElement: HTMLElement;
+    let chunkSize: number;
+    let defaultFolder: string;
+    let newFileName: string;
+    let fileDirectory: string[]; // the names of the directories the markdown file is in, from the root
+    let fileInput: HTMLInputElement;
+    let preview: HTMLElement;
+    let pathInput: HTMLInputElement;
+    let progress: HTMLElement;
+    let statusText: HTMLElement;
+    let bar: HTMLElement;
+    let errorBox: HTMLElement;
+    let cancelButton: HTMLButtonElement;
+    let confirmButton: HTMLButtonElement;
 
     let chosen: File | null = null;      // the file of the dialog
     let queue: File[] = [];         // further files that were dropped at once, each gets the dialog after this one
@@ -51,13 +50,13 @@
         const extension = /\.[^./]+$/.exec(file.name)?.[0] ?? (file.type.includes('/') ? '.' + file.type.split('/')[1].split('+')[0] : '');
         if (!isPasted || (file.name && !/^image\.\w+$/i.test(file.name)))
             return file.name || 'file' + extension;
-        return applyNameFormat(NEW_FILE_NAME, new Date()).replace(/\.[^.]+$/, '') + extension;
+        return applyNameFormat(newFileName, new Date()).replace(/\.[^.]+$/, '') + extension;
     }
 
     // Another file keeps the folder that is in the field, with the new name
     function choose(file: File | null, isPasted: boolean): void {
         chosen = file;
-        const folder = pathInput.value.includes('/') ? pathInput.value.slice(0, pathInput.value.lastIndexOf('/') + 1) : DEFAULT_FOLDER;
+        const folder = pathInput.value.includes('/') ? pathInput.value.slice(0, pathInput.value.lastIndexOf('/') + 1) : defaultFolder;
         pathInput.value = file ? folder + nameFor(file, isPasted) : '';
         showPreview(file);
         errorBox.hidden = true;
@@ -171,14 +170,22 @@
         errorBox.hidden = false;
     }
 
-    function open(file: File | null, isPasted: boolean): void {
+    async function open(file: File | null, isPasted: boolean): Promise<void> {
         if (isUploading)
             return;
-        choose(file, isPasted);
-        if (!file)
-            fileInput.value = '';
-        else if (window.DataTransfer) {
-            // The field shows the file that was pasted or dropped (and keeps it if the dialog is opened again)
+        await openDialog('insert-media', {
+            button: document.getElementById('insert-media-button') ?? undefined,
+            prepare: function (dialog) {
+                bind(dialog);
+                choose(file, isPasted);
+                showInField(file);
+            }
+        });
+    }
+
+    // The field shows the file that was pasted or dropped
+    function showInField(file: File | null): void {
+        if (file && window.DataTransfer) {
             try {
                 const transfer = new DataTransfer();
                 transfer.items.add(file);
@@ -186,7 +193,6 @@
             } catch {
             }
         }
-        bootstrap.Modal.getOrCreateInstance(modalElement).show();
     }
 
     function close(): void {
@@ -198,81 +204,100 @@
         if (files.length === 0)
             return;
         queue = files.slice(1);
-        open(files[0], isPasted);
+        void open(files[0], isPasted);
     }
 
-    modalElement.addEventListener('shown.bs.modal', function () {
-        (chosen ? pathInput : fileInput).focus();
-        if (chosen) {
-            // The name is what is most likely changed
-            const start = pathInput.value.lastIndexOf('/') + 1;
-            const end = pathInput.value.lastIndexOf('.');
-            pathInput.setSelectionRange(start, end > start ? end : pathInput.value.length);
-        }
-    });
-    modalElement.addEventListener('hidden.bs.modal', function () {
-        showPreview(null);
-        if (queue.length > 0)
-            openFor(queue, false);
-    });
+    // The dialog that was fetched
+    function bind(dialog: HTMLElement): void {
+        const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>('#insert-media-' + id)!;
+        modalElement = dialog;
+        chunkSize = Number(dialog.dataset.chunkSize);
+        defaultFolder = dialog.dataset.defaultFolder!;
+        newFileName = dialog.dataset.newFileName!;
+        fileDirectory = dialog.dataset.filePath!.split('/').filter(Boolean).slice(0, -1);
+        fileInput = part('file');
+        preview = part('preview');
+        pathInput = part('path');
+        progress = part('progress');
+        statusText = part('status');
+        bar = part('bar');
+        errorBox = part('error');
+        cancelButton = part('cancel');
+        confirmButton = part('confirm');
 
-    fileInput.addEventListener('change', () => choose(fileInput.files?.[0] ?? null, false));
-    cancelButton.addEventListener('click', function () {
-        queue = [];
-        close();
-    });
+        modalElement.addEventListener('shown.bs.modal', function () {
+            (chosen ? pathInput : fileInput).focus();
+            if (chosen) {
+                // The name is what is most likely changed
+                const start = pathInput.value.lastIndexOf('/') + 1;
+                const end = pathInput.value.lastIndexOf('.');
+                pathInput.setSelectionRange(start, end > start ? end : pathInput.value.length);
+            }
+        });
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            showPreview(null);
+            if (queue.length > 0)
+                openFor(queue, false);
+        });
 
-    form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        if (isUploading)
-            return;
-        errorBox.hidden = true;
-        if (!chosen) {
-            showError(texts.noFileChosen);
-            return;
-        }
-
-        let names: string[];
-        try {
-            names = resolve(pathInput.value.trim());
-        } catch (error) {
-            showError((error as Error).message);
-            return;
-        }
-
-        // Sent to the deepest directory that the markdown file and the path share, which is there; the rest are the folders the server makes
-        const name = names.pop()!;
-        let shared = 0;
-        while (shared < fileDirectory.length && shared < names.length && fileDirectory[shared] === names[shared])
-            shared++;
-        const directory = '/' + names.slice(0, shared).map(encodeURIComponent).join('/');
-
-        const file = chosen;
-        setBusy(true);
-        bar.style.width = '0';
-        statusText.textContent = fillIn(texts.uploading, { name });
-        let done = 0;
-        try {
-            const virtualPath = await uploadChunks.uploadFile(file, {
-                directory,
-                name,
-                folder: names.slice(shared).join('/'),
-                chunkSize: CHUNK_SIZE,
-                texts,
-                onBytes: bytes => {
-                    done += bytes;
-                    bar.style.width = (file.size === 0 ? 100 : done / file.size * 100) + '%';
-                }
-            });
-            setBusy(false);
+        fileInput.addEventListener('change', () => choose(fileInput.files?.[0] ?? null, false));
+        cancelButton.addEventListener('click', function () {
+            queue = [];
             close();
-            if (!insertIntoEditor(markdownFor(file, virtualPath)))
-                notify(texts.noEditor, 'warning');
-        } catch (error) {
-            setBusy(false);
-            showError(fillIn(texts.failed, { name, reason: (error as Error).message }));
-        }
-    });
+        });
+
+        part('form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (isUploading)
+                return;
+            errorBox.hidden = true;
+            if (!chosen) {
+                showError(texts.noFileChosen);
+                return;
+            }
+
+            let names: string[];
+            try {
+                names = resolve(pathInput.value.trim());
+            } catch (error) {
+                showError((error as Error).message);
+                return;
+            }
+
+            // Sent to the deepest directory that the markdown file and the path share, which is there; the rest are the folders the server makes
+            const name = names.pop()!;
+            let shared = 0;
+            while (shared < fileDirectory.length && shared < names.length && fileDirectory[shared] === names[shared])
+                shared++;
+            const directory = '/' + names.slice(0, shared).map(encodeURIComponent).join('/');
+
+            const file = chosen;
+            setBusy(true);
+            bar.style.width = '0';
+            statusText.textContent = fillIn(texts.uploading, { name });
+            let done = 0;
+            try {
+                const virtualPath = await uploadChunks.uploadFile(file, {
+                    directory,
+                    name,
+                    folder: names.slice(shared).join('/'),
+                    chunkSize,
+                    texts,
+                    onBytes: bytes => {
+                        done += bytes;
+                        bar.style.width = (file.size === 0 ? 100 : done / file.size * 100) + '%';
+                    }
+                });
+                setBusy(false);
+                close();
+                if (!insertIntoEditor(markdownFor(file, virtualPath)))
+                    notify(texts.noEditor, 'warning');
+            } catch (error) {
+                setBusy(false);
+                showError(fillIn(texts.failed, { name, reason: (error as Error).message }));
+            }
+        });
+    }
 
     function warnBeforeUnload(e: BeforeUnloadEvent): void {
         if (isUploading)
@@ -280,7 +305,7 @@
     }
     window.addEventListener('beforeunload', warnBeforeUnload);
 
-    onClickOf('insert-media-button', () => open(null, false));
+    onClickOf('insert-media-button', () => void open(null, false));
 
     // ---- Pasting and dropping into the editors ----
 

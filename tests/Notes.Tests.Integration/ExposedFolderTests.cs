@@ -24,7 +24,7 @@ public sealed class ExposedFolderTests(ExposedNotesAppFactory app) : Integration
         string before = Tree.Snapshot();
 
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, url));
-        foreach (string query in new[] { "?download", "?raw", "?config", "?history", "?commits", "?before=2026-01-01T00:00:00Z" })
+        foreach (string query in new[] { "?download", "?raw", "?config", "?fragment=history", "?commits", "?before=2026-01-01T00:00:00Z" })
             await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, url + query));
         await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(Users.Admin, url, "changed"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(Users.Admin, url + "?create=file"));

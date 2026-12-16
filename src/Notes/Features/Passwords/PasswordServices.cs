@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
+using Notes.Features.Fragments;
 
 namespace Notes.Features.Passwords;
 
@@ -21,6 +22,6 @@ public static class PasswordServices
         _ = services.AddSingleton<PasswordLocks>();
         _ = services.AddSingleton<PasswordGate>();
         services.TryAddSingleton<PasswordTexts>();
-        return services.AddComponentStyles(_PasswordModal.Styles).AddEntryAction<UnlockHandler>().AddEntryAction<LockHandler>();
+        return services.AddComponentStyles(_PasswordModal.Styles).AddEntryAction<UnlockHandler>().AddEntryAction<LockHandler>().AddFragment<PasswordDialog>();
     }
 }

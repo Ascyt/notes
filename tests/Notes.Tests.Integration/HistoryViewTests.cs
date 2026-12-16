@@ -4,7 +4,7 @@ namespace Notes.Tests.Integration;
 public sealed class HistoryViewTests(NotesAppFactory app) : IntegrationTest(app)
 {
     private const string Button = "id=\"history-button\"";
-    private const string Modal = "id=\"history-modal\"";
+    private const string Modal = "id=\"history-texts-modal\"";
     private const string ChangesButton = "id=\"commits-button\"";
     private const string ChangesSidebar = "id=\"commit-sidebar\"";
 

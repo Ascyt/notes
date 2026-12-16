@@ -14,13 +14,12 @@
     const REQUIRED_HEADER = 'X-Notes-Password-Required';
     const RENEW_EVERY_MS = 60 * 1000;
 
-    const modal = document.getElementById('password-modal')!;
-    const form = document.getElementById('password-form')!;
-    const entry = document.getElementById('password-entry')!;
-    const input = document.getElementById('password-input') as HTMLInputElement;
-    const toggle = document.getElementById('password-toggle')!;
-    const error = document.getElementById('password-error')!;
-    const confirmButton = document.getElementById('password-confirm')!;
+    // The parts of the dialog while it is open (bind)
+    let modal: HTMLElement;
+    let input: HTMLInputElement;
+    let toggle: HTMLElement;
+    let error: HTMLElement;
+    let confirmButton: HTMLElement;
     const texts = textsOf('password-texts');
     const originalFetch = window.fetch.bind(window);
 
@@ -31,6 +30,7 @@
     let current: { address: string; resolve: (unlocked: boolean) => void } | null = null; // what the dialog is open for
     let waiting: Promise<boolean> | null = null;      // a request for the same entry while the dialog is open shares its answer
     let countdown: number | null = null;    // the timer while the next password has to wait
+    let waitUntil = 0;                      // when that is over, also for the dialog that is opened meanwhile
 
     function showError(message: string): void {
         error.textContent = message || '';
@@ -40,6 +40,7 @@
     function waitThen(seconds: number): void {
         clearInterval(countdown ?? undefined);
         let left = seconds;
+        waitUntil = Date.now() + seconds * 1000;
         const tick = function () {
             if (left <= 0) {
                 clearInterval(countdown ?? undefined);
@@ -74,12 +75,40 @@
         waiting = new Promise<boolean>(function (resolve) {
             current = { address, resolve };
         });
-        entry.textContent = fillIn(texts.isProtected, { entry: nameOf(address) });
-        input.value = '';
-        setShown(false);
-        showError('');
-        bootstrap.Modal.getOrCreateInstance(modal).show();
+        void openDialog('password', { prepare: dialog => bind(dialog, address) }).then(function (dialog) {
+            // (It couldn't be fetched: as if it was closed)
+            if (!dialog)
+                finish(false);
+        });
         return waiting;
+    }
+
+    // The dialog that was fetched, for the entry at the address
+    function bind(dialog: HTMLElement, address: string): void {
+        modal = dialog;
+        input = dialog.querySelector('#password-input')!;
+        toggle = dialog.querySelector('#password-toggle')!;
+        error = dialog.querySelector('#password-error')!;
+        confirmButton = dialog.querySelector('#password-confirm')!;
+        dialog.querySelector('#password-entry')!.textContent = fillIn(texts.isProtected, { entry: nameOf(address) });
+
+        dialog.querySelector('#password-form')!.addEventListener('submit', function (e) {
+            e.preventDefault();
+            void confirm();
+        });
+        confirmButton.addEventListener('click', () => void confirm());
+        toggle.addEventListener('click', () => setShown(input.type === 'password'));
+        dialog.addEventListener('shown.bs.modal', () => input.focus());
+        // Closed without unlocking: the request that needed it gets its answer as it was
+        dialog.addEventListener('hidden.bs.modal', function () {
+            clearInterval(countdown ?? undefined);
+            countdown = null;
+            finish(false);
+        });
+
+        const left = Math.ceil((waitUntil - Date.now()) / 1000);
+        if (left > 0)
+            waitThen(left);
     }
 
     function finish(unlocked: boolean): void {
@@ -87,7 +116,6 @@
             return;
         const { resolve } = current;
         current = null;
-        input.value = ''; // not kept in the page longer than needed
         resolve(unlocked);
         if (unlocked)
             showLockButton();
@@ -124,7 +152,10 @@
                 showError(message);
                 // A wrong password that makes the next one wait says so at once
                 if (seconds !== null)
-                    setTimeout(() => waitThen(seconds), 1500);
+                    setTimeout(() => {
+                        if (current !== null)
+                            waitThen(seconds);
+                    }, 1500);
             }
         } catch {
             showError(texts.connectionLost);
@@ -132,16 +163,6 @@
             setButtonBusy(confirmButton, false);
         }
     }
-
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        void confirm();
-    });
-    confirmButton.addEventListener('click', () => void confirm());
-    toggle.addEventListener('click', () => setShown(input.type === 'password'));
-    modal.addEventListener('shown.bs.modal', () => input.focus());
-    // Closed without unlocking: the request that needed it gets its answer as it was
-    modal.addEventListener('hidden.bs.modal', () => finish(false));
 
     // ---- Every request of the page's scripts
 
@@ -160,7 +181,6 @@
 
     // ---- The page of a locked entry
 
-    // (The dialog is at the start of the page, the prompt further down: looked for once the page is there)
     async function askHere(): Promise<void> {
         const prompt = document.getElementById('password-prompt');
         if (prompt && await ask(prompt.dataset.address!))

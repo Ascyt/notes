@@ -74,7 +74,7 @@ public sealed class ArchiveConfigTests
     [Fact]
     public void An_older_file_gets_it_disabled_before_files_and_keeps_its_comments()
     {
-        const string old = """
+        string old = """
                            {
                                "version": "1.4.0",
                                // mine
@@ -82,7 +82,7 @@ public sealed class ArchiveConfigTests
                                "password": null,
                                "files": []
                            }
-                           """;
+                           """.ReplaceLineEndings("\n");
 
         MigrationResult result = Migrator.Migrate(old);
 

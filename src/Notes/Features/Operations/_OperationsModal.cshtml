@@ -1,0 +1,65 @@
+@using Notes.Features.Fragments
+@using Notes.Features.ZippedFolders.Problems
+@model _OperationsModal
+@inject OperationTexts Texts
+@inject ProblemTexts ProblemTexts
+
+@* The storage operations that run now: each row says what is done, where, by whom, how far it got (or an hourglass while it is pending) and what
+   it does now, with Cancel for who may. While it is open, the script (_Operations.ts) moves the bars by what the server tells, and has HTMX
+   fetch the content again once an operation began or ended. *@
+<modal id="operations-modal" title="@Texts.Title" title-icon="fa-solid fa-hard-drive text-secondary" close-label="@Texts.Close" scrollable large>
+    <div class="modal-body">
+        <div id="operations-content" hx-get="?@(FragmentAnswers.Parameter)=@(OperationsDialog.FragmentName)" hx-trigger="notes:refresh"
+            hx-select="#operations-content" hx-swap="outerHTML">
+            <ul id="operations-list" class="list-group">
+                @foreach ((OperationForPage operation, int depth) in Model.InOrder)
+                {
+                    <li class="list-group-item" data-operation="@operation.Id" data-part-of="@(depth > 0 ? operation.PartOf : null)"
+                        style="@(depth > 0 ? FormattableString.Invariant($"padding-left: {1 + 1.5 * depth}rem") : null)">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="fw-semibold operation-title">@operation.Title</div>
+                                <div class="small text-secondary"><a class="operation-directory" href="@operation.Directory">@Uri.UnescapeDataString(operation.Directory)</a><span
+                                    class="operation-user"> · @Texts.StartedBy.Replace("{user}", operation.User)</span></div>
+                            </div>
+                            @* (A part is cancelled with what it is for) *@
+                            @if (operation.PartOf is null)
+                            {
+                                <button type="button" id="operation-cancel-@operation.Id" class="btn btn-sm btn-outline-danger operation-cancel"
+                                    disabled="@(!operation.CanCancel || operation.Cancelling)"
+                                    title="@(operation.CanCancel ? null : Texts.MayNotCancel)">@(operation.Cancelling ? Texts.Cancelling : Texts.Cancel)</button>
+                            }
+                        </div>
+                        @* The bar (or an hourglass or spinner, see showStatus in site.ts) *@
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <progress-bar class="flex-grow-1" label="@operation.Title" percent="@(100 * (operation.Status.Fraction ?? 0))" striped/>
+                        </div>
+                        <div class="small text-secondary text-truncate mt-1 operation-detail"></div>
+                    </li>
+                }
+            </ul>
+            @if (Model.Operations.Count == 0)
+            {
+                <p id="operations-nothing" class="text-secondary mb-0">@Texts.Nothing</p>
+            }
+            @* The archived folders that need attention, each with a link to its page, which says more *@
+            @if (Model.Problems.Count > 0)
+            {
+                <section id="problems-part" class="mt-3">
+                    <h2 class="h6">@ProblemTexts.Title</h2>
+                    <ul id="problems-list" class="list-group">
+                        @foreach (ProblemForPage problem in Model.Problems)
+                        {
+                            <li class="list-group-item" data-problem="@problem.Address" data-problem-text="@problem.Text">
+                                <i class="fa-solid fa-triangle-exclamation me-2 @(problem.IsRed ? "text-danger" : "text-warning")"></i><a
+                                    href="@problem.Href">@problem.Address</a>
+                                <div class="small text-secondary">@problem.Text</div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>

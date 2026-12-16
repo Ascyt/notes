@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.Editor.InsertMedia;
 using Notes.Features.EntryActions;
+using Notes.Features.Fragments;
 using Notes.Pages.Editor;
 
 namespace Notes.Features.Editor;
@@ -23,6 +24,7 @@ public static class EditorServices
         _ = services.AddHostedService<Live.DocumentEditorsLiveUpdates>();
         return services
             .AddComponentStyles(FileView.Styles, FileView.BinaryStyles, _InsertMedia.Styles)
-            .AddEntryAction<SaveHandler>();
+            .AddEntryAction<SaveHandler>()
+            .AddFragment<InsertMediaDialog>();
     }
 }

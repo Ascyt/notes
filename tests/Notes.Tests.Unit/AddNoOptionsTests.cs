@@ -28,7 +28,7 @@ public sealed class AddNoOptionsTests
     [Fact]
     public void A_file_of_1_7_0_keeps_its_comments_and_gets_both_with_their_comments_before_files()
     {
-        const string old = """
+        string old = """
                            {
                                // mine
                                "version": "1.7.0",
@@ -39,7 +39,7 @@ public sealed class AddNoOptionsTests
                                // the files
                                "files": []
                            }
-                           """;
+                           """.ReplaceLineEndings("\n");
 
         MigrationResult result = Migrator.Migrate(old);
 

@@ -145,7 +145,7 @@ public sealed class BridgeBrowsingTests(BridgedNotesAppFactory app) : BridgeTest
 
         Assert.DoesNotContain("id=\"history-button\"", alice);
         Assert.Matches(@"id=""history-button""[^>]* data-disabled-reason=""[^""]+""", admin);
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/hdd/test/note.md?history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/hdd/test/note.md?fragment=history"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/hdd/test/note.md?commits"));
         await AssertStatus(HttpStatusCode.Redirect, await Client.GetAsync(Users.Alice, "/hdd/test/note.md?before=2020-01-01T00:00:00Z"));
     }

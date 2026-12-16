@@ -214,6 +214,14 @@ document.addEventListener('DOMContentLoaded', function () {
         refreshButton(button);
 });
 
+// So do those of what is fetched later (dialogs.ts, HTMX)
+document.addEventListener('htmx:load', function (e) {
+    const loaded = e.target as HTMLElement;
+    for (const button of [loaded, ...loaded.querySelectorAll<HTMLElement>('[data-label]')])
+        if (button.matches('[data-label]'))
+            refreshButton(button);
+});
+
 // The heights of the parts that stay at the top of the screen (site.scss), as they change: the navbar's menu opens on a phone
 document.addEventListener('DOMContentLoaded', function () {
     const parts: Record<string, Element | null> = {

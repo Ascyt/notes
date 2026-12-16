@@ -80,7 +80,8 @@ public sealed class HistoryAddressTests(NotesAppFactory app) : HistoryStateTest(
         AssertLeft(await Client.GetAsync(Users.Admin, "/docs/a.md?" + At(Start)), "/docs/a.md", EarlierStateNotice.NoHistory);
         AssertLeft(await Client.GetAsync(Users.Alice, "/docs/a.md?" + At(Start)), "/docs/a.md", EarlierStateNotice.NotPermitted);
         AssertLeft(await Client.GetAsync(Users.Anonymous, "/docs/a.md?" + At(Start)), "/docs/a.md", EarlierStateNotice.NotPermitted);
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/a.md?history"));
+        Assert.Contains("data-times-known=\"false\"", await BodyOf(await Client.GetAsync(Users.Admin, "/docs/a.md?fragment=history")));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=history"));
     }
 
     [Theory]

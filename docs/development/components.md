@@ -35,7 +35,7 @@ public class ToolbarTexts
 - Each class is registered by its feature with `TryAddSingleton`, so a class of a site that is registered before or after takes its place. Add a class to the feature's registration (`AddComponents`, `AddEditor`, `NotesHosting.cs` for the shared ones).
 - Views and handlers get it by injection (`@inject ToolbarTexts Texts`, a constructor parameter), never by `new`. Where nothing can be injected (a value parsed in a static method) there is `ConfigTexts.Default`; use it as the last resort.
 - Text that the server says in a response (a refusal, a message of a save) is in a texts class too, so a site's wording reaches it. Only what no user of the app ever sees stays in code: log lines, exceptions for a mistake in the code or in the settings, the text of a kill switch marker.
-- Tests don't check a text's wording ([principle 26](principles.md#26-tests-check-logic-not-wording-or-looks)). A test that needs one takes it from the class.
+- Tests don't check a text's wording ([principle 27](principles.md#27-tests-check-logic-not-wording-or-looks)). A test that needs one takes it from the class.
 
 ### Texts in scripts
 
@@ -112,6 +112,47 @@ Markup that several components have the same is written once. What is a few attr
 
 A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
 
+## Fragments
+
+A fragment is a part of a page that the browser fetches on its own, as HTML: a dialog once it is opened, or an extra the page doesn't wait for ([principle 15](principles.md#15-the-server-renders-the-html)). It is asked for at the address of the page, `?fragment={name}` (`src/Notes/Features/Fragments`), and answered with a partial view and its model, without the layout and never from a cache. There are two kinds, both registered with `AddFragment<…>()`:
+
+| Kind | Answered | For |
+|---|---|---|
+| `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the preview, the kill switch |
+| `IEntryFragment` | Like an action of the entry (`FragmentHandler`), for who may read it | What is about the entry: uploading, its history, downloading an archive |
+
+Each says itself who gets it (`ViewFor` gives null for everyone else), and is answered with 404 otherwise, like one that doesn't exist. Hiding the button is not enough.
+
+An action of its own can answer with HTML in the same way (`FragmentAnswers`), where it has a query rather than a name: the results of the runner (`?runner=`, `_RunnerResults`).
+
+### Dialogs
+
+No dialog is in the page from the start. It is fetched when it is opened, and gone again once it is closed (`Features/Components/Modal/dialogs.ts`):
+
+- `openDialog(name, { button, query, prepare })` fetches and shows it. The `button` shows a spinner meanwhile (it needs a `<button-icon>`); without one, a card at the bottom says that it loads. `prepare` gets the dialog before it is shown: the script looks up its elements there, not when the page loads.
+- A dialog without a script of its own opens by an attribute: `<button data-open-dialog="kill-switch">`.
+- A dialog that a page shows at once comes with the page, in a `<template data-dialog="…">` (the password, on the page of a locked entry).
+- If it can't be fetched, a message says so.
+
+### Extras
+
+An extra is loaded by HTMX once the page is there: an element with `hx-get="?fragment=…"` and `hx-trigger="load"`, which holds the partial `_LoadingExtra` (a small gray spinner, and what is loading) until then. The page leaves it out where the server already knows that there is nothing to show. `_RecentlyOpened` is the example. One that changes is fetched again when its script triggers `notes:refresh`.
+
+HTMX comes through LibMan (`src/Notes/libman.json`), as the other libraries do: after a change of that file, `libman restore` is run in `src/Notes`.
+
+## The preview
+
+Shift and a click (or a long tap) on a link with `data-preview` opens its page in a dialog (`src/Notes/Features/Preview`, [for users](../usage/browsing.md#preview)). The page in it is the usual one in an `<iframe>`, not a fragment: a page has scripts, shortcuts and a live connection, which count on being the only ones.
+
+- **Which links:** `data-preview="hold"` opens by both ways, `"click"` only by Shift and a click (the picture of a media tile, as holding it selects). A button of the toolbar has it through `ToolbarButton.HasPreview`. The links of a rendered note to other entries need no attribute.
+- **The page in it** knows that it is in a preview (`window.isInPreview`, and the class `in-preview` on `<html>`). What is marked `data-outside-preview` (the header and the footer) and the breadcrumb are hidden. Another preview opened in it takes its place.
+- **Keys** are those of the page in it, also while the focus is on the frame of the dialog, which hands them on. Escape closes the preview where it did nothing in the page. Holding Right Ctrl shows the shortcuts of the dialog with those of the page: that of the × only where Escape would close the preview.
+- **From the editor of a note**, the Preview button shows the note with what isn't saved (`markdown-unsaved.ts`): the editor has its text rendered by the server (`POST ?render`), and the page in the preview puts it in place of the saved one and isn't updated live. With auto-save the server has the text already.
+- **The same file edited in both:** the editor in the preview starts with the draft of the one behind it. If it leaves another text, the page behind is loaded again and goes on with that one, rather than overwriting it with its older one.
+- **The focus** goes back to where it was, so typing in an editor goes on at the cursor.
+- **Closing it** asks first if the page in it has unsaved changes. If the page in it sent something (any request but a `GET`), the page behind is loaded again, unless it has unsaved changes itself.
+- It has its own id as a tab, so it is listed in the open tabs like any other page.
+
 ## Adding a component
 
 1. A folder `Features/Components/Name/` (a part of a page of one feature can live in that feature's folder, as `Pages/Browse/EntryTable`).
@@ -136,6 +177,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `ConfigEditorTexts`, `ConfigTexts` | The configuration editor, and what is said about a configuration (errors, the meaning of each setting) |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |
 | `RunnerTexts` | The runner (the field that goes to an entry by name) |
+| `DialogTexts`, `LoadingTexts`, `PreviewTexts` | What is said while a dialog or an extra loads (or that it can't be), the preview |
 | `LayoutTexts`, `AppPageTexts`, `AuthTexts`, `KillSwitchTexts` | The layout, the pages of the app, the login, the page of a shut down app |
 
 Texts are for the interface only. The names of things in the code stay English and generic (`App`, `Entry`).

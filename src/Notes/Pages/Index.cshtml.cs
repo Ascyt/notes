@@ -64,7 +64,8 @@ public sealed class IndexModel(Config config,
     Features.Preferences.Resolution.EntryOptions entryOptions,
     Features.Preferences.Editing.PreferencesHandler preferencesHandler,
     RedirectFollower redirects,
-    RedirectListing redirectListing) : PageModel
+    RedirectListing redirectListing,
+    Features.RecentlyOpened.RecentlyOpenedEntries recentlyOpened) : PageModel
 {
     /// <summary>What shows how far an archived folder on the way to the entry got with unzipping, instead of the entry.</summary>
     public _Unzipping? Unzipping { get; private set; }
@@ -324,7 +325,8 @@ public sealed class IndexModel(Config config,
                 // (Known from the live connections, which only logged-in users have)
                 MaxRecentlyOpened = access.CanRead && userId is not null
                     ? entryOptions.For(User, PhysicalPath, isDirectory: true).RecentlyOpened
-                    : 0
+                    : 0,
+                MayHaveRecentlyOpened = userId is not null && recentlyOpened.MayHaveSome(userId, VirtualPath)
             };
             Directory.Init();
         }
@@ -347,7 +349,6 @@ public sealed class IndexModel(Config config,
                 SiteHost = Request.Host.Host,
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),
-                NewFileName = entryOptions.For(User, PhysicalPath, isDirectory: false).NewFileName,
                 RenameDeniedReason = tree.RenameDeniedReason(User, PhysicalPath, deleteDeniedReason),
                 OwnPasswordUnlocked = ownPasswordUnlocked,
                 // (Selections are kept under the user's id, so only someone logged in has the box)

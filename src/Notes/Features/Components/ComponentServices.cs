@@ -13,6 +13,7 @@ using Notes.Features.Components.Toolbar;
 using Notes.Features.Components.Transfer;
 using Notes.Features.Components.Upload;
 using Notes.Features.EntryActions;
+using Notes.Features.Fragments;
 
 namespace Notes.Features.Components;
 
@@ -58,10 +59,20 @@ public static class ComponentServices
         services.TryAddSingleton<TransferTexts>();
         services.TryAddSingleton<ArchiveTexts>();
         services.TryAddSingleton<BusyTexts>();
+        services.TryAddSingleton<Loading.LoadingTexts>();
         services.TryAddSingleton<ProgressTexts>();
         _ = services.AddSingleton<ToolbarButtons>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,
             _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles);
+
+        // The dialogs that are fetched when they are opened
+        _ = services
+            .AddFragment<ArchiveDialog>()
+            .AddFragment<SelectionDeleteDialog>()
+            .AddFragment<UploadDialog>()
+            .AddFragment<UploadResumeDialog>()
+            .AddFragment<Operations.OperationsDialog>();
+        _ = services.AddSingleton<Operations.OperationsForPages>();
 
         return services
             .AddEntryAction<SelectionHandler>()

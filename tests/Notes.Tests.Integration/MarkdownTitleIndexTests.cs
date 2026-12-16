@@ -9,13 +9,11 @@ namespace Notes.Tests.Integration;
 /// </summary>
 public sealed class MarkdownTitleIndexTests(NotesAppFactory app) : IntegrationTest(app)
 {
-    private sealed record RunnerAnswer(string Address);
-
     /// <summary>Where a runner query leads from the root (which matches markdown files by their titles), or null.</summary>
     private async Task<string?> FindAsync(string query)
     {
         HttpResponseMessage response = await Client.GetAsync(Users.Alice, "/?runner=" + Uri.EscapeDataString(query));
-        return response.StatusCode == HttpStatusCode.NotFound ? null : (await response.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation))!.Address;
+        return response.StatusCode == HttpStatusCode.NotFound ? null : (await RunnerAnswer.ReadAsync(response, Cancellation)).Address;
     }
 
     [Fact]

@@ -5,6 +5,20 @@ namespace Notes.Features.Components.Toolbar;
 /// </summary>
 public sealed class ToolbarButtons(ToolbarTexts texts)
 {
+    /// <summary>
+    /// To the directory above the entry, leftmost; disabled where the breadcrumb starts. It has the keys of the breadcrumb's link there
+    /// (<see cref="Breadcrumb._Breadcrumb.HasUpButton"/>).
+    /// </summary>
+    public ToolbarButton Up(Breadcrumb._Breadcrumb breadcrumb)
+    {
+        string? disabledReason = breadcrumb.ParentVirtualPath is not { } parent ? texts.NothingAbove
+            // (In an earlier state: one that is gone has no page now either)
+            : breadcrumb.ParentsWithoutHistory.GetValueOrDefault(parent) is { ExistsNow: false } gone ? gone.Reason
+            : null;
+        return new(Id: "up-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-up", Label: texts.Up, Key: "!ArrowUp Backspace",
+            Href: disabledReason is null ? Helpers.VirtualPaths.ToAddress(breadcrumb.ParentVirtualPath!) : null, HasPreview: true, DisabledReason: disabledReason);
+    }
+
     /// <param name="disabledReason">Why the file can never be saved here; without one it can be whenever there are changes.</param>
     public ToolbarButton Save(string? disabledReason = null)
         => new(Id: "save-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-floppy-disk",
@@ -20,20 +34,22 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
 
     /// <summary>From the rendered markdown to its editor.</summary>
     public ToolbarButton Edit()
-        => new(Id: "edit-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit");
+        => new(Id: "edit-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-pencil", Label: texts.Edit, Key: "e", Href: "?edit",
+            HasPreview: true);
 
     /// <summary>
     /// In place of <see cref="Edit"/> where the file can't be changed: from the rendered markdown to its source, in the read-only editor.
     /// </summary>
     public ToolbarButton ViewSource()
         => new(Id: "view-source-button", Group: ToolbarGroup.Editing, Icon: "fa-regular fa-file-code",
-            Label: texts.ViewSource, Key: "e", Href: "?edit");
+            Label: texts.ViewSource, Key: "e", Href: "?edit", HasPreview: true);
 
     /// <summary>
     /// From the editor of a markdown file to what it looks like rendered. Same key as <see cref="Edit"/>, so that it goes back and forth.
     /// </summary>
     public ToolbarButton Preview()
-        => new(Id: "preview-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?");
+        => new(Id: "preview-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?",
+            HasPreview: true);
 
     /// <summary>
     /// Uploads an image, video or any other file and writes a link to it into the markdown file where the cursor is (_InsertMedia).
@@ -78,14 +94,14 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <param name="href">The address of the media before it, or null if it is the first.</param>
     public ToolbarButton PreviousMedia(string? href)
         => new(Id: "previous-media-button", Group: ToolbarGroup.Viewing, Icon: "fa-solid fa-chevron-left",
-            Label: texts.PreviousMedia, Key: "ArrowLeft", Href: href,
+            Label: texts.PreviousMedia, Key: "ArrowLeft", Href: href, HasPreview: true,
             DisabledReason: href is null ? texts.NoPreviousMedia : null);
 
     /// <summary>From a media file to the one after it in the grid of its directory, disabled at the last.</summary>
     /// <param name="href">The address of the media after it, or null if it is the last.</param>
     public ToolbarButton NextMedia(string? href)
         => new(Id: "next-media-button", Group: ToolbarGroup.Viewing, Icon: "fa-solid fa-chevron-right",
-            Label: texts.NextMedia, Key: "ArrowRight", Href: href,
+            Label: texts.NextMedia, Key: "ArrowRight", Href: href, HasPreview: true,
             DisabledReason: href is null ? texts.NoNextMedia : null);
 
     /// <summary>Shows an image, video or PDF over the whole screen (BinaryView), and leaves it again.</summary>
@@ -129,7 +145,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <param name="isFile">Whether the permissions are of a file (otherwise of a directory).</param>
     public ToolbarButton Permissions(bool isFile)
         => new(Id: "perms-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-user-shield",
-            Label: texts.EditPermissions(isFile), Key: "+C", Href: "?perms");
+            Label: texts.EditPermissions(isFile), Key: "+C", Href: "?perms", HasPreview: true);
 
     /// <summary>
     /// The way to the configuration page. Only for those who may open the configuration, and like <see cref="Permissions"/> not there at all for
@@ -139,7 +155,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <param name="canChange">Whether the user may also change it.</param>
     public ToolbarButton Config(bool isFile, bool canChange)
         => new(Id: "config-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-gear",
-            Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config");
+            Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config", HasPreview: true);
 
     /// <summary>
     /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
@@ -147,7 +163,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     public ToolbarButton Preferences()
         => new(Id: "preferences-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-sliders",
-            Label: texts.Preferences, Key: "p", Href: "?preferences");
+            Label: texts.Preferences, Key: "p", Href: "?preferences", HasPreview: true);
 
     /// <summary>Puts <c>{}</c> into the editor of the preferences of an entry (it is only saved by Save).</summary>
     public ToolbarButton ResetPreferences()

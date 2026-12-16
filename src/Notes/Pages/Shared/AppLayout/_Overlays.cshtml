@@ -4,9 +4,12 @@
 @using Notes.Features.Components.Toast
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
 @inject Notes.Features.Components.Busy.ProgressTexts ProgressTexts
+@inject Notes.Features.Components.Modal.DialogTexts DialogTexts
+@inject Notes.Features.Components.Upload.UploadTexts UploadTexts
+@inject Notes.Features.Passwords.PasswordTexts PasswordTexts
 @* What the pages of the app put over themselves, at the start of the body of every layout (docs/library.md): where a redirect led from,
-   the stack of messages, the dialog that asks for the password of a locked entry, the notice of a session that ended, and for admins the
-   dialog of the kill switch. It needs nothing of the page. *@
+   the stack of messages, the notice of a session that ended, and the scripts of the dialogs that any page may open, which are fetched then
+   (dialogs.ts). It needs nothing of the page. *@
 
 @* First, so that the address bar shows where a redirect led before any script reads it *@
 @if (Notes.Features.Redirects._RedirectNotice.Of(Context) is { } redirectNotice)
@@ -14,26 +17,28 @@
     <partial name="/Features/Redirects/_RedirectNotice.cshtml" model="redirectNotice"/>
 }
 
+@* What every request of the scripts that changes something sends along *@
+@Html.AntiForgeryToken()
+<script-texts id="dialog-texts" texts="@DialogTexts"/>
 <partial name="/Features/Components/Toast/_Toasts.cshtml" model="new _Toasts()"/>
 <partial name="/Features/Components/Busy/_BusyOverlay.cshtml" model="new _BusyOverlay()"/>
 @* What long work is doing, in words, under its bars (describeProgress in site.ts) *@
 <script-texts id="progress-texts" texts="@ProgressTexts"/>
-<partial name="/Features/Passwords/_PasswordModal.cshtml" model="new Notes.Features.Passwords._PasswordModal()"/>
+@* Asks for the password of a locked entry, wherever a request needs it *@
+<script-texts id="password-texts" texts="@PasswordTexts"/>
+<script component-asset="@Notes.Features.Passwords._PasswordModal.Script"></script>
 @* Waits for an archived folder that a request needs to be unzipped (after the password dialog's script, which asks for passwords first) *@
 <script-texts id="unzip-texts" texts="@UnzipTexts"/>
 <script component-asset="@Notes.Features.ZippedFolders._Unzipping.Script"></script>
 @* An upload that didn't finish is offered to be continued, on whatever page opens next *@
 @if (User.Identity?.IsAuthenticated == true)
 {
-    <partial name="/Features/Components/Upload/_UploadResume.cshtml"/>
+    <script-texts id="upload-resume-texts" texts="@UploadTexts"/>
+    <script component-asset="@Notes.Features.Components.Upload._Upload.OperationScript"></script>
     @* The storage operations that run now, for the button of the toolbar *@
     <partial name="/Features/Operations/_Operations.cshtml" model="new Notes.Features.Operations._Operations()"/>
     @* The open tabs (the user's, or for an admin everyone's), for the button of the toolbar; and what covers a tab closed from another one *@
     <partial name="/Features/Live/Tabs/_OpenTabs.cshtml" model="new Notes.Features.Live.Tabs._OpenTabs()"/>
-}
-@if (User.IsInRole(AppAccess.AdminRole))
-{
-    <partial name="/Features/KillSwitch/_KillSwitchModal.cshtml" model="new Notes.Features.KillSwitch._KillSwitchModal()"/>
 }
 @if (SessionNotice.Of(Context) is { } sessionNotice)
 {

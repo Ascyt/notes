@@ -1,18 +1,12 @@
 @model _SelectionBar
 @inject SelectionTexts Texts
 
-@{
-    // The text around what the confirmation says is selected (filled in by the script)
-    string[] aroundWhat = Texts.WillBeDeleted.Split("{what}");
-}
-
 @* The card at the bottom of a directory listing, and the script behind all of the selecting: the checkboxes of the listing
    (.entry-row with a .entry-select, and a .entry-select-all above each group of them: rows of the tables, tiles of the media) are plain
    markup in DirectoryView. *@
 
 @* The card is one of the floating cards (see _Toasts): the script moves it into their stack, below the messages. *@
 
-@Html.AntiForgeryToken()
 <div id="selection-bar" class="floating-card card shadow" data-directory="@Model.DirectoryPath" data-create-denied="@Model.CreateDeniedReason" hidden>
     <div class="card-body d-flex align-items-center flex-wrap gap-3 py-2 px-3">
         <span id="selection-count"></span>
@@ -48,12 +42,12 @@
             @* Delete and Download are icons only (their label is the tooltip): their icons say what they do *@
             <button type="button" id="selection-delete" class="btn btn-sm btn-outline-secondary btn-danger-on-hover d-none" data-key="Delete"
                 data-label="@Texts.Delete" aria-label="@Texts.Delete" title="@Texts.Delete">
-                <i class="fa-regular fa-trash-can"></i>
+                <button-icon icon="fa-regular fa-trash-can" small/>
             </button>
             @* Always there: one file downloads as it is, anything else as an archive (_ArchiveModal asks how) *@
             <button type="button" id="selection-download" class="btn btn-sm btn-outline-secondary d-none" data-key="!+PageDown"
                 data-label="@Texts.Download" aria-label="@Texts.Download" title="@Texts.Download">
-                <i class="fa-solid fa-download"></i>
+                <button-icon icon="fa-solid fa-download" small/>
             </button>
         </div>
         <span id="selection-spinner" class="spinner-border spinner-border-sm text-secondary d-none" role="status" aria-label="@Texts.Working"></span>
@@ -64,17 +58,6 @@
         <button type="button" id="selection-clear" class="btn-close" aria-label="@Texts.ClearSelection" title="@Texts.ClearSelection" data-key="Escape"></button>
     </div>
 </div>
-
-<modal id="selection-delete-modal" title="@Texts.ConfirmDeletion" close-label="@Texts.Close">
-    <div class="modal-body">
-        @aroundWhat[0]<strong id="selection-delete-count"></strong><span id="selection-delete-inside"></span>@(aroundWhat.Length > 1 ? aroundWhat[1] : "")
-    </div>
-    <modal-footer cancel-label="@Texts.Cancel">
-        <button type="button" id="selection-delete-confirm" class="btn btn-danger" key="Enter">
-            <i class="fa-regular fa-trash-can"></i> @Texts.DeleteSelected
-        </button>
-    </modal-footer>
-</modal>
 
 @* What the selection is when the page is made, for the script *@
 <script type="application/json" id="selection-state">@Json.Serialize(SelectionView.Of(Model.Selection, Model.Status))</script>

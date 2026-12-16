@@ -1,20 +1,6 @@
 @model _Operations
 @inject OperationTexts Texts
-@inject Notes.Features.ZippedFolders.Problems.ProblemTexts ProblemTexts
 
-@* The list is the script's (_Operations.ts), which the server tells it over the live connection: each row says what is done,
-   where, by whom, how far it got (or an hourglass while it is pending) and what it does now, with Cancel for who may. *@
-<modal id="operations-modal" title="@Texts.Title" title-icon="fa-solid fa-hard-drive text-secondary" close-label="@Texts.Close" scrollable large>
-    <div class="modal-body">
-        <ul id="operations-list" class="list-group"></ul>
-        <p id="operations-nothing" class="text-secondary mb-0" hidden>@Texts.Nothing</p>
-        @* The archived folders that need attention, each with a link to its page, which says more *@
-        <section id="problems-part" class="mt-3" hidden>
-            <h2 class="h6">@ProblemTexts.Title</h2>
-            <ul id="problems-list" class="list-group"></ul>
-        </section>
-    </div>
-    <modal-footer cancel-label="@Texts.Close"/>
-</modal>
+@* The button of the navbar, the toasts and what covers the page need to know what runs also while the dialog (_OperationsModal) isn't open *@
 <script-texts id="operations-texts" texts="@Texts"/>
 <script component-asset="@_Operations.Script"></script>

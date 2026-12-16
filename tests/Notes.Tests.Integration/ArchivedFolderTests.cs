@@ -538,24 +538,20 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
             new { format = "zip", compression = "store", password = "", asIs = new[] { "docs/plain" } }));
     }
 
-    private sealed record FolderInDownloadDto(string Path, string Label, bool Zipped, bool Encrypted, string? Inside);
-
-    private sealed record FoldersDto(bool KeepsAsIs, List<FolderInDownloadDto> Folders);
-
     [Fact]
-    public async Task The_dialog_is_told_which_archived_folders_are_in_the_download()
+    public async Task The_dialog_shows_which_archived_folders_are_in_the_download()
     {
         await ArchiveVaultAsync();
         Assert.True(await FolderZipper.ZipAsync(Outer));
 
-        FoldersDto admin = (await (await Client.GetAsync(Users.Admin, "/docs?archive=folders")).Content.ReadFromJsonAsync<FoldersDto>(Cancellation))!;
-        FoldersDto alice = (await (await Client.GetAsync(Users.Alice, "/docs?archive=folders")).Content.ReadFromJsonAsync<FoldersDto>(Cancellation))!;
+        string admin = await BodyOf(await Client.GetAsync(Users.Admin, "/docs?fragment=archive"));
+        string alice = await BodyOf(await Client.GetAsync(Users.Alice, "/docs?fragment=archive"));
 
-        Assert.True(admin.KeepsAsIs);
-        Assert.False(alice.KeepsAsIs);
-        FolderInDownloadDto vault = Assert.Single(admin.Folders);
-        Assert.Equal(("docs/vault", "vault", true, null), (vault.Path, vault.Label, vault.Zipped, vault.Inside));
-        Assert.Single(alice.Folders);
+        // An admin chooses for each, anyone else is only told that they are unzipped for it
+        Assert.Matches("data-path=\"docs/vault\"\\s+data-label=\"vault\" data-inside=\"\" data-zipped=\"true\"", admin);
+        Assert.DoesNotContain("archive-folders-user", admin);
+        Assert.Contains("archive-folders-user", alice);
+        Assert.DoesNotContain("docs/vault", alice);
     }
 
     [Fact]

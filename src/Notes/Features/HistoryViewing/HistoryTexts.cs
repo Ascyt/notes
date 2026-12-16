@@ -37,8 +37,9 @@ public class HistoryTexts
     public virtual string SeenBetween => "After {after}, up to {until}";
     public virtual string Now => "now";
     public virtual string AtNoTime => "At no time.";
-    public virtual string Loading => "Loading…";
-    public virtual string TimesNotLoaded => "The times could not be loaded.";
+
+    /// <summary>In place of the times, where there is no history at all. It doesn't say so: only admins are told (the notice of an earlier state).</summary>
+    public virtual string TimesNotKnown => "The times are not known.";
 
     // The card of the state that is shown
     public virtual string ChangesMadeOn => "Changes made on";

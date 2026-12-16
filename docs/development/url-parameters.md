@@ -20,9 +20,10 @@ The rules for all of them:
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), and those a [lock](../preferences/locks.md) hides, marked. Admins only (403 otherwise). |
+| `fragment=<name>` | Any, *action* | A part of the page as HTML, without the page around it: a dialog (`upload`, `archive` with `of=selection`, `history` with `kind`, `open-tabs`, …) or an extra (`recently-opened` with `max`, `tab`). 404 for one that doesn't exist or isn't for the user. See [Fragments](components.md#fragments). |
 | `preferences` | Entry, *action* | Its [preferences](../preferences/editing.md): the page (`GET`), saving the user's own for its path (`POST`). |
 | `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
-| `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder), or 404 if it leads nowhere: `address` and `path` (`/docs/usage/viewing-and-editing.md`), and `results`, what its last part matches, best first (each with `address`, `path`, `completion` (what Tab puts in the field: the path, with a `/` after a directory that can be gone into), `name`, `shownName`, `icon`, `passwordLocked`), at most 100 (`more` says whether there are more). Ending with `/`, the results are everything in the directory reached. Ending with `..` or `.`, or with `/` after an empty directory, the one result is the directory it goes to. The page lists them and goes there itself. |
+| `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder), or 404 if it leads nowhere. Answered as HTML (`_RunnerResults`): links to what its last part matches, best first, at most 100, the first being where it leads. Each has its path (`data-path`) and what Tab puts in the field (`data-completion`: the path, with a `/` after a directory that can be gone into). Ending with `/`, the results are everything in the directory reached. Ending with `..` or `.`, or with `/` after an empty directory, the one result is the directory it goes to. The page lists them and goes there itself. |
 
 ## Options
 
@@ -37,6 +38,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | Parameter | On | Does |
 |---|---|---|
 | (none), `POST` | File | Saves the body as its text. The header `X-Notes-Version` names the version the text was made on; see [Saving by hand](live-connection.md#saving-by-hand). |
+| `render` (`POST`) | Markdown file, *action* | Renders the body, a text that isn't saved, as the page of the file would show it, as HTML. Saves nothing. For the [preview](components.md#the-preview) opened from the editor. |
 | (none), `DELETE` | Entry | Deletes it. |
 | `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). |
 | `rename=<name>` | Entry, *action* | Renames it. |
@@ -81,7 +83,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 |---|---|---|
 | `before=<time>` | Entry | The entry as it was then (ISO 8601 with a time zone). Every link of the page keeps it. |
 | `commit=<id>` | Entry | The entry as that commit left it; with `changes`, what the commit changed of it (`previous`: of a file, the side before). |
-| `history` | Entry | The times at which it can be seen as it was (JSON, for the dialog). |
+| `fragment=history` | Entry | The dialog to choose a state, with the times at which it can be seen as it was. |
 | `commits` with `page`, `newer` | Entry | A page of its list of changes (HTML, for the sidebar). |
 
 See the [history specification](history-specification.md#the-address).

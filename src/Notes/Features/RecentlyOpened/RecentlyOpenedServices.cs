@@ -1,3 +1,5 @@
+using Notes.Features.Fragments;
+
 namespace Notes.Features.RecentlyOpened;
 
 public static class RecentlyOpenedServices
@@ -7,6 +9,7 @@ public static class RecentlyOpenedServices
     {
         _ = services.AddSingleton<TabSessions>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<TabSessions>());
-        return services.AddHostedService<RecentlyOpenedLiveUpdates>();
+        _ = services.AddSingleton<RecentlyOpenedEntries>();
+        return services.AddHostedService<RecentlyOpenedLiveUpdates>().AddFragment<RecentlyOpenedFragment>();
     }
 }

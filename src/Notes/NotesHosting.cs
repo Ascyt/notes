@@ -16,6 +16,7 @@ using Notes.Features.Components.Upload;
 using Notes.Features.Configuration;
 using Notes.Features.Editor;
 using Notes.Features.EntryActions;
+using Notes.Features.Fragments;
 using Notes.Features.Helpers;
 using Notes.Features.History;
 using Notes.Features.HistoryViewing;
@@ -104,7 +105,7 @@ public static class NotesHosting
         _ = services.AddSingleton<AccessTree>();
         // The locks of the entries, per path, for everything that adds, removes, renames or writes entries (in memory, so a single instance only)
         _ = services.AddSingleton<EntryLocks>();
-        // What a request looked up on disk, so that it looks each up once (principles.md, 22)
+        // What a request looked up on disk, so that it looks each up once (principles.md, 24)
         _ = services.AddHttpContextAccessor();
         _ = services.AddSingleton<RequestLookups>();
         _ = services.AddSingleton<KeycloakAdmin>();
@@ -123,6 +124,8 @@ public static class NotesHosting
 
         // The features, each with the actions of the page of the entries that it answers (?download, ?rename=, …)
         _ = services.AddEntryActions();
+        // The parts of a page that are fetched on their own, once they are needed (?fragment=)
+        _ = services.AddFragments().AddFragment<KillSwitchDialog>();
         _ = services.AddPasswords(config.Passwords);
         _ = services.AddConfiguration();
         _ = services.AddPreferences();
@@ -137,6 +140,7 @@ public static class NotesHosting
         _ = services.AddHistoryViewing();
         _ = services.AddArchivedFolders(config.Archives);
         _ = services.AddLive();
+        _ = Features.Preview.PreviewServices.AddPreview(services);
         _ = services.AddRecentlyOpened();
         // (Does again what the start does, across the features above)
         _ = services.AddScoped<Features.Maintenance.SoftRestartJob>();

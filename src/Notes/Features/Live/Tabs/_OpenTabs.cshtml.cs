@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Notes.Features.Live.Tabs;
 
 /// <summary>
-/// The dialog of the open tabs (opened by the button in the navbar), on every page of who is logged in: an admin's lists every user's tabs,
-/// anyone else's their own. Also what covers a tab that was closed from another one.
+/// What follows the open tabs, on every page of who is logged in: the button in the navbar, which opens their list
+/// (<see cref="_OpenTabsModal"/>), who else has the entry open, and what covers a tab that was closed from another one.
 /// </summary>
 public class _OpenTabs : PageModel
 {

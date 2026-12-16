@@ -3,7 +3,7 @@
 // unzipped, and how far it got (done, there already, or the id and offset of what the server has of it). The files themselves can't be
 // kept: they are picked again.
 //
-// On every page (_UploadResume.cshtml) an unfinished one that no tab is working on is offered to be continued (it goes to its directory,
+// On every page (_Overlays.cshtml) an unfinished one that no tab is working on is offered to be continued (it goes to its directory,
 // where _Upload.ts asks for the files again: window.uploadOperation.takeResume()) or discarded.
 //
 // A tab working on one holds a lock of the browser (Web Locks) for as long as it does, so that another tab doesn't offer it meanwhile. Where
@@ -94,9 +94,9 @@
     // ---- Offering an unfinished one, when a page opens
 
     document.addEventListener('DOMContentLoaded', async function () {
-        const modal = document.getElementById('upload-resume-modal');
-        const operation = load();
-        if (!modal || !operation)
+        // (The page behind a preview offered it already)
+        const operation = window.isInPreview ? null : load();
+        if (!operation)
             return;
         if (isFinished(operation)) {
             clear();
@@ -108,26 +108,27 @@
 
         const texts = textsOf('upload-resume-texts');
         const done = operation.files.filter(file => file.state === 'done' || file.state === 'skipped').length;
-        document.getElementById('upload-resume-text')!.textContent = fillIn(texts.resumeText, {
-            directory: decodeURIComponent(operation.directory),
-            done,
-            count: operation.files.length
-        });
-        const dialog = bootstrap.Modal.getOrCreateInstance(modal);
-        document.getElementById('upload-resume-continue')!.addEventListener('click', function () {
-            try {
-                sessionStorage.setItem(RESUME_KEY, operation.directory);
-            } catch { }
-            dialog.hide();
-            if (window.location.pathname === operation.directory)
-                window.dispatchEvent(new Event('notes-upload-resume'));
-            else
-                window.location.href = operation.directory;
-        });
-        document.getElementById('upload-resume-discard')!.addEventListener('click', function () {
-            discard(operation);
-            dialog.hide();
-        });
-        dialog.show();
+        await openDialog('upload-resume', { prepare: function (dialog) {
+            const close = () => bootstrap.Modal.getOrCreateInstance(dialog).hide();
+            dialog.querySelector('#upload-resume-text')!.textContent = fillIn(texts.resumeText, {
+                directory: decodeURIComponent(operation.directory),
+                done,
+                count: operation.files.length
+            });
+            dialog.querySelector('#upload-resume-continue')!.addEventListener('click', function () {
+                try {
+                    sessionStorage.setItem(RESUME_KEY, operation.directory);
+                } catch { }
+                close();
+                if (window.location.pathname === operation.directory)
+                    window.dispatchEvent(new Event('notes-upload-resume'));
+                else
+                    window.location.href = operation.directory;
+            });
+            dialog.querySelector('#upload-resume-discard')!.addEventListener('click', function () {
+                discard(operation);
+                close();
+            });
+        } });
     });
 })();

@@ -102,7 +102,7 @@ public static class ConfigParser
             errors.Add(errors.Texts.NotABoolean(GitignoreKey));
 
         string? passwordHash = ParsePassword(root, "", allowsPlainPasswords, errors);
-        // Optional, so that a file without it (written by hand) is still valid; every file the app writes has it (principle 20). Null (or none)
+        // Optional, so that a file without it (written by hand) is still valid; every file the app writes has it (principle 21). Null (or none)
         // is not set: an "onLowestLevel" folder above may archive this one (ArchiveSettingsResolver)
         bool archiveIsSet = root.TryGetValue(ArchiveKey, out JsonElement archiveElement) && archiveElement.ValueKind != JsonValueKind.Null;
         ArchiveSettings? archive = archiveIsSet ? ParseArchive(archiveElement, errors) : ArchiveSettings.Disabled;
@@ -142,7 +142,7 @@ public static class ConfigParser
 
     /// <summary>
     /// The <c>options</c> and <c>forcedOptions</c> of an object (the root, a file's entry); <c>{}</c> where one isn't there (every file the app
-    /// writes has them, principle 20). Null for one that isn't valid.
+    /// writes has them, principle 21). Null for one that isn't valid.
     /// </summary>
     private static (OptionsBlock? Options, OptionsBlock? Forced) ParseOptions(Dictionary<string, JsonElement> properties, string path,
         OptionsPlace place, ConfigProblems errors, int? maxPathBytes)

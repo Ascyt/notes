@@ -1,0 +1,56 @@
+@using Notes.Features.Fragments
+@model _OpenTabsModal
+@inject OpenTabsTexts Texts
+
+@* For an admin a group per user (each can be collapsed), for anyone else only their own tabs. While it is open, HTMX fetches the list again
+   whenever the server tells the page that it changed (_OpenTabs.ts, which also keeps what the viewer collapsed and revealed). *@
+<modal id="open-tabs-modal" title="@Texts.Title" title-icon="fa-solid fa-window-restore text-secondary" close-label="@Texts.Close" scrollable large>
+    <div class="modal-body">
+        <div id="open-tabs-list" class="d-flex flex-column gap-3" hx-get="?@(FragmentAnswers.Parameter)=@(OpenTabsDialog.FragmentName)"
+            hx-trigger="notes:refresh" hx-select="#open-tabs-list" hx-swap="outerHTML">
+            @foreach (TabsOfUser user in Model.Users)
+            {
+                @* (Anyone but an admin sees only their own tabs, so the group would say nothing) *@
+                if (!Model.IsAdmin)
+                {
+                    @foreach (OpenTab tab in user.Tabs)
+                    {
+                        <partial name="/Features/Live/Tabs/_OpenTabCard.cshtml" model="new _OpenTabCard { User = user, Tab = tab }"/>
+                    }
+                    continue;
+                }
+                <section class="open-tabs-user" data-user="@user.UserId">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <button type="button" id="open-tabs-toggle-@user.UserId" aria-expanded="true"
+                            class="open-tabs-toggle btn btn-link p-0 text-body text-decoration-none d-flex align-items-center gap-2 fw-semibold">
+                            <i class="fa-solid fa-chevron-down"></i><span>@user.Name (@user.Tabs.Count)</span>
+                        </button>
+                        @if (user.IsAdmin)
+                        {
+                            <span class="badge text-bg-secondary">@Texts.Admin</span>
+                        }
+                        else
+                        {
+                            @* (Admins can't be locked) *@
+                            if (user.IsLocked)
+                            {
+                                <span class="badge text-bg-warning"><i class="fa-solid fa-lock"></i> @Texts.Locked</span>
+                            }
+                            <button type="button" id="open-tabs-lock-@user.UserId" data-locked="@(user.IsLocked ? "true" : "false")"
+                                class="open-tabs-lock btn btn-sm ms-auto @(user.IsLocked ? "btn-outline-secondary" : "btn-outline-warning")"
+                                title="@(user.IsLocked ? Texts.UnlockTitle : Texts.LockTitle)"><i
+                                    class="fa-solid @(user.IsLocked ? "fa-lock-open" : "fa-lock")"></i> @(user.IsLocked ? Texts.Unlock : Texts.Lock)</button>
+                        }
+                    </div>
+                    <div class="open-tabs-cards d-flex flex-column gap-2">
+                        @foreach (OpenTab tab in user.Tabs)
+                        {
+                            <partial name="/Features/Live/Tabs/_OpenTabCard.cshtml" model="new _OpenTabCard { User = user, Tab = tab }"/>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>

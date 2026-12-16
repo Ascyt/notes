@@ -20,6 +20,8 @@ public enum ToolbarTone
 /// <summary>What a button is about. The toolbar draws a line between buttons next to each other that are about something else.</summary>
 public enum ToolbarGroup
 {
+    /// <summary>The way to the directory above.</summary>
+    Leading,
     /// <summary>Putting the entry away again: locking its password, zipping it.</summary>
     Closing,
     /// <summary>How a media file is looked at, and the way to the ones next to it.</summary>
@@ -51,6 +53,7 @@ public enum ToolbarGroup
 /// <param name="Tone">Colors the icon.</param>
 /// <param name="DisabledReason">Disables the button from the start, and is what its tooltip says. Scripts change it with setButtonDisabled.</param>
 /// <param name="IsHidden">Hides the button from the start, for one that only belongs to a state of the page that its script shows it in.</param>
+/// <param name="HasPreview">Whether the link can also be opened in a preview (preview.ts).</param>
 public sealed record ToolbarButton(
     string Id,
     ToolbarGroup Group,
@@ -61,7 +64,8 @@ public sealed record ToolbarButton(
     bool IsDownload = false,
     ToolbarTone Tone = ToolbarTone.Normal,
     string? DisabledReason = null,
-    bool IsHidden = false);
+    bool IsHidden = false,
+    bool HasPreview = false);
 
 public class _Toolbar : PageModel
 {

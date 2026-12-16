@@ -1,0 +1,39 @@
+@model _UploadModal
+@inject UploadTexts Texts
+
+@* The files that are to be uploaded, and how far the upload is (_Upload.ts, which fetches it once there are files). Left only by its buttons. *@
+<modal id="upload-modal" title="@Texts.Title" scrollable static-backdrop>
+    <div class="modal-body">
+        @* Going on with an upload that didn't finish (_Upload.ts): its files have to be picked again *@
+        <div id="upload-resume-note" class="alert alert-info d-flex flex-wrap align-items-center gap-2" hidden>
+            <span class="flex-grow-1">@Texts.ResumePick</span>
+            <button type="button" id="upload-pick-again" class="btn btn-sm btn-primary">@Texts.PickFiles</button>
+        </div>
+        @* Only while a .zip or .7z is among the files: ticks or unticks the box of each (which the list has), and shows a dash where
+           only some are ticked *@
+        <div id="upload-unzip-field" class="mb-3" hidden>
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="upload-unzip-all" checked aria-describedby="upload-unzip-hint"/>
+                <label class="form-check-label" for="upload-unzip-all">@Texts.UnzipArchives</label>
+            </div>
+            <div id="upload-unzip-hint" class="form-text">@Texts.UnzipArchivesHint</div>
+        </div>
+        <ul id="upload-list" class="list-group"></ul>
+    </div>
+    @* Below the list, which scrolls: how far it is, and what went wrong, stay in view *@
+    <div class="upload-status-area">
+        <partial name="/Features/Components/Upload/_UploadProgress.cshtml" model='new _UploadProgress { IdPrefix = "upload", CssClass = "my-2", ShowsDetail = true }'/>
+        <div id="upload-error" class="alert alert-danger my-2" hidden></div>
+    </div>
+    <modal-footer class="justify-content-between">
+        <button type="button" id="upload-add-more" class="btn btn-outline-secondary" key="U">
+            <i class="fa-solid fa-plus"></i> @Texts.AddMore
+        </button>
+        <div class="d-flex gap-2">
+            <button type="button" id="upload-cancel" class="btn btn-secondary" key="Escape">@Texts.Cancel</button>
+            <button type="button" id="upload-confirm" class="btn btn-primary" key="Enter">
+                <i class="fa-solid fa-upload"></i> @Texts.Upload
+            </button>
+        </div>
+    </modal-footer>
+</modal>

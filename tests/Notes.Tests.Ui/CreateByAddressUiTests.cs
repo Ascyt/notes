@@ -10,7 +10,8 @@ public sealed class CreateByAddressUiTests(UiFixture fixture) : UiTest(fixture),
     private const string NewName = @"\d{4}-\d\d-\d\d_\d\d-\d\d(_\d+)?";
 
     private string[] EntriesOf(string directory)
-        => [.. Directory.EnumerateFileSystemEntries(Tree.Physical(directory)).Select(entry => Path.GetFileName(entry)!).Where(name => name != ".config.json")];
+        => [.. Directory.EnumerateFileSystemEntries(Tree.Physical(directory)).Select(entry => Path.GetFileName(entry)!)
+            .Where(name => name is not (".config.json" or ".perms.json"))];
 
     [Fact]
     public async Task A_new_file_is_made_and_opened_rendered()

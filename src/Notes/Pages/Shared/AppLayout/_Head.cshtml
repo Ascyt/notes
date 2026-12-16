@@ -16,6 +16,14 @@
 <partial name="/Features/Preferences/OnPage/_PageOptions.cshtml" model="PageOptions.Of(Context)"/>
 <script component-asset="@LayoutAssets.Theme"></script>
 <script component-asset="@LayoutAssets.Script"></script>
+@* What the server renders after the page is fetched with HTMX (docs/development/principles.md, The server renders the HTML). Nothing of it runs
+   scripts out of attributes or answers, which the policy of the site wouldn't allow either. *@
+<meta name="htmx-config"
+    content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyEnabled":false}'/>
+<script src="~/_content/Notes/lib/htmx/dist/htmx.min.js"></script>
+<script component-asset="@LayoutAssets.Dialogs"></script>
+@* Before anything is painted, as a page shown in a preview leaves out some of it *@
+<script component-asset="@Notes.Features.Preview._PreviewModal.Script"></script>
 @* The live connection, for logged-in users only (live.ts connects where there is an address); live.on is there on every page *@
 @if (User.Identity?.IsAuthenticated == true)
 {

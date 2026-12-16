@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
 namespace Notes.Tests.Integration;
@@ -10,10 +9,6 @@ namespace Notes.Tests.Integration;
 /// </summary>
 public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
 {
-    private sealed record RunnerEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked, string? LeadsTo);
-
-    private sealed record RunnerAnswer(string Address, string Path, RunnerEntry[] Results, bool More);
-
     /// <summary>The address the query leads to from the page, or null where it leads nowhere (404).</summary>
     private async Task<string?> RunAsync(TestUser user, string page, string query)
         => (await AnswerAsync(user, page, query))?.Address;
@@ -25,7 +20,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
         await AssertStatus(HttpStatusCode.OK, response);
-        return await response.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation);
+        return await RunnerAnswer.ReadAsync(response, Cancellation);
     }
 
     [Theory]
@@ -62,13 +57,13 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
 
         RunnerAnswer answer = (await AnswerAsync(Users.Alice, "/", "TE"))!;
         Assert.Equal("/docs/a.md?edit", answer.Address);
-        Assert.Equal(("te", "te", "/docs/a.md?edit", "/te"), (answer.Results[0].Name, answer.Results[0].ShownName, answer.Results[0].LeadsTo,
+        Assert.Equal(("te", "te", "→ /docs/a.md?edit", "/te"), (answer.Results[0].Name, answer.Results[0].ShownName, answer.Results[0].Detail,
             answer.Results[0].Completion));
         // What else matches is listed below it
-        Assert.Contains(answer.Results.Skip(1), entry => entry.Path == "/team" && entry.LeadsTo is null);
+        Assert.Contains(answer.Results.Skip(1), entry => entry.Path == "/team" && entry.Detail is null);
 
         Assert.Equal("https://example.com/x", await RunAsync(Users.Alice, "/docs/nested", "/out"));
-        RunnerEntry named = (await AnswerAsync(Users.Alice, "/docs", "nest"))!.Results[0];
+        RunnerAnswer.Entry named = (await AnswerAsync(Users.Alice, "/docs", "nest"))!.Results[0];
         Assert.Equal(("nest", "The team", "/team/"), (named.Name, named.ShownName, named.Completion));
     }
 
@@ -164,7 +159,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
         // With the password, what is in it is there to be found
         HttpResponseMessage unlocked = await WithPasswordAsync(Users.Alice, HttpMethod.Get, "/?runner=safe/ins", SafePassword);
         await AssertStatus(HttpStatusCode.OK, unlocked);
-        Assert.Equal("/safe/inside.md", (await unlocked.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation))!.Address);
+        Assert.Equal("/safe/inside.md", (await RunnerAnswer.ReadAsync(unlocked, Cancellation)).Address);
     }
 
     [Fact]
@@ -181,7 +176,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
         // The starts of the shown names first (directories, files, media), then where they only contain it
         Assert.Equal(["/run/alpha", "/run/x.md", "/run/alp.png", "/run/b-alpha.txt"], answer.Results.Select(entry => entry.Path));
         Assert.Equal(answer.Results[0].Address, answer.Address);
-        Assert.Equal(("x.md", "Alpha title"), (answer.Results[1].Name, answer.Results[1].ShownName));
+        Assert.Equal(("x.md", "Alpha title", "x.md"), (answer.Results[1].Name, answer.Results[1].ShownName, answer.Results[1].Detail));
         // Tab puts a slash after a directory, not after a file
         Assert.Equal(("/run/alpha/", "/run/x.md"), (answer.Results[0].Completion, answer.Results[1].Completion));
         Assert.Equal(("alpha", "alpha"), (answer.Results[0].Name, answer.Results[0].ShownName));
@@ -197,7 +192,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     {
         RunnerAnswer answer = (await AnswerAsync(Users.Alice, page, query))!;
 
-        RunnerEntry result = Assert.Single(answer.Results);
+        RunnerAnswer.Entry result = Assert.Single(answer.Results);
         Assert.Equal((path, name, answer.Address), (result.Path, result.Name, result.Address));
     }
 
@@ -240,7 +235,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task Results_a_password_locks_are_marked()
     {
-        RunnerEntry locked = (await AnswerAsync(Users.Alice, "/", "saf"))!.Results[0];
+        RunnerAnswer.Entry locked = (await AnswerAsync(Users.Alice, "/", "saf"))!.Results[0];
         Assert.True(locked.PasswordLocked);
         // Nothing in it is listed without the password: Tab puts no slash after it
         Assert.Equal("/safe", locked.Completion);
@@ -270,6 +265,17 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task A_query_longer_than_any_path_is_refused()
         => await AssertStatus(HttpStatusCode.BadRequest, await Client.GetAsync(Users.Alice, "/?runner=" + new string('a', 5000)));
+
+    [Fact]
+    public async Task Names_and_titles_are_shown_as_text()
+    {
+        Tree.File("run/x.md", "# <b>bold</b> & co");
+
+        HttpResponseMessage response = await Client.GetAsync(Users.Alice, "/?runner=run/x");
+
+        Assert.DoesNotContain("<b>", await BodyOf(response));
+        Assert.DoesNotContain("<html", await BodyOf(response));
+    }
 
     [Fact]
     public async Task Nothing_changes_on_disk()

@@ -1,0 +1,7 @@
+@model Notes.Features.Markdown.Preview._MarkdownBlocks
+@* Each block at the top after a marker, so that the live preview can tell them apart to replace those that changed. The text can't make such a
+   marker itself, as raw HTML is shown as text. The HTML is made by MarkdownRenderer, which leaves nothing in it that could run a script. *@
+@foreach (string block in Model.Blocks)
+{
+    @Html.Raw(Notes.Features.Markdown.Preview.MarkdownAssets.BlockMarker)@Html.Raw(block)
+}

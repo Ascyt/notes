@@ -59,7 +59,7 @@
     display: flex;
   }
 
-  .open-tabs-icon:has(+ .open-tabs-count:not(:empty)) {
+  .open-tabs-icon:has(~ .open-tabs-count:not(:empty)) {
     visibility: hidden;
   }
 }

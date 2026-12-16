@@ -34,6 +34,7 @@ public static class ZippedFolderServices
         _ = services.AddSingleton<ArchivedFolderRecovery>();
         _ = services.AddSingleton<Problems.ProblemSolver>();
         _ = services.AddSingleton<Problems.ProblemsForUsers>();
+        _ = services.AddSingleton<Problems.ProblemsForPages>();
         _ = services.AddSingleton<Problems.ProblemPages>();
         _ = services.AddSingleton<ZippedContentsReader>();
         services.TryAddSingleton<Problems.ProblemTexts>();

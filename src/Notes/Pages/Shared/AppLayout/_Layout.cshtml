@@ -12,14 +12,14 @@
 </head>
 <body>
 @* Stays at the top of the screen, and the breadcrumb of the page below it (site.scss, by its id) *@
-<header id="site-header" class="sticky-top">
+<header id="site-header" class="sticky-top" data-outside-preview>
     <nav class="navbar navbar-expand-sm navbar-toggleable-sm bg-body border-bottom box-shadow">
         <div class="container-fluid">
             <a class="navbar-brand" href="/" key="Home">@Config.Title</a>
             @* Top right: next to the menu button when the menu is collapsed, after the menu otherwise *@
             <partial name="/Pages/Shared/AppLayout/_ThemeToggle.cshtml"/>
             @* The icon buttons stay outside the collapsed menu on a phone. Wider, the parts of the menu are placed among them by their order
-               (site.scss): the menu's items, these buttons, who is logged in, the theme. *@
+               (site.scss): the menu's items, these buttons, the theme, who is logged in. *@
             <div class="me-2 me-sm-0 ms-sm-2 order-sm-1">
                 <partial name="/Pages/Shared/AppLayout/_AccountButtons.cshtml"/>
             </div>
@@ -31,7 +31,7 @@
                 <ul class="navbar-nav flex-grow-1">
                     <partial name="/Pages/Shared/AppLayout/_MenuItems.cshtml"/>
                 </ul>
-                <div class="ms-sm-2 order-sm-2">
+                <div class="ms-sm-2 order-sm-last">
                     <partial name="/Pages/Shared/AppLayout/_AccountUser.cshtml"/>
                 </div>
             </div>
@@ -46,8 +46,9 @@
     </main>
 </div>
 
-<footer class="container-fluid pb-3 small text-secondary">
+<footer class="container-fluid pb-3 small text-secondary" data-outside-preview>
     <div key-held-text="@Texts.ShortcutsShownHint">@Texts.ShortcutsHint</div>
+    <div>@Texts.PreviewHint</div>
     @* Rarely used: one shortcut focuses the links, and Tab goes through them *@
     <div id="footer-links" tabindex="-1" key="!+F">
         @Texts.LicensedUnder <a class="text-secondary" href="https://github.com/Ascyt/notes/blob/main/LICENSE" target="_blank">AGPL-3.0</a>

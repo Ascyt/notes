@@ -7,6 +7,9 @@
 // the lines of the blocks after them (data-source-line, which the editor is opened at) by `shift`. What it puts in is rendered like the rest
 // (markdown.ts: math, diagrams, abbreviations).
 (function () {
+    // (What isn't saved is shown as it is in the editor, markdown-unsaved.ts)
+    if (window.unsavedHtml)
+        return;
     const preview = document.getElementById('markdown-preview')!;
     const emptyFile = document.getElementById('empty-file');
     const MARKER = 'block';

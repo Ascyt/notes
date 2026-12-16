@@ -20,7 +20,16 @@
     // Whoever can't change anything about the file isn't offered the buttons that do (save), instead of seeing them disabled.
     // Instead of edit they get the way to the source, which the editor shows read-only.
     string readOnlyReason = Model.ShowsEarlierState ? HistoryTexts.CantBeChanged : Texts.CantChange;
-    List<ToolbarButton> toolbarButtons = [];
+    _Breadcrumb breadcrumb = new()
+    {
+        Start = BreadcrumbStarts.Of(Model.VirtualPath),
+        IsFile = true,
+        VirtualPath = Model.VirtualPath,
+        RenameDisabledReason = Model.RenameDeniedReason,
+        ParentsWithoutHistory = Model.ParentsWithoutHistory,
+        HasUpButton = true
+    };
+    List<ToolbarButton> toolbarButtons = [Buttons.Up(breadcrumb)];
     bool isEditing = !Model.IsBinary && !Model.ShowsPreview;
     // First, for an image or video: the way through the media of the directory, as the grid has them
     if (Model.MediaNeighbours is { } neighbours)
@@ -31,12 +40,7 @@
     // What is shown large enough to look at (audio is only its player)
     if (Model.IsBinary && Model.Media is MediaKind.Image or MediaKind.Video or MediaKind.Pdf)
         toolbarButtons.Add(Buttons.Fullscreen());
-    // Save is for what can be edited. Next to it the way between the two views of a markdown file: the other view is what the button leads to.
-    if (isEditing && !Model.IsReadOnly)
-        toolbarButtons.Add(Buttons.Save(Model.CanWrite ? null : readOnlyReason));
-    // Auto-save goes through the live connection, which only logged-in users have; there is nothing to save without write access
-    if (isEditing && Model.CanWrite && User.Identity?.IsAuthenticated == true)
-        toolbarButtons.Add(Buttons.AutoSave());
+    // The way between the two views of a markdown file: the other view is what the button leads to
     if (Model.IsMarkdown)
     {
         if (isEditing)
@@ -44,6 +48,12 @@
         else
             toolbarButtons.Add(Model.CanWrite ? Buttons.Edit() : Buttons.ViewSource());
     }
+    // Save is for what can be edited.
+    if (isEditing && !Model.IsReadOnly)
+        toolbarButtons.Add(Buttons.Save(Model.CanWrite ? null : readOnlyReason));
+    // Auto-save goes through the live connection, which only logged-in users have; there is nothing to save without write access
+    if (isEditing && Model.CanWrite && User.Identity?.IsAuthenticated == true)
+        toolbarButtons.Add(Buttons.AutoSave());
     if (isEditing)
     {
         // Only in the simple view, which has no Tab key on a phone (FileView.ts shows them), and only where there is something to change
@@ -82,19 +92,12 @@
     // Its box, rightmost, as the box of an entry in the listing
     if (Model.IsSelected is { } isSelected)
         toolbarButtons.Add(Buttons.SelectEntry(isSelected));
-    // Locking its password again, leftmost (as it is now only)
+    // Locking its password again, right after the way up (as it is now only)
     if (Model.OwnPasswordUnlocked && !Model.ShowsEarlierState)
-        toolbarButtons.Insert(0, Buttons.LockEntry(isFile: true));
+        toolbarButtons.Insert(1, Buttons.LockEntry(isFile: true));
 }
 
-<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
-{
-    Start = BreadcrumbStarts.Of(Model.VirtualPath),
-    IsFile = true,
-    VirtualPath = Model.VirtualPath,
-    RenameDisabledReason = Model.RenameDeniedReason,
-    ParentsWithoutHistory = Model.ParentsWithoutHistory
-}"/>
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="breadcrumb"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 @if (Model.IsSelected is not null)
 {
@@ -103,7 +106,7 @@
 }
 @if (Model.HistoryButton.CanBeUsed)
 {
-    <partial name="/Features/HistoryViewing/Views/_HistoryModal.cshtml" model='new _HistoryModal { Kind = "file" }'/>
+    <partial name="/Features/HistoryViewing/Views/_HistoryDialogScript.cshtml" model='new _HistoryDialogScript { Kind = "file" }'/>
     <partial name="/Features/HistoryViewing/Commits/_CommitSidebar.cshtml" model='Model.CommitSidebar ?? new _CommitSidebar { Kind = "file" }'/>
 }
 
@@ -118,6 +121,8 @@
     @* What the markdown looks like. The HTML is made by MarkdownRenderer, which leaves nothing in it that could run a script.
        Kept up to date while it is open (markdown-live.ts), for logged-in users (who have the live connection) and the file as it is now. *@
     bool updatesLive = User.Identity?.IsAuthenticated == true && !Model.ShowsEarlierState;
+    // Opened from its editor in a preview, it has what isn't saved there (markdown-unsaved.ts)
+    bool showsUnsaved = Model.CanWrite && !Model.ShowsEarlierState;
     <component-style path="@MarkdownAssets.Styles"/>
     @* Unlike the rest of the page, the text is kept to Bootstrap's container widths: long lines over the whole screen are hard to read.
        No padding of its own, as the page's container already has it. *@
@@ -125,16 +130,15 @@
         <div class="container px-0 position-relative">
             @* Outside of the text, so that it is never taken for a part of it (the live preview shows it once all of the text is gone) *@
             <p id="empty-file" class="text-muted" hidden="@(Model.Contents.Length != 0)">@Texts.FileIsEmpty</p>
-            @* Each block at the top after a marker, so that the live preview can tell them apart to replace those that changed. The text can't
-               make such a marker itself, as raw HTML is shown as text. *@
+            @if (showsUnsaved)
+            {
+                <p id="unsaved-notice" class="small text-secondary" hidden>@MarkdownTexts.WithUnsavedChanges</p>
+            }
             <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-version="@FileVersions.Of(Model.Contents)"
                 data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
                 data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
                 data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">
-                @foreach (string block in Model.Preview.Blocks)
-                {
-                    @Html.Raw(MarkdownAssets.BlockMarker)@Html.Raw(block)
-                }
+                <partial name="/Features/Markdown/Preview/_MarkdownBlocks.cshtml" model="new _MarkdownBlocks { Blocks = Model.Preview.Blocks }"/>
             </article>
             @* Next to the part of the text that is pointed at or tapped: opens the editor where that part is written (markdown-edit-here.ts),
                read-only for whoever can't change the file *@
@@ -164,7 +168,7 @@
     {
         <script src="~/_content/Notes/lib/mermaid/dist/mermaid.min.js"></script>
     }
-    @if (Model.Preview.HasMath || Model.Preview.HasDiagrams || Model.Preview.HasAbbreviations || updatesLive)
+    @if (Model.Preview.HasMath || Model.Preview.HasDiagrams || Model.Preview.HasAbbreviations || updatesLive || showsUnsaved)
     {
         <script component-asset="@MarkdownAssets.Rendering"></script>
     }
@@ -178,6 +182,10 @@
     <script component-asset="@FileView.SourceScrollersScript"></script>
     <script component-asset="@FileView.ScrollMemoryScript"></script>
     <script component-asset="@MarkdownAssets.StartPosition"></script>
+    @if (showsUnsaved)
+    {
+        <script component-asset="@MarkdownAssets.Unsaved"></script>
+    }
     return;
 }
 
@@ -211,5 +219,5 @@
 <script component-asset="@FileView.Script"></script>
 @if (Model.IsMarkdown && Model.CanWrite)
 {
-    <partial name="/Features/Editor/InsertMedia/_InsertMedia.cshtml" model="new _InsertMedia { FileVirtualPath = Model.VirtualPath, NewFileName = Model.NewFileName }"/>
+    <partial name="/Features/Editor/InsertMedia/_InsertMedia.cshtml" model="new _InsertMedia()"/>
 }

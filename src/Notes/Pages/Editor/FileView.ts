@@ -148,6 +148,47 @@
         dismissDraftOffer = null;
     }
 
+    // ---- In a preview over this page (preview.ts)
+
+    if (canWrite && options.language === 'markdown') {
+        window.renderUnsaved = function () {
+            writeDraft();
+            const unsaved = liveSession ? null : unsavedDraft(); // (with auto-save the server has it)
+            if (!unsaved)
+                return null;
+            const rendering = renderOnServer(unsaved.text);
+            rendering.catch(() => { }); // (the page in the preview says so)
+            return rendering;
+        };
+    }
+
+    async function renderOnServer(text: string): Promise<string> {
+        const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
+        const response = await fetch(window.location.pathname + '?render', {
+            method: 'POST',
+            headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8' },
+            body: text
+        });
+        if (!response.ok)
+            throw new Error(String(response.status));
+        return response.text();
+    }
+
+    // The editor in the preview started from the draft of this one, and left its own (or saved it): that is what this page goes on with, rather
+    // than writing its older text over it
+    window.continueFromPreview = function () {
+        if (liveSession || !usesDraft)
+            return false;
+        const own = unsavedDraft();
+        const kept = readDraft();
+        if (own?.text === kept?.text && own?.baseVersion === kept?.baseVersion)
+            return false;
+        discarding = true;
+        clearTimeout(draftTimer);
+        window.location.reload();
+        return true;
+    };
+
     // The contents of whichever view is shown
     function currentValue(): string {
         return useSimple || !monacoEditor ? simpleElement.value : monacoEditor.getValue();

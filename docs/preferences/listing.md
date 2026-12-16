@@ -67,6 +67,8 @@ It is for going on where one was, also on another device. What counts is the las
 - Only what the user could reach through the listings from here: an entry that is gone, that they may no longer open, or that isn't listed for them is left out. So is what is in an archived directory while that is zipped.
 - Only the user's own tabs count. Who isn't logged in has no such section, and neither does an earlier state.
 
+The section is loaded after the rest of the page, and says so until it is there; where there is nothing to show, it is left out.
+
 An entry is shown by its title as in the rest of the listing, with the directory it is in next to it. It has no number and no box, as it is listed elsewhere.
 
 The app keeps the last 100 tabs of each user in memory: after a restart the section starts empty, and fills up again with what is open and what is opened. An entry that is renamed or moved is no longer listed, until it is opened where it is now. Where the tabs come from is in [Live connection](../development/live-connection.md#recently-opened).

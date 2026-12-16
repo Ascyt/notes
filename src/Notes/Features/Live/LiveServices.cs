@@ -4,6 +4,8 @@ using Notes.Features.Addresses;
 using Notes.Features.Components.Assets;
 using Notes.Features.KillSwitch;
 
+using Notes.Features.Fragments;
+
 namespace Notes.Features.Live;
 
 public static class LiveServices
@@ -21,9 +23,10 @@ public static class LiveServices
         services.TryAddSingleton<Tabs.OpenTabsTexts>();
         _ = services.AddSingleton<Tabs.OpenTabs>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Tabs.OpenTabs>());
+        _ = services.AddSingleton<Tabs.OpenTabsForPages>();
         _ = services.AddHostedService<Tabs.OpenTabsLiveUpdates>();
         _ = services.AddHostedService<Tabs.EntryViewersLiveUpdates>();
-        return services.AddComponentStyles(Tabs._OpenTabs.Styles);
+        return services.AddComponentStyles(Tabs._OpenTabs.Styles).AddFragment<Tabs.OpenTabsDialog>();
     }
 
     /// <summary>

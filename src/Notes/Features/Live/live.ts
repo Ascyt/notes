@@ -25,7 +25,8 @@
     const LONGEST_WAIT_MS = 30000;
     const PAGE_HEADER = 'X-Notes-Page';
     const OPERATION_HEADER = 'X-Notes-Operation';
-    const TAB_KEY = 'notes.tab';
+    // (A preview over the page has the storage of the page's tab, but is one of its own)
+    const TAB_KEY = window.isInPreview ? 'notes.preview-tab' : 'notes.tab';
     const handlers: Array<[string, (data: unknown) => void]> = [];
     const connectedHandlers: Array<() => void> = [];
     const disconnectedHandlers: Array<() => void> = [];
@@ -82,6 +83,7 @@
 
     window.live = {
         pageId,
+        tabId,
         pageHeaders: () => ({ [PAGE_HEADER]: pageId }),
         newId,
         operationHeaders: id => ({ [OPERATION_HEADER]: id }),

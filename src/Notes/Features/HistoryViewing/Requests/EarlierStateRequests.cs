@@ -133,16 +133,24 @@ public sealed class EarlierStateRequests(Config config, EntryLocations locations
     }
 
     /// <summary>
-    /// The times at which the entry can be seen as it was (<c>?history</c>), or null where there is nothing to say: the user may not see its
-    /// history now, it is hidden, or the history doesn't keep it. Those are answered like a missing path.
+    /// The times at which the entry can be seen as it was (<c>?fragment=history</c>). False where there is nothing to say: the user may not see
+    /// its history now, it is hidden, or the history doesn't keep it. Those are answered like a missing path.
     /// </summary>
-    public IReadOnlyList<VisibleTimeRange>? TimesAtWhichEntryCanBeSeen(ClaimsPrincipal user, string virtualPath)
-        => EntryWhoseHistoryMayBeSeen(user, virtualPath) is { } physicalPath ? permissions.TimesAtWhichEntryCanBeSeen(user, physicalPath) : null;
+    /// <param name="times">The times, or null where nothing was committed to the history yet.</param>
+    public bool TryGetTimesAtWhichEntryCanBeSeen(ClaimsPrincipal user, string virtualPath, out IReadOnlyList<VisibleTimeRange>? times)
+    {
+        times = null;
+        if (EntryThatMayHaveHistory(user, virtualPath) is not { } physicalPath)
+            return false;
+        if (reader.HasHistory)
+            times = permissions.TimesAtWhichEntryCanBeSeen(user, physicalPath);
+        return true;
+    }
 
     /// <summary>
     /// The commits that changed the entry (<c>?commits</c>): the <paramref name="page"/>-th page of them from the state that is shown
     /// (<paramref name="shown"/>, null for now) back, or with <paramref name="newer"/> those that come right after it. Null where there is
-    /// nothing to say, as for <see cref="TimesAtWhichEntryCanBeSeen"/>.
+    /// nothing to say, as for <see cref="TryGetTimesAtWhichEntryCanBeSeen"/>.
     /// </summary>
     public CommitList? CommitsThatChangedEntry(ClaimsPrincipal user, string virtualPath, EarlierStateParameter? shown, int page, bool newer)
     {
@@ -170,8 +178,12 @@ public sealed class EarlierStateRequests(Config config, EntryLocations locations
     /// It may be an entry that isn't there any more.
     /// </summary>
     private string? EntryWhoseHistoryMayBeSeen(ClaimsPrincipal user, string virtualPath)
+        => reader.HasHistory ? EntryThatMayHaveHistory(user, virtualPath) : null;
+
+    /// <summary>The same, also where nothing was committed to the history yet.</summary>
+    private string? EntryThatMayHaveHistory(ClaimsPrincipal user, string virtualPath)
     {
-        if (!reader.HasHistory || !locations.LocationOfVirtual(virtualPath).IsRoot)
+        if (!locations.LocationOfVirtual(virtualPath).IsRoot)
             return null;
 
         string? existingPath = path.ToPhysicalPath(virtualPath);

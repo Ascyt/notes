@@ -29,16 +29,16 @@
            the user may see (its script keeps it so) *@
         <li class="nav-item" data-operations-item hidden="@(!Model.HasOperations && !Model.HasProblems)">
             <button type="button" id="operations-button" class="btn btn-sm btn-outline-secondary" title="@OperationTexts.Title"
-                aria-label="@OperationTexts.Title" key="!O">
-                <i class="fa-solid fa-hard-drive"></i><i class="fa-solid fa-triangle-exclamation text-warning ms-1" data-problems-mark
+                action-label="@OperationTexts.Title" icon-only key="!O">
+                <button-icon icon="fa-solid fa-hard-drive" small/><i class="fa-solid fa-triangle-exclamation text-warning ms-1" data-problems-mark
                     title="@ProblemTexts.Title" aria-label="@ProblemTexts.Title" hidden="@(!Model.HasProblems)"></i>
             </button>
         </li>
         @* The open tabs (_OpenTabs.cshtml): the user's own, or for an admin everyone's *@
         <li class="nav-item">
             <button type="button" id="open-tabs-button" class="btn btn-sm btn-outline-secondary" title="@OpenTabsTexts.Title"
-                aria-label="@OpenTabsTexts.Title" key="!T">
-                <i class="fa-solid fa-window-restore open-tabs-icon"></i>
+                action-label="@OpenTabsTexts.Title" icon-only key="!T">
+                <button-icon icon="fa-solid fa-window-restore open-tabs-icon" small/>
                 @* How many tabs there are, instead of the icon at times (_OpenTabs.ts) *@
                 <span class="open-tabs-count" aria-hidden="true"></span>
             </button>
@@ -46,10 +46,10 @@
         @if (Model.IsAdmin)
         {
             <li class="nav-item">
-                @* The confirmation is in the layout (_KillSwitchModal) *@
-                <button type="button" class="btn btn-sm btn-outline-secondary btn-danger-on-hover" data-bs-toggle="modal"
-                    data-bs-target="#kill-switch-modal" title="@Texts.KillSwitch" aria-label="@Texts.KillSwitch" key="^!+Delete">
-                    <i class="fa-solid fa-power-off"></i>
+                @* Asks first (_KillSwitchModal) *@
+                <button type="button" id="kill-switch-button" class="btn btn-sm btn-outline-secondary btn-danger-on-hover" data-open-dialog="kill-switch"
+                    title="@Texts.KillSwitch" action-label="@Texts.KillSwitch" icon-only key="^!+Delete">
+                    <button-icon icon="fa-solid fa-power-off" small/>
                 </button>
             </li>
         }

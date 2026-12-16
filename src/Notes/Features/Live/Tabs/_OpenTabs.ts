@@ -1,6 +1,6 @@
-﻿// The open tabs (_OpenTabs.cshtml): the button in the navbar (#open-tabs-button) opens the dialog, which the server keeps up to date over the
-// live connection (the message 'openTabs', see OpenTabsLiveUpdates). An admin sees every user's tabs, in a group per user that can be
-// collapsed; anyone else only their own, without the group. Each card says which entry the tab has open (with a pencil while it edits it live),
+// The open tabs (_OpenTabs.cshtml): the button in the navbar (#open-tabs-button) opens the dialog (_OpenTabsModal.cshtml), whose list is
+// fetched again whenever the server tells that it changed (the live message 'openTabs', see OpenTabsLiveUpdates). An admin sees every user's
+// tabs, in a group per user that can be collapsed; anyone else only their own, without the group. Each card says which entry the tab has open (with a pencil while it edits it live),
 // when it was opened and last changed something, and its IP address once that is clicked (or while Right Ctrl is held); × closes the tab (the
 // hub's CloseTab), this one too. The button shows how many tabs there are while Right Ctrl is held, and for a moment when that changes.
 // An admin locks or unlocks a user who isn't an admin at their group (the hub's SetUserLocked); the user's own pages mark it next to their
@@ -10,165 +10,65 @@
 // A tab closed from another one is told so (the message 'tabClosed'): its connection ends for good, and it is covered by a notice with the way
 // to load it again.
 (function () {
-    interface OpenTab {
-        page: string;
-        entry: string;
-        opened: string | null;
-        lastChange: string | null;
-        editing: boolean;
-        ip: string | null;
-    }
-
+    // What the script uses of what the server tells (TabsOfUser in OpenTabsForPages.cs)
     interface TabsOfUser {
-        userId: string;
-        name: string;
-        isAdmin: boolean;
         isLocked: boolean;
-        tabs: OpenTab[];
+        tabs: unknown[];
     }
 
-    const modal = document.getElementById('open-tabs-modal')!;
-    const list = document.getElementById('open-tabs-list')!;
     const texts = textsOf('open-tabs-texts');
-    const viewerIsAdmin = modal.dataset.admin === 'true';
+    const viewerIsAdmin = document.getElementById('open-tabs-texts')!.dataset.admin === 'true';
     const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
-    let open = false;
+    const list = () => document.getElementById('open-tabs-list'); // of the dialog, while it is open
     let users: TabsOfUser[] = [];
-    // What the viewer chose, kept while the list is drawn anew
+    // What the viewer chose, kept while the list is fetched again
     const collapsed = new Set<string>();
     const revealed = new Set<string>();
 
-    const formatTime = (at: string | null) => at ? timeFormat.format(new Date(at)) : '';
-
-    function cardOf(user: TabsOfUser, tab: OpenTab): HTMLElement {
-        const card = document.createElement('div');
-        card.className = 'card open-tab';
-        card.dataset.page = tab.page;
-        const body = document.createElement('div');
-        body.className = 'card-body d-flex align-items-start gap-2 py-2 px-3';
-        const info = document.createElement('div');
-        info.className = 'flex-grow-1 open-tab-info';
-
-        // Which entry it has open (the address it named), and whether it is this tab
-        const head = document.createElement('div');
-        head.className = 'd-flex align-items-center gap-2';
-        const link = document.createElement('a');
-        link.href = tab.entry;
-        link.className = 'text-truncate open-tab-entry';
-        link.textContent = decodeURIComponent(tab.entry);
-        head.appendChild(link);
-        if (tab.editing) {
-            const badge = document.createElement('span');
-            badge.className = 'badge text-bg-secondary open-tab-editing';
-            badge.title = texts.editing;
-            badge.setAttribute('aria-label', texts.editing);
-            badge.innerHTML = '<i class="fa-solid fa-pencil"></i>';
-            head.appendChild(badge);
+    // What the server doesn't know of the list: which tab is this one, how the browser writes times, and what the viewer chose
+    function complete(): void {
+        for (const time of list()?.querySelectorAll('time') ?? [])
+            time.textContent = timeFormat.format(new Date(time.dateTime));
+        for (const card of list()?.querySelectorAll<HTMLElement>('.open-tab') ?? []) {
+            card.querySelector<HTMLElement>('.open-tab-this')!.hidden = card.dataset.page !== live.pageId;
+            card.querySelector('.open-tab-ip')!.classList.toggle('revealed', revealed.has(card.dataset.page!));
         }
-        if (tab.page === live.pageId) {
-            const badge = document.createElement('span');
-            badge.className = 'badge text-bg-primary open-tab-this';
-            badge.textContent = texts.thisTab;
-            head.appendChild(badge);
+        for (const group of list()?.querySelectorAll<HTMLElement>('.open-tabs-user') ?? []) {
+            const isCollapsed = collapsed.has(group.dataset.user!);
+            const toggle = group.querySelector('.open-tabs-toggle')!;
+            toggle.setAttribute('aria-expanded', String(!isCollapsed));
+            toggle.querySelector('i')!.className = 'fa-solid ' + (isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down');
+            // (d-none, not hidden: Bootstrap's d-flex would show it anyway)
+            const cards = group.querySelector('.open-tabs-cards')!;
+            cards.classList.toggle('d-none', isCollapsed);
+            cards.classList.toggle('d-flex', !isCollapsed);
         }
-
-        const when = document.createElement('div');
-        when.className = 'small text-secondary';
-        const opened = tab.opened ? fillIn(texts.opened, { time: formatTime(tab.opened) }) : '';
-        const changed = tab.lastChange ? fillIn(texts.lastChange, { time: formatTime(tab.lastChange) }) : texts.noChange;
-        when.textContent = [opened, changed].filter(Boolean).join(' · ');
-
-        // Shown once asked for: an address says where someone is
-        const ip = document.createElement('div');
-        ip.className = 'small text-secondary open-tab-ip';
-        ip.classList.toggle('revealed', revealed.has(tab.page));
-        const hint = document.createElement('span');
-        hint.className = 'open-tab-ip-hint';
-        hint.textContent = texts.showIp;
-        const value = document.createElement('span');
-        value.className = 'open-tab-ip-value';
-        value.textContent = fillIn(texts.ip, { ip: tab.ip || texts.unknownIp });
-        ip.append(hint, value);
-        ip.addEventListener('click', () => {
-            revealed.add(tab.page);
-            ip.classList.add('revealed');
-        });
-
-        info.append(head, when, ip);
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'btn btn-sm btn-outline-danger open-tab-close';
-        close.title = texts.closeTab;
-        close.setAttribute('aria-label', texts.closeTab);
-        close.innerHTML = '<i class="fa-solid fa-xmark"></i>';
-        close.addEventListener('click', () => void closeTab(user, tab, close));
-        body.append(info, close);
-        card.appendChild(body);
-        return card;
     }
 
-    // A user's tabs under their name, which collapses them (admins only)
-    function groupOf(user: TabsOfUser): HTMLElement {
-        const group = document.createElement('section');
-        group.className = 'open-tabs-user';
-        group.dataset.user = user.userId;
-        const isCollapsed = collapsed.has(user.userId);
-
-        const head = document.createElement('div');
-        head.className = 'd-flex align-items-center gap-2 mb-2';
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'btn btn-link p-0 text-body text-decoration-none d-flex align-items-center gap-2 fw-semibold';
-        toggle.setAttribute('aria-expanded', String(!isCollapsed));
-        const chevron = document.createElement('i');
-        chevron.className = 'fa-solid ' + (isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down');
-        const name = document.createElement('span');
-        name.textContent = `${user.name} (${user.tabs.length})`;
-        toggle.append(chevron, name);
-        head.appendChild(toggle);
-        if (user.isAdmin) {
-            const badge = document.createElement('span');
-            badge.className = 'badge text-bg-secondary';
-            badge.textContent = texts.admin;
-            head.appendChild(badge);
-        } else {
-            // Admins can't be locked
-            if (user.isLocked) {
-                const badge = document.createElement('span');
-                badge.className = 'badge text-bg-warning';
-                badge.innerHTML = '<i class="fa-solid fa-lock"></i> ';
-                badge.append(texts.locked);
-                head.appendChild(badge);
-            }
-            const lock = document.createElement('button');
-            lock.type = 'button';
-            lock.className = 'btn btn-sm ms-auto ' + (user.isLocked ? 'btn-outline-secondary' : 'btn-outline-warning');
-            lock.title = user.isLocked ? texts.unlockTitle : texts.lockTitle;
-            lock.innerHTML = `<i class="fa-solid ${user.isLocked ? 'fa-lock-open' : 'fa-lock'}"></i> `;
-            lock.append(user.isLocked ? texts.unlock : texts.lock);
-            lock.addEventListener('click', () => void setLocked(user, !user.isLocked, lock));
-            head.appendChild(lock);
-        }
-
-        // (d-none, not hidden: Bootstrap's d-flex would show it anyway)
-        const cards = document.createElement('div');
-        cards.className = 'flex-column gap-2 ' + (isCollapsed ? 'd-none' : 'd-flex');
-        cards.append(...user.tabs.map(tab => cardOf(user, tab)));
-        toggle.addEventListener('click', () => {
-            if (collapsed.has(user.userId))
-                collapsed.delete(user.userId);
-            else
-                collapsed.add(user.userId);
-            show();
-        });
-        group.append(head, cards);
-        return group;
+    function onClickInList(e: Event): void {
+        if (!(e.target instanceof Element))
+            return;
+        const button = e.target.closest('button');
+        const card = e.target.closest<HTMLElement>('.open-tab');
+        const userId = e.target.closest<HTMLElement>('[data-user]')?.dataset.user;
+        if (card && e.target.closest('.open-tab-ip'))
+            revealed.add(card.dataset.page!);
+        else if (card && button?.matches('.open-tab-close'))
+            void closeTab(userId!, card.dataset.page!, button);
+        else if (button?.matches('.open-tabs-toggle')) {
+            if (!collapsed.delete(userId!))
+                collapsed.add(userId!);
+        } else if (button?.matches('.open-tabs-lock'))
+            void setLocked(userId!, button.dataset.locked !== 'true', button);
+        else
+            return;
+        complete();
     }
 
-    async function closeTab(user: TabsOfUser, tab: OpenTab, button: HTMLButtonElement): Promise<void> {
+    async function closeTab(userId: string, page: string, button: HTMLButtonElement): Promise<void> {
         button.disabled = true;
         try {
-            const answer = await live.invoke<{ ok: boolean }>('CloseTab', user.userId, tab.page);
+            const answer = await live.invoke<{ ok: boolean }>('CloseTab', userId, page);
             if (!answer.ok)
                 notify(texts.closeFailed, 'danger');
         } catch {
@@ -178,10 +78,10 @@
     }
 
     // (The list comes again once it is done, with the user as they are now)
-    async function setLocked(user: TabsOfUser, locked: boolean, button: HTMLButtonElement): Promise<void> {
+    async function setLocked(userId: string, locked: boolean, button: HTMLButtonElement): Promise<void> {
         button.disabled = true;
         try {
-            const answer = await live.invoke<{ ok: boolean; kept: boolean }>('SetUserLocked', user.userId, locked);
+            const answer = await live.invoke<{ ok: boolean; kept: boolean }>('SetUserLocked', userId, locked);
             if (!answer.ok)
                 notify(texts.lockFailed, 'danger');
             else if (!answer.kept)
@@ -212,16 +112,6 @@
         });
     }
 
-    function show(): void {
-        if (!open)
-            return;
-        // Anyone but an admin sees only their own tabs, so the group would say nothing
-        if (!viewerIsAdmin)
-            list.replaceChildren(...users.flatMap(user => user.tabs.map(tab => cardOf(user, tab))));
-        else
-            list.replaceChildren(...users.map(groupOf));
-    }
-
     // How many tabs the viewer can see, in the button instead of its icon while Right Ctrl is held, and for a moment when it changes
     const button = document.getElementById('open-tabs-button');
     const count = button?.querySelector<HTMLElement>('.open-tabs-count');
@@ -246,7 +136,8 @@
 
     live.on('openTabs', function (data) {
         users = data as TabsOfUser[];
-        show();
+        if (list())
+            htmx.trigger(list()!, 'notes:refresh');
         showCount();
         showOwnLock();
     });
@@ -372,14 +263,12 @@
         reload.focus();
     });
 
-    onClickOf('open-tabs-button', function () {
-        bootstrap.Modal.getOrCreateInstance(modal).show();
-    });
-    modal.addEventListener('show.bs.modal', function () {
-        open = true;
-        show();
-    });
-    modal.addEventListener('hidden.bs.modal', function () {
-        open = false;
-    });
+    onClickOf('open-tabs-button', () => void openDialog('open-tabs', {
+        button: button!,
+        prepare: function (dialog) {
+            complete();
+            dialog.addEventListener('click', onClickInList);
+            dialog.addEventListener('htmx:load', complete);
+        }
+    }));
 })();

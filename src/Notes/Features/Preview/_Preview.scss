@@ -1,0 +1,78 @@
+// The preview (preview.ts): its dialog, and what its page leaves out
+
+// As large as the screen allows, with a little of the page behind it to show that it is only over it
+#preview-modal {
+  .modal-dialog {
+    width: calc(100% - 2rem);
+    max-width: 100rem;
+    height: calc(100% - 2rem);
+    margin: 1rem auto;
+  }
+
+  .modal-content {
+    height: 100%;
+  }
+
+  .modal-header {
+    padding-block: 0.5rem;
+  }
+
+  .modal-footer {
+    flex-wrap: nowrap;
+    padding-block: 0.25rem;
+  }
+
+  .modal-body {
+    position: relative;
+    min-height: 0;
+    padding: 0;
+  }
+}
+
+#preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  // A page whose color scheme isn't that of its frame gets a white background. Until its styles are there a page is light, so in the dark themes
+  // it would flash white (in Firefox; the tests run in Edge, which doesn't show it). In a light frame it is transparent meanwhile.
+  color-scheme: light;
+}
+
+#preview-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// The page in it: without what belongs to the page around it
+.in-preview {
+  [data-outside-preview],
+  .sticky-breadcrumb {
+    display: none !important;
+  }
+
+  body {
+    margin-bottom: 0;
+  }
+
+  main:has(> .sticky-breadcrumb) {
+    padding-top: 0.5rem !important;
+  }
+}
+
+// Holding a finger on a link opens the preview instead of the menu of the browser (iOS) and of selecting its text
+@media (pointer: coarse) {
+  a[data-preview="hold"],
+  .markdown-body a[href^="/"] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}

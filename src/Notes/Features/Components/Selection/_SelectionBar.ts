@@ -40,7 +40,6 @@
     const zipButton = document.getElementById('selection-zip')!;
     const lockButton = document.getElementById('selection-lock')!;
     const KEEP_KEY = 'notes.selection-kept'; // the page is loaded again by the card itself: the selection stays
-    const deleteModal = document.getElementById('selection-delete-modal')!;
     const spinner = document.getElementById('selection-spinner')!;
     const progress = document.getElementById('selection-progress')!;
     const progressGroup = document.getElementById('selection-progress-group')!;
@@ -261,7 +260,8 @@
             window.location.reload();
     });
 
-    async function transfer(kind: TransferKind): Promise<void> {
+    // (version: that of the selection the user was asked about, where they were)
+    async function transfer(kind: TransferKind, version = state.version): Promise<void> {
         if (isBusy() || selected.size === 0)
             return;
 
@@ -277,7 +277,7 @@
                 const response = await fetch(window.location.pathname + '?transfer=' + kind, {
                     method: 'POST',
                     headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', ...live.operationHeaders(operation) },
-                    body: JSON.stringify({ version: state.version })
+                    body: JSON.stringify({ version })
                 });
                 if (response.ok)
                     return { leftOutUnreadable: (await response.json().catch(() => ({}))).leftOutUnreadable, message: null };
@@ -384,22 +384,14 @@
         await queue; // the counts come from the server, so wait for the changes still on their way
         if (isBusy() || selected.size === 0)
             return;
-        // "2 directories and 1 file"; what is inside the directories is only mentioned if there are any
-        const directories = state.directoryCount;
-        const files = selected.size - directories;
-        const parts: string[] = [];
-        if (directories > 0)
-            parts.push(directories === 1 ? texts.oneDirectory : fillIn(texts.manyDirectories, { count: directories }));
-        if (files > 0)
-            parts.push(files === 1 ? texts.oneFile : fillIn(texts.manyFiles, { count: files }));
-        const countElement = document.getElementById('selection-delete-count')!;
-        countElement.textContent = parts.length === 2 ? fillIn(texts.directoriesAndFiles, { directories: parts[0], files: parts[1] }) : parts[0];
-        countElement.dataset.directories = String(directories);
-        countElement.dataset.files = String(files);
-        document.getElementById('selection-delete-inside')!.textContent = directories > 0
-            ? (directories === 1 ? texts.insideOneDirectory : texts.insideManyDirectories)
-            : '';
-        bootstrap.Modal.getOrCreateInstance(deleteModal).show();
+        // What it asks about is the selection as the server has it
+        await openDialog('selection-delete', {
+            button: deleteButton,
+            prepare: dialog => dialog.querySelector('#selection-delete-confirm')!.addEventListener('click', function () {
+                bootstrap.Modal.getOrCreateInstance(dialog).hide();
+                void transfer('delete', Number(dialog.dataset.version));
+            })
+        });
     });
     // One file is downloaded as it is; more than one entry, or a directory, as an archive, made as the dialog asks
     downloadButton.addEventListener('click', async function () {
@@ -415,11 +407,7 @@
             link.remove();
             return;
         }
-        void archiveDownload.open({ kind: 'selection', version: state.version });
-    });
-    document.getElementById('selection-delete-confirm')!.addEventListener('click', function () {
-        bootstrap.Modal.getOrCreateInstance(deleteModal).hide();
-        void transfer('delete');
+        void archiveDownload.open({ kind: 'selection', version: state.version }, downloadButton);
     });
 
     // ---- What the selected entries need first (SelectionStatus) ----

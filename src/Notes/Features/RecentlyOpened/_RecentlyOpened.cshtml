@@ -1,23 +1,41 @@
+@using Notes.Features.Components.Loading
+@using Notes.Features.Fragments
 @using Notes.Pages.Browse
 @model Notes.Features.RecentlyOpened._RecentlyOpened
 @inject ListingTexts Texts
 
-@* The rows are made by the script (_RecentlyOpened.ts) from the template, with what the server tells over the live connection. The entries are
-   listed elsewhere: nothing to select or number. *@
-<table id="recently-opened-group" class="table entry-table mt-3 mb-0" data-max-entries="@Model.MaxEntries" hidden>
-    <thead>
-    <tr>
-        <th class="fw-normal small text-secondary">@Texts.RecentlyOpened</th>
-    </tr>
-    </thead>
-    <tbody></tbody>
-</table>
-<template id="recently-opened-row">
-    <tr class="recent-entry">
-        <td>@if (Model.KeepsSpaceOfCheckbox)
-            {<span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span>}<span class="entry-index"></span><i></i>
-            <a class="text-decoration-none"></a>
-            <span class="recent-entry-folder small text-secondary text-break"></span></td>
-    </tr>
-</template>
-<script component-asset="@_RecentlyOpened.Script"></script>
+@* The listing has this part empty, or with a spinner where there may be entries: HTMX then fetches it and puts it in place of itself, and again
+   whenever the server tells that what belongs here changed (_RecentlyOpened.ts). The entries are listed elsewhere: nothing to select or number. *@
+<section id="recently-opened" data-max-entries="@Model.MaxEntries"
+    hx-get="?@(FragmentAnswers.Parameter)=@(RecentlyOpenedFragment.FragmentName)&@(_RecentlyOpened.MaxParameter)=@Model.MaxEntries"
+    hx-trigger="@(Model.IsLoading ? "load, notes:refresh" : "notes:refresh")" hx-swap="outerHTML">
+    @if (Model.IsLoading)
+    {
+        <partial name="/Features/Components/Loading/_LoadingExtra.cshtml" model="new _LoadingExtra { What = Texts.RecentlyOpened }"/>
+    }
+    @if (Model.Entries is { Count: > 0 } entries)
+    {
+        <table id="recently-opened-group" class="table entry-table mt-3 mb-0">
+            <thead>
+            <tr>
+                <th class="fw-normal small text-secondary">@Texts.RecentlyOpened</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (RecentEntry entry in entries)
+            {
+                @* (In line with the rows above, which have a box. The data- attributes of the link are those of the listing's links: Alt and a
+                   click opens the other view of a Markdown file, _EntryGroup.ts. By its id, the focus stays on it when the list is fetched again.) *@
+                <tr class="recent-entry" data-path="@entry.Path">
+                    <td><span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span><span class="entry-index"></span><i class="@entry.Icon"></i>
+                        <a id="recent-@(entry.Address.Replace("'", "%27"))" class="text-decoration-none" href="@entry.Address" title="@entry.Path"
+                            data-preview="hold"
+                            data-has-editor="@(entry.HasEditor ? "true" : "false")" data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")"
+                            key-held-text="@(entry.ShownName == entry.Name ? null : entry.Name)">@entry.ShownName</a>
+                        <span class="recent-entry-folder small text-secondary text-break">@entry.Folder</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</section>

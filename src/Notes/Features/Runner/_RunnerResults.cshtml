@@ -1,0 +1,23 @@
+@model Notes.Features.Runner._RunnerResults
+@inject Notes.Features.Runner.RunnerTexts Texts
+@* What a query of the runner leads to, fetched while it is typed (?runner=) and put into its panel (_Runner.ts, which chooses among the links).
+   A link may lead to another site, which isn't told the path of the page. *@
+@if (Model.Folder is not null)
+{
+    <div id="runner-folder" class="runner-folder small text-secondary">@Model.Folder</div>
+}
+<div id="runner-results" class="runner-results list-group list-group-flush" role="listbox" aria-label="@Texts.Results">
+    @for (int i = 0; i < Model.Results.Count; i++)
+    {
+        RunnerResultEntry result = Model.Results[i];
+        <a id="runner-result-@i" class="list-group-item list-group-item-action runner-result" href="@result.Address" tabindex="-1" role="option"
+            rel="noopener noreferrer" data-path="@result.Path" data-completion="@result.Completion"><i class="@result.Icon runner-result-icon"></i><span
+                class="runner-result-name">@result.ShownName</span>@if (result.Detail is not null)
+            {<span class="runner-result-file-name small text-secondary">@result.Detail</span>}@if (result.PasswordLocked)
+            {<i class="fa-solid fa-lock fa-xs text-warning" title="@Texts.PasswordLocked" aria-label="@Texts.PasswordLocked"></i>}</a>
+    }
+</div>
+@if (Model.HasMore)
+{
+    <div id="runner-more" class="runner-folder small text-secondary">@Texts.More</div>
+}

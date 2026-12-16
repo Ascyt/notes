@@ -29,15 +29,18 @@ The messages there are:
 |---|---|---|
 | `operations` | The storage operations that run (`OperationsLiveUpdates`) | `_Operations.ts` |
 | `selection` | The user's selection, as `GET ?selection` answers (`SelectionLiveUpdates`) | `_SelectionBar.ts` |
+| `openTabs` | The open tabs the user may see (`OpenTabsLiveUpdates`, see [Open tabs](#open-tabs)) | `_OpenTabs.ts` |
 | `archives` | The archives being made for the user, and those made lately (`ArchiveLiveUpdates`) | `_ArchiveModal.ts` |
 | `archivedFolders` | The archived folders being unzipped or zipped (`ArchivedFolderLiveUpdates`) | `_Unzipping.ts` |
 | `uploadUnzips` | The uploaded archives being unzipped, and those unzipped lately (`UploadUnzipLiveUpdates`) | `_UnzipMark.ts` |
 | `operationEvent` | Storage operations began or ended (done, stopped, failed) at the page's entry, inside it or above it (`OperationNotifications`), several done in one go as one: sent once as it happens, not as state. What is said, and what isn't told at all, is in [Storage operations](storage-operations.md#toasts). | `_Operations.ts` (a toast) |
 | `problems` | The archived directories that need attention (`ProblemLiveUpdates`): address, link, which problem, and whether it can't be opened | `_Operations.ts` |
 | `problemFound` | One of them was found at the page's entry, inside it or above it (`ProblemNotifications`): sent once as it happens, not as state | `_Operations.ts` (a toast) |
-| `recentlyOpened` | To the page of a directory: what its user opened last further down in it (`RecentlyOpenedLiveUpdates`, see [Recently opened](#recently-opened)) | `_RecentlyOpened.ts` |
+| `recentlyOpened` | To the page of a directory: the paths of what its user opened last further down in it (`RecentlyOpenedLiveUpdates`, see [Recently opened](#recently-opened)) | `_RecentlyOpened.ts` |
 
 How far something got is told the same way in each of them, as `status` (`WorkStatus`): the step, how many there are, the fraction of the step, and what it waits for. See [Storage operations](storage-operations.md#steps-and-bars).
+
+**Lists are rendered by the server.** The rows of the operations, the open tabs and what was recently opened are [fragments](components.md#fragments). The message changes in place what only moves (how far an operation got); where rows came or went, the page fetches the list again (only while its dialog is open).
 
 What only says how something ended, once, may still be asked of the server once when a page learns that it ended (no longer in the list): the mark an archived folder ended as (`?zipping`), whether one was unzipped (`?unzip`). That is one request for what the user waits for, not asking again and again.
 
@@ -161,7 +164,7 @@ The file is rendered again when it changes while edited live (`LiveDocuments.Tex
 
 ## Open tabs
 
-The button in the navbar (every logged-in user's page) opens the list of open tabs (`_OpenTabs.cshtml`, `_OpenTabs.ts`), which the server keeps current over the live connection (`OpenTabsLiveUpdates`, message `openTabs`). A tab is a page of an entry with its id (`LiveConnection.PageId`), however many connections it had; the app's own pages (login, errors, …) aren't listed, so their addresses and IP aren't sent anywhere: an admin sees every user's tabs, a group per user that can be collapsed, their own first; anyone else only their own, without the group. Each card says:
+The button in the navbar (every logged-in user's page) opens the list of open tabs (`?fragment=open-tabs`, `_OpenTabsModal.cshtml`), which is fetched again whenever the server tells that it changed (`OpenTabsLiveUpdates`, message `openTabs`; `_OpenTabs.ts`). A tab is a page of an entry with its id (`LiveConnection.PageId`), however many connections it had; the app's own pages (login, errors, …) aren't listed, so their addresses and IP aren't sent anywhere: an admin sees every user's tabs, a group per user that can be collapsed, their own first; anyone else only their own, without the group. Each card says:
 
 - the entry the tab has open (`&path=`, as above), as a link, with a pencil while the tab edits it live (auto-save on: it joined the file, `LiveDocuments.EditingPages`);
 - when it was loaded (`&opened=`, milliseconds since 1970, the same for all its connections; never later than now), the page's own word;
@@ -186,10 +189,11 @@ A tab counts only where both may see it: its own user may open what it says it h
 What a user opened last (specified in [The listing](../preferences/listing.md#recently-opened)) is known from the live connections, in `src/Notes/Features/RecentlyOpened`:
 
 - `TabSessions` keeps the last entry of each [tab](#the-tab-of-the-page) of a user, open or closed, in memory, the last 100 tabs per user. A page that connects is where its tab is now. It was opened when it connected first, by the clock of the app; only what a page that was open before the app started says itself (`&opened=`) counts, so that a restart keeps the order.
-- `RecentlyOpenedLiveUpdates` tells the page of each directory (message `recentlyOpened`) what of it belongs there, the latest first, at most 50: `[ { address, path, folder, name, shownName, icon, hasEditor, opensInEditor } ]`, `path` and `folder` from the directory of the page. Whether the user may open and find each entry is checked each time.
-- The page shows as many of them as the option says (`data-max-entries`): the option may come from the page's address, which the connection doesn't know.
+- `RecentlyOpenedLiveUpdates` tells the page of each directory (message `recentlyOpened`) the paths of what belongs there, the latest first, at most 50. Whether the user may open and find each entry is checked each time.
+- The section is an [extra](components.md#extras) (`?fragment=recently-opened&max=&tab=`), which the page only has if there may be something to show (`RecentlyOpenedEntries.MayHaveSome`). It is fetched once the page is there, and again when the message has other paths than it shows.
+- It shows as many of them as the option says (`max`, `data-max-entries`): the option may come from the page's address, which the connection doesn't know.
 
-The list comes over the connection rather than with the page, as it changes while the page is open, and as the server only knows which tab a page is in once it connects: until then, the entry the tab showed before would be in the list.
+The page says which tab it is in when it fetches the list (`tab`), and the entry that tab showed before is left out: the server may not know yet that the tab went on to this page. A [preview](components.md#the-preview) is a tab of its own.
 
 ## What the page does with requests
 

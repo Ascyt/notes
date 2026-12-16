@@ -8,30 +8,20 @@
 // page is open (the request names the page: live.pageHeaders()). The format and compression it starts with are the option `downloadArchive`
 // (page-options.ts), and what is chosen is saved as a local preference; the password never is.
 //
-// The archived folders in what is downloaded are asked for when it opens (GET ?archive=folders or ?archive=selection-folders). For an admin,
-// each has a box, not ticked at first: not ticked, it goes in as it is kept (its configuration and its archive, sent as "asIs"); ticked, it is
-// unzipped and what is in it goes in. One inside a folder that goes in as it is kept is part of that archive: its box is disabled. If the
+// The dialog is fetched when it opens (?fragment=archive), with the archived folders in what is downloaded. For an admin, each has a
+// box, not ticked at first: not ticked, it goes in as it is kept (its configuration and its archive, sent as "asIs"); ticked, it is unzipped
+// and what is in it goes in. One inside a folder that goes in as it is kept is part of that archive: its box is disabled. If the
 // directory itself goes in as it is kept, the download is its archive (POST ?archive=as-is), and the options are greyed out. Everyone else
 // is told that the folders are unzipped for it.
 (function () {
-    // An archived folder in what is downloaded, as the server lists it
-    interface ArchivedFolder {
+    // An archived folder in what is downloaded, with its box in the dialog (admins only)
+    interface FolderRow {
         path: string;
         label: string;
         zipped: boolean;
         encrypted: boolean;
-        /** The archived folder that holds this one, if there is one. */
-        inside?: string | null;
-    }
-
-    interface FoldersAnswer {
-        /** Whether the user may have archived folders go in as they are kept (admins). */
-        keepsAsIs: boolean;
-        folders: ArchivedFolder[];
-    }
-
-    // An archived folder with its box in the dialog
-    interface FolderRow extends ArchivedFolder {
+        /** The archived folder that holds this one, or '' if there is none. */
+        inside: string;
         box: HTMLInputElement;
         note: HTMLElement;
     }
@@ -51,21 +41,16 @@
         failureStatus: number | null;
     }
 
-    const modal = document.getElementById('archive-modal')!;
-    const form = document.getElementById('archive-form')!;
-    const compression = document.getElementById('archive-compression') as HTMLSelectElement;
-    const storeOption = document.getElementById('archive-compression-store') as HTMLOptionElement;
-    const minOption = document.getElementById('archive-compression-min') as HTMLOptionElement;
-    const password = document.getElementById('archive-password') as HTMLInputElement;
-    const passwordToggle = document.getElementById('archive-password-toggle')!;
-    const options = document.getElementById('archive-options') as HTMLFieldSetElement;
-    const foldersSection = document.getElementById('archive-folders')!;
-    const foldersAdmin = document.getElementById('archive-folders-admin')!;
-    const foldersUser = document.getElementById('archive-folders-user')!;
-    const foldersWarning = document.getElementById('archive-folders-warning')!;
-    const folderList = document.getElementById('archive-folder-list')!;
-    const unzipAll = document.getElementById('archive-unzip-all') as HTMLInputElement;
-    const wholeAsIs = document.getElementById('archive-whole-as-is')!;
+    // The parts of the dialog that is open (bind)
+    let form: HTMLElement;
+    let compression: HTMLSelectElement;
+    let storeOption: HTMLOptionElement;
+    let minOption: HTMLOptionElement;
+    let password: HTMLInputElement;
+    let passwordToggle: HTMLElement;
+    let options: HTMLFieldSetElement;
+    let unzipAll: HTMLInputElement | null; // (only for admins, and only where there are archived folders)
+    let wholeAsIs: HTMLElement;
     const texts = textsOf('archive-texts');
     const FORMAT_OPTION = 'downloadArchive.filetype';
     const COMPRESSION_OPTION = 'downloadArchive.compressionLevel';
@@ -154,71 +139,64 @@
         }
         // The box above them all: ticked if all are, a dash if some are
         const ticked = folders.filter(folder => folder.box.checked).length;
-        unzipAll.checked = folders.length > 0 && ticked === folders.length;
-        unzipAll.indeterminate = ticked > 0 && ticked < folders.length;
+        if (unzipAll) {
+            unzipAll.checked = ticked === folders.length;
+            unzipAll.indeterminate = ticked > 0 && ticked < folders.length;
+        }
 
         const whole = downloadsWholeAsIs();
         options.disabled = whole;
         wholeAsIs.hidden = !whole;
     }
 
-    function showFolders(answer: FoldersAnswer | null): void {
-        folderList.replaceChildren();
-        folders = [];
-        const found = answer && Array.isArray(answer.folders) ? answer.folders : [];
-        foldersSection.hidden = found.length === 0;
-        foldersAdmin.hidden = !(answer && answer.keepsAsIs);
-        foldersUser.hidden = found.length === 0 || Boolean(answer && answer.keepsAsIs);
-        if (found.length === 0)
-            return;
-
-        if (!answer!.keepsAsIs) {
-            foldersWarning.textContent = fillIn(texts.unzippedForIt, { count: found.length });
-            return;
-        }
-        found.forEach(function (found, i) {
-            const row = document.createElement('div');
-            row.className = 'form-check';
-            const box = document.createElement('input');
-            box.type = 'checkbox';
-            box.className = 'form-check-input archive-folder-unzip';
-            box.id = 'archive-folder-' + i;
-            box.dataset.path = found.path;
-            const label = document.createElement('label');
-            label.className = 'form-check-label text-break';
-            label.htmlFor = box.id;
-            const icon = document.createElement('i');
-            icon.className = (found.encrypted ? 'fa-solid fa-shield' : 'fa-solid fa-file-zipper') + ' fa-xs me-1 text-secondary';
-            const name = document.createElement('span');
-            name.textContent = fillIn(texts.unzipFolder, { folder: found.label });
-            const note = document.createElement('span');
-            note.className = 'text-secondary small';
-            label.append(icon, name, note);
-            row.append(box, label);
-            folderList.append(row);
-            folders.push({ ...found, box, note });
-        });
-    }
-
-    async function loadFolders(what: ArchiveRequest): Promise<FoldersAnswer | null> {
-        const value = what.kind === 'selection' ? 'selection-folders' : 'folders';
-        try {
-            const response = await fetch(window.location.pathname + '?archive=' + value, { headers: { 'Accept': 'application/json' } });
-            return response.ok ? await response.json() : null;
-        } catch {
-            return null;
-        }
-    }
-
-    async function open(what: ArchiveRequest): Promise<void> {
+    // The dialog that was fetched, for what it is opened for
+    function bind(dialog: HTMLElement, what: ArchiveRequest): void {
+        const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>('#archive-' + id)!;
+        form = part('form');
+        compression = part('compression');
+        storeOption = part('compression-store');
+        minOption = part('compression-min');
+        password = part('password');
+        passwordToggle = part('password-toggle');
+        options = part('options');
+        unzipAll = part<HTMLInputElement>('unzip-all');
+        wholeAsIs = part('whole-as-is');
         request = what;
-        password.value = '';
-        setPasswordShown(false);
+        folders = [...dialog.querySelectorAll<HTMLInputElement>('.archive-folder-unzip')].map(box => ({
+            path: box.dataset.path!,
+            label: box.dataset.label!,
+            zipped: box.dataset.zipped === 'true',
+            encrypted: box.dataset.encrypted === 'true',
+            inside: box.dataset.inside!,
+            box,
+            note: box.parentElement!.querySelector<HTMLElement>('.archive-folder-note')!
+        }));
         startWithOptions();
-        // (Without the answer, the dialog works as for a download without archived folders: the server unzips them)
-        showFolders(await loadFolders(what));
         updateFolders();
-        bootstrap.Modal.getOrCreateInstance(modal).show();
+
+        form.addEventListener('change', function (e) {
+            if (e.target === unzipAll)
+                folders.forEach(folder => folder.box.checked = unzipAll!.checked);
+            updateCompressionChoices();
+            updateFolders();
+        });
+        // Enter in the password field submits the form
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            void confirm(dialog);
+        });
+        part('confirm').addEventListener('click', () => void confirm(dialog));
+        passwordToggle.addEventListener('click', () => setPasswordShown(password.type === 'password'));
+        dialog.addEventListener('shown.bs.modal', () => (unzipAll ?? (compression.disabled ? password : compression)).focus());
+        dialog.addEventListener('hidden.bs.modal', () => request = null);
+    }
+
+    async function open(what: ArchiveRequest, button?: HTMLElement): Promise<void> {
+        await openDialog('archive', {
+            button,
+            query: what.kind === 'selection' ? { of: 'selection' } : {},
+            prepare: dialog => bind(dialog, what)
+        });
     }
 
     function setPasswordShown(shown: boolean): void {
@@ -236,7 +214,7 @@
         link.remove();
     }
 
-    async function confirm(): Promise<void> {
+    async function confirm(dialog: HTMLElement): Promise<void> {
         if (request === null)
             return;
         const kind = downloadsWholeAsIs() ? 'as-is' : request.kind;
@@ -246,8 +224,7 @@
         request = null;
         if (kind !== 'as-is')
             keepChoice();
-        password.value = ''; // not kept in the page longer than needed
-        bootstrap.Modal.getOrCreateInstance(modal).hide();
+        bootstrap.Modal.getOrCreateInstance(dialog).hide();
 
         const answer = await whileBusy(async function (cover): Promise<ArchiveAnswer> {
             try {
@@ -311,28 +288,7 @@
         });
     }
 
-    form.addEventListener('change', function (e) {
-        if (e.target === unzipAll)
-            folders.forEach(folder => folder.box.checked = unzipAll.checked);
-        updateCompressionChoices();
-        updateFolders();
-    });
-    // Enter in the password field submits the form
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        void confirm();
-    });
-    document.getElementById('archive-confirm')!.addEventListener('click', () => void confirm());
-    passwordToggle.addEventListener('click', () => setPasswordShown(password.type === 'password'));
-    modal.addEventListener('shown.bs.modal', () => (folders.length > 0 ? unzipAll : compression.disabled ? password : compression).focus());
-    // A dialog that was closed without downloading forgets the password typed into it
-    modal.addEventListener('hidden.bs.modal', function () {
-        request = null;
-        password.value = '';
-    });
-
-    if (modal.dataset.opensFromToolbar === 'true')
-        onClickOf('download-button', () => void open({ kind: 'directory' }));
+    onClickOf('download-button', () => void open({ kind: 'directory' }, document.getElementById('download-button')!));
 
     window.archiveDownload = { open };
 })();

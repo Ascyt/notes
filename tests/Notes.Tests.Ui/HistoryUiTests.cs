@@ -89,7 +89,7 @@ public sealed class HistoryUiTests(UiFixture fixture) : UiTest(fixture), IClassF
         await OpenAsync("/docs");
         await Page.Locator("#history-button").ClickAsync();
         // There is no history yet, so there are no times to go by: only the server decides then
-        await Expect(Page.Locator("#history-times li")).Not.ToHaveTextAsync(new Regex("Loading"));
+        await Expect(Page.Locator("#history-times li")).ToHaveTextAsync("The times are not known.");
         await Expect(ViewButton).ToHaveAttributeAsync("aria-disabled", "false");
 
         await Field.FillAsync("2999-01-01T00:00");

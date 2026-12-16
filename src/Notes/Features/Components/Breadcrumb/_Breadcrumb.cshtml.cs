@@ -32,6 +32,12 @@ public class _Breadcrumb : PageModel
     /// <summary>The links of the site shown before the start (<c>Config:BreadcrumbParents</c>).</summary>
     public IReadOnlyList<BreadcrumbParent> VirtualParents => Start.VirtualParents;
 
+    /// <summary>
+    /// Whether the toolbar of the page has the way to the directory above (<see cref="Toolbar.ToolbarButtons.Up"/>), and with it the keys that the
+    /// link to it has here otherwise.
+    /// </summary>
+    public bool HasUpButton { get; init; }
+
     /// <summary>Why the current entry can't be renamed, or null if it can (see <see cref="Rename._RenameInput.DisabledReason"/>).</summary>
     public string? RenameDisabledReason { get; init; }
 

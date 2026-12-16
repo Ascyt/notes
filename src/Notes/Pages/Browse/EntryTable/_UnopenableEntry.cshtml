@@ -29,7 +29,8 @@
                 class="@Model.Icon"></i>
             @if (Model.Href is not null)
             {
-                <a class="@emphasis text-decoration-none" href="@Model.Href" key="@Model.Key" key-anchor="i">@Model.Name</a>
+                <a class="@emphasis text-decoration-none" href="@Model.Href" key="@Model.Key" key-anchor="i"
+                    data-preview="hold">@Model.Name</a>
             }
             else
             {

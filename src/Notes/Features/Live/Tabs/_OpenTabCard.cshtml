@@ -1,0 +1,46 @@
+@model _OpenTabCard
+@inject OpenTabsTexts Texts
+
+@{
+    OpenTab tab = Model.Tab;
+    // The text around the times, which the script writes as the browser has them
+    string[] aroundOpened = Texts.Opened.Split("{time}");
+    string[] aroundLastChange = Texts.LastChange.Split("{time}");
+}
+
+<div class="card open-tab" data-page="@tab.Page" data-user="@Model.User.UserId">
+    <div class="card-body d-flex align-items-start gap-2 py-2 px-3">
+        <div class="flex-grow-1 open-tab-info">
+            @* Which entry it has open, and (the script knows) whether it is this tab *@
+            <div class="d-flex align-items-center gap-2">
+                <a class="text-truncate open-tab-entry" href="@tab.Entry">@Uri.UnescapeDataString(tab.Entry)</a>
+                @if (tab.Editing)
+                {
+                    <span class="badge text-bg-secondary open-tab-editing" title="@Texts.Editing" aria-label="@Texts.Editing"><i class="fa-solid fa-pencil"></i></span>
+                }
+                <span class="badge text-bg-primary open-tab-this" hidden>@Texts.ThisTab</span>
+            </div>
+            <div class="small text-secondary">
+                @if (tab.Opened is { } opened)
+                {
+                    <span>@aroundOpened[0]<time datetime="@opened.ToString("O")"></time>@(aroundOpened.ElementAtOrDefault(1)) ·</span>
+                }
+                @if (tab.LastChange is { } lastChange)
+                {
+                    <span>@aroundLastChange[0]<time datetime="@lastChange.ToString("O")"></time>@(aroundLastChange.ElementAtOrDefault(1))</span>
+                }
+                else
+                {
+                    <span>@Texts.NoChange</span>
+                }
+            </div>
+            @* Shown once asked for: an address says where someone is *@
+            <div class="small text-secondary open-tab-ip">
+                <span class="open-tab-ip-hint">@Texts.ShowIp</span>
+                <span class="open-tab-ip-value">@Texts.Ip.Replace("{ip}", tab.Ip ?? Texts.UnknownIp)</span>
+            </div>
+        </div>
+        <button type="button" id="open-tab-close-@tab.Page" class="btn btn-sm btn-outline-danger open-tab-close" title="@Texts.CloseTab"
+            aria-label="@Texts.CloseTab"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+</div>

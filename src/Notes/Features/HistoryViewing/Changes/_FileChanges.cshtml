@@ -13,7 +13,16 @@
 
 @{
     // Only what reads: the history, the way back to the state of the commit, and for text the zoom of the editor
-    List<ToolbarButton> toolbarButtons = [Buttons.Commits(), Model.CommitChangesButton, Buttons.History()];
+    _Breadcrumb breadcrumb = new()
+    {
+        Start = BreadcrumbStarts.Of(Model.VirtualPath),
+        IsFile = true,
+        VirtualPath = Model.VirtualPath,
+        RenameDisabledReason = Texts.CantBeChanged,
+        ParentsWithoutHistory = Model.ParentsWithoutHistory,
+        HasUpButton = true
+    };
+    List<ToolbarButton> toolbarButtons = [Buttons.Up(breadcrumb), Buttons.Commits(), Model.CommitChangesButton, Buttons.History()];
     if (Model.ShowsText)
     {
         toolbarButtons.Add(Buttons.ZoomOut());
@@ -22,16 +31,9 @@
     string name = System.IO.Path.GetFileName(Model.VirtualPath);
 }
 
-<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
-{
-    Start = BreadcrumbStarts.Of(Model.VirtualPath),
-    IsFile = true,
-    VirtualPath = Model.VirtualPath,
-    RenameDisabledReason = Texts.CantBeChanged,
-    ParentsWithoutHistory = Model.ParentsWithoutHistory
-}"/>
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="breadcrumb"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
-<partial name="/Features/HistoryViewing/Views/_HistoryModal.cshtml" model='new _HistoryModal { Kind = "file" }'/>
+<partial name="/Features/HistoryViewing/Views/_HistoryDialogScript.cshtml" model='new _HistoryDialogScript { Kind = "file" }'/>
 <partial name="/Features/HistoryViewing/Commits/_CommitSidebar.cshtml" model='Model.CommitSidebar ?? new _CommitSidebar { Kind = "file" }'/>
 
 @if (Model.ShowsText)

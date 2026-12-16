@@ -147,7 +147,7 @@ interface UploadOperation {
 type ArchiveRequest = { kind: 'directory' } | { kind: 'selection'; version: number };
 
 interface ArchiveDownload {
-    open(what: ArchiveRequest): Promise<void>;
+    open(what: ArchiveRequest, button?: HTMLElement): Promise<void>;
 }
 
 interface ArchiveUnzipping {
@@ -237,10 +237,43 @@ declare var describeStep: (status: WorkStatus | null | undefined) => string;
 // _Operations.ts (only where someone is logged in)
 declare var runningOperations: RunningOperations | undefined;
 
+/** How a dialog is opened (dialogs.ts). */
+interface OpenDialogOptions {
+    /** What opens it: shows a spinner until the dialog is there. */
+    button?: HTMLElement;
+    /** What else the server is asked with, next to ?fragment=. */
+    query?: Record<string, string>;
+    /** Looks up what is in the dialog and attaches to it, before it is shown. */
+    prepare?: (dialog: HTMLElement) => void;
+}
+
+/** Whether this page is shown in a preview over another one (preview.ts). */
+declare var isInPreview: boolean;
+/**
+ * In the editor of a markdown file: its text rendered by the server, where it has changes that aren't saved, otherwise null. What isn't saved is
+ * kept in the browser by then, so that an editor opened next starts with it.
+ */
+declare var renderUnsaved: (() => Promise<string> | null) | undefined;
+/** In the editor of a file that was also edited in a preview over the page: loads the page again if the text is another there. Whether it does. */
+declare var continueFromPreview: (() => boolean) | undefined;
+/** What renderUnsaved gave, on its way to the page of the file that a preview opens next. */
+declare var unsavedForPreview: { pathname: string; html: Promise<string> } | undefined;
+/** On that page, in the preview. */
+declare var unsavedHtml: Promise<string> | undefined;
+
+/** Whether Escape would close the preview this page is shown in, as it does nothing else in it; only there. */
+declare var wouldEscapeClosePreview: (() => boolean) | undefined;
+/** Closes the preview this page is shown in; only there. */
+declare var closePreview: (() => void) | undefined;
+
+declare var openDialog: (name: string, options?: OpenDialogOptions) => Promise<HTMLElement | null>;
+
 // live.ts: what the server tells the page as it happens
 interface Live {
     /** The random id of the page, the same for all its connections. */
     pageId: string;
+    /** The id of the tab the page is in, the same for each page the tab goes to. */
+    tabId: string;
     /** The header that names the page, for a request of work that is kept while the page is open. */
     pageHeaders(): Record<string, string>;
     /** A new random id. */
@@ -427,12 +460,15 @@ declare var markdownDiagramsRendered: Promise<void> | undefined;
 declare var markdownRendering: { render(elements: Element[]): Promise<void> };
 declare var printMarkdown: () => Promise<void>;
 
-// The history (_HistoryModal.ts, _CommitSidebar.ts)
-declare var openHistoryModal: () => void;
+// The history (_CommitSidebar.ts)
 declare var toggleCommitSidebar: () => void;
 
 // shortcuts.ts: whether the key event is one of the element's shortcuts
 declare var matchesShortcutOf: (el: Element, e: KeyboardEvent) => boolean;
+/** Shows or hides the shortcuts on the elements, as holding Right Ctrl does. */
+declare var showKeyHints: (shown: boolean) => void;
+/** Whether Escape would do something in this page now. */
+declare var isEscapeTaken: () => boolean;
 
 // Archives and passwords
 declare var archiveDownload: ArchiveDownload;
@@ -448,10 +484,21 @@ declare var uploadOperation: UploadOperation | undefined;
 interface BootstrapModal {
     show(): void;
     hide(): void;
+    dispose(): void;
 }
 
+/** HTMX, on every page (_Head.cshtml): what the scripts use of it. */
+declare var htmx: {
+    /** Makes the hx- attributes in the element work, for one that HTMX didn't put there itself. */
+    process(element: Element): void;
+    trigger(element: Element, event: string): void;
+};
+
 declare var bootstrap: {
-    Modal: { getOrCreateInstance(element: Element): BootstrapModal };
+    Modal: {
+        getOrCreateInstance(element: Element): BootstrapModal;
+        getInstance(element: Element): BootstrapModal | null;
+    };
     Tooltip: {
         new (element: Element, options?: { trigger?: string }): unknown;
         getInstance(element: Element): { dispose(): void } | null;

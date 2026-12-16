@@ -89,8 +89,7 @@ public sealed class ListingOptionsTests(NotesAppFactory app) : IntegrationTest(a
     {
         ConfigureMixed("""{ "ordering": { "by": "name", "direction": "asc" } }""");
 
-        RunnerAnswer? answer = await (await Client.GetAsync(Users.Alice, "/mixed?runner=" + Uri.EscapeDataString("./")))
-            .Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation);
+        RunnerAnswer? answer = await RunnerAnswer.ReadAsync(await Client.GetAsync(Users.Alice, "/mixed?runner=" + Uri.EscapeDataString("./")), Cancellation);
 
         // (closed may not be opened, so the runner doesn't go there)
         Assert.Equal(["keep.md", "open.md", "view.md"], answer!.Results.Select(result => result.Name));
@@ -121,7 +120,7 @@ public sealed class ListingOptionsTests(NotesAppFactory app) : IntegrationTest(a
         await SetOwnAsync(Users.Alice, "/docs", """{ "openMarkdownIn": "editor" }""");
 
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
-        RunnerAnswer? answer = await (await Client.GetAsync(Users.Alice, "/docs?runner=a.md")).Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation);
+        RunnerAnswer? answer = await RunnerAnswer.ReadAsync(await Client.GetAsync(Users.Alice, "/docs?runner=a.md"), Cancellation);
         string carols = await BodyOf(await Client.GetAsync(Users.Carol, "/docs"));
 
         Assert.Contains("href=\"/docs/a.md?edit\"", listing);

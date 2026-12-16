@@ -9,9 +9,12 @@ public class _HistoryModal : PageModel
     public const string Styles = "Features/HistoryViewing/Views/_HistoryModal.css";
     public const string Script = "Features/HistoryViewing/Views/_HistoryModal.js";
 
-    /// <summary>The query parameter that asks for the times at which the entry can be seen as it was (as JSON), which the dialog shows.</summary>
-    public const string VisibleTimesParameter = "history";
+    /// <summary>What <c>?fragment=</c> calls it.</summary>
+    public const string FragmentName = "history";
 
-    /// <summary>What is looked at ("file" or "directory"), used in the text.</summary>
-    public string Kind { get; init; } = "";
+    /// <summary>Whether a file is looked at (otherwise a directory), for the texts.</summary>
+    public required bool IsFile { get; init; }
+
+    /// <summary>The times at which the entry can be seen as it was, the latest first; null where there is no history yet.</summary>
+    public required IReadOnlyList<States.VisibleTimeRange>? VisibleTimes { get; init; }
 }

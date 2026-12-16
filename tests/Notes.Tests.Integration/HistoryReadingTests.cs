@@ -1,6 +1,6 @@
 ﻿using System.IO.Compression;
 using System.Net;
-using System.Text.Json;
+using System.Text.RegularExpressions;
 using Notes.Features.HistoryViewing.Requests;
 
 namespace Notes.Tests.Integration;
@@ -110,7 +110,7 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
         string admin = await BodyOf(await Client.GetAsync(Users.Admin, "/docs/nested/b.md?" + At(then)));
         string alice = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/nested/b.md?" + At(then)));
 
-        Assert.Matches(@"href=""/docs""[^>]*title=""The configuration leaves this directory out of the history.""[^>]*data-no-history-parent=""docs""", admin);
+        Assert.Matches(@"href=""/docs""[^>]*title=""This directory is left out of the history \(set in the configuration\).""[^>]*data-no-history-parent=""docs""", admin);
         Assert.Matches(@"href=""/docs""[^>]*title=""Insufficient permissions to see this directory as it was.""[^>]*data-no-history-parent=""docs""", alice);
         Assert.DoesNotContain("data-no-history-parent=\"\"", alice);
     }
@@ -166,10 +166,11 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
 
     private async Task<List<(string After, string? Until)>> TimesAsync(TestUser user, string path)
     {
-        HttpResponseMessage response = await Client.GetAsync(user, path + "?history");
+        HttpResponseMessage response = await Client.GetAsync(user, path + "?fragment=history");
         await AssertStatus(HttpStatusCode.OK, response);
-        using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancellation));
-        return [.. json.RootElement.GetProperty("ranges").EnumerateArray().Select(range => (range.GetProperty("after").GetString()!, range.GetProperty("until").GetString()))];
+        // (The last one has no end: it goes up to now)
+        return [.. Regex.Matches(await BodyOf(response), "data-after=\"([^\"]+)\" data-until=\"([^\"]*)\"")
+            .Select(range => (range.Groups[1].Value, range.Groups[2].Value is { Length: > 0 } until ? until : null))];
     }
 
     [Fact]
@@ -203,11 +204,11 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
         SetRoot(historyAllow: ["g:team"]);
         _ = CommitNow();
 
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Bob, "/readme.md?history"));
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/readme.md?history"));
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault/secret.md?history"));
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault?history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Bob, "/readme.md?fragment=history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/readme.md?fragment=history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault/secret.md?fragment=history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault?fragment=history"));
         Tree.Config("docs", Cfg.Folder(gitignore: true));
-        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/a.md?history"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/a.md?fragment=history"));
     }
 }

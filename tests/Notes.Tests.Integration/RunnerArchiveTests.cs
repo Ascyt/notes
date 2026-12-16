@@ -13,12 +13,10 @@ public sealed class RunnerArchiveTests() : IntegrationTest(new NotesAppFactory()
 {
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
 
-    private sealed record RunnerAnswer(string Address);
-
     private async Task<string?> RunAsync(string query)
     {
         HttpResponseMessage response = await Client.GetAsync(Users.Alice, "/?runner=" + Uri.EscapeDataString(query));
-        return response.StatusCode == HttpStatusCode.NotFound ? null : (await response.Content.ReadFromJsonAsync<RunnerAnswer>(Cancellation))!.Address;
+        return response.StatusCode == HttpStatusCode.NotFound ? null : (await RunnerAnswer.ReadAsync(response, Cancellation)).Address;
     }
 
     [Fact]

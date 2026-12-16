@@ -11,11 +11,8 @@
         <span id="runner-busy" class="spinner-border spinner-border-sm text-secondary runner-busy" role="status" hidden></span>
     </div>
     <div id="runner-message" class="runner-message small text-danger" aria-live="polite" hidden></div>
-    <div id="runner-panel" class="runner-panel" hidden>
-        <div id="runner-folder" class="runner-folder small text-secondary"></div>
-        <div id="runner-results" class="runner-results list-group list-group-flush" role="listbox" aria-label="@Texts.Results"></div>
-        <div id="runner-more" class="runner-folder small text-secondary" hidden>@Texts.More</div>
-    </div>
+    @* What the query leads to (_RunnerResults) *@
+    <div id="runner-panel" class="runner-panel" hidden></div>
 </form>
 <script-texts id="runner-texts" texts="@Texts"/>
 <script component-asset="@Notes.Features.Runner._Runner.Script"></script>

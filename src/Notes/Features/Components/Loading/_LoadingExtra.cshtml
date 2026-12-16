@@ -1,0 +1,7 @@
+@model _LoadingExtra
+@inject LoadingTexts Texts
+
+@* Where an extra of the page will be, until it is there (docs/development/principles.md, The server renders the HTML) *@
+<p class="loading-extra small text-secondary mt-3 mb-0" role="status">
+    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> @Texts.Loading(Model.What)
+</p>

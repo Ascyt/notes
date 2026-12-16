@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
+using Notes.Features.Fragments;
 using Notes.Features.Preferences.Editing;
 using Notes.Features.Preferences.OnPage;
 using Notes.Features.Preferences.Options;
@@ -29,6 +30,6 @@ public static class PreferencesServices
         // The preferences of an entry (?preferences): its texts are the site's to replace (see PreferencesViewTexts)
         services.TryAddSingleton<PreferencesViewTexts>();
         _ = services.AddComponentStyles(PreferencesView.Styles);
-        return services.AddEntryAction<PreferencesHandler>();
+        return services.AddEntryAction<PreferencesHandler>().AddFragment<PreferencesLegendDialog>();
     }
 }

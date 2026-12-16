@@ -20,7 +20,7 @@ public sealed class AddNoPasswordTests
     [Fact]
     public void A_file_of_1_3_0_keeps_its_comments_and_gets_a_password_of_null_with_its_comment_before_files()
     {
-        const string old = """
+        string old = """
                            {
                                // mine
                                "version": "1.3.0",
@@ -29,7 +29,7 @@ public sealed class AddNoPasswordTests
                                // the files
                                "files": []
                            }
-                           """;
+                           """.ReplaceLineEndings("\n");
 
         MigrationResult result = Migrator.Migrate(old);
 

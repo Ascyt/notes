@@ -41,7 +41,7 @@ public sealed class PasswordAccessTests(NotesAppFactory app) : PasswordTest(app)
     [InlineData("?download")]
     [InlineData("?raw")]
     [InlineData("?thumbnail")]
-    [InlineData("?history")]
+    [InlineData("?fragment=history")]
     [InlineData("?before=2020-01-01T00:00:00Z")]
     public async Task Every_way_to_read_a_locked_file_asks_for_its_password(string query)
     {

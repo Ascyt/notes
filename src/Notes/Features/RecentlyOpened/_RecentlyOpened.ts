@@ -1,46 +1,44 @@
-// What the user recently opened further down in the directory (_RecentlyOpened.cshtml): the last part of the listing, which the server keeps up to
-// date over the live connection (the message 'recentlyOpened', see RecentlyOpenedLiveUpdates). It is there only while it has something in it.
+// What the user recently opened further down in the directory (_RecentlyOpened.cshtml): HTMX fetches it once the page is there. The server tells the
+// paths that belong in it whenever they change (the message 'recentlyOpened', see RecentlyOpenedLiveUpdates): where others are shown, it is
+// fetched again.
 (function () {
-    interface RecentEntry {
-        address: string;
-        path: string;
-        folder: string;
-        name: string;
-        shownName: string;
-        icon: string;
-        hasEditor: boolean;
-        opensInEditor: boolean;
-    }
+    const section = () => document.getElementById('recently-opened')!;
+    let told: string | null = null; // the paths the server told last, as one text
+    let isFetching = section().querySelector('.loading-extra') !== null;
+    let toldMeanwhile = false; // while it was being fetched
 
-    const group = document.getElementById('recently-opened-group') as HTMLTableElement;
-    const template = document.getElementById('recently-opened-row') as HTMLTemplateElement;
-    const rows = group.tBodies[0];
-    const maxEntries = Number(group.dataset.maxEntries);
+    const shown = () => [...section().querySelectorAll<HTMLElement>('.recent-entry')].map(row => row.dataset.path).join('\n');
 
-    function rowOf(entry: RecentEntry): HTMLElement {
-        const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
-        row.dataset.path = entry.path;
-        row.querySelector('i')!.className = entry.icon;
-        // (The data- attributes are those of the listing's links: Alt and a click opens the other view of a Markdown file, _EntryGroup.ts)
-        const link = row.querySelector('a')!;
-        link.href = entry.address;
-        link.textContent = entry.shownName;
-        link.title = entry.path;
-        link.dataset.hasEditor = String(entry.hasEditor);
-        link.dataset.opensInEditor = String(entry.opensInEditor);
-        if (entry.shownName !== entry.name)
-            link.setAttribute('key-held-text', entry.name);
-        row.querySelector('.recent-entry-folder')!.textContent = entry.folder;
-        return row;
+    function fetchIfChanged(): void {
+        if (isFetching || told === null || told === shown())
+            return;
+        isFetching = true;
+        htmx.trigger(section(), 'notes:refresh');
     }
 
     live.on('recentlyOpened', function (data) {
-        const entries = (data as RecentEntry[]).slice(0, maxEntries);
-        // (The rows are made anew: the focus stays on the entry it was on)
-        const focused = document.activeElement?.closest<HTMLElement>('.recent-entry')?.dataset.path;
-        rows.replaceChildren(...entries.map(rowOf));
-        group.hidden = entries.length === 0;
-        if (focused !== undefined)
-            [...rows.rows].find(row => row.dataset.path === focused)?.querySelector('a')?.focus();
+        told = (data as string[]).slice(0, Number(section().dataset.maxEntries)).join('\n');
+        toldMeanwhile = isFetching;
+        fetchIfChanged();
+    });
+
+    // The server leaves out what this tab showed before, also while it doesn't know yet that the tab went on to this page
+    document.addEventListener('htmx:configRequest', function (e) {
+        if (e.target === section())
+            (e as CustomEvent<{ parameters: Record<string, string> }>).detail.parameters.tab = live.tabId;
+    });
+    document.addEventListener('htmx:afterRequest', function (e) {
+        // (Not the detail's own elt: that is the parent, once the section was put in place of itself)
+        const { requestConfig, successful } = (e as CustomEvent<{ requestConfig: { elt: Element }; successful: boolean }>).detail;
+        if (requestConfig.elt.id !== 'recently-opened')
+            return;
+        isFetching = false;
+        // It is only an extra: where it can't be fetched, it isn't there
+        if (!successful)
+            section().replaceChildren();
+        else if (toldMeanwhile) {
+            toldMeanwhile = false;
+            fetchIfChanged();
+        }
     });
 })();

@@ -46,32 +46,33 @@
     }
     else
     {
-        string? rootKey = Model.ParentVirtualPath == Model.RootVirtualPath ? "!ArrowUp Backspace" : null;
+        string? rootKey = !Model.HasUpButton && Model.ParentVirtualPath == Model.RootVirtualPath ? "!ArrowUp Backspace" : null;
         @* A directory without history is shown like such an entry of a listing (see _UnopenableEntry): low-emphasis, with a crossed-out
            calendar, and a link to it as it is now (the history card keeps the time on it, and the page says why it can't be seen as it was),
            unless it is gone. Each kind has its own element, as Razor writes a data- attribute even when its value is null. *@
         if (Model.ParentsWithoutHistory.TryGetValue(Model.RootVirtualPath, out ParentWithoutHistory? rootWithoutHistory))
         {
-            <a href="@Model.RootAddress" title="@rootName. @rootWithoutHistory.Reason" key="@rootKey" data-no-history-parent=""
+            <a href="@Model.RootAddress" title="@rootName. @rootWithoutHistory.Reason" key="@rootKey" data-no-history-parent="" data-preview="hold"
                 class="text-secondary text-decoration-none d-flex align-items-center">
                 <i class="fa-regular fa-house fa-xs"></i><i class="fa-solid fa-calendar-xmark fa-xs ms-1" aria-label="@rootWithoutHistory.Reason"></i>
             </a>
         }
         else
         {
-            <a href="@Model.RootAddress" title="@rootName" class="text-decoration-none d-flex align-items-center" key="@rootKey">
+            <a href="@Model.RootAddress" title="@rootName" class="text-decoration-none d-flex align-items-center" key="@rootKey"
+                data-preview="hold">
                 <i class="fa-regular fa-house fa-xs"></i>@if (unlocked.Contains(Model.RootVirtualPath)) {@unlockedMark(null)}
             </a>
         }
         <span class="text-secondary opacity-50">/</span>
         @* Stands for the outer parents once even their dots don't fit; leads to the innermost of them *@
         <span id="breadcrumb-collapsed" class="breadcrumb-part" hidden>
-            <a class="text-decoration-none" href="@Model.RootAddress" aria-label="@Texts.DirectoriesAbove">…</a>
+            <a class="text-decoration-none" href="@Model.RootAddress" aria-label="@Texts.DirectoriesAbove" data-preview="hold">…</a>
             <span class="text-secondary opacity-50">/</span>
         </span>
         @foreach ((string name, string virtualPath) in Model.Parents)
         {
-            string? key = virtualPath == Model.ParentVirtualPath ? "!ArrowUp Backspace" : null;
+            string? key = !Model.HasUpButton && virtualPath == Model.ParentVirtualPath ? "!ArrowUp Backspace" : null;
             string address = VirtualPaths.ToAddress(virtualPath);
             @* The name, or in its place a dot (_Breadcrumb.ts), which has the name as its tooltip *@
             Func<object?, object> dot = @<i class="fa-solid fa-circle breadcrumb-dot" title="@name" aria-label="@name" hidden></i>;
@@ -79,7 +80,7 @@
                 @if (!Model.ParentsWithoutHistory.TryGetValue(virtualPath, out ParentWithoutHistory? withoutHistory))
                 {
                     @* (The open lock is part of the name, so it goes with it where a dot takes its place) *@
-                    <a class="text-decoration-none" href="@address" key="@key"><span class="breadcrumb-name">@name@if (unlocked.Contains(virtualPath))
+                    <a class="text-decoration-none" href="@address" key="@key" data-preview="hold"><span class="breadcrumb-name">@name@if (unlocked.Contains(virtualPath))
                         {@unlockedMark(null)}@if (archived.TryGetValue(virtualPath, out var parentState)) {@archivedMark(parentState)}@if (withProblems.TryGetValue(virtualPath, out var parentProblem)) {@problemMark(parentProblem)}@if (unlisted.Contains(virtualPath))
                         {@unlistedMark(null)}</span>@dot(null)</a>
                 }
@@ -91,7 +92,7 @@
                     if (withoutHistory.ExistsNow)
                     {
                         <a class="text-secondary text-decoration-none" href="@address" key="@key" title="@withoutHistory.Reason"
-                            data-no-history-parent="@virtualPath">@nameWithoutHistory(null)@dot(null)</a>
+                            data-no-history-parent="@virtualPath" data-preview="hold">@nameWithoutHistory(null)@dot(null)</a>
                     }
                     else
                     {

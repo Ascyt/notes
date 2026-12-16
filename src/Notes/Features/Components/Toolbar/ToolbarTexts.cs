@@ -7,6 +7,11 @@ namespace Notes.Features.Components.Toolbar;
 /// </summary>
 public class ToolbarTexts
 {
+    public virtual string Up => "Go to the directory above";
+
+    /// <summary>Why <see cref="Up"/> is disabled in the topmost directory.</summary>
+    public virtual string NothingAbove => "There is no directory above this one.";
+
     public virtual string Save => "Save";
     public virtual string AutoSave => "Auto-save";
 

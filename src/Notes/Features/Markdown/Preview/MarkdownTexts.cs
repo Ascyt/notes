@@ -10,6 +10,9 @@ public class MarkdownTexts
     public virtual string EditHere => "Edit here";
     public virtual string ViewSourceHere => "View the source here";
 
+    /// <summary>Above the text, in a preview opened from the editor.</summary>
+    public virtual string WithUnsavedChanges => "With the changes that aren't saved yet.";
+
     // Above the source of a file that isn't rendered
 
     public virtual string TooLargeToRender(string most) => $"Shown as source: files larger than {most} are not rendered.";
@@ -19,6 +22,8 @@ public class MarkdownTexts
     // The scripts'
 
     public virtual string DiagramNotDrawn => "This diagram could not be drawn: {error}";
+
+    public virtual string UnsavedNotShown => "The unsaved changes could not be shown: this is the file as it was saved last.";
 
     public virtual string PrintHint
         => "For the best result, uncheck \"Print headers and footers\" in the print dialog. Use a Chromium-based browser for properly styled headers and footers.";

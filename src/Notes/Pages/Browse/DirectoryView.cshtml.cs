@@ -331,6 +331,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>How many entries "Recently opened" has at most, at the end of the listing; 0 where the listing has no such part.</summary>
     public int MaxRecentlyOpened { get; init; }
 
+    /// <summary>Whether "Recently opened" may have entries, so that the page says that they are loading.</summary>
+    public bool MayHaveRecentlyOpened { get; init; }
+
     /// <summary>Asked for every entry of the listing, so not a search through the selection each time.</summary>
     public bool IsSelected(string virtualPath)
         => (_selectedPaths ??= new HashSet<string>(Selection.Paths, StringComparer.OrdinalIgnoreCase)).Contains(virtualPath);

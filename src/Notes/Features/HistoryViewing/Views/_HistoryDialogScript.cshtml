@@ -1,0 +1,5 @@
+@model _HistoryDialogScript
+@inject HistoryTexts Texts
+@* Opens the choice of an earlier state (_HistoryModal.cshtml) from the History button, on each page that has it *@
+<script-texts id="history-texts-modal" texts="@Texts" data-kind="@Model.Kind"/>
+<script component-asset="@_HistoryModal.Script"></script>

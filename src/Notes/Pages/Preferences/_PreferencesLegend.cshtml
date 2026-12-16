@@ -1,0 +1,21 @@
+@model Notes.Pages.Preferences._PreferencesLegend
+@inject PreferencesViewTexts Texts
+
+@* What the colors of the right editor mean, and how the layers decide, so that they don't need hovering *@
+<modal id="preferences-legend" title="@Texts.LegendTitle" title-icon="fa-solid fa-circle-info" close-label="@Texts.Close" large scrollable>
+    <div class="modal-body">
+        <p>@Texts.LegendIntro</p>
+        <ol class="preferences-legend-layers mb-3">
+            @foreach ((string source, string label, string description) in Model.SourcesWith(Texts))
+            {
+                <li class="preferences-legend-layer">
+                    <div class="fw-semibold preference-from-@source"><span class="preferences-legend-swatch">■</span> @label</div>
+                    <div class="small">@description</div>
+                </li>
+            }
+        </ol>
+        <p class="small">@Texts.LegendPaths</p>
+        <p class="small mb-0">@Texts.LegendAutomatic</p>
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>

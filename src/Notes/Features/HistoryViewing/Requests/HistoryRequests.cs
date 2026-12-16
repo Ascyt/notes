@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Notes.Features.Components.Download;
 using Notes.Features.Components.Selection;
 using Notes.Features.Configuration;
+using Notes.Features.Fragments;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Commits;
+using Notes.Features.HistoryViewing.States;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Media;
 using Notes.Pages.Browse;
@@ -26,8 +28,8 @@ public sealed record HistoryAnswer(IActionResult? Result, EarlierStatePage? Page
 
 /// <summary>
 /// Answers the GET requests of the page of an entry that are about its history: the entry as it was (<c>?before=</c>, <c>?commit=</c>), what
-/// a commit changed of it (<c>&amp;changes</c>), the commits that changed it (<c>?commits</c>) and the times at which it can be seen
-/// (<c>?history</c>). They have rules of their own (docs/development/history-specification.md), also for paths where nothing is now, so they
+/// a commit changed of it (<c>&amp;changes</c>), the commits that changed it (<c>?commits</c>) and the choice of a time
+/// (<c>?fragment=history</c>). They have rules of their own (docs/development/history-specification.md), also for paths where nothing is now, so they
 /// come before the page looks for the entry on disk.
 /// </summary>
 public sealed class HistoryRequests(
@@ -36,6 +38,7 @@ public sealed class HistoryRequests(
     CommitChangesRequests commitChangesRequests,
     CommitChangesViews commitChangesViews,
     ThumbnailHandler thumbnailHandler,
+    FragmentAnswers fragments,
     IModelMetadataProvider modelMetadata)
 {
     /// <summary>Whether the request is about the history, and so for <see cref="AnswerAsync"/>.</summary>
@@ -43,7 +46,7 @@ public sealed class HistoryRequests(
         => query.ContainsKey(_CommitSidebar.CommitListParameter)
            || query.ContainsKey(CommitChangesRequests.ChangesParameter)
            || EarlierStateParameter.IsIn(query)
-           || query.ContainsKey(_HistoryModal.VisibleTimesParameter);
+           || query[FragmentAnswers.Parameter] == _HistoryModal.FragmentName;
 
     /// <summary>
     /// Whether the request (one <see cref="IsFor"/> is true of) is answered with a page, rather than with data for a script or with bytes.
@@ -65,7 +68,7 @@ public sealed class HistoryRequests(
             return new(new BadRequestResult());
         if (EarlierStateParameter.IsIn(query))
             return await EarlierStateAsync(context, virtualPath);
-        return new(TimesAtWhichEntryCanBeSeen(context.User, virtualPath));
+        return new(ChoiceOfTime(context, virtualPath));
     }
 
     /// <summary>An address with <c>?before=</c> or <c>?commit=</c>: the entry as it was, if the user may see it so.</summary>
@@ -163,18 +166,19 @@ public sealed class HistoryRequests(
                 query.ContainsKey("edit"), context.Request.Host.Host)));
     }
 
-    /// <summary><c>?history</c>: the times at which the entry can be seen as it was, for the dialog of the history button.</summary>
-    private IActionResult TimesAtWhichEntryCanBeSeen(ClaimsPrincipal user, string virtualPath)
-    {
-        if (earlierStateRequests.TimesAtWhichEntryCanBeSeen(user, virtualPath) is not { } ranges)
-            return new NotFoundResult();
-
-        return new JsonResult(new
-        {
-            ranges = ranges.Select(range => new { after = EarlierStateTime.Format(range.After), until = range.Until is { } until
-                ? EarlierStateTime.Format(until) : null })
-        });
-    }
+    /// <summary>
+    /// <c>?fragment=history</c>: the dialog of the history button, with the times at which the entry can be seen as it was. (No <see
+    /// cref="IEntryFragment"/>, as there may be nothing at the path now.)
+    /// </summary>
+    private IActionResult ChoiceOfTime(HttpContext context, string virtualPath)
+        => fragments.Of(context, earlierStateRequests.TryGetTimesAtWhichEntryCanBeSeen(context.User, virtualPath, out IReadOnlyList<VisibleTimeRange>? times)
+            ? new FragmentView("/Features/HistoryViewing/Views/_HistoryModal.cshtml", new _HistoryModal
+            {
+                // (Said by the page, as there may be nothing at the path now. Only for what the dialog calls it.)
+                IsFile = context.Request.Query["kind"] != "directory",
+                VisibleTimes = times
+            })
+            : null);
 
     /// <summary>
     /// <c>?commits</c>: a page (<c>&amp;page=</c>, from 1) of the commits that changed the entry, for the sidebar of the list of changes (as its

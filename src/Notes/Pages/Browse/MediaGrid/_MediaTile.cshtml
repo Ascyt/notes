@@ -39,7 +39,7 @@
         </span>
         <span class="media-caption"><span class="entry-index">@Model.Number</span><a
             class="media-name media-name-link @(Model.Entry.Mark == ChangeMark.Deleted ? "text-decoration-line-through" : "text-decoration-none")"
-            href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index" title="@Model.Name"
+            href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index" data-preview="hold" title="@Model.Name"
             key-held-text="@(Model.Title is null ? null : Model.Name)">@Model.ShownName</a>@if (Model.Entry.IsUnlisted)
             {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (Model.Entry.IsUnlocked)
             {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (Model.Entry.Mark is { } mark)
@@ -61,7 +61,8 @@ else
         @<text>
             @if (Model.Href is not null)
             {
-                <a class="media-link @emphasis text-decoration-none" href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index">
+                <a class="media-link @emphasis text-decoration-none" href="@Model.Href" key="@Model.OpenKey" key-anchor=".entry-index"
+                    data-preview="click">
                     <span class="media-picture"><i class="@Model.Icon media-placeholder"></i></span>
                     @caption(null)
                 </a>

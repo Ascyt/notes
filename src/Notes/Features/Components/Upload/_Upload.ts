@@ -18,20 +18,59 @@
     const operations = window.uploadOperation || null; // (only for those logged in, who are the only ones who can upload)
     const directory = window.location.pathname;
 
-    const modalElement = document.getElementById('upload-modal')!;
-    const list = document.getElementById('upload-list')!;
     const overlay = document.getElementById('upload-drop-overlay')!;
-    const progress = document.getElementById('upload-progress')!;
-    const statusText = document.getElementById('upload-status')!;
-    const bar = document.getElementById('upload-bar')!;
-    const detail = document.getElementById('upload-detail')!;
-    const errorBox = document.getElementById('upload-error')!;
-    const addMoreButton = document.getElementById('upload-add-more') as HTMLButtonElement;
-    const cancelButton = document.getElementById('upload-cancel')!;
-    const confirmButton = document.getElementById('upload-confirm') as HTMLButtonElement;
-    const unzipField = document.getElementById('upload-unzip-field')!;
-    const unzipAll = document.getElementById('upload-unzip-all') as HTMLInputElement;
-    const resumeNote = document.getElementById('upload-resume-note')!;
+
+    // The parts of the dialog while it is open (bind)
+    let modalElement: HTMLElement;
+    let list: HTMLElement;
+    let progress: HTMLElement;
+    let statusText: HTMLElement;
+    let bar: HTMLElement;
+    let detail: HTMLElement;
+    let errorBox: HTMLElement;
+    let addMoreButton: HTMLButtonElement;
+    let cancelButton: HTMLElement;
+    let confirmButton: HTMLButtonElement;
+    let unzipField: HTMLElement;
+    let unzipAll: HTMLInputElement | null = null;
+    let resumeNote: HTMLElement;
+
+    function bind(dialog: HTMLElement): void {
+        const part = <T extends HTMLElement>(id: string) => dialog.querySelector<T>('#upload-' + id)!;
+        modalElement = dialog;
+        list = part('list');
+        progress = part('progress');
+        statusText = part('status');
+        bar = part('bar');
+        detail = part('detail');
+        errorBox = part('error');
+        addMoreButton = part('add-more');
+        cancelButton = part('cancel');
+        confirmButton = part('confirm');
+        unzipField = part('unzip-field');
+        unzipAll = part<HTMLInputElement>('unzip-all');
+        resumeNote = part('resume-note');
+
+        unzipAll.addEventListener('change', function () {
+            for (const item of archivesToDo())
+                item.unzip = unzipAll!.checked;
+            render();
+        });
+        addMoreButton.addEventListener('click', () => input.click());
+        part('pick-again').addEventListener('click', () => input.click());
+        cancelButton.addEventListener('click', function () {
+            if (isUploading) {
+                controller!.abort();
+                return;
+            }
+            discardStored();
+            items = [];
+            closeModal();
+        });
+        confirmButton.addEventListener('click', () => void upload());
+        dialog.addEventListener('hidden.bs.modal', () => unzipAll = null);
+        render();
+    }
 
     // What can be unzipped (UploadedArchives.FormatOf)
     const isArchive = (name: string) => /\.(zip|7z)$/i.test(name);
@@ -47,8 +86,8 @@
 
     function itemOf(file: File): UploadItem {
         const archives = archivesToDo();
-        // A new archive is ticked as the others are (as the box above them is, at first)
-        const unzip = archives.length === 0 ? true : archives.every(item => item.unzip) || (unzipAll.indeterminate ? true : unzipAll.checked);
+        // A new archive is ticked, unless the others are all unticked
+        const unzip = archives.length === 0 || archives.some(item => item.unzip);
         return { file, name: file.name, size: file.size, lastModified: file.lastModified, unzip: isArchive(file.name) && unzip, state: 'todo', id: null, offset: 0 };
     }
 
@@ -142,7 +181,7 @@
             list.appendChild(row);
         });
         unzipField.hidden = archivesToDo().length === 0;
-        unzipAll.disabled = isUploading;
+        unzipAll!.disabled = isUploading;
         updateUnzipAll();
         confirmButton.disabled = isUploading || !items.some(item => item.state === 'todo' && item.file);
         resumeNote.hidden = !items.some(item => item.state === 'todo' && !item.file);
@@ -152,14 +191,9 @@
     function updateUnzipAll(): void {
         const archives = archivesToDo();
         const ticked = archives.filter(item => item.unzip).length;
-        unzipAll.checked = archives.length > 0 && ticked === archives.length;
-        unzipAll.indeterminate = ticked > 0 && ticked < archives.length;
+        unzipAll!.checked = archives.length > 0 && ticked === archives.length;
+        unzipAll!.indeterminate = ticked > 0 && ticked < archives.length;
     }
-    unzipAll.addEventListener('change', function () {
-        for (const item of archivesToDo())
-            item.unzip = unzipAll.checked;
-        render();
-    });
 
     // While it uploads, only Cancel can be used (and not by Escape, which is too easily pressed): the dialog can't be closed otherwise
     function setBusy(busy: boolean): void {
@@ -187,8 +221,17 @@
         });
     }
 
-    function openModal(): void {
-        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+    // Shows the files there are now: in the dialog, which is fetched first if it isn't open
+    async function openModal(): Promise<void> {
+        const isOpen = unzipAll !== null;
+        if (!await openDialog('upload', { button: document.getElementById('upload-button')!, prepare: bind })) {
+            items = items.filter(item => item.state !== 'todo' || !item.file); // (nothing shows that they are still there)
+            return;
+        }
+        if (isOpen) {
+            errorBox.hidden = true;
+            render();
+        }
     }
 
     function closeModal(): void {
@@ -217,9 +260,7 @@
             else
                 items.push(itemOf(file));
         }
-        errorBox.hidden = true;
-        render();
-        openModal();
+        void openModal();
     }
 
     const hex = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -375,22 +416,10 @@
     window.addEventListener('beforeunload', warnBeforeUnload);
 
     document.getElementById('upload-button')!.addEventListener('click', () => input.click());
-    addMoreButton.addEventListener('click', () => input.click());
-    document.getElementById('upload-pick-again')!.addEventListener('click', () => input.click());
     input.addEventListener('change', function () {
         addFiles([...input.files!]);
         input.value = ''; // so that picking the same file again fires another change event
     });
-    cancelButton.addEventListener('click', function () {
-        if (isUploading) {
-            controller!.abort();
-            return;
-        }
-        discardStored();
-        items = [];
-        closeModal();
-    });
-    confirmButton.addEventListener('click', () => void upload());
 
     // ---- Continuing an upload that didn't finish (upload-operation.ts asked, and opened this directory for it)
 
@@ -403,9 +432,7 @@
             return;
         }
         items = operation.files.map(file => ({ ...file, file: null }));
-        errorBox.hidden = true;
-        render();
-        openModal();
+        void openModal();
     }
     document.addEventListener('DOMContentLoaded', function () {
         if (operations && operations.takeResume() === directory)

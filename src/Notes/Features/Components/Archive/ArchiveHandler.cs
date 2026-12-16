@@ -20,7 +20,7 @@ namespace Notes.Features.Components.Archive;
 /// </param>
 public sealed record ArchiveRequest(string? Format, string? Compression, string? Password, long? Version, IReadOnlyList<string>? AsIs = null);
 
-/// <summary>An archived folder in what is downloaded, as the dialog lists it (<c>GET ?archive=folders</c>).</summary>
+/// <summary>An archived folder in what is downloaded, as the dialog lists it.</summary>
 /// <param name="Path">Its virtual path, as <see cref="ArchiveRequest.AsIs"/> names it.</param>
 /// <param name="Label">Where it is in the download: its path from the directory, or from where the selection is.</param>
 /// <param name="Inside">The path of the listed archived folder it is in, if any: kept as it is, that one holds this one.</param>
@@ -41,10 +41,9 @@ public sealed record ArchivedFolderInDownload(string Path, string Label, bool Zi
 /// <item><c>GET ?archive=&lt;id&gt;</c> then downloads it, for the user who made it only, until it is deleted an hour later.</item>
 /// <item><c>POST /dir?archive=as-is</c>, for admins, of an archived folder: its own archive as it is kept (zipped first, if it is unzipped),
 /// copied to be downloaded like the others, named after the folder. The body needs no options.</item>
-/// <item><c>GET ?archive=folders</c> (of the directory) and <c>GET ?archive=selection-folders</c> (of the selection) list the archived folders
-/// in it, for the dialog: <c>{ "keepsAsIs": bool, "folders": [<see cref="ArchivedFolderInDownload"/>] }</c>. Admins may have them go in as
-/// they are kept (<see cref="ArchiveRequest.AsIs"/>); for everyone else they are unzipped for it and zipped again later.</item>
 /// </list>
+/// The dialog lists the archived folders in it (<see cref="FoldersIn"/>). Admins may have them go in as they are kept (<see
+/// cref="ArchiveRequest.AsIs"/>); for everyone else they are unzipped for it and zipped again later.
 /// </summary>
 public sealed class ArchiveHandler(EntryLocations locations, IPathService path, AccessTree tree, ISelectionService selection,
     PreparedArchives archives, DownloadHandler downloads, ArchiveTexts texts, EntryTexts entryTexts,
@@ -66,14 +65,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
 
     public const string ProgressParameter = "progress";
 
-    public const string FoldersValue = "folders";
-    public const string SelectionFoldersValue = "selection-folders";
-
     public Task<IActionResult> GetAsync(EntryRequest request)
     {
-        if (request.Value is FoldersValue or SelectionFoldersValue && SelectionHandler.UserIdOf(request.User) is { } asker)
-            return Task.FromResult(FoldersIn(request, asker));
-
         if (SelectionHandler.UserIdOf(request.User) is not { } userId || !Guid.TryParse(request.Value, out Guid id))
             return Task.FromResult<IActionResult>(new BadRequestObjectResult(entryTexts.InvalidRequest));
 
@@ -178,14 +171,13 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     /// The archived folders in the directory or the selection, for the dialog (see <see cref="ArchivedFolderInDownload"/>). Only those the
     /// user may open; those inside one that is zipped are only known once it is unzipped (they are in its archive).
     /// </summary>
-    private IActionResult FoldersIn(EntryRequest request, string userId)
+    /// <param name="ofSelection">Those in the user's selection, rather than in the directory of the request.</param>
+    public IReadOnlyList<ArchivedFolderInDownload> FoldersIn(EntryRequest request, string userId, bool ofSelection)
     {
         IReadOnlyList<string> topLevel;
         string from;
-        if (request.Value == FoldersValue)
+        if (!ofSelection)
         {
-            if (!Directory.Exists(request.PhysicalPath))
-                return new BadRequestObjectResult(texts.NotADirectory);
             topLevel = [request.PhysicalPath];
             from = request.VirtualPath.Trim('/');
         }
@@ -213,7 +205,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
                 archivedFolders.IsZipped(folder), archivedFolders.IsEncrypted(folder), inside));
             listed.Add(virtualPath);
         }
-        return new JsonResult(new { keepsAsIs = request.User.IsInRole(AppAccess.AdminRole), folders });
+        return folders;
     }
 
     /// <summary>
