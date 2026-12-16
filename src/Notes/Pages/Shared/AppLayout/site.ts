@@ -175,11 +175,21 @@ window.setButtonBusy = function (button, busy) {
     }, true);
 })();
 
+// An address (or a part of one) as it is read, without its %-escapes. One that isn't escaped properly ("/100%.md", typed or written into a
+// note) stays as it is: the server finds its entry by that as well, where decodeURIComponent would throw.
+window.decodeAddress = function (address) {
+    try {
+        return decodeURIComponent(address);
+    } catch {
+        return address;
+    }
+};
+
 // Whether an address of this site (a path, "/…") is the app's own rather than one of the entries: its first name is one the app takes at
 // the root (the layout's app-root-names, such as "_" for /_/Login). Names are compared ignoring case, as the server does.
 window.isAppAddress = function (pathname) {
     const names = (document.querySelector<HTMLMetaElement>('meta[name="app-root-names"]')?.content || '').toLowerCase().split(' ');
-    const first = decodeURIComponent(pathname.split('/')[1] || '').toLowerCase();
+    const first = decodeAddress(pathname.split('/')[1] || '').toLowerCase();
     return first !== '' && names.includes(first);
 };
 

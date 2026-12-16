@@ -230,7 +230,7 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?perms", valid.Replace("\"inherit\": true", "\"inherit\": false")));
         Assert.Contains("\"inherit\": false", Tree.ReadPerms("docs"));
         using StreamReader old = new(reader);
-        Assert.Contains("\"inherit\": true", await old.ReadToEndAsync());
+        Assert.Contains("\"inherit\": true", await old.ReadToEndAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

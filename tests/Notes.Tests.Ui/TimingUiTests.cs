@@ -13,7 +13,7 @@ namespace Notes.Tests.Ui;
 public sealed class TimingUiTests(TimingUiTests.Fixture fixture) : UiTest(fixture), IClassFixture<TimingUiTests.Fixture>
 {
     /// <summary>An app of its own, so that moving the clock affects no other test class.</summary>
-    public sealed class Fixture : UiFixture;
+    public new sealed class Fixture : UiFixture;
 
     private ILocator Bar => Page.Locator("#selection-bar");
 

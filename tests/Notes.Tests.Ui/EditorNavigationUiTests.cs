@@ -121,6 +121,9 @@ public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture)
         await Page.Locator("#preview-button").ClickAsync();
         await Expect(Page.Locator("#markdown-preview")).ToBeVisibleAsync();
 
+        // (It is visible a moment before it is scrolled)
+        for (int attempt = 0; attempt < 50 && await PreviewTopParagraphAsync() is (< 59 or > 61); attempt++)
+            await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.InRange(await PreviewTopParagraphAsync(), 59, 61);
     }
 

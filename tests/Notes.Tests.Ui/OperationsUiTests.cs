@@ -55,7 +55,7 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
                 () => fetch('/docs/ops-ui?zip=entry', { method: 'POST',
                     headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value } })
                 """);
-            Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
+            Assert.True(reached.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
             await Expect(Button).ToBeVisibleAsync();
             await Expect(Button).ToHaveClassAsync(new Regex("btn-outline-secondary"));

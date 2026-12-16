@@ -30,7 +30,8 @@ public enum FileWriteOutcome
 /// The check and the write happen under the lock of the file (<see cref="EntryLocks"/>), so that it can't be renamed, moved or deleted, nor
 /// the configurations above it changed, in between: the save would otherwise make a new file where it was, without asking whether one may be
 /// created there. Saves of other files, and changes elsewhere, don't wait for it. The new contents replace the file in one step, so that
-/// whoever reads it meanwhile gets the old text or the new one, never half of it.
+/// whoever reads it meanwhile gets the old text or the new one, never half of it. (Not quite on Windows, where the file is missing for a
+/// moment while it is replaced.)
 /// </remarks>
 public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entryLocks, HistoryService history)
 {

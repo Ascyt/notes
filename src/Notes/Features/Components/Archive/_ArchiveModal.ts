@@ -63,7 +63,7 @@
     const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
     // The directory of the page, as the server names paths: without slashes at either end, "" for the root
-    const pagePath = () => decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '');
+    const pagePath = () => decodeAddress(window.location.pathname).replace(/^\/+|\/+$/g, '');
 
     // The lowest level is the format's: a zip can be stored without compression ("store"), a 7z only compressed as little as can be
     // ("min", as the 7z writer always compresses). Only that one is offered, and a choice of the other becomes it.
@@ -267,13 +267,21 @@
     });
 
     // Until the server tells that the archive is done: { id, leftOutUnreadable }, or { message } if it failed. (One that isn't told of yet is
-    // told once it began; a connection that is lost meanwhile is made again, and told what is current.)
+    // told once it began; a connection that is lost meanwhile is made again, and told what is current. One that was told of and no longer is
+    // won't be done any more: the server was restarted.)
     function waitUntilMade(id: string, cover: BusyCover): Promise<ArchiveAnswer> {
         return new Promise(function (resolve) {
+            let wasTold = false;
             const check = function (): void {
                 const job = jobs.find(job => job.id === id);
-                if (!job)
+                if (!job) {
+                    if (wasTold) {
+                        waiting.delete(check);
+                        resolve({ message: texts.connectionLost });
+                    }
                     return;
+                }
+                wasTold = true;
                 if (!job.done) {
                     cover.show(job.status);
                     return;

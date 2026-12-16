@@ -4,8 +4,13 @@ namespace Notes.Tests.Ui;
 public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     // The simple view (which the browser keeps once chosen), with the cursor at the end of the text
-    private async Task OpenSimpleViewAsync(string path, string contents)
+    // A file of its own each time: the app keeps one that was edited live for a while after its page is gone, so a test could be shown the text
+    // of the one before
+    private static string NewPath(string extension = ".md") => "docs/list-" + Guid.NewGuid().ToString("N") + extension;
+
+    private async Task OpenSimpleViewAsync(string contents, string extension = ".md")
     {
+        string path = NewPath(extension);
         _ = Tree.File(path, contents);
         await OpenAsync("/" + path + "?edit");
         _ = await Page.EvaluateAsync("() => { if (document.getElementById('simple-editor').hidden) toggleSimpleView(); }");
@@ -24,7 +29,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [InlineData("- [x] done", "- [x] done\n- [ ] next")]
     public async Task Enter_in_a_list_starts_the_next_item(string line, string expected)
     {
-        await OpenSimpleViewAsync("docs/list.md", line);
+        await OpenSimpleViewAsync(line);
 
         await Page.Keyboard.PressAsync("Enter");
         await Page.Keyboard.TypeAsync("next");
@@ -42,7 +47,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [InlineData("\t- [ ] ", "\t")]
     public async Task Enter_on_an_empty_item_takes_its_bullet_away_and_keeps_its_indent(string text, string expected)
     {
-        await OpenSimpleViewAsync("docs/list.md", text);
+        await OpenSimpleViewAsync(text);
 
         await Page.Keyboard.PressAsync("Enter");
 
@@ -52,7 +57,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task A_second_enter_takes_away_the_bullet_the_first_one_made_also_between_other_items()
     {
-        await OpenSimpleViewAsync("docs/list.md", "\t- one\n\t- three");
+        await OpenSimpleViewAsync("\t- one\n\t- three");
         _ = await Page.EvaluateAsync("() => document.getElementById('simple-editor').setSelectionRange(6, 6)");
 
         await Page.Keyboard.PressAsync("Enter");
@@ -68,11 +73,11 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task Shift_Enter_and_text_that_is_no_list_get_a_plain_line_break()
     {
-        await OpenSimpleViewAsync("docs/list.md", "- item");
+        await OpenSimpleViewAsync("- item");
         await Page.Keyboard.PressAsync("Shift+Enter");
         Assert.Equal("- item\n", await SimpleValueAsync());
 
-        await OpenSimpleViewAsync("docs/text.md", "-not a list");
+        await OpenSimpleViewAsync("-not a list");
         await Page.Keyboard.PressAsync("Enter");
         Assert.Equal("-not a list\n", await SimpleValueAsync());
     }
@@ -80,7 +85,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task Only_markdown_files_go_on_with_lists()
     {
-        await OpenSimpleViewAsync("docs/list.txt", "- item");
+        await OpenSimpleViewAsync("- item", ".txt");
 
         await Page.Keyboard.PressAsync("Enter");
 
@@ -90,8 +95,9 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task The_code_editor_goes_on_with_a_list_too()
     {
-        _ = Tree.File("docs/list.md", "  - item");
-        await OpenAsync("/docs/list.md?edit");
+        string path = NewPath();
+        _ = Tree.File(path, "  - item");
+        await OpenAsync("/" + path + "?edit");
         await WaitForEditorAsync();
         _ = await Page.EvaluateAsync("() => { window.editor.focus(); window.editor.setPosition({ lineNumber: 1, column: 9 }); }");
 
@@ -111,7 +117,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task Tab_on_a_list_item_indents_the_whole_item_and_shift_tab_takes_it_back()
     {
-        await OpenSimpleViewAsync("docs/list.md", "- one\n- two");
+        await OpenSimpleViewAsync("- one\n- two");
         await PutCursorInSecondLineAsync();
 
         await Page.Keyboard.PressAsync("Tab");
@@ -125,7 +131,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task The_indent_button_indents_a_list_item_as_a_whole_too()
     {
-        await OpenSimpleViewAsync("docs/list.md", "- one\n- two");
+        await OpenSimpleViewAsync("- one\n- two");
         await PutCursorInSecondLineAsync();
 
         await Page.Locator("#indent-button").ClickAsync();
@@ -136,7 +142,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task Tab_outside_a_list_moves_the_focus_on_in_the_simple_editor()
     {
-        await OpenSimpleViewAsync("docs/text.md", "plain\ntext");
+        await OpenSimpleViewAsync("plain\ntext");
         await PutCursorInSecondLineAsync();
 
         await Page.Keyboard.PressAsync("Tab");
@@ -148,8 +154,9 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [Fact]
     public async Task Tab_on_a_list_item_indents_it_in_the_code_editor()
     {
-        _ = Tree.File("docs/list.md", "- one\n- two");
-        await OpenAsync("/docs/list.md?edit");
+        string path = NewPath();
+        _ = Tree.File(path, "- one\n- two");
+        await OpenAsync("/" + path + "?edit");
         await WaitForEditorAsync();
         _ = await Page.EvaluateAsync("() => { window.editor.focus(); window.editor.setPosition({ lineNumber: 2, column: 4 }); }");
 

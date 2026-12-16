@@ -143,7 +143,7 @@ public sealed class TurningArchivingOffTests() : IntegrationTest(new NotesAppFac
     {
         await ArchiveVaultAsync();
         Assert.True(await FolderZipper.ZipAsync(Vault));
-        string configBefore = Tree.ReadConfig("docs/vault");
+        string? configBefore = Tree.ReadConfig("docs/vault");
         Listen();
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldAt(ArchiveStep.Unzipping);
         using (reached)

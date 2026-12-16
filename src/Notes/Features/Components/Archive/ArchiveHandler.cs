@@ -5,6 +5,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Components.Download;
 using Notes.Features.Components.Selection;
+using Notes.Features.Editor;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 
@@ -55,8 +56,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     public const string ArchiveParameter = "archive";
     public const string AsIsValue = "as-is";
 
-    /// <summary>The options and a version are all a body has: far less than this.</summary>
-    private const long MaxBodyBytes = 4096;
+    /// <summary>Enough for the paths of thousands of folders that go in as they are kept (<see cref="ArchiveRequest.AsIs"/>).</summary>
+    private const int MaxBodyBytes = 1024 * 1024;
 
     public string Parameter => ArchiveParameter;
 
@@ -474,18 +475,12 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         if (!context.Request.HasJsonContentType())
             return null;
 
-        // Read completely, but never beyond the limit
-        byte[] buffer = new byte[MaxBodyBytes + 1];
-        int length = 0;
-        int read;
-        while (length < buffer.Length && (read = await context.Request.Body.ReadAsync(buffer.AsMemory(length), context.RequestAborted)) > 0)
-            length += read;
-        if (length > MaxBodyBytes)
+        if (await TextFiles.ReadAtMostAsync(context.Request.Body, MaxBodyBytes) is not { } bytes)
             return null;
 
         try
         {
-            return JsonSerializer.Deserialize<ArchiveRequest>(buffer.AsSpan(0, length), JsonOptions);
+            return JsonSerializer.Deserialize<ArchiveRequest>(bytes, JsonOptions);
         }
         catch (JsonException)
         {

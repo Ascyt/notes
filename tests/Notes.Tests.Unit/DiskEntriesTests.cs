@@ -20,7 +20,7 @@ public sealed class DiskEntriesTests : IDisposable
         File.SetLastWriteTimeUtc(source, changed);
         File.SetAttributes(source, FileAttributes.ReadOnly);
 
-        DiskEntries.CopyFile(source, copy, WorkProgress.Unseen());
+        DiskEntries.CopyFile(source, copy, WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.Equal("text", File.ReadAllText(copy));
         Assert.Equal(changed, File.GetLastWriteTimeUtc(copy));
@@ -37,7 +37,7 @@ public sealed class DiskEntriesTests : IDisposable
         string source = _notes.Files.File("a.md", "new");
         string taken = _notes.Files.File("b.md", "old");
 
-        _ = Assert.Throws<IOException>(() => DiskEntries.CopyFile(source, taken, WorkProgress.Unseen()));
+        _ = Assert.Throws<IOException>(() => DiskEntries.CopyFile(source, taken, WorkProgress.Unseen(TestContext.Current.CancellationToken)));
 
         Assert.Equal("old", File.ReadAllText(taken));
     }
@@ -84,7 +84,7 @@ public sealed class DiskEntriesTests : IDisposable
         LinkOrSkip(Path.Combine(leftover, "link"), _notes.P("outside"));
         FolderArchiver archiver = new(NullLogger<FolderArchiver>.Instance);
 
-        archiver.DeleteLeftovers([leftover], WorkProgress.Unseen());
+        archiver.DeleteLeftovers([leftover], WorkProgress.Unseen(TestContext.Current.CancellationToken));
 
         Assert.False(Directory.Exists(leftover));
         Assert.True(Directory.Exists(work));

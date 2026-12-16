@@ -12,7 +12,7 @@
    told by the server when saving, and by the schema while typing. *@
 
 @{
-    List<ToolbarButton> toolbarButtons = [];
+    List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath))];
     if (!Model.IsReadOnly)
     {
         toolbarButtons.Add(Buttons.Save());
@@ -20,7 +20,6 @@
     }
     toolbarButtons.Add(Buttons.ZoomOut());
     toolbarButtons.Add(Buttons.ZoomIn());
-    toolbarButtons.Add(Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath)));
 }
 
 <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb

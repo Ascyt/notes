@@ -539,6 +539,17 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     [Fact]
+    public async Task Many_folders_can_be_kept_as_they_are()
+    {
+        await ArchiveVaultAsync();
+
+        // (As long as the paths of many folders: the same one again and again counts once)
+        List<string> names = await NamesInDownloadOfDocsAsync(Users.Admin, [.. Enumerable.Repeat("docs/vault", 1000)]);
+
+        Assert.Contains("vault/_.7z", names);
+    }
+
+    [Fact]
     public async Task The_dialog_shows_which_archived_folders_are_in_the_download()
     {
         await ArchiveVaultAsync();

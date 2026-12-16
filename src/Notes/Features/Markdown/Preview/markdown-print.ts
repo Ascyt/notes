@@ -14,7 +14,7 @@
     let titleBeforePrint: string | null = null;
 
     function fileName(): string {
-        const name = decodeURIComponent(location.pathname.split('/').pop()!);
+        const name = decodeAddress(location.pathname.split('/').pop()!);
         return name.replace(/\.md$/i, '') || name;
     }
 

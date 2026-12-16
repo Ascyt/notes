@@ -48,7 +48,7 @@ public sealed class CreateSaveUploadTests(NotesAppFactory app) : IntegrationTest
         Assert.NotEmpty(await BodyOf(vault));
 
         Assert.Equal(new[] { "existing.md", NextName() }.Order(), Directory.GetFiles(Tree.Physical("drop")).Select(Path.GetFileName).Where(n => !PathService.IsSettingsFile(n!)).Order());
-        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")).Where(p => !PathService.IsSettingsFile(Path.GetFileName(p))));
+        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")), p => !PathService.IsSettingsFile(Path.GetFileName(p)));
         Assert.Equal(4, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
     }
 
@@ -115,7 +115,7 @@ public sealed class CreateSaveUploadTests(NotesAppFactory app) : IntegrationTest
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/a.md", "new text"));
 
         using (StreamReader old = new(reader))
-            Assert.Equal("a", await old.ReadToEndAsync());
+            Assert.Equal("a", await old.ReadToEndAsync(TestContext.Current.CancellationToken));
         Assert.Equal("new text", Tree.Read("docs/a.md"));
         string temp = Path.Combine(Tree.Physical(""), "_", "temp", "save");
         Assert.True(!Directory.Exists(temp) || Directory.GetFileSystemEntries(temp).Length == 0);

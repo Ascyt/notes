@@ -116,7 +116,7 @@ public sealed class ConfigTextTests
         string? text = ConfigText.RemoveFile(Commented, name);
 
         AssertValid(text);
-        Assert.DoesNotContain(name, ConfigText.FileNames(text!));
+        Assert.DoesNotContain(name, ConfigText.FileNames(text!)!);
         Assert.Single(ConfigText.FileNames(text!)!);
     }
 

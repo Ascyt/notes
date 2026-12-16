@@ -55,7 +55,7 @@ internal static class MarkdownLists
 
     /// <summary>An empty list of the same kind, whose numbers go on from the item it starts with.</summary>
     private static ListBlock NewListLike(ListBlock list, ListItemBlock first)
-        => new(list.Parser)
+        => new(list.Parser!)
         {
             BulletType = list.BulletType,
             IsOrdered = list.IsOrdered,

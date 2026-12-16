@@ -134,6 +134,21 @@ public sealed class PreviewUiTests(UiFixture fixture) : UiTest(fixture), IClassF
         Assert.EndsWith("/docs/nested/b.md", Page.Url);
     }
 
+    [Fact]
+    public async Task A_link_whose_address_cant_be_decoded_opens_like_any_other()
+    {
+        _ = Tree.File("docs/links.md", "[half](/docs/100%.md) [to a](a.md)");
+        await OpenAsync("/docs/links.md");
+
+        await Page.Locator("#markdown-preview a").GetByText("half").ClickAsync(WithShift);
+        await Expect(Dialog).ToBeVisibleAsync();
+        await Expect(Address).ToHaveTextAsync("/docs/100%.md");
+        await Page.Locator("#preview-modal .btn-close").ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+
+        await OpenPreviewAsync(Page.Locator("#markdown-preview a").GetByText("to a"), "/docs/a.md");
+    }
+
     /// <summary>In the editor of docs/a.md with auto-save off, with text typed at its start that isn't saved.</summary>
     private async Task TypeUnsavedAsync(string text)
     {

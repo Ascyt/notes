@@ -113,6 +113,36 @@ public sealed class ArchiveUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     }
 
     [Fact]
+    public async Task An_archive_the_server_no_longer_tells_of_isnt_waited_for()
+    {
+        // The server says it makes one, and after a restart it doesn't know of it
+        string id = Guid.NewGuid().ToString();
+        IWebSocketRoute? live = null;
+        await Page.RouteWebSocketAsync(new Regex("/_/Live"), socket =>
+        {
+            _ = socket.ConnectToServer();
+            live = socket;
+        });
+        await Page.RouteAsync("**/docs?archive=directory", route => route.FulfillAsync(new RouteFulfillOptions
+        {
+            Status = 202, ContentType = "application/json", Body = $$"""{"id":"{{id}}"}"""
+        }));
+        void Tell(string jobs) => live!.Send($$"""{"type":1,"target":"archives","arguments":[{{jobs}}]}""" + '\u001e');
+
+        await OpenAsync("/docs");
+        await Page.WaitForFunctionAsync("() => live.isConnected()");
+        await Page.Locator("#download-button").ClickAsync();
+        await Page.Locator("#archive-confirm").ClickAsync();
+        await Expect(Overlay).ToBeVisibleAsync();
+        Tell($$"""[{"id":"{{id}}","done":false,"status":{"phase":"writing","step":1,"steps":1,"fraction":0.5},"leftOutUnreadable":false,"failure":null,"failureStatus":null}]""");
+        await Expect(Page.Locator("#busy-overlay-work")).ToBeVisibleAsync();
+        Tell("[]");
+
+        await Expect(Overlay).ToBeHiddenAsync();
+        await Expect(ToastOf("danger")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Enter_in_the_password_field_downloads()
     {
         await OpenAsync("/docs");

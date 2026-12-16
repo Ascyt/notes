@@ -59,7 +59,7 @@ public sealed class ArchiveInputTests(NotesAppFactory app) : ArchiveTest(app)
         await AssertStatus(HttpStatusCode.BadRequest, await Client.SendAsync(Users.Alice, HttpMethod.Post, "/docs?archive=directory",
             new StringContent("{ \"format\": ", Encoding.UTF8, "application/json")));
         await AssertStatus(HttpStatusCode.BadRequest, await Client.PostJsonAsync(Users.Alice, "/docs?archive=directory",
-            new { format = "7z", compression = "high", padding = new string(' ', 5000) }));
+            new { format = "7z", compression = "high", padding = new string(' ', 1024 * 1024) }));
     }
 
     [Theory]

@@ -153,7 +153,7 @@ public sealed class ArchivedFolderUiTests(NoWaitForUnzippingFixture fixture) : U
         try
         {
             Task<bool> zipping = Task.Run(() => FolderZipper.ZipAsync(folder, stopsWhenOpened: true));
-            Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
+            Assert.True(reached.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
             await OpenAsync("/docs");
             ILocator row = Page.Locator(".entry-row[data-path='docs/vault-zipping']");

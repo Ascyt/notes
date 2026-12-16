@@ -20,7 +20,7 @@ public enum ToolbarTone
 /// <summary>What a button is about. The toolbar draws a line between buttons next to each other that are about something else.</summary>
 public enum ToolbarGroup
 {
-    /// <summary>The way to the directory above.</summary>
+    /// <summary>The way out, leftmost: to the directory above, or from a page about the entry back to it.</summary>
     Leading,
     /// <summary>Putting the entry away again: locking its password, zipping it.</summary>
     Closing,
@@ -33,9 +33,7 @@ public enum ToolbarGroup
     /// <summary>The changes of the entry and its earlier states.</summary>
     History,
     /// <summary>The entry as a whole: getting it out or something in, selecting it.</summary>
-    Entry,
-    /// <summary>The way back from a page about the entry.</summary>
-    Leaving
+    Entry
 }
 
 /// <summary>

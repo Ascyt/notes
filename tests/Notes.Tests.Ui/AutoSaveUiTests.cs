@@ -94,7 +94,7 @@ public sealed partial class AutoSaveUiTests(UiFixture fixture) : UiTest(fixture)
         if (message.Text is { } text)
             to.Send(text);
         else
-            to.Send(message.Binary);
+            to.Send(message.Binary!);
     }
 
     private async Task OpenEditorAsync(string editor)

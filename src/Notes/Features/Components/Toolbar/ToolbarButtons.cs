@@ -250,8 +250,8 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton ResetPermissions()
         => ResetConfig() with { Label = texts.ResetPermissions };
 
-    /// <summary>From the configuration page back to the file or directory itself.</summary>
+    /// <summary>From a page about the entry (its configuration, its preferences) back to the entry itself, leftmost like <see cref="Up"/>.</summary>
     public ToolbarButton BackToEntry(bool isFile, string href)
-        => new(Id: "back-button", Group: ToolbarGroup.Leaving, Icon: "fa-solid fa-arrow-left",
+        => new(Id: "back-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-left",
             Label: texts.BackToEntry(isFile), Key: "Backspace", Href: href);
 }

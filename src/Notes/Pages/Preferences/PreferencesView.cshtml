@@ -14,11 +14,11 @@
 @{
     List<ToolbarButton> toolbarButtons =
     [
+        Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath)),
         Buttons.Save(),
         Buttons.ResetPreferences(),
         Buttons.ZoomOut(),
-        Buttons.ZoomIn(),
-        Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath))
+        Buttons.ZoomIn()
     ];
 }
 

@@ -225,6 +225,7 @@ declare var setButtonDisabled: (button: HTMLElement, reason: string | null | und
 declare var setButtonBusy: (button: HTMLElement, busy: boolean) => void;
 declare var whileBusy: <T>(work: (cover: BusyCover) => Promise<T> | T, options?: BusyOptions) => Promise<T>;
 declare var isBusy: () => boolean;
+declare var decodeAddress: (address: string) => string;
 declare var isAppAddress: (pathname: string) => boolean;
 declare var onClickOf: (id: string, handler: () => void) => void;
 declare var textsOf: (id: string) => Texts;

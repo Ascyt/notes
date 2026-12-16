@@ -79,10 +79,29 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
     private string? ReadSettings(string directoryVirtualPath, string fileName)
     {
         string physical = Path.Combine(Physical(directoryVirtualPath), fileName);
-        return System.IO.File.Exists(physical) ? System.IO.File.ReadAllText(physical) : null;
+        return System.IO.File.Exists(physical) ? ReadShared(physical) : null;
     }
 
-    public string Read(string virtualPath) => System.IO.File.ReadAllText(Physical(virtualPath));
+    public string Read(string virtualPath) => ReadShared(Physical(virtualPath));
+
+    // Tests read while the app puts a new version in place of the file. File.ReadAllText would hinder that, and on Windows the file is missing
+    // or can't be opened for a moment meanwhile, so it is tried again.
+    private static string ReadShared(string physicalPath)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using FileStream file = new(physicalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using StreamReader reader = new(file);
+                return reader.ReadToEnd();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 10)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     public bool Exists(string virtualPath) => Path.Exists(Physical(virtualPath));
 

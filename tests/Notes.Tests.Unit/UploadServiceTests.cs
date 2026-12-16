@@ -65,13 +65,13 @@ public sealed class UploadServiceTests : IDisposable
     private string TempDirectoryOf(string user) => Path.Combine(_notes.Root, "_", "temp", "user", user);
 
     [Fact]
-    public void Uploads_in_chunks_and_never_overwrites()
+    public async Task Uploads_in_chunks_and_never_overwrites()
     {
         _ = _notes.Files.File("dir/a.md", "old");
 
         string id = _uploads.StartUpload("u");
-        Assert.Equal("", Chunk("u", id, "a.md", 0, false, "hello ").Result);
-        Assert.Equal("dir/a (1).md", Chunk("u", id, "a.md", 6, true, "world").Result);
+        Assert.Equal("", await Chunk("u", id, "a.md", 0, false, "hello "));
+        Assert.Equal("dir/a (1).md", await Chunk("u", id, "a.md", 6, true, "world"));
 
         Assert.Equal("old", _notes.Files.Read("dir/a.md"));
         Assert.Equal("hello world", _notes.Files.Read("dir/a (1).md"));

@@ -414,7 +414,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     {
         _ = await ZippedVaultAsync();
         ClaimsPrincipal admin = new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "admin"), new Claim(ClaimTypes.Role, "admin")], "test"));
-        using WorkProgress work = WorkProgress.Unseen();
+        using WorkProgress work = WorkProgress.Unseen(TestContext.Current.CancellationToken);
         ZippedContents contents = await App.Services.GetRequiredService<ZippedContentsReader>()
             .ReadAsync(admin, FolderChange.MoveOrRename, [Vault], work);
 

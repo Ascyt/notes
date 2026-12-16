@@ -131,24 +131,29 @@
             }
         }
 
+        // (Not decodeAddress: a "?" or "&" in a name stays escaped, as the parameters are shown as well)
+        function readable(pathAndQuery: string): string {
+            try {
+                return decodeURI(pathAndQuery);
+            } catch {
+                return pathAndQuery;
+            }
+        }
+
         function showWhere(): void {
             const shown = page();
             if (!shown)
                 return;
             const { pathname, search, hash } = shown.location;
             fullScreen.href = pathname + search + hash;
-            try {
-                address.textContent = decodeURI(pathname + search);
-            } catch {
-                address.textContent = pathname + search;
-            }
+            address.textContent = readable(pathname + search);
             // (The site is the one around it)
             const site = ' • ' + dialog.dataset.siteTitle;
             title.textContent = shown.document.title.endsWith(site) ? shown.document.title.slice(0, -site.length) : shown.document.title;
         }
 
         title.textContent = link.textContent!.trim() || link.title;
-        address.textContent = decodeURI(link.pathname + link.search);
+        address.textContent = readable(link.pathname + link.search);
         fullScreen.href = link.href;
         closeButton.setAttribute('key', 'Escape');
         frame.src = link.href;

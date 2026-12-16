@@ -154,7 +154,7 @@
     function entryOfPage(): string | null {
         if (window.isAppAddress(window.location.pathname))
             return null;
-        return decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, '');
+        return decodeAddress(window.location.pathname).replace(/^\/+|\/+$/g, '');
     }
 
     const address = document.querySelector<HTMLMetaElement>('meta[name="live-address"]')?.content;
@@ -163,7 +163,7 @@
     const client = signalR;
     window.live.available = true;
 
-    // Once the scripts of the page are there, so that what the server sends first finds their handlers (and isAppAddress is there)
+    // Once the scripts of the page are there, so that what the server sends first finds their handlers (and isAppAddress and decodeAddress are there)
     function start(): void {
         const entry = entryOfPage();
         const query = new URLSearchParams({ page: pageId, tab: tabId, opened: String(openedAt) });

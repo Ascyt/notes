@@ -54,7 +54,8 @@ public sealed class KeycloakUserLocks(KeycloakAdmin keycloak, ILogger<KeycloakUs
         {
             return ReadFailed(e.Message);
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException && !cancellation.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or JsonException or InvalidOperationException
+            && !cancellation.IsCancellationRequested)
         {
             return ReadFailed($"Could not ask Keycloak who is locked: {e.Message}");
         }
@@ -99,7 +100,8 @@ public sealed class KeycloakUserLocks(KeycloakAdmin keycloak, ILogger<KeycloakUs
             logger.LogError("{problem} So the user's {change} only holds until the app restarts", e.Message, change);
             return false;
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException && !cancellation.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or JsonException or InvalidOperationException
+            && !cancellation.IsCancellationRequested)
         {
             logger.LogError(e, "Could not {change} a user in Keycloak", change);
             return false;

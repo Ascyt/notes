@@ -95,13 +95,18 @@ public abstract class UiTest : IAsyncLifetime
         Page = await Context.NewPageAsync();
     }
 
+    // Far more than anything takes by itself: the test classes run at the same time, and an operation that writes much to the disk may take long then
+    private const int WaitAtMost = 30_000;
+
+    static UiTest() => Assertions.SetDefaultExpectTimeout(WaitAtMost);
+
     protected async Task<IBrowserContext> NewContextAsync(TestUser user)
     {
         Dictionary<string, string> headers = [];
         if (user.ToHeader() is { } header)
             headers[TestUser.HeaderName] = header;
         IBrowserContext context = await Fixture.Browser!.NewContextAsync(new BrowserNewContextOptions { BaseURL = Fixture.BaseUrl, ExtraHTTPHeaders = headers });
-        context.SetDefaultTimeout(10_000);
+        context.SetDefaultTimeout(WaitAtMost);
         // What the site's policy blocked (an inline script or handler, a script from elsewhere) is only said in the console, and the test
         // would pass if it doesn't use what didn't run. So every test also checks that nothing was blocked.
         context.Console += (_, message) =>
@@ -160,7 +165,7 @@ public abstract class UiTest : IAsyncLifetime
     /// <summary>Waits until the file system shows what the page did (it doesn't wait for the server by itself).</summary>
     protected static async Task Eventually(Func<bool> condition, string what)
     {
-        DateTime end = DateTime.UtcNow.AddSeconds(10);
+        DateTime end = DateTime.UtcNow.AddMilliseconds(WaitAtMost);
         while (!Holds(condition))
         {
             if (DateTime.UtcNow > end)
