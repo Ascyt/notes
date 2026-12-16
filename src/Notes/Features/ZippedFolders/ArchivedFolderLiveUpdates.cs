@@ -39,7 +39,7 @@ public sealed class ArchivedFolderLiveUpdates(StorageOperations operations, IPat
         using IDisposable ignoring = _locks.IgnoringLocks();
         // (By where the folder is now: its unzipped copy isn't mounted while it is written)
         return FolderWork().Where(operation => paths.ToPhysicalPath(operation.VirtualPath) is { } physical
-                && tree.GetAccess(connection.User, physical).CanRead)
+                && tree.CanOpen(connection.User, physical))
             .Select(operation => new
             {
                 address = VirtualPaths.ToAddress(operation.VirtualPath),

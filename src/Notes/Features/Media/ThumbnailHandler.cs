@@ -62,11 +62,10 @@ public sealed class ThumbnailHandler(Config config, ILogger<ThumbnailHandler> lo
             return new StatusCodeResult(StatusCodes.Status304NotModified);
 
         ConvertedImage thumbnail;
-        byte[] contents = readContents();
-        format = ConvertedImageFormats.BrowserFormatOfContents(contents, format); // a WebP named .jpg is still a picture to the browser
         try
         {
-            thumbnail = await ImageForBrowser.ThumbnailAsync(contents, format, response.HttpContext.RequestAborted);
+            // (A WebP named .jpg is still a picture to the browser)
+            thumbnail = await ImageForBrowser.ThumbnailAsync(readContents, contents => ConvertedImageFormats.BrowserFormatOfContents(contents, format), response.HttpContext.RequestAborted);
         }
         catch (MagickException exception)
         {

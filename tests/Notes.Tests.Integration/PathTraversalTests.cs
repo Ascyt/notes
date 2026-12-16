@@ -85,7 +85,6 @@ public sealed class PathTraversalTests : IntegrationTest, IDisposable
     [Theory]
     [InlineData("/vault//secret.md")]
     [InlineData("/VAULT/SECRET.MD")]
-    [InlineData(@"/vault\secret.md")]
     [InlineData("/mixed/closed//hidden.md/")]
     public async Task Other_spellings_of_hidden_paths_are_hidden_as_well(string path)
     {
@@ -96,6 +95,15 @@ public sealed class PathTraversalTests : IntegrationTest, IDisposable
         }
 
         Assert.Equal(HttpStatusCode.OK, (await Client.RawAsync(Users.Admin, "GET", path)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(@"/vault\secret.md")]
+    [InlineData(@"/docs\a.md")]
+    public async Task A_backslash_is_no_slash_for_anyone(string path)
+    {
+        foreach (TestUser user in new[] { Users.Admin, Users.Alice, Users.Anonymous })
+            Assert.Equal(HttpStatusCode.NotFound, (await Client.RawAsync(user, "GET", path)).StatusCode);
     }
 
     [Fact]

@@ -11,8 +11,13 @@ namespace Notes.Tests.Unit;
 public sealed class FileServingTests : IDisposable
 {
     private readonly TempNotes _notes = new();
+    private readonly Notes.Features.Markdown.MarkdownPreviews _previews = MarkdownPreviewsTests.PreviewsWith(new Notes.Features.Helpers.LimitsConfig());
 
-    public void Dispose() => _notes.Dispose();
+    public void Dispose()
+    {
+        _previews.Dispose();
+        _notes.Dispose();
+    }
 
     private async Task<List<string>> ZipEntriesAsync(string directory, Func<FileSystemInfo, bool> include)
     {
@@ -116,7 +121,7 @@ public sealed class FileServingTests : IDisposable
     {
         string path = _notes.Files.File(name, contents);
         FileView view = new() { VirtualPath = name, PhysicalPath = path };
-        await view.InitAsync();
+        await view.InitAsync(_previews);
         return view;
     }
 
@@ -156,7 +161,7 @@ public sealed class FileServingTests : IDisposable
     {
         string path = _notes.Files.File("big.md", new string('a', 2000));
         FileView view = new() { VirtualPath = "big.md", PhysicalPath = path, MaxTextBytes = 1000 };
-        await view.InitAsync();
+        await view.InitAsync(_previews);
 
         Assert.True(view.IsTooLarge);
         Assert.Equal("", view.Contents);
@@ -179,7 +184,7 @@ public sealed class FileServingTests : IDisposable
         {
             string path = _notes.Files.File(name, "# T");
             FileView view = new() { VirtualPath = name, PhysicalPath = path, CanWrite = canWrite, EditRequested = edit };
-            await view.InitAsync();
+            await view.InitAsync(_previews);
             return view;
         }
 

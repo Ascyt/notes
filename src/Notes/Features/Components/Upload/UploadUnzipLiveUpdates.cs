@@ -41,6 +41,6 @@ public sealed class UploadUnzipLiveUpdates(UploadedArchiveUnzipper unzipper, Sto
         }).ToList();
 
     private bool MayRead(LiveConnection connection, string archive)
-        => tree.GetAccess(connection.User, Path.GetDirectoryName(archive)!).CanRead
+        => tree.CanOpen(connection.User, Path.GetDirectoryName(archive)!)
            && (!File.Exists(archive) || tree.GetAccess(connection.User, archive).CanRead);
 }

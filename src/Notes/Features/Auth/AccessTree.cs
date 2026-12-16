@@ -101,6 +101,13 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
         => CheckAncestors(user, existing.FullName, includingSelf: true, existing);
 
     /// <summary>
+    /// Whether the user may open the entry and change its contents. <see cref="GetAccess(ClaimsPrincipal, string)"/> alone looks only at the
+    /// entry itself, so whatever names an entry without the page having checked it (the live connection) asks here.
+    /// </summary>
+    public bool CanOpenAndWrite(ClaimsPrincipal user, string physicalPath)
+        => CanOpen(user, physicalPath) && access.GetAccess(user, physicalPath).CanWrite;
+
+    /// <summary>
     /// Whether the user may open the entry and could find it from the directory: it and every directory between the two is listed for them, so
     /// that telling them of it tells of nothing unlisted.
     /// </summary>

@@ -191,10 +191,10 @@ public sealed class EarlierStateRequests(Config config, EntryLocations locations
     }
 
     /// <summary><c>?raw</c> of an earlier state: the bytes of a media file as they were.</summary>
-    public IActionResult RawBytesAsTheyWere(HttpResponse response, ShowEntryAsItWas shown)
+    public async Task<IActionResult> RawBytesAsTheyWereAsync(HttpResponse response, ShowEntryAsItWas shown)
         => shown.Entry.Blob is { } blob
             // Read into memory, so that a video can be played from anywhere (which needs a stream that can seek)
-            ? rawHandler.HandleContents(response, shown.Entry.Name, ReadAllBytes(blob))
+            ? await rawHandler.HandleContentsAsync(response, shown.Entry.Name, ReadAllBytes(blob))
             : new NotFoundResult();
 
     /// <summary><c>?download</c> of an earlier state: a file as it was, a directory as a zip of what may be seen of it as it was.</summary>

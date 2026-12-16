@@ -36,6 +36,7 @@ namespace Notes.Pages;
 /// </remarks>
 public sealed class IndexModel(Config config,
     Features.Editor.Live.LiveDocuments liveDocuments,
+    Features.Markdown.MarkdownPreviews markdownPreviews,
     ExposedFolders exposed,
     EntryLocations locations,
     IPathService path,
@@ -104,7 +105,7 @@ public sealed class IndexModel(Config config,
 
         VirtualPath = VirtualPathOfRequest();
         // Not a path the site shows (or one an address of the app takes). No body, so the error page is shown instead.
-        if (!exposed.IsExposed(VirtualPath))
+        if (HasBackslash || !exposed.IsExposed(VirtualPath))
             return NotFound();
         if (AsksForUnlistedWithoutRight)
             return StatusCode(StatusCodes.Status403Forbidden);
@@ -162,7 +163,7 @@ public sealed class IndexModel(Config config,
                 return HistoryRequests.ShowsPage(Request.Query) ? AskForPassword(historyLock, historyPath!)
                     : passwordGate.Refusal(HttpContext, historyLock, historyPath!);
             // The options are those of the entry as it is now, for who may read it; otherwise they would tell of it
-            if (historyPath is not null && System.IO.Path.Exists(historyPath) && tree.GetAccess(User, historyPath).CanRead)
+            if (historyPath is not null && System.IO.Path.Exists(historyPath) && tree.CanOpen(User, historyPath))
             {
                 if (TakeAddressOptions(historyPath) is { } refusedHistoryOptions)
                     return refusedHistoryOptions;
@@ -342,7 +343,7 @@ public sealed class IndexModel(Config config,
                     ? (bool?)selectionService.Get(selectingUser).Paths.Contains(VirtualPath.Trim('/'), StringComparer.OrdinalIgnoreCase)
                     : null
             };
-            await File.InitAsync();
+            await File.InitAsync(markdownPreviews);
         }
 
         return Page();
@@ -393,7 +394,7 @@ public sealed class IndexModel(Config config,
             return BadRequest(texts.MoreThanOneAction);
 
         VirtualPath = VirtualPathOfRequest();
-        if (!exposed.IsExposed(VirtualPath))
+        if (HasBackslash || !exposed.IsExposed(VirtualPath))
             return NotFound(texts.PathNotFound);
 
         // An archived folder on the way is unzipped first (and those that are stay so until this is answered)
@@ -476,6 +477,11 @@ public sealed class IndexModel(Config config,
     private string VirtualPathOfRequest()
         => Request.Path.Value!.TrimStart('/').TrimEnd('/');
 
+    /// <summary>
+    /// Whether the address has a backslash, which no name has: nothing is there. (Paths within the app may be written with one, so without
+    /// this it would lead to an entry, past what looks at the names between the slashes of the address.)
+    /// </summary>
+    private bool HasBackslash => VirtualPath.Contains('\\');
 
     /// <summary>
     /// Whether a parameter of the query is there more than once (<c>?rename=a&amp;rename=b</c>). Nothing the pages ask for does that, and it

@@ -202,26 +202,66 @@ public sealed class PasswordTests
     {
         FakeTimeProvider time = new(DateTimeOffset.UtcNow);
         PasswordAttempts attempts = new(new PasswordsConfig { FreeAttempts = 2, MaxWaitSeconds = 4 }, time);
-        Protection protection = new(@"C:\notes\safe", "hash");
-        HttpContext alice = RequestWith(null, "alice-id");
+        Protection protection = new(@"C:\notes\safe", PasswordHashing.Hash("right", 4));
+        string alice = PasswordAttempts.RequesterOf(RequestWith(null, "alice-id"));
 
-        attempts.Wrong(alice, protection);
-        attempts.Wrong(alice, protection);
-        Assert.Equal(TimeSpan.FromSeconds(1), attempts.WaitBeforeNext(alice, protection));
-        attempts.Wrong(alice, protection);
-        Assert.Equal(TimeSpan.FromSeconds(2), attempts.WaitBeforeNext(alice, protection));
-        attempts.Wrong(alice, protection);
-        attempts.Wrong(alice, protection);
-        Assert.Equal(TimeSpan.FromSeconds(4), attempts.WaitBeforeNext(alice, protection));
+        void WrongThenWaits(int seconds)
+        {
+            time.Advance(attempts.WaitBeforeNext(alice, protection));
+            Assert.Null(attempts.Check(alice, protection, ["wrong"]).Wait);
+            Assert.Equal(TimeSpan.FromSeconds(seconds), attempts.WaitBeforeNext(alice, protection));
+        }
+        WrongThenWaits(0);
+        WrongThenWaits(1);
+        WrongThenWaits(2);
+        WrongThenWaits(4);
+        WrongThenWaits(4);
+        // Nothing is compared while it waits, not even the right one
+        Assert.Equal(new PasswordAttempts.Result(null, TimeSpan.FromSeconds(4)), attempts.Check(alice, protection, ["right"]));
 
         // Each user, and each entry, counts for itself
-        Assert.Equal(TimeSpan.Zero, attempts.WaitBeforeNext(RequestWith(null, "bob-id"), protection));
+        Assert.Equal(TimeSpan.Zero, attempts.WaitBeforeNext(PasswordAttempts.RequesterOf(RequestWith(null, "bob-id")), protection));
         Assert.Equal(TimeSpan.Zero, attempts.WaitBeforeNext(alice, protection with { PhysicalPath = @"C:\notes\other" }));
 
         time.Advance(TimeSpan.FromSeconds(4));
         Assert.Equal(TimeSpan.Zero, attempts.WaitBeforeNext(alice, protection));
-        attempts.Right(alice, protection);
-        attempts.Wrong(alice, protection);
-        Assert.Equal(TimeSpan.Zero, attempts.WaitBeforeNext(alice, protection));
+        Assert.Equal("right", attempts.Check(alice, protection, ["right"]).Right);
+        WrongThenWaits(0);
+    }
+
+    [Fact]
+    public void Several_passwords_at_once_count_one_by_one()
+    {
+        PasswordAttempts attempts = new(new PasswordsConfig { FreeAttempts = 3 }, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        Protection protection = new(@"C:\notes\safe", PasswordHashing.Hash("right", 4));
+
+        Assert.Equal("right", attempts.Check("alice", protection, ["a", "b", "right"]).Right);
+        PasswordAttempts.Result result = attempts.Check("alice", protection, ["a", "b", "c", "right"]);
+        Assert.Null(result.Right);
+        Assert.NotNull(result.Wait);
+    }
+
+    [Fact]
+    public async Task Guesses_at_the_same_time_count_like_guesses_one_after_the_other()
+    {
+        PasswordAttempts attempts = new(new PasswordsConfig { FreeAttempts = 5 }, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        Protection protection = new(@"C:\notes\safe", PasswordHashing.Hash("right", 8));
+
+        PasswordAttempts.Result[] results = await Task.WhenAll(Enumerable.Range(0, 60)
+            .Select(i => Task.Run(() => attempts.Check("alice", protection, ["wrong" + i]), TestContext.Current.CancellationToken)));
+
+        Assert.Equal(5, results.Count(result => result.Wait is null));
+    }
+
+    [Fact]
+    public async Task The_right_password_sent_many_times_at_once_is_right_each_time()
+    {
+        PasswordAttempts attempts = new(new PasswordsConfig { FreeAttempts = 2 }, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        Protection protection = new(@"C:\notes\safe", PasswordHashing.Hash("right", 4));
+
+        PasswordAttempts.Result[] results = await Task.WhenAll(Enumerable.Range(0, 40)
+            .Select(_ => Task.Run(() => attempts.Check("alice", protection, ["right"]), TestContext.Current.CancellationToken)));
+
+        Assert.All(results, result => Assert.Equal("right", result.Right));
     }
 }

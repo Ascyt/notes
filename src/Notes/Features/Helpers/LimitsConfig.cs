@@ -22,6 +22,11 @@ public sealed class LimitsConfig
     /// </summary>
     public int MaxTextBytes { get; init; } = 16 * 1024 * 1024;
 
+    /// <summary>
+    /// The largest markdown file (UTF-8) that is rendered. A larger one is shown as its source, up to <see cref="MaxTextBytes"/>.
+    /// </summary>
+    public int MaxRenderedMarkdownBytes { get; init; } = 2 * 1024 * 1024;
+
     /// <summary>The longest virtual path (UTF-8 bytes, without the leading <c>/</c>) a new entry may get, so that its address stays usable.</summary>
     public int MaxPathBytes { get; init; } = 2048;
 
@@ -52,7 +57,7 @@ public sealed class LimitsConfig
     /// <summary>Stops the app from starting with a limit that makes no sense (zero, negative, or above what the server can take).</summary>
     public void Check()
     {
-        if (MaxUploadBytes <= 0 || MaxUploadsInProgressPerUser <= 0 || MaxTextBytes <= 0 || MaxPathBytes <= 0 || MaxConvertedImageBytes <= 0
+        if (MaxUploadBytes <= 0 || MaxUploadsInProgressPerUser <= 0 || MaxTextBytes <= 0 || MaxRenderedMarkdownBytes <= 0 || MaxPathBytes <= 0 || MaxConvertedImageBytes <= 0
             || MaxConvertedImagePixels == 0 || MaxUnzippedBytes <= 0 || MaxUnzippedEntries <= 0)
             throw new InvalidOperationException("Every value of Config:Limits must be greater than zero.");
         if (MaxPathBytes < NewNames.MaxNameBytes)

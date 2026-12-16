@@ -21,9 +21,9 @@ public sealed class RawHandler(Config config, MediaTexts texts, ILogger<RawHandl
     public AccessNeeded Needs => AccessNeeded.Readable;
 
     public Task<IActionResult> GetAsync(EntryRequest request)
-        => Task.FromResult(Raw(request.Response, request.PhysicalPath));
+        => RawAsync(request.Response, request.PhysicalPath);
 
-    private IActionResult Raw(HttpResponse response, string physicalPath)
+    private async Task<IActionResult> RawAsync(HttpResponse response, string physicalPath)
     {
         if (!File.Exists(physicalPath))
             return new NotFoundResult();
@@ -33,7 +33,7 @@ public sealed class RawHandler(Config config, MediaTexts texts, ILogger<RawHandl
             // Converting reads all of it into memory first
             if (new FileInfo(physicalPath).Length > config.Limits.MaxConvertedImageBytes)
                 return new UnprocessableEntityResult();
-            return Converted(response, physicalPath, ReadAllBytes(physicalPath), format, logger);
+            return await ConvertedAsync(response, physicalPath, () => TagOfFile(physicalPath), () => ReadAllBytes(physicalPath), format, logger);
         }
 
         if (!TryPrepare(response, physicalPath, out string contentType))
@@ -47,13 +47,13 @@ public sealed class RawHandler(Config config, MediaTexts texts, ILogger<RawHandl
     /// <summary>
     /// The same for contents that aren't a file on disk (a file as an earlier state has it). <paramref name="name"/> says what type it is.
     /// </summary>
-    public IActionResult HandleContents(HttpResponse response, string name, byte[] contents)
+    public async Task<IActionResult> HandleContentsAsync(HttpResponse response, string name, byte[] contents)
     {
         if (ConvertedImageFormats.TryGet(name, out MagickFormat format))
         {
             if (contents.Length > response.HttpContext.RequestServices.GetRequiredService<Config>().Limits.MaxConvertedImageBytes)
                 return new UnprocessableEntityResult();
-            return Converted(response, name, contents, format, response.HttpContext.RequestServices.GetRequiredService<ILogger<RawHandler>>());
+            return await ConvertedAsync(response, name, () => TagOf(SHA256.HashData(contents)), () => contents, format, response.HttpContext.RequestServices.GetRequiredService<ILogger<RawHandler>>());
         }
 
         return TryPrepare(response, name, out string contentType)
@@ -83,25 +83,37 @@ public sealed class RawHandler(Config config, MediaTexts texts, ILogger<RawHandl
     /// the browser asks again with it and gets a 304 without converting while the file is unchanged. Contents that can't be read as the
     /// image their name says answer 422, which the page shows as a file that can't be viewed, as do images too large to be converted.
     /// </summary>
-    private static IActionResult Converted(HttpResponse response, string name, byte[] contents, MagickFormat format, ILogger logger)
+    private static async Task<IActionResult> ConvertedAsync(HttpResponse response, string name, Func<EntityTagHeaderValue> currentTag,
+        Func<byte[]> readContents, MagickFormat format, ILogger logger)
     {
         ForbidSniffing(response);
 
-        EntityTagHeaderValue tag = new('"' + Convert.ToHexString(SHA256.HashData(contents)) + '"');
-        if (response.HttpContext.Request.GetTypedHeaders().IfNoneMatch.Any(asked => asked.Compare(tag, useStrongComparison: false)))
+        // (Only worked out for a browser that has the image already)
+        IList<EntityTagHeaderValue> known = response.HttpContext.Request.GetTypedHeaders().IfNoneMatch;
+        if (known.Count > 0 && currentTag() is var current && known.Any(asked => asked.Compare(current, useStrongComparison: false)))
             return new StatusCodeResult(StatusCodes.Status304NotModified);
 
         ConvertedImage image;
+        byte[] contents;
         try
         {
-            image = ImageForBrowser.Convert(contents, format);
+            (image, contents) = await ImageForBrowser.ConvertAsync(readContents, format, response.HttpContext.RequestAborted);
         }
         catch (MagickException exception)
         {
             logger.LogWarning(exception, "{Name} could not be converted for the browser as {Format}.", name, format);
             return new UnprocessableEntityResult();
         }
-        return new FileContentResult(image.Contents, image.ContentType) { EntityTag = tag };
+        return new FileContentResult(image.Contents, image.ContentType) { EntityTag = TagOf(SHA256.HashData(contents)) };
+    }
+
+    private static EntityTagHeaderValue TagOf(byte[] hash) => new('"' + Convert.ToHexString(hash) + '"');
+
+    /// <summary>The tag of the file as it is now, read piece by piece rather than into memory.</summary>
+    private static EntityTagHeaderValue TagOfFile(string physicalPath)
+    {
+        using FileStream stream = Open(physicalPath);
+        return TagOf(SHA256.HashData(stream));
     }
 
     // The browser must not second-guess the type, e.g. by treating a renamed HTML file as a page of this site
@@ -112,9 +124,12 @@ public sealed class RawHandler(Config config, MediaTexts texts, ILogger<RawHandl
     /// </summary>
     private static byte[] ReadAllBytes(string physicalPath)
     {
-        using FileStream stream = new(physicalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using FileStream stream = Open(physicalPath);
         using MemoryStream contents = new();
         stream.CopyTo(contents);
         return contents.ToArray();
     }
+
+    private static FileStream Open(string physicalPath)
+        => new(physicalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 }

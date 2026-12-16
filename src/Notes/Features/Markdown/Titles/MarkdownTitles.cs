@@ -19,13 +19,22 @@ public static class MarkdownTitles
     public static bool IsMarkdown(string name)
         => Path.GetExtension(name).Equals(".md", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The title of the markdown text, or null if its start has no top-level heading (or only an empty one).</summary>
+    /// <summary>The title of the markdown text, or null if its start has no top-level heading (or only an empty one), or can't be parsed.</summary>
     public static string? Of(string markdown)
     {
         // Parsed rather than searched for "# ", so that a line in a code block or a "#" without a space isn't taken for a heading. Only
         // headings of the document itself count, not one in a quote or a list.
         string start = markdown.Length > ReadLength ? markdown[..ReadLength] : markdown;
-        HeadingBlock? heading = Markdig.Markdown.Parse(start).OfType<HeadingBlock>().FirstOrDefault(block => block.Level == 1);
+        HeadingBlock? heading;
+        try
+        {
+            heading = Markdig.Markdown.Parse(start).OfType<HeadingBlock>().FirstOrDefault(block => block.Level == 1);
+        }
+        catch (Exception)
+        {
+            // Text the parser can't take (nested too deeply, say) has no title: one such file must not keep the app from starting
+            return null;
+        }
         if (heading?.Inline is null)
             return null;
 

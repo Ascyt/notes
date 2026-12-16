@@ -40,4 +40,8 @@ public sealed class MarkdownTitlesTests
     [Fact]
     public void A_missing_file_has_no_title()
         => Assert.Null(MarkdownTitles.OfFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".md")));
+
+    [Fact]
+    public void Text_the_parser_cant_take_has_no_title()
+        => Assert.Null(MarkdownTitles.Of("# Title\n\n" + string.Concat(Enumerable.Repeat("> ", 300)) + "a"));
 }

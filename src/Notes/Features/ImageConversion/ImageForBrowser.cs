@@ -24,6 +24,9 @@ public static class ImageForBrowser
     {
         ResourceLimits.Width = LargestSide;
         ResourceLimits.Height = LargestSide;
+        // An image with more pixels than LimitPixels allows isn't refused by that limit, but kept on disk instead of in memory: with no
+        // disk to keep it on, it is (before any of it is read)
+        ResourceLimits.Disk = 0;
     }
 
     /// <summary>
@@ -33,14 +36,29 @@ public static class ImageForBrowser
     public static void LimitPixels(ulong maxPixels)
         => ResourceLimits.Area = maxPixels;
 
-    /// <summary>The image the contents are, read as <paramref name="format"/>, in a format the browser shows.</summary>
+    /// <summary>
+    /// The image the contents are, read as <paramref name="format"/>, in a format the browser shows. They are only read into memory
+    /// (<paramref name="readContents"/>) once it is its turn, so that many requests at once don't each hold a large file while they wait.
+    /// </summary>
+    /// <returns>The image, and the contents it was made from.</returns>
     /// <exception cref="MagickException">The contents aren't an image of that format, or one that can be read.</exception>
-    public static ConvertedImage Convert(byte[] contents, MagickFormat format)
+    public static Task<(ConvertedImage Image, byte[] Contents)> ConvertAsync(Func<byte[]> readContents, MagickFormat format, CancellationToken cancellation)
+        => InTurnAsync(() =>
+        {
+            byte[] contents = readContents();
+            return (ConvertNow(contents, format), contents);
+        }, cancellation);
+
+    /// <remarks>
+    /// The wait for a turn doesn't hold on to a thread (a directory asks for many thumbnails at once, which would leave none for other
+    /// requests); the work itself runs on a thread of the pool.
+    /// </remarks>
+    private static async Task<T> InTurnAsync<T>(Func<T> work, CancellationToken cancellation)
     {
-        Converting.Wait();
+        await Converting.WaitAsync(cancellation);
         try
         {
-            return ConvertNow(contents, format);
+            return await Task.Run(work, cancellation);
         }
         finally
         {
@@ -50,25 +68,15 @@ public static class ImageForBrowser
 
     /// <summary>
     /// A small picture of the image, for the grid of a directory's media: at most <see cref="ThumbnailSide"/> on its longer side, as WebP
-    /// (which keeps transparency). Converted one at a time like the others, and read as <paramref name="format"/> only.
+    /// (which keeps transparency). Read in its turn like the others, as the format that <paramref name="formatOf"/> gives for its contents only.
     /// </summary>
-    /// <remarks>
-    /// A directory asks for many at once, so the wait for a turn doesn't hold on to a thread (which would leave none for other requests);
-    /// the making itself runs on a thread of the pool.
-    /// </remarks>
     /// <exception cref="MagickException">The contents aren't an image of that format, or one that can be read.</exception>
-    public static async Task<ConvertedImage> ThumbnailAsync(byte[] contents, MagickFormat format, CancellationToken cancellation)
-    {
-        await Converting.WaitAsync(cancellation);
-        try
+    public static Task<ConvertedImage> ThumbnailAsync(Func<byte[]> readContents, Func<byte[], MagickFormat> formatOf, CancellationToken cancellation)
+        => InTurnAsync(() =>
         {
-            return await Task.Run(() => MakeThumbnail(contents, format), cancellation);
-        }
-        finally
-        {
-            _ = Converting.Release();
-        }
-    }
+            byte[] contents = readContents();
+            return MakeThumbnail(contents, formatOf(contents));
+        }, cancellation);
 
     private static ConvertedImage MakeThumbnail(byte[] contents, MagickFormat format)
     {

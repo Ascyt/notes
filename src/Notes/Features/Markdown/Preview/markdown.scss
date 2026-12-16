@@ -129,6 +129,11 @@ html.has-edit-here-at-pointer * {
     background: var(--bs-tertiary-bg);
   }
 
+  // A file that isn't rendered (MarkdownPreviews): prose, whose lines are too long not to be wrapped
+  .markdown-source {
+    white-space: pre-wrap;
+  }
+
   code {
     overflow-wrap: normal;
   }

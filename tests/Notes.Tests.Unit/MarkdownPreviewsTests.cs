@@ -1,0 +1,96 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
+using Notes.Features.Helpers;
+using Notes.Features.Markdown;
+using Notes.Features.Markdown.Preview;
+
+namespace Notes.Tests.Unit;
+
+/// <summary>Rendering what someone else wrote (<see cref="MarkdownPreviews"/>): it ends, whatever the text is, and keeps to itself.</summary>
+public sealed class MarkdownPreviewsTests : IDisposable
+{
+    private readonly MarkdownPreviews _previews = PreviewsWith(new LimitsConfig());
+
+    public void Dispose() => _previews.Dispose();
+
+    public static MarkdownPreviews PreviewsWith(LimitsConfig limits)
+        => new(limits, new MarkdownTexts(), NullLogger<MarkdownPreviews>.Instance);
+
+    private static string Repeated(string text, int times) => string.Concat(Enumerable.Repeat(text, times));
+
+    private static void AssertShownAsSource(string reason, RenderedMarkdown rendered)
+    {
+        Assert.Contains($"data-shown-as-source=\"{reason}\"", rendered.Html);
+        Assert.Equal(rendered.Html, string.Concat(rendered.Blocks));
+    }
+
+    [Fact]
+    public async Task An_ordinary_text_is_rendered()
+    {
+        RenderedMarkdown rendered = await _previews.RenderAsync("# Title\n\n```csharp\nint x;\n```", "notes.example");
+
+        Assert.DoesNotContain("data-shown-as-source", rendered.Html);
+        Assert.Contains("<h1", rendered.Html);
+        Assert.Contains("class=\"keyword\"", rendered.Html);
+    }
+
+    [Fact]
+    public async Task A_text_nested_too_deeply_is_shown_as_its_source_escaped()
+    {
+        RenderedMarkdown rendered = await _previews.RenderAsync(Repeated("> ", 300) + "<script>", "notes.example");
+
+        AssertShownAsSource("not-renderable", rendered);
+        Assert.Contains("&lt;script&gt;", rendered.Html);
+        Assert.DoesNotContain("<script>", rendered.Html);
+    }
+
+    [Fact]
+    public async Task A_text_larger_than_the_limit_is_shown_as_its_source()
+    {
+        using MarkdownPreviews previews = PreviewsWith(new LimitsConfig { MaxRenderedMarkdownBytes = 10 });
+
+        AssertShownAsSource("too-large", await previews.RenderAsync("# ééééé", "notes.example"));
+        Assert.Contains("<h1", (await previews.RenderAsync("# éééé", "notes.example")).Html);
+    }
+
+    public static TheoryData<string, string> SlowTexts => new()
+    {
+        { "links", Repeated("[a](", 200_000) },
+        { "the same heading", Repeated("# a\n\n", 100_000) },
+        { "brackets", Repeated("[", 300_000) },
+        { "emphasis", Repeated("a**b_c", 100_000) },
+        { "css", "```css\n" + Repeated("a{", 100_000) + "\n```" },
+        { "markdown", "```markdown\n" + Repeated("*a", 100_000) + "\n```" },
+        { "css in html", "```html\n<style>" + Repeated("a{", 100_000) + "</style>\n```" },
+        { "many blocks", Repeated("```css\n" + Repeated("a{", 5_000) + "\n```\n\n", 20) }
+    };
+
+    [Theory]
+    [MemberData(nameof(SlowTexts))]
+    public async Task No_text_keeps_a_processor_busy_for_long(string kind, string markdown)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        _ = await _previews.RenderAsync(markdown, "notes.example");
+
+        // (Far more than it may take, for slow machines; without the limit these take minutes)
+        Assert.True(watch.Elapsed < 4 * MarkdownPreviews.MostTime, $"{kind} took {watch.Elapsed}");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{kind}: {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task Texts_rendered_at_the_same_time_keep_their_code_to_themselves()
+    {
+        // Highlighted long enough for the renderings to overlap
+        static string TextOf(string name, int i) => $"```csharp\n{Repeated($"int {name} = {i};\n", 40)}```";
+
+        await Parallel.ForAsync(0, 400, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = TestContext.Current.CancellationToken },
+            (i, _) =>
+            {
+                (string mine, string other) = i % 2 == 0 ? ("ofAlice", "ofBob") : ("ofBob", "ofAlice");
+                string html = MarkdownRenderer.Render(TextOf(mine, i), "notes.example").Html;
+                Assert.DoesNotContain(other, html);
+                Assert.Equal(40, html.Split(mine).Length - 1);
+                return ValueTask.CompletedTask;
+            });
+    }
+}

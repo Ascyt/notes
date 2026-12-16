@@ -17,7 +17,7 @@ namespace Notes.Features.Markdown.Preview.Live;
 /// <remarks>
 /// Each page is sent what changed since what it was sent last, which is kept for it. Who may no longer read the file is sent nothing more.
 /// </remarks>
-public sealed class LivePreviews(LiveConnections connections, LiveDocuments documents, FileContentsWriter writer, IPathService paths,
+public sealed class LivePreviews(LiveConnections connections, LiveDocuments documents, MarkdownPreviews previews, FileContentsWriter writer, IPathService paths,
     AccessTree tree, PasswordLocks locks, Config config, TimeProvider time, ILogger<LivePreviews> logger)
     : IHostedService
 {
@@ -87,7 +87,7 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
             _watchers[connection.Id] = watcher;
             if (await TextOfAsync(physicalPath) is not { } text)
                 return new { ok = false };
-            watcher.Blocks = MarkdownRenderer.Render(text, siteHost).Blocks;
+            watcher.Blocks = (await previews.RenderAsync(text, siteHost)).Blocks;
             uint current = FileVersions.Of(text);
             return current == version ? new { ok = true } : new { ok = true, blocks = watcher.Blocks, version = current };
         }
@@ -105,7 +105,7 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
     private bool MayRead(LiveConnection connection, string physicalPath)
     {
         using (locks.WithUnlocks(connection.Unlocks))
-            return tree.GetAccess(connection.User, physicalPath).CanRead;
+            return tree.CanOpen(connection.User, physicalPath);
     }
 
     /// <summary>The text as the page of the file reads it: as it is edited live, otherwise on disk. Null if it is gone or no text.</summary>
@@ -181,7 +181,7 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
             // (Links to the page's own host stay in the tab: rendered for each host the pages were opened at, which is mostly one)
             foreach (IGrouping<string, Watcher> byHost in watching.GroupBy(watcher => watcher.SiteHost, StringComparer.OrdinalIgnoreCase))
             {
-                IReadOnlyList<string> blocks = MarkdownRenderer.Render(text, byHost.Key).Blocks;
+                IReadOnlyList<string> blocks = (await previews.RenderAsync(text, byHost.Key)).Blocks;
                 foreach (Watcher watcher in byHost)
                     await SendAsync(watcher, blocks, version);
             }

@@ -28,7 +28,7 @@ public sealed class ProblemsForUsers(FolderProblems problems, FolderProblemFinde
     public bool MayRead(ClaimsPrincipal user, string folder)
     {
         using IDisposable ignoring = locks.IgnoringLocks();
-        return tree.GetAccess(user, archives.WhereItIsNow(folder), isDirectory: true).CanRead;
+        return tree.CanOpen(user, new DirectoryInfo(archives.WhereItIsNow(folder)));
     }
 
     public bool MayKnowOf(ClaimsPrincipal user, string folder)

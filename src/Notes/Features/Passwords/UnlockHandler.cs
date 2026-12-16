@@ -45,21 +45,20 @@ public sealed class UnlockHandler(PasswordLocks locks, PasswordUnlocks unlocks, 
         if (locked is null)
             return new NoContentResult();
 
-        TimeSpan wait = attempts.WaitBeforeNext(request.Context, locked);
-        if (wait > TimeSpan.Zero)
+        string requester = PasswordAttempts.RequesterOf(request.Context);
+        PasswordAttempts.Result result = attempts.Check(requester, locked, [password]);
+        if (result.Wait is { } wait)
             return gate.TooManyWrong(request.Response, wait);
 
-        if (!PasswordHashing.Verify(password, locked.Hash))
+        if (result.Right is null)
         {
-            attempts.Wrong(request.Context, locked);
             // How long the next one has to wait is said right away, so the dialog can count down
-            TimeSpan next = attempts.WaitBeforeNext(request.Context, locked);
+            TimeSpan next = attempts.WaitBeforeNext(requester, locked);
             if (next > TimeSpan.Zero)
                 _ = PasswordGate.SetRetryAfter(request.Response, next);
             return new ObjectResult(texts.Wrong) { StatusCode = StatusCodes.Status403Forbidden };
         }
 
-        attempts.Right(request.Context, locked);
         unlocks.Unlock(request.Context, locked);
         foreach (IPasswordWitness witness in witnesses)
             witness.Verified(locked, password);

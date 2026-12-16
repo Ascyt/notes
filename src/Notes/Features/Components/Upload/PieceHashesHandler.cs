@@ -26,12 +26,12 @@ public sealed class PieceHashesHandler(IPathService path, AccessTree tree) : IEn
     public async Task<IActionResult> GetAsync(EntryRequest request)
     {
         string name = request.Value;
-        if (name.Length == 0 || name.Contains('/') || !long.TryParse(request.Request.Query["size"], out long size) || size < 0
+        if (name.Length == 0 || name.Contains('/') || name.Contains('\\') || !long.TryParse(request.Request.Query["size"], out long size) || size < 0
             || !int.TryParse(request.Request.Query["piece"], out int piece) || piece is < MinPieceBytes or > MaxPieceBytes)
             return new BadRequestResult();
 
         if (path.ToPhysicalPath(request.VirtualPath == "" ? name : request.VirtualPath + "/" + name) is not { } file
-            || !File.Exists(file) || new FileInfo(file).Length != size || !tree.GetAccess(request.User, file).CanRead)
+            || !File.Exists(file) || new FileInfo(file).Length != size || !tree.CanOpen(request.User, file))
             return new JsonResult(new { hashes = (string[]?)null });
 
         List<string> hashes = [];

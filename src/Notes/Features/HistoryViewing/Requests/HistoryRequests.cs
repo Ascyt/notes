@@ -123,7 +123,7 @@ public sealed class HistoryRequests(
 
         // The bytes of a side of the change, for the browser to show it
         if (query.ContainsKey(RawHandler.RawParameter))
-            return new(commitChangesRequests.RawBytesOfSide(context.Response, shown, previous));
+            return new(await commitChangesRequests.RawBytesOfSideAsync(context.Response, shown, previous));
         if (query.ContainsKey(ThumbnailHandler.ThumbnailParameter))
             return new((previous ? shown.Before : shown.After).Entry is { Blob: { } sideBlob } side
                 ? await thumbnailHandler.HandleContentsAsync(context.Response, side.Name, sideBlob.Size, ()
@@ -144,7 +144,7 @@ public sealed class HistoryRequests(
 
         // The bytes and the download of the entry as it was, like those of the entry as it is
         if (query.ContainsKey(RawHandler.RawParameter))
-            return new(earlierStateRequests.RawBytesAsTheyWere(context.Response, shown));
+            return new(await earlierStateRequests.RawBytesAsTheyWereAsync(context.Response, shown));
         if (query.ContainsKey(ThumbnailHandler.ThumbnailParameter))
             return new(shown.Entry.Blob is { } blob
                 ? await thumbnailHandler.HandleContentsAsync(context.Response, shown.Entry.Name, blob.Size, ()

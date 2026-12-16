@@ -39,9 +39,9 @@ public sealed class ImageForBrowserTests
     [InlineData(MagickFormat.Psd)]
     [InlineData(MagickFormat.Jxl)]
     [InlineData(MagickFormat.Jp2)]
-    public void An_opaque_image_becomes_a_jpeg_of_the_same_size(MagickFormat format)
+    public async Task An_opaque_image_becomes_a_jpeg_of_the_same_size(MagickFormat format)
     {
-        ConvertedImage converted = ImageForBrowser.Convert(ImageOf(format, MagickColors.Red), format);
+        ConvertedImage converted = await ConvertAsync(ImageOf(format, MagickColors.Red), format);
 
         Assert.Equal("image/jpeg", converted.ContentType);
         using MagickImage result = new(converted.Contents);
@@ -50,9 +50,9 @@ public sealed class ImageForBrowserTests
     }
 
     [Fact]
-    public void A_transparent_image_becomes_a_png()
+    public async Task A_transparent_image_becomes_a_png()
     {
-        ConvertedImage converted = ImageForBrowser.Convert(ImageOf(MagickFormat.Tiff, MagickColors.Transparent), MagickFormat.Tiff);
+        ConvertedImage converted = await ConvertAsync(ImageOf(MagickFormat.Tiff, MagickColors.Transparent), MagickFormat.Tiff);
 
         Assert.Equal("image/png", converted.ContentType);
         using MagickImage result = new(converted.Contents);
@@ -60,15 +60,41 @@ public sealed class ImageForBrowserTests
     }
 
     [Fact]
-    public void Contents_are_read_as_the_format_of_the_name_not_as_what_they_claim()
+    public async Task Contents_are_read_as_the_format_of_the_name_not_as_what_they_claim()
     {
         // A PNG named .tiff isn't read as PNG (nor would anything else, such as a script for ImageMagick)
         byte[] png = ImageOf(MagickFormat.Png, MagickColors.Red);
 
-        _ = Assert.ThrowsAny<MagickException>(() => ImageForBrowser.Convert(png, MagickFormat.Tiff));
+        _ = await Assert.ThrowsAnyAsync<MagickException>(() => ConvertAsync(png, MagickFormat.Tiff));
     }
 
     [Fact]
-    public void Contents_that_are_no_image_cant_be_converted()
-        => Assert.ThrowsAny<MagickException>(() => ImageForBrowser.Convert("not an image"u8.ToArray(), MagickFormat.Heic));
+    public Task Contents_that_are_no_image_cant_be_converted()
+        => Assert.ThrowsAnyAsync<MagickException>(() => ConvertAsync("not an image"u8.ToArray(), MagickFormat.Heic));
+
+    [Fact]
+    public async Task An_image_with_more_pixels_than_the_limit_is_refused_however_small_its_file()
+    {
+        byte[] psd = ImageOf(MagickFormat.Psd, MagickColors.Red, 900, 900);
+        byte[] tiff = ImageOf(MagickFormat.Tiff, MagickColors.Red, 900, 900);
+        // (The limit is one of the whole process: high enough for the small images of the other tests)
+        ImageForBrowser.LimitPixels(500_000);
+        try
+        {
+            _ = await Assert.ThrowsAnyAsync<MagickException>(() => ConvertAsync(psd, MagickFormat.Psd));
+            _ = await Assert.ThrowsAnyAsync<MagickException>(() => ConvertAsync(tiff, MagickFormat.Tiff));
+            _ = await Assert.ThrowsAnyAsync<MagickException>(() => ImageForBrowser.ThumbnailAsync(() => psd, _ => MagickFormat.Psd,
+                TestContext.Current.CancellationToken));
+
+            ImageForBrowser.LimitPixels(1_000_000);
+            Assert.Equal("image/jpeg", (await ConvertAsync(psd, MagickFormat.Psd)).ContentType);
+        }
+        finally
+        {
+            ImageForBrowser.LimitPixels(new Notes.Features.Helpers.LimitsConfig().MaxConvertedImagePixels);
+        }
+    }
+
+    private static async Task<ConvertedImage> ConvertAsync(byte[] contents, MagickFormat format)
+        => (await ImageForBrowser.ConvertAsync(() => contents, format, TestContext.Current.CancellationToken)).Image;
 }

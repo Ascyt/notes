@@ -10,7 +10,7 @@ namespace Notes.Features.Editor.Live;
 /// (FileView.ts): <c>[ { page, userId, name } ]</c>, every page that edits it, the page itself too (it leaves itself out). Again whenever a page
 /// starts or stops editing it; every page that isn't one of a file edited live gets an empty list.
 /// </summary>
-/// <remarks>Only to a page whose user may read the file (the page names it, which is only its word).</remarks>
+/// <remarks>Only to a page whose user may open the file (the page names it, which is only its word).</remarks>
 public sealed class DocumentEditorsLiveUpdates(LiveDocuments documents, IPathService paths, AccessTree tree, LiveConnections connections,
     PasswordLocks locks, TimeProvider time, ILogger<DocumentEditorsLiveUpdates> logger)
     : LiveUpdates(connections, locks, time, logger)
@@ -29,7 +29,7 @@ public sealed class DocumentEditorsLiveUpdates(LiveDocuments documents, IPathSer
         if (connection.EntryPath is not { } entry || paths.ToPhysicalPath(entry) is not { } physicalPath)
             return Array.Empty<object>();
         IReadOnlyList<DocumentEditor> editors = documents.EditorsOf(physicalPath);
-        if (editors.Count == 0 || !tree.GetAccess(connection.User, physicalPath).CanRead)
+        if (editors.Count == 0 || !tree.CanOpen(connection.User, physicalPath))
             return Array.Empty<object>();
         return editors.Select(editor => new { page = editor.Page, userId = editor.UserId, name = editor.Name }).ToList();
     }

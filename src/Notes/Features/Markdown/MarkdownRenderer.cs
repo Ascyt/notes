@@ -7,7 +7,7 @@ using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
-using Markdown.ColorCode;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown;
 
@@ -61,24 +61,30 @@ public static class MarkdownRenderer
         .UsePipeTables()
         .UseSoftlineBreakAsHardlineBreak() // a line break in the text is one in the preview, as such text is written line by line
         .UseTaskLists()
-        // Highlighted on the server, with classes that markdown.scss colors in every theme. Languages it doesn't know stay plain code blocks.
-        .UseColorCode(HtmlFormatterType.Css)
+        .Use<HighlightedCode>()
         .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
         .Use<MarkdownMedia>() // an image that is a video or audio file gets a player
         .UseGenericAttributes() // last, as Markdig asks
+        .Use<RenderingTime.Extension>() // (asked before all other parsers, so added once they are there)
         .Build();
 
     /// <param name="markdown">The text of the file.</param>
     /// <param name="siteHost">The host the page is served from: links to it stay in the tab, links elsewhere open a new one.</param>
     /// <param name="rawQuery">What an image of the entries gets as its query, to load its bytes (of the state that is shown).</param>
-    public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw")
+    /// <param name="mostTime">How long it may take, or null for as long as it takes.</param>
+    /// <exception cref="RenderingTookTooLongException">It took longer.</exception>
+    /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
+    /// <remarks>For a text someone else wrote, <see cref="MarkdownPreviews"/> is asked instead, which limits all that can go wrong here.</remarks>
+    public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null)
     {
-        MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline);
+        RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
+        MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline, time.ToParserContext());
         MarkdownLists.SplitAtBlankLines(document, markdown);
         SourcePositions positions = new(markdown);
         bool hasMath = false, hasDiagrams = false, hasAbbreviations = false;
         foreach (MarkdownObject node in document.Descendants())
         {
+            time.ThrowIfOver();
             if (node.TryGetAttributes() is { } attributes)
                 MarkdownAttributes.Sanitize(attributes);
 
@@ -111,7 +117,7 @@ public static class MarkdownRenderer
                 positions.Mark(block);
         }
 
-        IReadOnlyList<string> blocks = RenderBlocks(document);
+        IReadOnlyList<string> blocks = RenderBlocks(document, time);
         return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
     }
 
@@ -119,7 +125,7 @@ public static class MarkdownRenderer
     /// The HTML of each block at the top, one after the other with the same renderer, which is what rendering the whole document does. Blocks
     /// that show nothing (the definitions of links) are left out.
     /// </summary>
-    private static List<string> RenderBlocks(MarkdownDocument document)
+    private static List<string> RenderBlocks(MarkdownDocument document, RenderingTime time)
     {
         using StringWriter writer = new();
         HtmlRenderer renderer = new(writer);
@@ -127,6 +133,7 @@ public static class MarkdownRenderer
         List<string> blocks = [];
         foreach (Block block in document)
         {
+            time.ThrowIfOver();
             _ = renderer.Render(block);
             writer.Flush();
             StringBuilder written = writer.GetStringBuilder();

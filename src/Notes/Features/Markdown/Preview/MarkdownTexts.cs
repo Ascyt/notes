@@ -10,6 +10,12 @@ public class MarkdownTexts
     public virtual string EditHere => "Edit here";
     public virtual string ViewSourceHere => "View the source here";
 
+    // Above the source of a file that isn't rendered
+
+    public virtual string TooLargeToRender(string most) => $"Shown as source: files larger than {most} are not rendered.";
+    public virtual string TooSlowToRender => "Shown as source: rendering this file takes too long.";
+    public virtual string CantBeRendered => "Shown as source: this file can't be rendered (its contents may be nested too deeply).";
+
     // The scripts'
 
     public virtual string DiagramNotDrawn => "This diagram could not be drawn: {error}";

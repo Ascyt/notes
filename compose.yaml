@@ -4,6 +4,8 @@
     build:
       context: .
       dockerfile: src/Notes.Host/Dockerfile
+      # The .NET images are asked for anew with every build, so that it has the security fixes of .NET
+      pull: true
     restart: unless-stopped
     depends_on:
       - keycloak

@@ -82,8 +82,8 @@ public sealed class CommitChangesRequests(EarlierStateRequests requests, Earlier
     /// <summary>
     /// <c>?raw</c> of the changes of a commit: the bytes of the file as the commit left them, or before it; 404 where that side isn't shown.
     /// </summary>
-    public IActionResult RawBytesOfSide(HttpResponse response, ShowChangesOfCommit shown, bool previous)
+    public async Task<IActionResult> RawBytesOfSideAsync(HttpResponse response, ShowChangesOfCommit shown, bool previous)
         => (previous ? shown.Before : shown.After).Entry is { Blob: { } blob } entry
-            ? rawHandler.HandleContents(response, entry.Name, EarlierStateRequests.ReadAllBytes(blob))
+            ? await rawHandler.HandleContentsAsync(response, entry.Name, EarlierStateRequests.ReadAllBytes(blob))
             : new NotFoundResult();
 }

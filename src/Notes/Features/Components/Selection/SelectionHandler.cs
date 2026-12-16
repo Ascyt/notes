@@ -79,7 +79,7 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
                     return new BadRequestObjectResult(entryTexts.InvalidRequest);
                 }
 
-                if (body?.Paths is not { } paths || paths.Length > MaxPathsPerRequest)
+                if (body?.Paths is not { } paths || paths.Length > MaxPathsPerRequest || paths.Any(path => path is null))
                     return new BadRequestObjectResult(entryTexts.InvalidRequest);
 
                 // Paths are stored the way the listing shows them. Unselecting needs no checks (the entry may be gone by now),
@@ -103,7 +103,7 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
         => new(SelectionView.Of(snapshot, status.Of(snapshot.Paths)));
 
     /// <summary>
-    /// The entries that can be selected among the paths: those the user may open, also where a password locks them (the card then offers to
+    /// The entries that can be selected among the paths: those the user may open, also where a password of their own locks them (the card then offers to
     /// unlock them, and nothing else can be done with them until then). What the card shows about them (may they be deleted and moved) is only what is known
     /// about the entry itself, which takes no time: looking at everything inside a directory would make selecting one wait for that. The
     /// copy, move or delete checks everything inside again, and says what is wrong.
@@ -116,11 +116,20 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
         using IDisposable ignoringLocks = passwordLocks.IgnoringLocks();
         IReadOnlyList<FileSystemInfo?> found = path.FindEntries(virtualPaths);
         List<SelectionEntry> entries = [];
+        Dictionary<string, bool> lockedDirectories = new(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < virtualPaths.Length; i++)
         {
             // The root can't be selected
             if (virtualPaths[i].Trim('/') == "" || found[i] is not { } entry || !tree.CanOpen(user, entry))
                 continue;
+            // What is inside a locked directory is told to nobody, not even that it is there (its own password may lock it)
+            if (locations.ParentOf(entry.FullName) is { } parent)
+            {
+                if (!lockedDirectories.TryGetValue(parent, out bool isInLocked))
+                    lockedDirectories[parent] = isInLocked = passwordLocks.FirstLocked(parent) is not null;
+                if (isInLocked)
+                    continue;
+            }
 
             bool isDirectory = entry is DirectoryInfo;
             entries.Add(new SelectionEntry(path.ToVirtualPath(entry.FullName), isDirectory, tree.GetAccess(user, entry.FullName,

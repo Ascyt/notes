@@ -302,7 +302,7 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
 
     private static bool MaySee(ClaimsPrincipal user, bool adminsOnly, string physicalPath, AccessTree tree)
         => user.Identity?.IsAuthenticated == true
-           && (user.IsInRole(AppAccess.AdminRole) || (!adminsOnly && tree.GetAccess(user, physicalPath).CanRead));
+           && (user.IsInRole(AppAccess.AdminRole) || (!adminsOnly && tree.CanOpen(user, physicalPath)));
 
     public StorageOperation? Find(Guid id) => _running.GetValueOrDefault(id);
 

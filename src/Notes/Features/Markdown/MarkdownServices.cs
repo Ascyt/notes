@@ -6,12 +6,13 @@ namespace Notes.Features.Markdown;
 public static class MarkdownServices
 {
     /// <summary>
-    /// Rendered Markdown on the page of a file: its texts (the site's to replace, see <see cref="MarkdownTexts"/>), and keeping open previews
+    /// Rendered Markdown on the page of a file: its texts (the site's to replace, see <see cref="MarkdownTexts"/>), rendering within limits (<see cref="MarkdownPreviews"/>), and keeping open previews
     /// up to date (<see cref="Preview.Live.LivePreviews"/>). Its styles are only linked by the pages that have it (<see cref="MarkdownAssets.Styles"/>).
     /// </summary>
     public static IServiceCollection AddMarkdown(this IServiceCollection services)
     {
         services.TryAddSingleton<MarkdownTexts>();
+        _ = services.AddSingleton<MarkdownPreviews>();
         // The titles of the markdown files, read once and kept up to date (walked when the app starts, see NotesHosting)
         _ = services.AddSingleton<Titles.MarkdownTitleIndex>();
         _ = services.AddScoped<Titles.RescanMarkdownTitlesJob>();

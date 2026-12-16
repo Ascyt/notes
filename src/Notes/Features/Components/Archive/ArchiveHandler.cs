@@ -105,7 +105,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             return await AsIsAsync(request, userId);
 
         if (await ReadBodyAsync(request.Context) is not { } body
-            || ArchiveOptions.Parse(body.Format, body.Compression, body.Password) is not { } options)
+            || ArchiveOptions.Parse(body.Format, body.Compression, body.Password) is not { } options
+            || body.AsIs?.Any(folder => folder is null) == true)
             return new BadRequestObjectResult(entryTexts.InvalidRequest);
 
         // Given back once the archive is made (the job holds it), or right away if nothing is
@@ -113,15 +114,32 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         if (claim is null)
             return new ConflictObjectResult(texts.AlreadyPreparing);
 
+        (IActionResult? refusal, Func<Task<IActionResult>>? start) prepared;
+        try
+        {
+            prepared = Prepare(request, userId, claim, body, options);
+        }
+        catch
+        {
+            claim.Dispose();
+            throw;
+        }
+        if (prepared.start is { } start)
+            return await start();
+        claim.Dispose();
+        return prepared.refusal!;
+    }
+
+    /// <summary>Checks what goes into the archive, now. Returns what starts making it (and then holds the claim), or why it isn't made.</summary>
+    private (IActionResult? Refusal, Func<Task<IActionResult>>? Start) Prepare(EntryRequest request, string userId, IDisposable claim,
+        ArchiveRequest body, ArchiveOptions options)
+    {
         // What goes in, checked now; what is inside the directories is checked as the archive gets to it, and all of it again at the end
         (ArchiveContents? contents, string? name, IReadOnlyList<string>? topLevel, IActionResult? refusal) = request.Value == "directory"
             ? OfDirectory(request)
             : OfSelection(request.Context, request.User, userId, body.Version);
         if (refusal is not null)
-        {
-            claim.Dispose();
-            return refusal;
-        }
+            return (refusal, null);
 
         // The archived folders that go in as they are kept (admins only), and are zipped for it
         IReadOnlyList<string> requested = body.AsIs ?? [];
@@ -129,26 +147,17 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         if (requested.Count > 0)
         {
             if (!request.User.IsInRole(AppAccess.AdminRole))
-            {
-                claim.Dispose();
-                return new ObjectResult(texts.AsIsAdminsOnly) { StatusCode = StatusCodes.Status403Forbidden };
-            }
+                return (new ObjectResult(texts.AsIsAdminsOnly) { StatusCode = StatusCodes.Status403Forbidden }, null);
             HashSet<string> inIt = new(archivedFolders.ArchivedAtOrBelow(topLevel!), StringComparer.OrdinalIgnoreCase);
             foreach (string virtualPath in requested)
             {
                 if (path.ToPhysicalPath(virtualPath) is not { } physical || !inIt.Contains(archivedFolders.OuterOf(physical)))
-                {
-                    claim.Dispose();
-                    return new BadRequestObjectResult(texts.NotArchivedInIt);
-                }
+                    return (new BadRequestObjectResult(texts.NotArchivedInIt), null);
                 keptAsIs.Add(archivedFolders.OuterOf(physical));
             }
             if (folderPasswords.UnknownPasswordToZipAtOrBelow(keptAsIs.Select(folder => archivedFolders.MountedAt(folder)?.PhysicalPath ?? folder))
                 is { } passwordNeeded)
-            {
-                claim.Dispose();
-                return passwordPrompt.Ask(request.Context, passwordNeeded, request.PhysicalPath);
-            }
+                return (passwordPrompt.Ask(request.Context, passwordNeeded, request.PhysicalPath), null);
         }
         contents!.KeepAsIs(keptAsIs, archivedFolders.OuterOf);
 
@@ -161,8 +170,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             && topLevel!.Any(top => tree.IsReachedFrom(user, folder, top)) && passwordLocks.FirstLocked(folder) is null;
 
         string fileName = name! + options.Extension;
-        return await StartAsync(request, userId, claim, WorkSteps.Downloading,
-            job => MakeAsync(job, userId, contents!, topLevel!, IsUnzippedForIt, keptAsIs, fileName, options));
+        return (null, () => StartAsync(request, userId, claim, WorkSteps.Downloading,
+            job => MakeAsync(job, userId, contents!, topLevel!, IsUnzippedForIt, keptAsIs, fileName, options)));
     }
 
     /// <summary>
@@ -216,12 +225,22 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     {
         // What goes in is only read as the archive gets to it, which may be after this request was answered (respond-async): it reads with the
         // unlocks of this request's browser, as they are then (outside a request, nothing would be unlocked)
-        Func<Passwords.Protection, bool> unlocks = passwordLocks.UnlocksForLater();
-        ArchiveJob job = archives.Start(Guid.NewGuid(), userId, claim, steps, async job =>
+        ArchiveJob job;
+        try
         {
-            using IDisposable carried = passwordLocks.WithUnlocks(unlocks);
-            return await make(job);
-        }, request.PhysicalPath, Live.LiveConnection.PageOf(request.Request));
+            Func<Passwords.Protection, bool> unlocks = passwordLocks.UnlocksForLater();
+            job = archives.Start(Guid.NewGuid(), userId, claim, steps, async job =>
+            {
+                using IDisposable carried = passwordLocks.WithUnlocks(unlocks);
+                return await make(job);
+            }, request.PhysicalPath, Live.LiveConnection.PageOf(request.Request));
+        }
+        catch
+        {
+            // It wasn't started, so nothing else gives it back
+            claim.Dispose();
+            throw;
+        }
 
         if (RespondsAtOnce(request.Request))
             return new ObjectResult(new { id = job.Id }) { StatusCode = StatusCodes.Status202Accepted };

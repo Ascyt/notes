@@ -35,6 +35,9 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
         public Dictionary<Protection, bool> Results { get; } = [];
         public int Count { get; set; }
 
+        /// <summary>The passwords that were right for something.</summary>
+        public HashSet<string> Right { get; } = [];
+
         /// <summary>How long the requester has to wait before a password they brought along can be checked, if one couldn't be.</summary>
         public TimeSpan? Wait { get; set; }
     }
@@ -133,8 +136,11 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
         // no more of them than a request checks (each check takes a while, on purpose)
         HeaderChecks checks = context.Items[typeof(HeaderChecks)] as HeaderChecks ?? new HeaderChecks();
         System.Collections.Concurrent.ConcurrentDictionary<Protection, bool> fromHeader = new(checks.Results);
-        List<string> headerPasswords = HeaderPasswordsOf(context);
+        // (Those that were right for another entry last, as each wrong one counts)
+        List<string> headerPasswords = [.. HeaderPasswordsOf(context).OrderBy(checks.Right.Contains)];
         int checkedLater = checks.Count;
+        // (The request may be over by the time they are checked)
+        string requester = PasswordAttempts.RequesterOf(context);
         return protection =>
         {
             if (browser(protection))
@@ -145,7 +151,7 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
                 return known;
             if (Interlocked.Increment(ref checkedLater) > MaxHeaderChecks)
                 return false;
-            return fromHeader.GetOrAdd(protection, _ => headerPasswords.Any(password => PasswordHashing.Verify(password, protection.Hash)));
+            return fromHeader.GetOrAdd(protection, _ => attempts.Check(requester, protection, headerPasswords).Right is not null);
         };
     }
 
@@ -194,26 +200,19 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
         if (checks.Count >= MaxHeaderChecks)
             return false;
 
-        TimeSpan wait = attempts.WaitBeforeNext(context, protection);
-        if (wait > TimeSpan.Zero)
-        {
-            checks.Wait = wait;
-            return false;
-        }
-
         checks.Count++;
-        string? rightOne = passwords.FirstOrDefault(password => PasswordHashing.Verify(password, protection.Hash));
-        bool right = rightOne is not null;
-        checks.Results[protection] = right;
-        if (right)
-        {
-            attempts.Right(context, protection);
-            foreach (IPasswordWitness witness in witnesses ?? [])
-                witness.Verified(protection, rightOne!);
-        }
-        else
-            attempts.Wrong(context, protection);
-        return right;
+        // Each wrong one counts, so those that were right for another entry come last: a request that brings several mostly needs each once
+        PasswordAttempts.Result result = attempts.Check(PasswordAttempts.RequesterOf(context), protection,
+            passwords.OrderBy(checks.Right.Contains));
+        if (result.Wait is { } wait)
+            checks.Wait = wait;
+        checks.Results[protection] = result.Right is not null;
+        if (result.Right is null)
+            return false;
+        _ = checks.Right.Add(result.Right);
+        foreach (IPasswordWitness witness in witnesses ?? [])
+            witness.Verified(protection, result.Right);
+        return true;
     }
 
     /// <summary>

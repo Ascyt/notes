@@ -215,7 +215,7 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
 
             using (locks.WithUnlocks(connection.Unlocks))
             {
-                if (!tree.GetAccess(connection.User, physicalPath).CanWrite)
+                if (!tree.CanOpenAndWrite(connection.User, physicalPath))
                 {
                     uses.Dispose();
                     return null;
@@ -291,7 +291,7 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
 
             using (locks.WithUnlocks(connection.Unlocks))
             {
-                if (!tree.GetAccess(connection.User, document.PhysicalPath).CanWrite)
+                if (!tree.CanOpenAndWrite(connection.User, document.PhysicalPath))
                     return Refused(texts.LiveCantEdit);
             }
 

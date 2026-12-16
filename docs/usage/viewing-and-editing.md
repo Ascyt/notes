@@ -23,6 +23,8 @@ Besides what Markdown always has:
 
 A link to another site opens in a new tab; a link to the notes stays in the same one.
 
+A file that can't be rendered (very large, nested very deeply, or taking too long) is shown as its source instead, with the reason above it.
+
 | Desktop, light | Phone, dark |
 |---|---|
 | ![A rendered Markdown file](../screenshots/markdown-preview-desktop.png) | ![A rendered Markdown file on a phone](../screenshots/markdown-preview-phone.png) |
