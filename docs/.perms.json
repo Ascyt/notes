@@ -1,0 +1,26 @@
+{
+    // The version of this file's format. Kept up to date automatically: don't change it.
+    "version": "1.0.0",
+    // Who may do what in this folder. Subfolders and files start from these permissions.
+    // "inherit": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.
+    // Principals: "u:<user name>", "g:<group>", "r:<role>", "l" for all who are logged in, or "a" for all users (who may
+    // only be allowed to read, and to see the history and the configuration).
+    // Admins may always do everything (but open what a password protects without it).
+    // Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),
+    // historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states),
+    // listedAllow, listedDeny (shown in the listing of the folder above; its address works either way for whoever may read it),
+    // configAllow, configReadonly, configDeny (edit or see the configuration, .config.json; nobody else may, also without configDeny).
+    "perms": {
+        "inherit": false,
+        "rwReadOnly": ["a"],
+        "listedAllow": ["l"]
+    },
+    // The files of this folder, kept up to date automatically. A file with "inherit": true and no other lists has the
+    // permissions of the folder; each is listed by its own listedAllow.
+    "files": [
+        { "name": "administration.md", "perms": { "inherit": true, "listedAllow": ["l"] } },
+        { "name": "development.md", "perms": { "inherit": true, "listedAllow": ["l"] } },
+        { "name": "library.md", "perms": { "inherit": true, "listedAllow": ["l"] } },
+        { "name": "usage.md", "perms": { "inherit": true, "listedAllow": ["l"] } }
+    ]
+}

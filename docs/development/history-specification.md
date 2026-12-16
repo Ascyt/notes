@@ -48,7 +48,7 @@ A state holds what was committed, not what was on disk at that moment: changes a
 | `Existing` | `historyExistingOnly` | Earlier states of a path where an entry exists now. |
 | `ExistingAndDeleted` | `historyAllow` | Also earlier states of a path where nothing exists now. |
 
-The same is asked of the configuration of a state, as it was committed there: the `.config.json` files of that state, brought up to the current format in memory by the [migrations](../administration/configuration.md#versions-and-migrations). A configuration that was invalid in that state, or that can't be migrated, gives nothing there, as it did then. A configuration from before this permission existed (before version 1.2.0) has no history lists, and so gives the history to nobody but admins: **the history can only be seen for the times at which it was given.**
+The same is asked of the configuration of a state, as it was committed there: the `.perms.json` and `.config.json` files of that state, brought up to the current format in memory by the [migrations](../administration/configuration.md#versions-and-migrations) (a `.config.json` from before there was a `.perms.json` has the permissions of that state). A configuration that was invalid in that state, or that can't be migrated, gives nothing there, as it did then. A configuration from before this permission existed (before version 1.2.0) has no history lists, and so gives the history to nobody but admins: **the history can only be seen for the times at which it was given.**
 
 ### The rule
 

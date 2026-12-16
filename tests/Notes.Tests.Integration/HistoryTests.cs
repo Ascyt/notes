@@ -100,7 +100,7 @@ public sealed class HistoryTests : IntegrationTest
     {
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/a.md", "by alice"));
 
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?config", Cfg.Folder(gitignore: true, Cfg.Perms())));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?config", Cfg.Folder(gitignore: true)));
 
         Snapshot change = Latest();
         Assert.Equal("#gitignore", change.Message);

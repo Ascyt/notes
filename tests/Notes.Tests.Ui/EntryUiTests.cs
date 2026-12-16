@@ -484,7 +484,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task Holding_right_control_shows_the_keyword_of_a_redirect_with_a_title()
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""
             { "redirects": { "video": { "to": "https://example.com/a,b", "title": "A film, shown", "listed": true } } }
             """);
@@ -510,7 +510,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     public async Task A_redirect_to_another_site_whose_address_is_not_ASCII_is_answered()
     {
         // (Only a real server refuses such a header)
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""{ "redirects": { "umlaut": "https://ü.example/ü?x=ü&y=%20" } }""");
         Tree.Config("docs", config.ToJsonString());
         await OpenAsync("/docs");
@@ -524,7 +524,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task A_redirect_with_a_query_opens_its_target_with_it_and_shows_it_in_the_address_bar()
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""{ "redirects": { "plan": "a.md?edit&zoom=150" } }""");
         Tree.Config("docs", config.ToJsonString());
 
@@ -538,7 +538,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
     [Fact]
     public async Task Redirects_are_in_line_with_the_entries()
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""
             {
               "redirects": {
@@ -547,7 +547,7 @@ public sealed class EntryUiTests(UiFixture fixture) : UiTest(fixture), IClassFix
               }
             }
             """);
-        config["files"] = JsonNode.Parse("""[ { "name": "a.md", "perms": { "inherit": true }, "options": { "pinned": true } } ]""");
+        config["files"] = JsonNode.Parse("""[ { "name": "a.md", "options": { "pinned": true } } ]""");
         Tree.Config("docs", config.ToJsonString());
         await OpenAsync("/docs");
 

@@ -29,7 +29,6 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         string config = $$"""
                           {
                               "version": "{{Cfg.Version}}",
-                              "perms": { "inherit": true },
                               "gitignore": false,
                               "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 1 },
                               "files": []
@@ -56,9 +55,9 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     /// <summary>The configuration of an archived folder with the permissions.</summary>
-    private static string ArchivedWith(System.Text.Json.Nodes.JsonObject perms)
+    private static string ArchivedWith(System.Text.Json.Nodes.JsonObject? perms = null)
     {
-        System.Text.Json.Nodes.JsonObject config = System.Text.Json.Nodes.JsonNode.Parse(Cfg.Folder(perms))!.AsObject();
+        System.Text.Json.Nodes.JsonObject config = System.Text.Json.Nodes.JsonNode.Parse(perms is null ? Cfg.Folder() : Cfg.Folder(perms))!.AsObject();
         config["archive"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = true };
         return config.ToJsonString();
     }
@@ -209,7 +208,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Startup);
 
-        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config", Cfg.Folder(Cfg.Perms()));
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config", Cfg.Folder());
 
         await AssertStatus(HttpStatusCode.OK, response);
         Assert.Null(Archives.MountedAt(Outer));
@@ -230,7 +229,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.True(await FolderZipper.ZipAsync(Outer));
 
         HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config",
-            ArchivedWith(Cfg.Perms()).Replace("\"enabled\":true", "\"enabled\":false"));
+            ArchivedWith().Replace("\"enabled\":true", "\"enabled\":false"));
 
         await AssertStatus(HttpStatusCode.OK, response);
         Assert.Equal([".config.json", "deeper", "note.md"], OnDiskInOuter());
@@ -249,7 +248,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         // (Put there on the server)
         await File.WriteAllTextAsync(Path.Combine(Outer, "Note.md"), "another", Cancellation);
 
-        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config", Cfg.Folder(Cfg.Perms()));
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs/vault?config", Cfg.Folder());
 
         await AssertStatus(HttpStatusCode.Conflict, response);
         Assert.Contains("/docs/vault needs attention", await BodyOf(response));
@@ -267,7 +266,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.True(await FolderZipper.ZipAsync(Outer));
         Assert.Equal([".config.json", "_.7z"], OnDiskInOuter());
 
-        string zip = ArchivedWith(Cfg.Perms()).Replace("\"enabled\":true", "\"enabled\":true,\"filetype\":\"zip\"");
+        string zip = ArchivedWith().Replace("\"enabled\":true", "\"enabled\":true,\"filetype\":\"zip\"");
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?config", zip));
         // Nothing happens until it is zipped again
         Assert.Equal([".config.json", "_.7z"], OnDiskInOuter());
@@ -360,8 +359,8 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     {
         await ArchiveVaultAsync();
         // (In its unzipped copy, which is what the folder holds now)
-        await File.WriteAllTextAsync(Path.Combine(Archives.MountedAt(Outer)!.PhysicalPath, "deeper", ".config.json"),
-            Cfg.Folder(Cfg.Perms(inherit: false)), Cancellation);
+        await File.WriteAllTextAsync(Path.Combine(Archives.MountedAt(Outer)!.PhysicalPath, "deeper", ".perms.json"),
+            Cfg.PermsText(Cfg.Perms(inherit: false)), Cancellation);
         Assert.True(await FolderZipper.ZipAsync(Outer));
 
         HttpResponseMessage response = await Client.DeleteAsync(Users.Alice, "/docs/vault");
@@ -565,7 +564,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await ArchiveVaultAsync();
         Tree.File("docs/other/x.md", "x");
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/other?config",
-            ArchivedWith(Cfg.Perms())));
+            ArchivedWith()));
         string other = Tree.Physical("docs/other");
         Assert.NotNull(Archives.MountedAt(other));
 

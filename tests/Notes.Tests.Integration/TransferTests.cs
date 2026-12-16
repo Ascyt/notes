@@ -87,7 +87,7 @@ public sealed class TransferTests(NotesAppFactory app) : IntegrationTest(app)
 
         await AssertStatus(HttpStatusCode.Forbidden, response);
         Assert.NotEmpty(await BodyOf(response));
-        Assert.Equal(3, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
+        Assert.Equal(4, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
     }
 
     [Fact]

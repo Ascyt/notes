@@ -26,7 +26,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     /// <summary>The configuration of docs/vault: archived (encrypted or not), with the password typed or as its hash.</summary>
     private static string VaultConfig(bool encrypted, string? typedPassword = null, string? hash = null, bool enabled = true)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         if (typedPassword is not null)
             config["password"] = typedPassword;
         if (hash is not null)
@@ -229,7 +229,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task With_onLowestLevel_the_folders_it_archives_are_encrypted_with_its_password()
     {
         Tree.File("docs/media/a/x.md", "x");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["password"] = Secret;
         config["archive"] = new JsonObject { ["enabled"] = true, ["encrypted"] = true, ["onLowestLevel"] = true };
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/media?config", config.ToJsonString()));
@@ -297,7 +297,7 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     public async Task An_archived_folder_that_is_not_encrypted_keeps_the_zipper()
     {
         Tree.File("docs/plain/note.md", "x");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/plain?config", config.ToJsonString()));
 

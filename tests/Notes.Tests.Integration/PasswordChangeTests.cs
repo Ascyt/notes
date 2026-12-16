@@ -15,7 +15,6 @@ public sealed class PasswordChangeTests(NotesAppFactory app) : PasswordTest(app)
              {
                  "version": "{{Cfg.Version}}",
                  // a comment that stays
-                 "perms": { "inherit": true },
                  "gitignore": false,
                  {{passwordProperty}}
                  "files": []
@@ -96,7 +95,7 @@ public sealed class PasswordChangeTests(NotesAppFactory app) : PasswordTest(app)
     public async Task The_password_of_a_file_is_set_in_its_own_configuration()
     {
         HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/papers/plain.md?config",
-            "{ \"perms\": { \"inherit\": true }, \"password\": \"pencil\" }");
+            "{ \"password\": \"pencil\" }");
 
         await AssertStatus(HttpStatusCode.OK, response);
         Assert.DoesNotContain("pencil", await BodyOf(response));
@@ -107,11 +106,11 @@ public sealed class PasswordChangeTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task Removing_the_password_of_a_file_needs_it_unlocked_also_for_admins()
     {
-        string withoutPassword = Cfg.Folder(Cfg.Perms(inherit: true), ("pw.md", Cfg.Perms()), ("plain.md", Cfg.Perms()));
+        string withoutPassword = Cfg.WithoutPerms(Cfg.Folder(Cfg.Perms(), ("pw.md", Cfg.Perms()), ("plain.md", Cfg.Perms())));
 
         await AssertStatus(HttpStatusCode.Forbidden, await Client.PostAsync(Users.Admin, "/papers?config", withoutPassword));
         await AssertStatus(HttpStatusCode.Forbidden, await Client.PostAsync(Users.Admin, "/papers/pw.md?config",
-            "{ \"perms\": { \"inherit\": true } }"));
+            "{}"));
         await AssertPasswordRequired("/papers/pw.md", await Client.GetAsync(Users.Admin, "/papers/pw.md"));
 
         HttpResponseMessage unlocked = await WithPasswordAsync(Users.Admin, HttpMethod.Post, "/papers?config", FilePassword,
@@ -123,7 +122,7 @@ public sealed class PasswordChangeTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task A_new_password_needs_the_old_one_unlocked()
     {
-        string newPassword = WithFilePassword(Cfg.Folder(Cfg.Perms(inherit: true), ("pw.md", Cfg.Perms()), ("plain.md", Cfg.Perms())), "pw.md",
+        string newPassword = WithFilePassword(Cfg.WithoutPerms(Cfg.Folder(Cfg.Perms(), ("pw.md", Cfg.Perms()), ("plain.md", Cfg.Perms()))), "pw.md",
             "new");
 
         await AssertStatus(HttpStatusCode.Forbidden, await Client.PostAsync(Users.Admin, "/papers?config", newPassword));

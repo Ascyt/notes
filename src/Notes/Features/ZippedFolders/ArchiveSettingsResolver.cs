@@ -96,11 +96,11 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
                || (Directory.Exists(UnzippedDirectoryOf(folderPath)) && HoldsOnlyItsOwn(folderPath)));
 
     /// <summary>
-    /// Whether the folder holds nothing but its configuration and archive: what is left of an archived folder whose contents are its copy.
+    /// Whether the folder holds nothing but its settings and archive: what is left of an archived folder whose contents are its copy.
     /// </summary>
     public static bool HoldsOnlyItsOwn(string folderPath)
         => Directory.EnumerateFileSystemEntries(folderPath).Select(Path.GetFileName).All(name =>
-            string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase) || ArchivedFolder.IsArchiveFileName(name!));
+            PathService.IsSettingsFile(name) || ArchivedFolder.IsArchiveFileName(name!));
 
     /// <summary>Where the folder's unzipped copy is (whether or not it is there): in the data of the location it is in.</summary>
     public string UnzippedDirectoryOf(string folderPath)
@@ -110,15 +110,14 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
         return Path.Combine(location.DataDirectory, "temp", ArchivedFolders.UnzippedKind, Path.GetRelativePath(location.PhysicalPath, folder));
     }
 
-    /// <summary>Whether the directory (physical) holds a file of its own, other than its configuration (and an archive).</summary>
+    /// <summary>Whether the directory (physical) holds a file of its own, other than its settings (and an archive).</summary>
     public static bool HoldsFiles(string physicalDirectory)
     {
         try
         {
             return Directory.EnumerateFiles(physicalDirectory, "*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true })
                 .Select(Path.GetFileName)
-                .Any(name => !string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
-                             && !ArchivedFolder.IsArchiveFileName(name!));
+                .Any(name => !PathService.IsSettingsFile(name) && !ArchivedFolder.IsArchiveFileName(name!));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

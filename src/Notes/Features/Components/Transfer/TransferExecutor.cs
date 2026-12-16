@@ -90,7 +90,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
             return false;
         HashSet<string> taken = [.. item.Contents.Select(entry => entry.RelativePath)];
         return !Directory.EnumerateFiles(item.Source, "*", DiskEntries.AllWithoutLinks)
-            .Any(file => IsConfig(Path.GetFileName(file)) && !taken.Contains(Path.GetRelativePath(item.Source, file)));
+            .Any(file => PathService.IsSettingsFile(Path.GetFileName(file)) && !taken.Contains(Path.GetRelativePath(item.Source, file)));
     }
 
     private void CopyAndCommit(TransferKind kind, string physicalTarget, List<Step> steps, WorkProgress work)
@@ -183,7 +183,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
     /// After a move of a directory, puts what is left in its original in the trash, as it wasn't copied, back where it was: what the user
     /// doesn't know of (<see cref="TransferItem.StaysBehind"/>), and what the planner didn't see (a file that came in from outside the app
     /// meanwhile, or lay next to an archive), which would otherwise be deleted with the original. The directories it was in are made
-    /// again, each with the configuration it had (which holds what it says about the entries in it, being listed among that). If that
+    /// again, each with the configuration and permissions it had (which hold what it says about the entries in it, being listed among that). If that
     /// fails, the trash is kept, so that nothing is lost.
     /// </summary>
     private void PutBackWhatStaysBehind(Step step)
@@ -203,10 +203,14 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                     string relative = Path.Combine(names[..depth]);
                     string directory = Path.Combine(step.Item.Source, relative);
                     _ = Directory.CreateDirectory(directory);
-                    string trashedConfig = Path.Combine(step.Trash, relative, PathService.ConfigFileName);
-                    string config = Path.Combine(directory, PathService.ConfigFileName);
-                    if (File.Exists(trashedConfig) && !File.Exists(config))
-                        File.Move(trashedConfig, config);
+                    // (The permissions first, so that the directory is never there without them once it has its configuration)
+                    foreach (string settingsFile in new[] { PathService.PermsFileName, PathService.ConfigFileName })
+                    {
+                        string trashed = Path.Combine(step.Trash, relative, settingsFile);
+                        string putBack = Path.Combine(directory, settingsFile);
+                        if (File.Exists(trashed) && !File.Exists(putBack))
+                            File.Move(trashed, putBack);
+                    }
                 }
 
                 string from = Path.Combine(step.Trash, left);
@@ -236,7 +240,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 string path = Path.Combine(relative, entry.Name);
                 if (!copied.Contains(path))
                 {
-                    if (entry is DirectoryInfo || !IsConfig(entry.Name))
+                    if (entry is DirectoryInfo || !PathService.IsSettingsFile(entry.Name))
                         left.Add(path);
                 }
                 else if (entry is DirectoryInfo)
@@ -414,8 +418,6 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
 
     private const int CrossDeviceLink = 18;
 
-    private static bool IsConfig(string fileName)
-        => string.Equals(fileName, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase);
 
     private static readonly EnumerationOptions DirectEntries = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 

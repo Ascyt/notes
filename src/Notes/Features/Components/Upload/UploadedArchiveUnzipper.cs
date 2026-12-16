@@ -305,7 +305,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
                 await reconciler.ArchiveLowestLevelAfterChangeAsync(finalPath);
         }
 
-        history.AfterChange(job.User, [archivePath, finalPath, configs.ConfigPathOf(Path.GetDirectoryName(archivePath)!)],
+        history.AfterChange(job.User, [archivePath, finalPath, .. configs.SettingsPathsOf(Path.GetDirectoryName(archivePath)!)],
             HistoryChangeKind.Change);
         return new UnzipOutcome(path.ToVirtualPath(finalPath), leftOut, null);
     }

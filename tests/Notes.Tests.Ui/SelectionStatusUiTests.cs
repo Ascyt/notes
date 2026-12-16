@@ -25,7 +25,7 @@ public sealed class SelectionStatusUiTests(NoWaitForUnzippingFixture fixture) : 
     private void LockedFolder(string name, string password)
     {
         Tree.File($"docs/{name}/x.md", "x");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["passwordHash"] = PasswordHashing.Hash(password, 4);
         Tree.Config($"docs/{name}", config.ToJsonString());
     }
@@ -33,7 +33,7 @@ public sealed class SelectionStatusUiTests(NoWaitForUnzippingFixture fixture) : 
     private async Task<string> ArchivedFolderAsync(string name)
     {
         Tree.File($"docs/{name}/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         Tree.Config($"docs/{name}", config.ToJsonString());
         string folder = Tree.Physical($"docs/{name}");

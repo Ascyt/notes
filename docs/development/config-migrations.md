@@ -2,6 +2,10 @@
 
 How the format of `.config.json` is changed without breaking the files of existing installations. What versions mean for the files, and when they are migrated, is in [Configuration](../administration/configuration.md#versions-and-migrations).
 
+`.perms.json` works the same, with a version and migrations of its own: `PermsVersions.Current` and `PermsMigrations.All` in place of `ConfigVersions.Current` and `ConfigMigrations.All`.
+
+A migration that moves something out of `.config.json` into `.perms.json` implements `ISplittingConfigMigration` (`MovePermsToOwnFile` is the one there is): `SplitOffPerms` gives the text of the `.perms.json`. Wherever an old configuration is read (on disk, in an archive, in an earlier state of the history), what it splits off counts as the permissions next to it, until the two files are written.
+
 ## Adding a migration
 
 1. The format is changed in the code (`ConfigParser`, `ConfigSchema`, `ConfigText.Default`, …) and in [Configuration](../administration/configuration.md), which also lists the migrations.

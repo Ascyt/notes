@@ -1,20 +1,18 @@
 using System.Text;
 using System.Text.Json;
+using Notes.Features.Permissions;
 
 namespace Notes.Features.Configuration;
 
-// Whether an entry is shown in the listing of its directory (listedAllow, listedDeny), as the text of a configuration says it.
+// Whether an entry is shown in the listing of its directory (listedAllow, listedDeny), as the text of its permissions says it.
 public static partial class ConfigText
 {
     /// <summary>
     /// What every new <c>perms</c> block says about being listed: shown to whoever is logged in. It is in each block (the folder's and every
     /// file's), so that hiding one entry from the listing doesn't hide what is in it or next to it.
     /// </summary>
-    public const string DefaultListed = "\"" + ConfigParser.ListedAllowKey + "\": [\"l\"]";
+    public const string DefaultListed = "\"" + PermsParser.ListedAllowKey + "\": [\"l\"]";
 
-    /// <summary>The line of the comment above the folder's <c>perms</c> about the listed lists.</summary>
-    private const string ListedComment
-        = "listedAllow, listedDeny (shown in the listing of the folder above; its address works either way for whoever may read it).";
 
     /// <summary>
     /// The text with <see cref="DefaultListed"/> added to every <c>perms</c> block (the folder's and each file's) that has neither of the
@@ -35,7 +33,7 @@ public static partial class ConfigText
             {
                 // The perms of the folder (a property of the root, depth 1) and of each file (of an entry of files, depth 3)
                 if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth is not (1 or 3)
-                    || !reader.ValueTextEquals(ConfigParser.PermsKey))
+                    || !reader.ValueTextEquals(PermsParser.PermsKey))
                     continue;
                 _ = reader.Read();
                 if (reader.TokenType == JsonTokenType.StartObject)
@@ -65,7 +63,7 @@ public static partial class ConfigText
         bool hasListed = false;
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            hasListed |= reader.ValueTextEquals(ConfigParser.ListedAllowKey) || reader.ValueTextEquals(ConfigParser.ListedDenyKey);
+            hasListed |= reader.ValueTextEquals(PermsParser.ListedAllowKey) || reader.ValueTextEquals(PermsParser.ListedDenyKey);
             lastStart = (int)reader.TokenStartIndex;
             _ = reader.Read();
             reader.Skip();

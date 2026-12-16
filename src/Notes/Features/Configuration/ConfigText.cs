@@ -29,7 +29,7 @@ public static partial class ConfigText
     // ---- What the configuration of a folder starts as
 
     /// <summary>
-    /// The text of a configuration that was never written: it permits nothing beyond what the folder above does, keeps the folder in the
+    /// The text of a configuration that was never written: it sets nothing beyond what the folder above does, keeps the folder in the
     /// history (unless <paramref name="gitignore"/>), and has an entry for every file.
     /// </summary>
     public static string Default(IEnumerable<string> fileNames, SemVersion version, bool gitignore = false)
@@ -39,19 +39,7 @@ public static partial class ConfigText
                     {
                         // The version of this file's format. Kept up to date automatically: don't change it.
                         "version": "{{version}}",
-                        // Who may do what in this folder. Subfolders and files start from these permissions.
-                        // "inherit": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.
-                        // Principals: "u:<user name>", "g:<group>", "r:<role>", "l" for all who are logged in, or "a" for all users (who may
-                        // only be allowed to read and to see the history).
-                        // Admins may always do everything (but open what a password protects without it).
-                        // Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),
-                        // historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states),
-                        // {{ListedComment}}
-                        "perms": {
-                            "inherit": true,
-                            {{DefaultListed}}
-                        },
-                        // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
+                        // true leaves the files of this folder and its subfolders out of the history (.config.json and .perms.json are always kept).
                         // What a subfolder sets in its own configuration counts there instead.
                         "gitignore": {{(gitignore ? "true" : "false")}},
                         // {{PasswordComment(FolderProtects)}}
@@ -65,22 +53,28 @@ public static partial class ConfigText
                         {{NoOptions}},
                         // {{ForcedOptionsComment}}
                         {{NoForcedOptions}},
-                        // The files of this folder, kept up to date automatically. A file with "inherit": true and no other lists has the
-                        // permissions of the folder; each is listed by its own listedAllow.
+                        // {{FilesComment}}
                         "files": [
                     """);
+        return WithEntries(text, fileNames, NewEntry);
+    }
 
+    private const string FilesComment = "The files of this folder, kept up to date automatically.";
+
+    /// <summary>The text (which ends with the opening bracket of <c>files</c>) with an entry for each file, in order, and its end.</summary>
+    private static string WithEntries(StringBuilder text, IEnumerable<string> fileNames, Func<string, string> newEntry)
+    {
         string[] names = [.. fileNames.Order(StringComparer.OrdinalIgnoreCase)];
         for (int i = 0; i < names.Length; i++)
-            text.Append("\n        ").Append(NewEntry(names[i])).Append(i < names.Length - 1 ? "," : "");
+            _ = text.Append("\n        ").Append(newEntry(names[i])).Append(i < names.Length - 1 ? "," : "");
 
-        text.Append(names.Length > 0 ? "\n    ]\n}\n" : "]\n}\n");
+        _ = text.Append(names.Length > 0 ? "\n    ]\n}\n" : "]\n}\n");
         return text.ToString().ReplaceLineEndings("\n");
     }
 
     /// <summary>The text of a single file's configuration (the editor of a file shows this) that was never written.</summary>
     public static string DefaultFileBody()
-        => "{\n    \"perms\": {\n        \"inherit\": true,\n        " + DefaultListed + "\n    },\n    // " + PasswordComment("this file")
+        => "{\n    // " + PasswordComment("this file")
            + "\n    \"password\": null,\n    // " + FileOptionsComment + "\n    " + NoOptions + ",\n    // " + ForcedOptionsComment + "\n    "
            + NoForcedOptions + "\n}\n";
 
@@ -96,7 +90,7 @@ public static partial class ConfigText
     private const string FilesHavePasswordsToo = "The entry of a file can have a \"password\" too.";
 
     private static string NewEntry(string name)
-        => $"{{ \"name\": {Quote(name)}, \"perms\": {{ \"inherit\": true, {DefaultListed} }} }}";
+        => $"{{ \"name\": {Quote(name)} }}";
 
     private static string Quote(string text)
         => JsonSerializer.Serialize(text, StringOptions);
@@ -450,14 +444,18 @@ public static partial class ConfigText
     // ---- The entry of a single file
 
     /// <summary>
-    /// The entry of the file as the editor of a single file shows it: the object without its name, which is the file's own. Null if the file has
-    /// no entry (then there is nothing but the default to show), or the text can't be read.
+    /// The entry of the file as the editor of a single file shows it: the object without its name, which is the file's own (<c>{}</c> if that
+    /// is all it has). Null if the file has no entry, or the text can't be read.
     /// </summary>
     public static string? GetFileBody(string text, string name)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(text);
         if (Find(bytes) is not { } files || FindEntry(files, name) is not { } entry)
             return null;
+        // (An entry the app made, without anything but the name)
+        if (entry.OtherProperty < 0 && entry.NameProperty >= 0 && HoldsOnlySpace(bytes, entry.Start + 1, entry.NameProperty)
+            && HoldsOnlySpace(bytes, entry.NamePropertyEnd, entry.End - 1))
+            return "{}\n";
 
         // Name and comma go (what is written between the properties stays); if the name is the only property there is no comma
         int afterComma = entry.NameProperty < 0 ? -1 : AfterSeparator(bytes, entry.NamePropertyEnd);
@@ -503,9 +501,10 @@ public static partial class ConfigText
             }
 
             // The name goes first inside the object, laid out the way the object is
-            string nameProperty = $"\"name\": {Quote(name)},";
+            bool hasOthers = HasProperties(body);
+            string nameProperty = $"\"name\": {Quote(name)}{(hasOthers ? "," : "")}";
             string inserted = afterBrace[..firstNonSpace].Contains('\n') ? "\n" + indent + nameProperty : " " + nameProperty;
-            string entry = ("{" + inserted + afterBrace).TrimEnd();
+            string entry = ("{" + inserted + (hasOthers || firstNonSpace > 0 ? "" : " ") + afterBrace).TrimEnd();
 
             // A new entry is indented by Insert; one that is replaced stays where it is
             return FindEntry(files, name) is { } existing
@@ -520,7 +519,7 @@ public static partial class ConfigText
     /// </summary>
     public static string? SetFileProperty(string text, string name, string key, string rawValue)
     {
-        string body = GetFileBody(text, name) ?? DefaultFileBody();
+        string body = GetFileBody(text, name) ?? "{}";
         return SetProperty(body, key, rawValue) is { } changed ? SetFileBody(text, name, changed) : null;
     }
 
@@ -738,10 +737,26 @@ public static partial class ConfigText
         string arrayIndent = IndentOfLine(bytes, files.ArrayStart);
         string inner = arrayIndent + "    ";
         string indented = inner + entry.Replace("\n", "\n" + inner);
-        bool onlySpace = bytes[(files.ArrayStart + 1)..files.ArrayEnd].All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n');
-        return onlySpace
+        return HoldsOnlySpace(bytes, files.ArrayStart + 1, files.ArrayEnd)
             ? Replace(bytes, files.ArrayStart + 1, files.ArrayEnd, "\n" + indented + "\n" + arrayIndent)
             : Replace(bytes, files.ArrayStart + 1, files.ArrayStart + 1, "\n" + indented);
+    }
+
+    private static bool HoldsOnlySpace(byte[] bytes, int from, int to)
+        => bytes[from..to].All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n');
+
+    /// <summary>Whether the object (its text) has any property; what isn't an object has none.</summary>
+    private static bool HasProperties(string objectText)
+    {
+        try
+        {
+            Utf8JsonReader reader = new(Encoding.UTF8.GetBytes(objectText), ReaderOptions);
+            return reader.Read() && reader.TokenType == JsonTokenType.StartObject && reader.Read() && reader.TokenType == JsonTokenType.PropertyName;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

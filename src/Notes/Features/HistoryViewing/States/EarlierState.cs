@@ -18,9 +18,9 @@ public sealed record EarlierEntry(string GitPath, bool IsDirectory, GitObject Ta
 }
 
 /// <summary>
-/// The entries as one commit of the history has them (docs/development/history-specification.md): their entries, and the configuration that was
-/// in force, for <see cref="Auth.IEntryAccess"/> to decide by. Names are looked up as the app does, without case. The configuration files and
-/// the app's own data are no entries of it.
+/// The entries as one commit of the history has them (docs/development/history-specification.md): their entries, and the settings that were
+/// in force, for <see cref="Auth.IEntryAccess"/> to decide by. Names are looked up as the app does, without case. The files with the settings
+/// and the app's own data are no entries of it.
 /// </summary>
 public sealed class EarlierState : IConfigSnapshot, IDisposable
 {
@@ -28,21 +28,21 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
     private readonly bool _ownsRepository;
     private readonly Commit _commit;
     private readonly HistoryPaths _paths;
-    private readonly Func<Blob, FolderConfigState> _readConfigurationFile;
+    private readonly Func<Blob?, Blob?, FolderConfigState> _readSettings;
 
     /// <summary>What <see cref="FindEntry"/> found for each path asked for: the permissions ask for the same paths again and again.</summary>
     private readonly Dictionary<string, EarlierEntry?> _foundEntries = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="ownsRepository">Whether the repository is disposed with the state (otherwise whoever opened it disposes it).</param>
-    /// <param name="readConfigurationFile">What a configuration file of the history says.</param>
-    internal EarlierState(Repository repository, bool ownsRepository, Commit commit, HistoryPaths paths, Func<Blob,
-        FolderConfigState> readConfigurationFile)
+    /// <param name="readSettings">What a folder's configuration file and permissions file of the history say (each null if there is none).</param>
+    internal EarlierState(Repository repository, bool ownsRepository, Commit commit, HistoryPaths paths, Func<Blob?, Blob?,
+        FolderConfigState> readSettings)
     {
         _repository = repository;
         _ownsRepository = ownsRepository;
         _commit = commit;
         _paths = paths;
-        _readConfigurationFile = readConfigurationFile;
+        _readSettings = readSettings;
     }
 
     /// <summary>When the state was committed. It is the state for every time after this, up to the next commit.</summary>
@@ -65,11 +65,11 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
     /// </summary>
     public EarlierState? OpenPrevious()
         => _commit.Parents.FirstOrDefault() is { } parent ? new EarlierState(_repository, ownsRepository: false, parent, _paths,
-            _readConfigurationFile) : null;
+            _readSettings) : null;
 
     /// <summary>
     /// The files that are different in this state than in an older one (null: before the first, when there was nothing), at the path or below
-    /// it (git paths, spelled as either state has them). What is no entry (configuration files, links) may be among them.
+    /// it (git paths, spelled as either state has them). What is no entry (the files with the settings, links) may be among them.
     /// </summary>
     public IReadOnlyList<string> FilesChangedSince(EarlierState? older, string gitPath)
     {
@@ -150,7 +150,7 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
         if (FindEntry(_paths.ToGitPath(physicalDirectory)) is not { Target: Tree directory })
             return FolderConfigState.Missing;
 
-        return ConfigurationFileIn(directory) is { } file ? _readConfigurationFile((Blob)file.Target) : FolderConfigState.Missing;
+        return _readSettings(FileIn(directory, PathService.ConfigFileName), FileIn(directory, PathService.PermsFileName));
     }
 
     public bool IsDirectory(string physicalPath)
@@ -158,7 +158,7 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
 
     /// <summary>
     /// A text that is the same for two states exactly when the permissions of the path are decided alike in both: it lists, for the root and
-    /// each directory down to the path, whether it was there (and whether as a directory), and which configuration file it had.
+    /// each directory down to the path, whether it was there (and whether as a directory), and which configuration and permissions it had.
     /// </summary>
     public string WhatPermissionsOfPathDependOn(string gitPath)
     {
@@ -171,9 +171,10 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
                 return key.Append('-').ToString();
 
             _ = key.Append(entry.IsDirectory ? 'd' : 'f');
-            // A configuration file is told apart by its contents (the id of its blob)
+            // The files with the settings are told apart by their contents (the ids of their blobs)
             if (entry.Target is Tree directory)
-                _ = key.Append(ConfigurationFileIn(directory)?.Target.Sha ?? "");
+                _ = key.Append(FileIn(directory, PathService.ConfigFileName)?.Sha).Append('+')
+                    .Append(FileIn(directory, PathService.PermsFileName)?.Sha);
             _ = key.Append('/');
         }
 
@@ -186,20 +187,19 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
             _repository.Dispose();
     }
 
-    private static TreeEntry? ConfigurationFileIn(Tree directory)
+    private static Blob? FileIn(Tree directory, string name)
         => directory.FirstOrDefault(child => child.TargetType == TreeEntryTargetType.Blob
-                                             && string.Equals(child.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase));
+                                             && string.Equals(child.Name, name, StringComparison.OrdinalIgnoreCase))?.Target as Blob;
 
     /// <summary>
-    /// What is an entry: files and directories, but not the configuration files (which are about the permissions, not content) or
-    /// the app's own data, and nothing git keeps that the entries have no such thing as (links, submodules).
+    /// What is an entry: files and directories, but not the files with the settings (which are no content) or the app's own data, and nothing git
+    /// keeps that the entries have no such thing as (links, submodules).
     /// </summary>
     private static bool IsEntry(TreeEntry child, bool isRoot)
         => child.TargetType switch
         {
             TreeEntryTargetType.Tree => !(isRoot && child.Name == PathService.ReservedName),
-            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !string.Equals(child.Name, PathService.ConfigFileName,
-                StringComparison.OrdinalIgnoreCase),
+            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !PathService.IsSettingsFile(child.Name),
             _ => false
         };
 

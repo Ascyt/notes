@@ -51,7 +51,7 @@ public sealed class ArchiveContents
     }
 
     /// <summary>
-    /// What an archived folder kept as it is goes in as (under its name): its <c>.config.json</c> and its archive, as they are on disk, so that
+    /// What an archived folder kept as it is goes in as (under its name): its settings and its archive, as they are on disk, so that
     /// putting it back makes it the archived folder it was. Null for any other directory.
     /// </summary>
     private ZipFolderEntry? AsKept(DirectoryInfo directory, string name)
@@ -62,7 +62,8 @@ public sealed class ArchiveContents
         return new ZipFolderEntry(name, () =>
         {
             List<ZipEntry> kept = [];
-            foreach (string? file in new[] { Path.Combine(folder, PathService.ConfigFileName), ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) })
+            foreach (string? file in new[] { Path.Combine(folder, PathService.ConfigFileName), Path.Combine(folder, PathService.PermsFileName),
+                         ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) })
                 if (file is not null && File.Exists(file))
                     kept.Add(new ZipFileEntry(Path.GetFileName(file), File.GetLastWriteTime(file), () => OpenForReading(file)));
             return kept;
@@ -126,8 +127,8 @@ public sealed class ArchiveContents
             return false;
         if (!access.CanRead)
         {
-            // A configuration is no entry (only admins read it, and get it in their archives): leaving it out leaves out nothing
-            if (entry is not FileInfo || !string.Equals(entry.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+            // The settings are no entry (only admins read the files, and get them in their archives): leaving them out leaves out nothing
+            if (entry is not FileInfo || !PathService.IsSettingsFile(entry.Name))
                 _ = Interlocked.Exchange(ref _leftOutUnreadable, 1);
             return false;
         }

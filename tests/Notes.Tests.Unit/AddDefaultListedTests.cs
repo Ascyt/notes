@@ -3,19 +3,21 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Permissions;
 
 namespace Notes.Tests.Unit;
 
-/// <summary>The migration to 1.7.0, which adds <c>"listedAllow": ["l"]</c> to every perms block, applied by the app's own migrator.</summary>
+/// <summary>The migration to 1.7.0, which adds <c>"listedAllow": ["l"]</c> to every perms block, applied by the app's own
+/// migrator (which moves them to the <c>.perms.json</c> after that).</summary>
 public sealed class AddDefaultListedTests
 {
     private static readonly ConfigMigrator Migrator = new(ConfigVersions.Parse(Cfg.Version), ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance);
 
     private static readonly JsonDocumentOptions WithComments = new() { CommentHandling = JsonCommentHandling.Skip };
 
-    private static FolderConfig Parsed(string text)
+    private static FolderPerms Parsed(string text)
     {
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, existingFiles: null);
+        ParseResult<FolderPerms> parsed = PermsParser.ParseFolder(text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
         return parsed.Value!;
     }
@@ -44,15 +46,15 @@ public sealed class AddDefaultListedTests
         MigrationResult result = Migrator.Migrate(old);
 
         Assert.Null(result.Error);
-        Assert.Contains("\"rwAllow\": [\"g:team\"], // the team\n        \"listedAllow\": [\"l\"]\n    },", result.Text);
-        Assert.Contains("// the files", result.Text);
-        Assert.Contains("{ \"name\": \"a.md\", \"perms\": { \"inherit\": true, \"listedAllow\": [\"l\"] } }", result.Text);
+        string perms = result.Perms!;
+        Assert.Contains("\"rwAllow\": [\"g:team\"], // the team\n        \"listedAllow\": [\"l\"]\n    },", perms);
+        Assert.Contains("{ \"name\": \"a.md\", \"perms\": { \"inherit\": true, \"listedAllow\": [\"l\"] } }", perms);
         // One that says something about being listed already is left as it is
-        Assert.Contains("{ \"inherit\": false, \"listedDeny\": [\"l\"] }", result.Text);
-        FolderConfig config = Parsed(result.Text);
-        Assert.Equal(["l"], config.Perms.ListedAllow);
-        Assert.Equal(["l"], config.FindFile("a.md")!.Perms.ListedAllow);
-        Assert.Empty(config.FindFile("b.md")!.Perms.ListedAllow);
+        Assert.Contains("{ \"inherit\": false, \"listedDeny\": [\"l\"] }", perms);
+        FolderPerms parsed = Parsed(perms);
+        Assert.Equal(["l"], parsed.Perms.ListedAllow);
+        Assert.Equal(["l"], parsed.FindFile("a.md")!.ListedAllow);
+        Assert.Empty(parsed.FindFile("b.md")!.ListedAllow);
     }
 
     [Fact]
@@ -80,22 +82,22 @@ public sealed class AddDefaultListedTests
     }
 
     [Fact]
-    public void The_default_configuration_and_new_file_entries_have_it_already()
+    public void The_default_permissions_and_new_file_entries_have_it_already()
     {
-        string text = ConfigText.Default(["a.md"], ConfigVersions.Current);
-        string? withFile = ConfigText.AddFile(text, "b.md");
+        string text = ConfigText.DefaultPerms(["a.md"], PermsVersions.Current);
+        string? withFile = ConfigText.AddFilePerms(text, "b.md");
 
         Assert.Equal(text, ConfigText.AddDefaultListed(text));
         Assert.NotNull(withFile);
-        Assert.Equal(["l"], Parsed(withFile).FindFile("b.md")!.Perms.ListedAllow);
+        Assert.Equal(["l"], Parsed(withFile).FindFile("b.md")!.ListedAllow);
         Assert.Equal(["l"], Parsed(text).Perms.ListedAllow);
     }
 
     [Fact]
     public void A_principal_may_not_be_allowed_and_denied_being_listed()
     {
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(
-            """{ "perms": { "inherit": true, "listedAllow": ["l"], "listedDeny": ["l"] }, "gitignore": false, "files": [] }""", existingFiles: null);
+        ParseResult<FolderPerms> parsed = PermsParser.ParseFolder(
+            """{ "perms": { "inherit": true, "listedAllow": ["l"], "listedDeny": ["l"] }, "files": [] }""", existingFiles: null);
 
         Assert.False(parsed.IsValid);
     }

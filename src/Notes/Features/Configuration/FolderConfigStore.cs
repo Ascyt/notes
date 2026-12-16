@@ -7,27 +7,36 @@ using Notes.Features.Helpers;
 namespace Notes.Features.Configuration;
 
 /// <summary>
-/// Reads and writes the configuration file of each folder (<see cref="PathService.ConfigFileName"/>), and keeps its file entries in step with
-/// the files of the folder. The parsed files are cached for as long as they don't change on disk.
+/// Reads and writes the two files with the settings of each folder, its configuration (<see cref="PathService.ConfigFileName"/>) and its
+/// permissions (<see cref="PathService.PermsFileName"/>), and keeps their file entries in step with the files of the folder. The parsed files are cached for as long as they don't change on disk.
 /// </summary>
 /// <remarks>
 /// Whoever changes the files of a folder tells the store (<see cref="FileAdded"/>, <see cref="FileRenamed"/>, <see cref="FileRemoved"/>) while
-/// still holding the lock of the folder or of its configuration (<see cref="EntryLocks"/>), and so does everything that writes a configuration. The store takes no lock itself.
+/// still holding the lock of the folder or of its configuration (<see cref="EntryLocks"/>), and so does everything that writes either file (the path of the
+/// configuration stands for both). The store takes no lock itself.
 /// A file that is from an older version of the format (see <see cref="ConfigMigrator"/>) is always read as the current one: what the store
 /// gives out is brought up to date, in memory. What is on disk is brought up to date by <see cref="MigrateAll"/> when the app starts, and by
-/// any write (reads don't write: they don't hold the lock).
+/// any write (reads don't write: they don't hold the lock). A configuration from before the permissions had a file of their own has them in
+/// it: they count instead of those in a <c>.perms.json</c> next to it, until a write moves them there (the new file first, so that the folder
+/// is never without them).
 /// </remarks>
-public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator migrator, ILogger<FolderConfigStore> logger,
+public sealed partial class FolderConfigStore(EntryLocations locations, FolderSettingsReader reader, ILogger<FolderConfigStore> logger,
     ConfigTexts? texts = null, RequestLookups? lookups = null)
 {
-    private sealed record Cached(DateTime LastWriteUtc, long Length, FolderConfigState State);
+    /// <summary>By what a file that changed on disk is told apart from the one that was read; null where there is none.</summary>
+    private sealed record Stamp(DateTime LastWriteUtc, long Length)
+    {
+        public static Stamp? Of(FileInfo? file) => file is { Exists: true } ? new Stamp(file.LastWriteTimeUtc, file.Length) : null;
+    }
+
+    private sealed record Cached(Stamp? Config, Stamp? Perms, FolderConfigState State);
 
     private readonly ConcurrentDictionary<string, Cached> _cache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Which folders have a configuration file: for those it knows, no look at the disk is needed to find out.</summary>
+    /// <summary>Which folders have a file with settings: for those it knows, no look at the disk is needed to find out.</summary>
     private readonly ConfigIndex _index = new(locations);
 
-    /// <summary>How many times a configuration file was written by the app, so that a read knows whether a write came in between.</summary>
+    /// <summary>How many times a file with settings was written by the app, so that a read knows whether a write came in between.</summary>
     private long _writes;
 
     /// <summary>
@@ -43,8 +52,16 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     public string ConfigPathOf(string physicalDirectory)
         => Path.Combine(locations.ConfigDirectoryOf(physicalDirectory), PathService.ConfigFileName);
 
+    /// <summary>The file with the permissions of the directory, next to <see cref="ConfigPathOf"/>.</summary>
+    public string PermsPathOf(string physicalDirectory)
+        => Path.Combine(locations.ConfigDirectoryOf(physicalDirectory), PathService.PermsFileName);
+
+    /// <summary>Both files of the directory, whether they are there or not: what changes with the files in it (for the history).</summary>
+    public string[] SettingsPathsOf(string physicalDirectory)
+        => [ConfigPathOf(physicalDirectory), PermsPathOf(physicalDirectory)];
+
     /// <summary>
-    /// What the folder's configuration says: nothing if there is no file, otherwise what is in it, or why that can't be used. Inside a
+    /// What the folder's two files say: nothing if there is neither, otherwise what is in them, or why that can't be used. Inside a
     /// <see cref="ConfigReadScope"/>, and inside a request (<see cref="RequestLookups"/>), a folder is looked at on disk only the first time.
     /// </summary>
     public FolderConfigState Get(string physicalDirectory)
@@ -58,7 +75,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         return state;
     }
 
-    /// <summary>How many times a configuration was looked at on disk (for the tests that check a request reads each once).</summary>
+    /// <summary>How many times the settings of a folder were looked at on disk (for the tests that check a request reads each once).</summary>
     public long DiskReads => Interlocked.Read(ref _diskReads);
 
     private long _diskReads;
@@ -78,58 +95,61 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         }
 
         _ = Interlocked.Increment(ref _diskReads);
-        FileInfo file = new(path);
-        if (!file.Exists)
+        FileInfo config = new(path);
+        FileInfo perms = new(PermsPathOf(physicalDirectory));
+        (Stamp? configStamp, Stamp? permsStamp) = (Stamp.Of(config), Stamp.Of(perms));
+        if (configStamp is null && permsStamp is null)
         {
             _ = _cache.TryRemove(physicalDirectory, out _);
             return FolderConfigState.Missing;
         }
 
-        if (_cache.TryGetValue(physicalDirectory, out Cached? cached) && cached.LastWriteUtc == file.LastWriteTimeUtc && cached.Length == file.Length)
+        if (_cache.TryGetValue(physicalDirectory, out Cached? cached) && cached.Config == configStamp && cached.Perms == permsStamp)
             return cached.State;
 
-        // A write between looking at the file and reading it could leave what was read cached as what the new file says (which may have the
-        // same time and length): only what no write overtook is kept
+        // A write between looking at the files and reading them could leave what was read cached as what the new ones say (which may have the
+        // same time and length), or the two from different times: only what no write overtook is kept
         long writesBefore = Interlocked.Read(ref _writes);
-        FolderConfigState loaded = Load(path, physicalDirectory);
+        FolderConfigState loaded = Load(config, perms, physicalDirectory);
         if (Interlocked.Read(ref _writes) == writesBefore)
-            _cache[physicalDirectory] = new Cached(file.LastWriteTimeUtc, file.Length, loaded);
+            _cache[physicalDirectory] = new Cached(configStamp, permsStamp, loaded);
         return loaded;
     }
 
-    private FolderConfigState Load(string path, string physicalDirectory)
+    private FolderConfigState Load(FileInfo config, FileInfo perms, string physicalDirectory)
     {
-        string text;
+        string? permsText;
+        string? configText;
         try
         {
-            text = ReadFile(path);
+            // (The permissions last: a write that moves them out of an old configuration writes them first, so once it is the new one they are
+            // there)
+            configText = config.Exists ? ReadFile(config.FullName) : null;
+            permsText = File.Exists(perms.FullName) ? ReadFile(perms.FullName) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            logger.LogError(e, "Could not read {path}", path);
+            logger.LogError(e, "Could not read the settings of {directory}", physicalDirectory);
             return new FolderConfigState(null, [(texts ?? ConfigTexts.Default).CantBeRead]);
         }
 
-        return Parse(text, physicalDirectory);
+        return Parse(configText, permsText, physicalDirectory);
     }
 
-    /// <summary>What the text of a configuration says, also of one that isn't on the disk (it is in an archive).</summary>
-    internal FolderConfigState Parse(string text, string physicalDirectory)
+    /// <summary>What the texts of the two files say (null for one that isn't there), also of those that aren't on the disk (in an archive).</summary>
+    internal FolderConfigState Parse(string? configText, string? permsText, string physicalDirectory)
     {
-        MigrationResult migrated = migrator.Migrate(text);
-        if (migrated.Error is not null)
-        {
-            logger.LogWarning("The configuration of {directory} can't be brought up to date, so only admins have access there: {error}",
-                physicalDirectory, migrated.Error);
-            return new FolderConfigState(null, [migrated.Error]);
-        }
+        if (configText is null && permsText is null)
+            return FolderConfigState.Missing;
 
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(migrated.Text, existingFiles: null, texts);
-        if (!parsed.IsValid)
+        FolderConfigState state = reader.Read(configText, permsText);
+        if (state.IsInvalid)
             logger.LogWarning("The configuration of {directory} is invalid, so only admins have access there:\n{errors}", physicalDirectory,
-                parsed.ErrorText);
-
-        return new FolderConfigState(parsed.Value, parsed.Errors);
+                string.Join('\n', state.Errors));
+        if (state.PermsErrors.Count > 0)
+            logger.LogWarning("The permissions of {directory} are invalid, so only admins have access there:\n{errors}", physicalDirectory,
+                string.Join('\n', state.PermsErrors));
+        return state;
     }
 
     /// <summary>
@@ -139,11 +159,30 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     public string? ReadText(string physicalDirectory)
     {
         string path = ConfigPathOf(physicalDirectory);
-        return File.Exists(path) ? migrator.Migrate(ReadFile(path)).Text : null;
+        return File.Exists(path) ? reader.ConfigMigrator.Migrate(ReadFile(path)).Text : null;
     }
 
     /// <summary>
-    /// Brings every configuration file of every location up to date on disk, which reading does only in memory, and finds them for the index
+    /// The text of the folder's permissions, as <see cref="ReadText"/> gives that of its configuration: of its file, or out of a
+    /// configuration from before they had one. Null if there are none.
+    /// </summary>
+    public string? ReadPermsText(string physicalDirectory)
+    {
+        string path = PermsPathOf(physicalDirectory);
+        return (PermsInOldConfig(physicalDirectory) ?? (File.Exists(path) ? ReadFile(path) : null)) is { } text
+            ? reader.PermsMigrator.Migrate(text).Text
+            : null;
+    }
+
+    /// <summary>The permissions (the text of their file) that the folder's configuration on disk still has in it, or null if it hasn't.</summary>
+    private string? PermsInOldConfig(string physicalDirectory)
+    {
+        string path = ConfigPathOf(physicalDirectory);
+        return File.Exists(path) ? reader.ConfigMigrator.Migrate(ReadFile(path)).Perms : null;
+    }
+
+    /// <summary>
+    /// Brings every file with settings of every location up to date on disk, which reading does only in memory, and finds them for the index
     /// (from then on, finding out whether a folder has one needs no look at the disk). Done when the app starts, before anything else uses the
     /// entries, and by the soft restart. A file that can't be brought up to date is left as it is, and logged (<see cref="Get"/> treats it as
     /// invalid). A location that can't be walked completely is logged, and looked at on disk as before.
@@ -156,26 +195,31 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     private int MigrateAllIn(EntryLocation location)
     {
         // (Walks every directory of the location, which takes a while with many)
-        logger.LogInformation("Looking for configuration files in {location}", location.PhysicalPath);
+        logger.LogInformation("Looking for configurations and permissions in {location}", location.PhysicalPath);
         if (WalkLocation(location) is not { } found)
             return 0;
-        logger.LogInformation("Found {count} configuration file(s) in {location}", found.Count, location.PhysicalPath);
+        logger.LogInformation("Found {count} file(s) with configurations and permissions in {location}", found.Count, location.PhysicalPath);
 
         int migratedCount = 0;
-        foreach (FileInfo file in found)
+        // (A folder's configuration before its permissions: it may still have those that count in it)
+        foreach (FileInfo file in found.OrderBy(file => IsPermsFile(file.Name)))
         {
             string directory = file.DirectoryName!;
+            bool isPerms = IsPermsFile(file.Name);
+            ConfigMigrator migrator = isPerms ? reader.PermsMigrator : reader.ConfigMigrator;
             try
             {
-                string text = ReadFile(file.FullName);
-                MigrationResult migrated = migrator.Migrate(text);
+                MigrationResult migrated = migrator.Migrate(ReadFile(file.FullName));
                 if (migrated.Error is not null)
-                    logger.LogError("The configuration {path} was not migrated: {error}", file.FullName, migrated.Error);
+                    logger.LogError("{path} was not migrated: {error}", file.FullName, migrated.Error);
                 else if (migrated.Changed)
                 {
-                    WriteText(directory, migrated.Text);
+                    if (isPerms)
+                        WritePermsText(directory, migrated.Text);
+                    else
+                        WriteText(directory, migrated.Text);
                     migratedCount++;
-                    logger.LogInformation("Migrated the configuration {path} from {from} to {to}", file.FullName, migrated.From, migrator.Current);
+                    logger.LogInformation("Migrated {path} from {from} to {to}", file.FullName, migrated.From, migrator.Current);
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -187,8 +231,11 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         return migratedCount;
     }
 
+    private static bool IsPermsFile(string name)
+        => string.Equals(name, PathService.PermsFileName, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
-    /// Walks the location for its configuration files and puts them in the index, which from then on is the truth for it. Null (and the
+    /// Walks the location for its files with settings and puts them in the index, which from then on is the truth for it. Null (and the
     /// location is looked at on disk as before) if it can't be walked completely.
     /// </summary>
     private List<FileInfo>? WalkLocation(EntryLocation location)
@@ -297,7 +344,7 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
     }
 
     /// <summary>
-    /// Brings the index in line with the disk (a background job): finds the configuration files added, changed or deleted on the server by hand.
+    /// Brings the index in line with the disk (a background job): finds the files with settings added, changed or deleted on the server by hand.
     /// Waits for nothing. What the app changed while it walked was told to the index already, and is kept.
     /// </summary>
     public void Rescan()
@@ -311,9 +358,13 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
             // Changed on disk since it was read: read again when it is asked for next
             Dictionary<string, FileInfo> files = found.ToDictionary(file => file.FullName, StringComparer.OrdinalIgnoreCase);
             foreach ((string directory, Cached cached) in _cache)
-                if (files.TryGetValue(ConfigPathOf(directory), out FileInfo? file)
-                    && (cached.LastWriteUtc != file.LastWriteTimeUtc || cached.Length != file.Length))
+            {
+                (Stamp? config, Stamp? perms) = (Stamp.Of(files.GetValueOrDefault(ConfigPathOf(directory))),
+                    Stamp.Of(files.GetValueOrDefault(PermsPathOf(directory))));
+                // (With neither it is of another location, or both were deleted: below)
+                if ((config is not null || perms is not null) && (cached.Config != config || cached.Perms != perms))
                     _ = _cache.TryRemove(directory, out _);
+            }
             // Deleted: what was read of it is forgotten too
             foreach (string gone in before.Except(found.Select(file => file.DirectoryName!), StringComparer.OrdinalIgnoreCase))
                 ForgetCachedBelow(gone);
@@ -323,15 +374,33 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
 
     /// <summary>
     /// Replaces the folder's configuration file, in one step (what is read meanwhile is the old file or the new one, never half of it). The
-    /// text is not checked here. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it can't be written.
+    /// text is not checked here. If the one that is there still has the permissions in it, they get their file first. Throws
+    /// <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it can't be written.
     /// </summary>
     public void WriteText(string physicalDirectory, string text)
+    {
+        if (PermsInOldConfig(physicalDirectory) is { } perms)
+            WriteFile(physicalDirectory, PermsPathOf(physicalDirectory), perms);
+        WriteFile(physicalDirectory, ConfigPathOf(physicalDirectory), text);
+    }
+
+    /// <summary>
+    /// Replaces the file with the folder's permissions, as <see cref="WriteText"/> does its configuration. One that still has permissions in
+    /// it, which would count instead, is then written without them.
+    /// </summary>
+    public void WritePermsText(string physicalDirectory, string text)
+    {
+        WriteFile(physicalDirectory, PermsPathOf(physicalDirectory), text);
+        if (PermsInOldConfig(physicalDirectory) is not null && ReadText(physicalDirectory) is { } config)
+            WriteFile(physicalDirectory, ConfigPathOf(physicalDirectory), config);
+    }
+
+    private void WriteFile(string physicalDirectory, string path, string text)
     {
         // Written into the app's data of its location (the root or a bridge), where no listing shows it, and put in place of the file (same
         // volume, so it is a rename). File.Replace rather than a move over it: only it replaces a file on Windows that is being read (by a
         // reader that allows that, as ReadFile does), but it needs a file to replace, so a folder's first configuration is moved in.
         // (The temporary file goes where the file is: for an archived folder that is outside its unzipped copy, whose data is zipped)
-        string path = ConfigPathOf(physicalDirectory);
         string temp = Path.Combine(locations.TempDirectoryFor(Path.GetDirectoryName(path)!, "config"), Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(Path.GetDirectoryName(temp)!);
         File.WriteAllText(temp, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
@@ -354,192 +423,18 @@ public sealed class FolderConfigStore(EntryLocations locations, ConfigMigrator m
         RequestLookups.Changed();
         // Also what was read of it under another path: an archived folder's unzipped copy has the configuration next to its archive
         foreach (string directory in _cache.Keys)
-            if (string.Equals(ConfigPathOf(directory), path, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(locations.ConfigDirectoryOf(directory), Path.GetDirectoryName(path), StringComparison.OrdinalIgnoreCase))
                 _ = _cache.TryRemove(directory, out _);
         _ = _cache.TryRemove(Path.TrimEndingDirectorySeparator(physicalDirectory), out _);
     }
 
     /// <summary>
-    /// The text of a configuration file. While it is read, <see cref="WriteText"/> may still replace it: the reading goes on with the old file.
+    /// The text of a file with settings. While it is read, <see cref="WriteFile"/> may still replace it: the reading goes on with the old file.
     /// </summary>
     private static string ReadFile(string path)
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using StreamReader reader = new(stream, Encoding.UTF8);
         return reader.ReadToEnd();
-    }
-
-    /// <summary>
-    /// The names of the files in the folder, which is what the entries of its configuration are for. Not the archive of an archived folder
-    /// (also one that is there before archiving is turned on): its name is reserved, so an entry for it would make the configuration invalid.
-    /// </summary>
-    public static IReadOnlySet<string> FileNamesOf(string physicalDirectory)
-        => Directory.EnumerateFiles(physicalDirectory)
-            .Select(path => Path.GetFileName(path))
-            .Where(name => !string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
-                           && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    // ---- Keeping the entries in step. A folder without a configuration file stays without one, and a failure here never fails what
-    // ---- was done to the files: the entry is then missing (the file has the permissions of the folder) or has its old name, until an admin saves.
-
-    /// <summary>A file was created in the folder (or came into it): it gets an entry that changes nothing, unless it has one already.</summary>
-    public void FileAdded(string physicalDirectory, string name)
-    {
-        EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
-        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name));
-    }
-
-    /// <summary>
-    /// A file is about to be renamed: its new name gets an entry like the old one before the file is moved, and <see cref="FileRenamed"/>
-    /// removes the old one after. Reading doesn't wait for the locks (<see cref="EntryLocks"/>), so otherwise the file would, for a moment, be
-    /// under its new name without its own entry, with the permissions of the folder, which may give more. A name that only changes in case
-    /// needs nothing: one entry is for both spellings.
-    /// </summary>
-    public void FileRenaming(string physicalDirectory, string oldName, string newName)
-    {
-        if (string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
-            return;
-
-        // Without an entry of its own the file has the folder's permissions, under either name: an entry the new name has (left over) goes
-        // (How its unzipping goes stays behind: the unzipping is of the file at its old name, and ends there)
-        Update(physicalDirectory, "prepare the renaming of", text => ConfigText.GetFileBody(text, oldName) is { } body
-            ? ConfigText.SetFileBody(text, newName, ConfigText.RemoveProperties(body, ConfigParser.UnzipKeys) ?? body)
-            : ConfigText.RemoveFile(text, newName));
-    }
-
-    // ---- Unzipping an uploaded archive (Components.Upload.UploadedArchiveUnzipper): the file's entry says how it goes, so that it goes on
-    // ---- after a restart and the listing can show it
-
-    /// <summary>The file is an uploaded archive that is to be unzipped. Whether its entry says so now.</summary>
-    public bool UnzipPending(string physicalDirectory, string name)
-    {
-        if (!EnsureExists(physicalDirectory))
-            return false;
-        Update(physicalDirectory, "mark the unzipping of", text => ConfigText.RemoveFileProperties(text, name, [ConfigParser.UnzipErrorKey]) is { } cleared
-            ? ConfigText.SetFileProperty(cleared, name, ConfigParser.UnzipPendingKey, "true")
-            : null);
-        return Get(physicalDirectory).Config?.FindFile(name)?.UnzipPending == true;
-    }
-
-    /// <summary>Unzipping the file failed, for that reason: it stays a file, and its entry says why.</summary>
-    public void UnzipFailed(string physicalDirectory, string name, string reason)
-        => Update(physicalDirectory, "mark the failed unzipping of", text =>
-            ConfigText.RemoveFileProperties(text, name, [ConfigParser.UnzipPendingKey]) is { } cleared
-                ? ConfigText.SetFileProperty(cleared, name, ConfigParser.UnzipErrorKey, JsonQuote(reason))
-                : null);
-
-    /// <summary>Unzipping the file was cancelled: it is a file like any other (its entry says nothing about unzipping any more).</summary>
-    public void UnzipCancelled(string physicalDirectory, string name)
-        => Update(physicalDirectory, "unmark the unzipping of", text => ConfigText.RemoveFileProperties(text, name, ConfigParser.UnzipKeys));
-
-    private static string JsonQuote(string value)
-        => System.Text.Json.JsonSerializer.Serialize(value, new System.Text.Json.JsonSerializerOptions
-            { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-
-    public void FileRenamed(string physicalDirectory, string oldName, string newName)
-    {
-        EntriesMoved?.Invoke(Path.Combine(physicalDirectory, oldName), Path.Combine(physicalDirectory, newName));
-        Update(physicalDirectory, "rename", text => ConfigText.RenameFile(text, oldName, newName) is { } renamed
-            ? ConfigText.RemoveFileProperties(renamed, newName, ConfigParser.UnzipKeys)
-            : null);
-    }
-
-    /// <summary>A file was deleted from the folder (or moved out of it).</summary>
-    public void FileRemoved(string physicalDirectory, string name)
-    {
-        EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
-        Update(physicalDirectory, "remove", text => ConfigText.RemoveFile(text, name));
-    }
-
-    // ---- Passwords travel with what they protect, unlike the permissions: a copy must not be a way around one. What was copied without its
-    // ---- configuration (by someone who doesn't manage it) gets one that says nothing but the password.
-
-    /// <summary>The directory (a copy, or moved) is protected by the password with that hash, as what it came from was.</summary>
-    /// <returns>Whether it is now.</returns>
-    public bool DirectoryPasswordCarried(string physicalDirectory, string hash)
-    {
-        if (Get(physicalDirectory).Config?.PasswordHash == hash)
-            return true;
-        if (!EnsureExists(physicalDirectory))
-            return false;
-        Update(physicalDirectory, "carry the password into", text => ConfigText.SetPasswordHash(text, hash));
-        return Get(physicalDirectory).Config?.PasswordHash == hash;
-    }
-
-    /// <summary>The file (a copy, or moved) is protected by the password with that hash, as what it came from was.</summary>
-    /// <returns>Whether it is now.</returns>
-    public bool FilePasswordCarried(string physicalDirectory, string name, string hash)
-    {
-        if (Get(physicalDirectory).Config?.FindFile(name)?.PasswordHash == hash)
-            return true;
-        if (!EnsureExists(physicalDirectory))
-            return false;
-        // (Its permissions don't travel: the entry it got where it went changes nothing, and so does this one, but for the password)
-        string body = "{ \"perms\": { \"inherit\": true, " + ConfigText.DefaultListed + " }, \"" + ConfigParser.PasswordHashKey + "\": "
-            + System.Text.Json.JsonSerializer.Serialize(hash) + " }";
-        Update(physicalDirectory, "carry the password of a file into", text => ConfigText.SetFileBody(text, name, body));
-        return Get(physicalDirectory).Config?.FindFile(name)?.PasswordHash == hash;
-    }
-
-    /// <summary>
-    /// Gives the folder a configuration if it has none: one that changes nothing (the permissions inherit, and what the history keeps is what
-    /// the folders above say). Whether it has one now.
-    /// </summary>
-    private bool EnsureExists(string physicalDirectory)
-    {
-        if (File.Exists(ConfigPathOf(physicalDirectory)))
-            return true;
-        try
-        {
-            WriteText(physicalDirectory, ConfigText.Default(FileNamesOf(physicalDirectory), migrator.Current, IsLeftOutOfHistory(physicalDirectory)));
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger.LogError(e, "Could not give {directory} a configuration", physicalDirectory);
-            return false;
-        }
-    }
-
-    /// <summary>What the folders above say about <c>gitignore</c> for the folder (the nearest one that says anything), false if none does.</summary>
-    public bool IsLeftOutOfHistory(string physicalDirectory)
-    {
-        for (string? folder = locations.ParentOf(physicalDirectory); folder is not null; folder = locations.ParentOf(folder))
-            if (Get(folder).Config is { } config)
-                return config.Gitignore;
-        return false;
-    }
-
-    private void Update(string physicalDirectory, string what, Func<string, string?> edit)
-    {
-        string path = ConfigPathOf(physicalDirectory);
-        try
-        {
-            if (!File.Exists(path))
-                return;
-
-            // Edited as the current version has it (a file from an older one is written as the current one then)
-            string text = ReadFile(path);
-            MigrationResult migrated = migrator.Migrate(text);
-            if (migrated.Error is not null)
-            {
-                logger.LogWarning("Could not {what} a file entry in {path}: {error}", what, path, migrated.Error);
-                return;
-            }
-
-            if (edit(migrated.Text) is not { } updated)
-            {
-                logger.LogWarning("Could not {what} a file entry in {path}: it can't be edited (is it valid?)", what, path);
-                return;
-            }
-
-            if (updated != text)
-                WriteText(physicalDirectory, updated);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger.LogError(e, "Could not {what} a file entry in {path}", what, path);
-        }
     }
 }

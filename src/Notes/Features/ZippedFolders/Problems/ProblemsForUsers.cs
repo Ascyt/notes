@@ -44,9 +44,14 @@ public sealed class ProblemsForUsers(FolderProblems problems, FolderProblemFinde
     public string? WhyNotChanged(ClaimsPrincipal user, FolderChange change, IReadOnlyList<string> physicalPaths)
         => problemFinder.ProblemAgainst(change, physicalPaths, folder => MayKnowOf(user, folder)) is { } found ? Refusal(user, found) : null;
 
-    /// <summary>Why archiving that the configuration of the folder (physical) sets up can't be turned off (for an admin).</summary>
-    public string? WhyNotTurnedOff(string folder)
-        => problemFinder.ProblemAgainstTurningOff(folder) is { } found ? texts.Refused(AddressOf(found.Folder), found.Problem.Kind) : null;
+    /// <summary>
+    /// Why archiving that the configuration of the folder (physical) sets up can't be turned off. If it is because of a folder below that the user
+    /// doesn't know of, only the folder itself is named.
+    /// </summary>
+    public string? WhyNotTurnedOff(ClaimsPrincipal user, string folder)
+        => problemFinder.ProblemAgainstTurningOff(folder) is not { } found ? null
+            : MayKnowOf(user, found.Folder) ? Refusal(user, found)
+            : texts.RefusedWithoutReason(AddressOf(folder));
 
     /// <summary>Why something at or in the entries (physical paths) couldn't be unzipped, as far as that is known; nothing is looked for.</summary>
     public string? WhyNotOpened(ClaimsPrincipal user, IReadOnlyList<string> physicalPaths)

@@ -30,7 +30,7 @@ public sealed class TurningArchivingOffTests() : IntegrationTest(new NotesAppFac
 
     private static string WithArchive(JsonObject? archive)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = archive;
         return config.ToJsonString();
     }

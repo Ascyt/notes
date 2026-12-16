@@ -21,18 +21,17 @@ public sealed class AddGitignoreTests
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
         Assert.False(parsed.Value!.Gitignore);
-        Assert.False(parsed.Value.Perms.Inherit);
         Assert.NotNull(parsed.Value.FindFile("a.md"));
         Assert.Equal(Cfg.Version, JsonNode.Parse(result.Text)!["version"]!.GetValue<string>());
     }
 
     [Fact]
-    public void It_comes_right_after_perms()
+    public void It_comes_where_perms_were()
     {
         MigrationResult result = Migrator.Migrate("""{ "version": "1.0.0", "perms": { "inherit": true }, "files": [] }""");
 
         // (password and archive come from the migrations to 1.4.0 and 1.5.0)
-        Assert.Equal(["version", "perms", "gitignore", "password", "archive", "options", "forcedOptions", "files"], JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"], JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
     }
 
     [Fact]

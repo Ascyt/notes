@@ -54,7 +54,7 @@ Each commit is by the user who made its changes: their user name, and their emai
 
 ## What it keeps
 
-Every file of the notes that isn't too large (see below), unless the [configuration](configuration.md#the-file) of its directory says `"gitignore": true`: then the files of that directory and below are left out (what a subdirectory sets in its own configuration counts there instead). The `.config.json` files are always kept.
+Every file of the notes that isn't too large (see below), unless the [configuration](configuration.md#the-file) of its directory says `"gitignore": true`: then the files of that directory and below are left out (what a subdirectory sets in its own configuration counts there instead). The `.config.json` and `.perms.json` files are always kept.
 
 When a configuration saved in the app changes what is kept, that is committed right away, in two steps:
 
@@ -63,11 +63,11 @@ When a configuration saved in the app changes what is kept, that is committed ri
 
 Files that leave the history stay on disk, and their earlier versions stay in the commits that have them: `gitignore` never removes anything from what is already in the history. A configuration changed outside the app takes effect with the next commit, without these two steps.
 
-With every commit, the app writes what is left out into the repository's exclude file (`_/history/info/exclude`), so that git doesn't look through it at all. A directory with nothing kept in it or below is left out whole. In one that is left out but holds something kept (its `.config.json`, or a subdirectory that keeps its files again), git still looks into its subdirectories, but not its files. Finding what is left out goes through every directory of the notes, but not their files.
+With every commit, the app writes what is left out into the repository's exclude file (`_/history/info/exclude`), so that git doesn't look through it at all. A directory with nothing kept in it or below is left out whole. In one that is left out but holds something kept (its `.config.json` or `.perms.json`, or a subdirectory that keeps its files again), git still looks into its subdirectories, but not its files. Finding what is left out goes through every directory of the notes, but not their files.
 
 What is left out is worth thinking about for large binary files (videos, archives): the history keeps every version of every file it keeps, so it grows with each of them.
 
-**Large files** are left out whatever the configuration says: a file larger than `Config:History:MaxFileMegabytes` (50 by default) isn't put into the history. One that grows past it leaves the history with the next commit, like a file `gitignore` leaves out: it stays on disk, and its earlier versions stay in the commits that have them. If it gets smaller again, it comes back. `.config.json` files are always kept. Set it to `null` to keep every file, whatever its size. Its history button says why it is disabled (to those who manage the configuration).
+**Large files** are left out whatever the configuration says: a file larger than `Config:History:MaxFileMegabytes` (50 by default) isn't put into the history. One that grows past it leaves the history with the next commit, like a file `gitignore` leaves out: it stays on disk, and its earlier versions stay in the commits that have them. If it gets smaller again, it comes back. `.config.json` and `.perms.json` files are always kept. Set it to `null` to keep every file, whatever its size. Its history button says why it is disabled (to those who manage the configuration).
 
 ## Settings
 

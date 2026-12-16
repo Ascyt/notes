@@ -250,7 +250,7 @@ public sealed class ArchiveUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     {
         Tree.File("docs/outer-ui/open.md", "open");
         Tree.File("docs/outer-ui/locked/x.md", "x");
-        System.Text.Json.Nodes.JsonObject config = System.Text.Json.Nodes.JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        System.Text.Json.Nodes.JsonObject config = System.Text.Json.Nodes.JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["passwordHash"] = Notes.Features.Passwords.PasswordHashing.Hash("pw", 4);
         Tree.Config("docs/outer-ui/locked", config.ToJsonString());
     }

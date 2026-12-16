@@ -15,7 +15,7 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
 
     private void ConfigureDocs(string options, string forced = "{}")
         => Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false, "options": {{options}}, "forcedOptions": {{forced}}, "files": [] }
+            { "version": "{{Cfg.Version}}", "gitignore": false, "options": {{options}}, "forcedOptions": {{forced}}, "files": [] }
             """);
 
     private Task<string> ThemeAsync() => Page.EvaluateAsync<string>("() => getTheme()");

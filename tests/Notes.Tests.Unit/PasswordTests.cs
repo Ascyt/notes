@@ -62,12 +62,11 @@ public sealed class PasswordTests
     private const string WithPasswords = """
         {
             // the folder's
-            "perms": { "inherit": true },
             "gitignore": false,
             "password": "folder one",
             "files": [
-                { "name": "a.md", "perms": { "inherit": true }, "password": "file one" }, // a's
-                { "name": "b.md", "perms": { "inherit": true } }
+                { "name": "a.md", "password": "file one" }, // a's
+                { "name": "b.md" }
             ]
         }
         """;
@@ -98,7 +97,7 @@ public sealed class PasswordTests
     public void Only_the_password_of_the_folder_and_of_the_entries_is_one()
     {
         // Anywhere else, a property of that name is unknown (the parser says so): it is left as it is
-        const string text = "{ \"perms\": { \"inherit\": true, \"password\": \"x\" }, \"gitignore\": false, \"files\": [] }";
+        const string text = "{ \"options\": { \"password\": \"x\" }, \"gitignore\": false, \"files\": [] }";
 
         Assert.Equal(text, ConfigText.HashPasswords(text, _ => "hash"));
         Assert.False(ConfigParser.ParseFolder(text, existingFiles: null, allowsPlainPasswords: true).IsValid);
@@ -119,7 +118,7 @@ public sealed class PasswordTests
     [Fact]
     public void A_password_of_null_is_none_and_stays_as_it_is()
     {
-        const string text = """{ "perms": { "inherit": true }, "gitignore": false, "password": null, "files": [ { "name": "a.md", "perms": { "inherit": true }, "password": null } ] }""";
+        const string text = """{ "gitignore": false, "password": null, "files": [ { "name": "a.md", "password": null } ] }""";
 
         Assert.Equal(text, ConfigText.HashPasswords(text, _ => "hash"));
         FolderConfig config = ConfigParser.ParseFolder(text, existingFiles: null).Value!;

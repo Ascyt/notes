@@ -50,7 +50,7 @@ public sealed class LiveMessagesTests() : IntegrationTest(new NotesAppFactory())
     public async Task A_page_is_told_which_archived_folders_it_may_read_are_being_zipped()
     {
         Tree.File("vault/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms(inherit: false, rwAllow: ["u:carol"])))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/vault?config", config.ToJsonString()));
         LiveClient alices = await PageOf(Users.Alice, ArchivedFolderLiveUpdates.MessageName);

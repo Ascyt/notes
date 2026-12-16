@@ -14,7 +14,11 @@ namespace Notes.Features.Configuration.Migrations;
 /// </param>
 /// <param name="Changed">Whether <paramref name="Text"/> differs from what was given.</param>
 /// <param name="Error">Why the text can't be used, if it can't: it is from a newer version of the app, or a migration failed.</param>
-public sealed record MigrationResult(string Text, SemVersion? From, bool Changed, string? Error);
+/// <param name="Perms">
+/// The text of the <c>.perms.json</c> that a migration split off (<see cref="ISplittingConfigMigration"/>), which counts in place of one that is
+/// there; null if none did.
+/// </param>
+public sealed record MigrationResult(string Text, SemVersion? From, bool Changed, string? Error, string? Perms = null);
 
 /// <summary>
 /// Brings the text of a <c>.config.json</c> up to the current version of the format (<see cref="ConfigVersions.Current"/>): every migration newer
@@ -22,7 +26,7 @@ public sealed record MigrationResult(string Text, SemVersion? From, bool Changed
 /// migration: if none lies between, only the version is set, in the text as it is (comments and layout stay). Migrations are the steps of
 /// <see cref="ConfigMigrations.All"/>; what writing one involves is described in docs/development/config-migrations.md.
 /// </summary>
-public sealed class ConfigMigrator
+public class ConfigMigrator
 {
     private static readonly JsonDocumentOptions DocumentOptions = new() { CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = false, MaxDepth = 16 };
@@ -94,16 +98,18 @@ public sealed class ConfigMigrator
         IConfigMigration[] pending = [.. _migrations.Where(migration => migration.Version.ComparePrecedenceTo(version) > 0)];
 
         // Without a step to apply only the version is written, into the text as it is, so that its comments and layout stay
-        (string? migrated, string? failure) = pending.Length == 0 ? (ConfigText.SetVersion(text, Current), null) : Run(text, pending);
+        (string? migrated, string? perms, string? failure) = pending.Length == 0 ? (ConfigText.SetVersion(text, Current), null, null)
+            : Run(text, pending);
         return migrated is null
             ? new MigrationResult(text, version, Changed: false, Error: failure
                 ?? _texts.CantBeMigrated)
-            : new MigrationResult(migrated, version, Changed: migrated != text, Error: null);
+            : new MigrationResult(migrated, version, Changed: migrated != text, Error: null, perms);
     }
 
-    private (string? Text, string? Failure) Run(string text, IConfigMigration[] pending)
+    private (string? Text, string? Perms, string? Failure) Run(string text, IConfigMigration[] pending)
     {
         IConfigMigration? running = null;
+        string? perms = null;
         try
         {
             // The text is kept (with its comments) as long as the steps can work on it; the first one that can't reads it into an object
@@ -113,6 +119,8 @@ public sealed class ConfigMigrator
             {
                 running = migration;
                 _logger.LogInformation("Migrating a configuration to {version}: {description}", migration.Version, migration.Description);
+                if (migration is ISplittingConfigMigration splitting)
+                    perms = splitting.SplitOffPerms(migratedText ?? root!.ToJsonString(WriteOptions));
                 if (migratedText is not null && migration is ITextConfigMigration textMigration)
                 {
                     migratedText = textMigration.ApplyToText(migratedText);
@@ -122,7 +130,7 @@ public sealed class ConfigMigrator
                 if (root is null)
                 {
                     if (JsonNode.Parse(migratedText!, documentOptions: DocumentOptions) is not JsonObject parsed)
-                        return (null, null);
+                        return (null, null, null);
                     root = parsed;
                     migratedText = null;
                 }
@@ -133,15 +141,15 @@ public sealed class ConfigMigrator
 
             // The last step may be older than the current version: the format didn't change in between
             if (migratedText is not null)
-                return (ConfigText.SetVersion(migratedText, Current), null);
+                return (ConfigText.SetVersion(migratedText, Current), perms, null);
             SetVersion(root!, Current);
-            return (root!.ToJsonString(WriteOptions) + "\n", null);
+            return (root!.ToJsonString(WriteOptions) + "\n", perms, null);
         }
         catch (Exception e)
         {
             // Whatever a migration trips over, the configuration is then not usable (and left as it is), but the app goes on
             _logger.LogError(e, "The configuration migration to {version} failed", running?.Version);
-            return (null, _texts.MigrationFailed(running?.Version.ToString(), e.Message));
+            return (null, null, _texts.MigrationFailed(running?.Version.ToString(), e.Message));
         }
     }
 

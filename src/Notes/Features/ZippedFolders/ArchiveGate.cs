@@ -44,11 +44,11 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
     private const string RenameParameter = "rename";
 
     /// <summary>
-    /// The actions that work on an archived folder as a whole (its configuration, its place in the selection, its password), for
+    /// The actions that work on an archived folder as a whole (its configuration and permissions, its place in the selection, its password), for
     /// which it isn't unzipped when it is the entry of the request. Anything else (listing it, downloading what is in it, putting something
     /// into it) needs what is in it.
     /// </summary>
-    private static readonly string[] WholeFolderParameters = ["config", "selection", "unlock", "lock"];
+    private static readonly string[] WholeFolderParameters = ["config", "perms", "selection", "unlock", "lock"];
 
     /// <summary>
     /// <c>?archive</c> needs what is in the entry only to make an archive of the directory or of the selection (which may be in it): asking

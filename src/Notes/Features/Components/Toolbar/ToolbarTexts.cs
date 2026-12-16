@@ -47,11 +47,19 @@ public class ToolbarTexts
     public virtual string EditConfiguration(bool isFile)
         => isFile ? "Edit the configuration of this file" : "Edit the configuration of this directory";
 
+    /// <summary>For who may not change it.</summary>
+    public virtual string ViewConfiguration(bool isFile)
+        => isFile ? "View the configuration of this file" : "View the configuration of this directory";
+
+    public virtual string EditPermissions(bool isFile)
+        => isFile ? "Edit the permissions of this file" : "Edit the permissions of this directory";
+
     public virtual string History => "View an earlier state";
     public virtual string Commits => "Show the changes";
     public virtual string ShowChangesOfCommit => "Show what this commit changed";
     public virtual string ShowStateOfCommit => "Show the state of this commit";
     public virtual string ResetConfiguration => "Reset to the default configuration (only saved with Save)";
+    public virtual string ResetPermissions => "Reset to the default permissions (only saved with Save)";
     public virtual string Preferences => "Preferences";
     public virtual string ResetPreferences => "Reset to nothing set (only saved with Save)";
     public virtual string ResetAccountPreferences => "Reset to empty preferences (only saved with Save)";

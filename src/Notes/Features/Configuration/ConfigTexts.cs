@@ -5,9 +5,10 @@ using Notes.Features.Preferences.Options;
 namespace Notes.Features.Configuration;
 
 /// <summary>
-/// The texts of the configuration files, which only those who manage the configuration see: what is wrong with one
-/// (<see cref="ConfigParser"/>, <see cref="Migrations.ConfigMigrator"/>, <see cref="Principal"/>), what saving it says
-/// (<see cref="ConfigHandler"/>), and what each setting means in the editor (<see cref="ConfigSchema"/>). A site with texts of its own
+/// The texts of the configurations and the permissions, which only those who may open them see: what is wrong with one
+/// (<see cref="ConfigParser"/>, <see cref="PermsParser"/>, <see cref="Migrations.ConfigMigrator"/>, <see cref="Principal"/>), what saving it
+/// says (<see cref="ConfigHandler"/>, <see cref="PermsHandler"/>), and what each setting means in the editor (<see cref="ConfigSchema"/>,
+/// <see cref="PermsSchema"/>). What can be wrong with either is worded for both ("it", "this text"). A site with texts of its own
 /// derives from this class and registers it in place of this one, as for <see cref="Components.Toolbar.ToolbarTexts"/>. An error starts
 /// with where it is in the file (<c>perms.rwAllow</c>), which is passed in as it is, as are the names of the settings. What is wrong with JSON
 /// in general, and with the options of a configuration, is in <see cref="OptionTexts"/>, which this class derives from.
@@ -21,9 +22,9 @@ public class ConfigTexts : OptionTexts
 
     public virtual string NotAVersion(string where) => $"{where}: must be a version like \"1.0.0\" (major.minor.patch).";
     /// <summary>Where is "" for the whole configuration.</summary>
-    public override string NotAnObject(string where) => where == "" ? "The configuration must be an object." : base.NotAnObject(where);
-    public override string Empty => "The configuration is empty.";
-    public override string TooLong => "The configuration is too long.";
+    public override string NotAnObject(string where) => where == "" ? "The text must be an object." : base.NotAnObject(where);
+    public override string Empty => "The text is empty.";
+    public override string TooLong => "The text is too long.";
     public virtual string NotAFileName(string where, string name) => $"{where}: '{name}' is not a name a file can have.";
     public virtual string FileTwice(string where, string name) => $"{where}: '{name}' is there more than once.";
     public virtual string NoSuchFile(string where, string name) => $"{where}: there is no file '{name}' in this folder.";
@@ -31,7 +32,7 @@ public class ConfigTexts : OptionTexts
     /// <summary>All users may not be in a list that lets them change something, as those who are not logged in may not.</summary>
     public virtual string EveryoneMayNotChange(string where)
         => $"{where}: '{Principal.Everyone}' (all users, including those who are not logged in) can't be in this list, as they may not change "
-            + $"anything. Use '{Principal.LoggedIn}' for all who are logged in. Only rwReadOnly, rwDeny and cdDeny allow '{Principal.Everyone}'.";
+            + $"anything. Use '{Principal.LoggedIn}' for all who are logged in.";
 
     public virtual string NotPrincipals(string where) => $"{where}: must be an array of principals.";
     public virtual string PrincipalTwice(string where, string principal) => $"{where}: '{principal}' is in this list more than once.";
@@ -84,16 +85,18 @@ public class ConfigTexts : OptionTexts
         => "The encrypted archives couldn't be unzipped right now (in use, or damaged). Nothing was saved; try again.";
 
     /// <summary>Archives that are there can't be opened with the folder's password (the typed one, or the one it has).</summary>
-    public virtual string ArchivesWithAnotherPassword(IEnumerable<string> folders)
-        => "archive.encrypted: the archive in these folders is encrypted with another password, or damaged: " + Quoted(folders)
+    /// <param name="folders">In quotes and with commas, as in every list below (<see cref="ConfigForUsers.Named(System.Security.Claims.ClaimsPrincipal, IEnumerable{string})"/>).</param>
+    public virtual string ArchivesWithAnotherPassword(string folders)
+        => "archive.encrypted: the archive in these folders is encrypted with another password, or damaged: " + folders
            + ". Type the password it was encrypted with into \"password\". Nothing was saved.";
 
     /// <summary>Archives that are there are encrypted, but archiving was turned on without encryption.</summary>
-    public virtual string ArchivesAreEncrypted(IEnumerable<string> folders)
-        => "archive.encrypted: the archive in these folders is encrypted, or damaged: " + Quoted(folders)
+    public virtual string ArchivesAreEncrypted(string folders)
+        => "archive.encrypted: the archive in these folders is encrypted, or damaged: " + folders
            + ". Set encrypted to true, and type the password it was encrypted with into \"password\". Nothing was saved.";
 
-    private static string Quoted(IEnumerable<string> names) => string.Join(", ", names.Select(name => $"'{name}'"));
+    /// <summary>In place of the names in such a list that the user may not know of.</summary>
+    public virtual string EntriesNotNamed => "entries you can't see";
 
     public virtual string EncryptedNeedsPassword(string where, string passwordKey)
         => $"{where}: the archive is encrypted with the folder's password, and it has none. Set \"{passwordKey}\" too.";
@@ -116,21 +119,37 @@ public class ConfigTexts : OptionTexts
     public virtual string VersionTooNew(string version, string current)
         => $"version: {version} is newer than the {current} that this app reads, so it can't be used. Was it written by a newer version of the app?";
 
-    public virtual string CantBeMigrated => "version: can't be brought up to date, as it is not a valid configuration.";
+    public virtual string CantBeMigrated => "version: can't be brought up to date, as the rest is not valid.";
 
     public virtual string MigrationFailed(string? toVersion, string why)
         => $"version: could not be migrated to {toVersion ?? "the current version"}: {why}";
 
     // Saving and showing a configuration
 
-    public virtual string CantBeRead => "The configuration file can't be read by the server.";
+    public virtual string CantBeRead => "The files with the settings of this folder can't be read by the server.";
+
+    public virtual string ReadOnly => "You may see this configuration, but not change it. Nothing was saved.";
+
+    /// <summary>A configuration from before the permissions had a file of their own was pasted into the editor.</summary>
+    public virtual string PermsHaveTheirOwnFile(string versionKey, string current)
+        => $"perms: the permissions are no longer part of the configuration (since version 2.3.0), but have a file of their own, .perms.json, "
+           + $"which admins edit with the shield button. Remove every \"{PermsParser.PermsKey}\" and set \"{versionKey}\" to \"{current}\". Nothing was saved.";
+
+    /// <summary>Turning on onLowestLevel changes the configurations of all folders below.</summary>
+    public virtual string LowestLevelNeedsAllBelow
+        => "archive.onLowestLevel: this changes the configuration of every folder below, and there is one whose configuration you may not "
+           + "change. Nothing was saved.";
 
     /// <summary>Above what is wrong with it (which follows on the next lines).</summary>
     public virtual string SavedIsInvalid
         => "The saved configuration of this folder is not valid. Until it is fixed, only admins have access to everything under it.";
 
-    public virtual string NotUtf8 => "The configuration isn't valid UTF-8. Nothing was saved.";
-    public virtual string CantBeWritten => "The configuration could not be saved: the server can't write it.";
+    /// <summary>The same for the permissions.</summary>
+    public virtual string SavedPermsAreInvalid
+        => "The saved permissions of this folder are not valid. Until they are fixed, only admins have access to everything under it.";
+
+    public virtual string NotUtf8 => "The text isn't valid UTF-8. Nothing was saved.";
+    public virtual string CantBeWritten => "It could not be saved: the server can't write it.";
 
     /// <summary>Above what is wrong (which follows on the next lines).</summary>
     public virtual string FilesNotAdded => "The entries for the files of this folder could not be added to what was sent, so nothing was saved.";
@@ -152,19 +171,19 @@ public class ConfigTexts : OptionTexts
         => "Archiving couldn't be turned off: what is in the folder couldn't be put back (the log says why). Nothing was saved.";
 
     /// <summary>Files next to the archive on the server have the names of what is in it.</summary>
-    public virtual string CantUnarchiveOver(IEnumerable<string> names)
-        => "Archiving can't be turned off: these are in the archive, but also next to it on the server: " + Quoted(names)
+    public virtual string CantUnarchiveOver(string names)
+        => "Archiving can't be turned off: these are in the archive, but also next to it on the server: " + names
            + ". Rename or move those next to it on the server first. Nothing was saved.";
 
     /// <summary>onLowestLevel would archive folders below whose password then couldn't be checked by the app alone.</summary>
-    public virtual string LowestLevelWithPasswords(IEnumerable<string> protectedEntries)
+    public virtual string LowestLevelWithPasswords(string protectedEntries)
         => "archive.onLowestLevel: entries below have a password, which archiving them this way would get around. Remove their passwords "
-           + "first, or archive them on their own: " + string.Join(", ", protectedEntries.Select(entry => $"'{entry}'")) + ". Nothing was saved.";
+           + "first, or archive them on their own: " + protectedEntries + ". Nothing was saved.";
 
     /// <summary>onLowestLevel over folders that are archived with settings of their own.</summary>
-    public virtual string LowestLevelOverArchived(IEnumerable<string> archived)
+    public virtual string LowestLevelOverArchived(string archived)
         => "archive.onLowestLevel: folders below are archived with settings of their own. Set their archive to null (or turn it off) first: "
-           + string.Join(", ", archived.Select(entry => $"'{entry}'")) + ". Nothing was saved.";
+           + archived + ". Nothing was saved.";
 
     /// <summary>Saved, but archived inside an archived folder (or onLowestLevel there): nested archives only make sense with encryption.</summary>
     public virtual string ArchiveInsideArchive
@@ -184,6 +203,10 @@ public class ConfigTexts : OptionTexts
     public virtual string FolderInvalid
         => "The configuration of the folder this file is in is not valid. The configuration of the folder has to be fixed first.";
 
+    /// <summary>The same for the permissions (what is wrong may follow on the next lines).</summary>
+    public virtual string FolderPermsInvalid
+        => "The permissions of the folder this file is in are not valid. The permissions of the folder have to be fixed first.";
+
     // What each setting means, in the editor
 
     public virtual string SchemaPerms(bool isFile)
@@ -195,7 +218,7 @@ public class ConfigTexts : OptionTexts
 
     public virtual string SchemaGitignore
         => "Whether the files of this folder and of its subfolders are left out of the history (what a subfolder sets in its own "
-            + "configuration counts there instead). Configuration files are always kept.";
+            + "configuration counts there instead). Configurations and permissions are always kept.";
 
     public virtual string SchemaArchive
         => "Whether this folder is kept in an archive (_.7z or _.zip in it), which is unzipped while it is used and zipped again after a while. "
@@ -220,6 +243,10 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
 
     public virtual string SchemaFiles => "The files of this folder, kept up to date automatically. A file without an entry has the settings of the folder.";
+
+    /// <summary>The same list in the permissions.</summary>
+    public virtual string SchemaPermsFiles
+        => "The files of this folder, kept up to date automatically. A file without an entry has the permissions of the folder.";
     public virtual string SchemaFileName => "The name of the file.";
 
     public virtual string SchemaPassword(bool isFile)
@@ -261,10 +288,13 @@ public class ConfigTexts : OptionTexts
         "listedAllow" => "Sees this entry in the listing of its folder. Its address works for whoever may read it, listed or not.",
         "listedDeny" => "Doesn't see this entry in the listing of its folder; it still opens by its address for whoever may read it (for "
             + "anyone else it is answered like a missing path). Beats listedAllow.",
+        "configAllow" => "May open and change the configuration (.config.json; never the permissions). Needs read access (rw).",
+        "configReadonly" => "May open the configuration, without the hashes of passwords, but not change it. Needs read access (rw).",
+        "configDeny" => "Has no access to the configuration, as without any of the config lists. Beats configAllow and configReadonly.",
         _ => ""
     };
 
     /// <summary>After each of <see cref="SchemaList"/>.</summary>
     public virtual string SchemaOneListOfEach
-        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists and one of the listed lists.";
+        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists, one of the listed lists and one of the config lists.";
 }

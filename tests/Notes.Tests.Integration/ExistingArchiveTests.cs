@@ -20,13 +20,13 @@ public sealed class ExistingArchiveTests() : PasswordTest(new NotesAppFactory())
 
     private static string ConfigOf(JsonObject? archive, string? password = null, string[]? files = null)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         if (password is not null)
             config["password"] = password;
         if (archive is not null)
             config["archive"] = archive;
         if (files is not null)
-            config["files"] = new JsonArray([.. files.Select(file => (JsonNode)new JsonObject { ["name"] = file, ["perms"] = new JsonObject { ["inherit"] = true } })]);
+            config["files"] = new JsonArray([.. files.Select(file => (JsonNode)new JsonObject { ["name"] = file })]);
         return config.ToJsonString();
     }
 

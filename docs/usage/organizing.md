@@ -55,6 +55,10 @@ Before anything is copied, moved or deleted, everything is checked; if something
 
 ## Permissions
 
-Admins have a gear icon (or `c`) in the toolbar, which opens the configuration of the file or directory (its permissions, and whether it is in the history) in an editor. How it is written is in [Configuration](../administration/configuration.md).
+Admins have an icon of a user with a shield (or Shift+C) in the toolbar, which opens the permissions of the file or directory in an editor. How they are written is in [Permissions](../administration/permissions.md).
+
+## Configuration
+
+The gear icon (or `c`) next to it opens the configuration of the file or directory (its options, a password, whether it is in the history). Admins have it everywhere, others where the permissions let them open the configuration. How it is written is in [Configuration](../administration/configuration.md).
 
 ![The configuration of a directory](../screenshots/configuration-desktop.png)

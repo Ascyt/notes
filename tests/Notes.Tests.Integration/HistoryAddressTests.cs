@@ -42,7 +42,7 @@ public sealed class HistoryAddressTests(NotesAppFactory app) : HistoryStateTest(
     {
         SetRoot(historyAllow: ["g:team"]);
         DateTimeOffset kept = CommitNow();
-        Tree.Config("docs", Cfg.Folder(gitignore: true, Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder(gitignore: true));
         _ = CommitNow();
 
         AssertLeft(await Client.GetAsync(Users.Admin, "/docs/a.md?" + At(kept)), "/docs/a.md", EarlierStateNotice.NotKeptInHistory);

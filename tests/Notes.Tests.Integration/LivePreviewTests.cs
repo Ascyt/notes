@@ -94,8 +94,8 @@ public sealed class LivePreviewTests() : IntegrationTest(new NotesAppFactory()),
     public async Task Only_who_may_read_the_file_watches_its_preview_and_only_a_markdown_file()
     {
         _ = Tree.File("private/a.md", "secret");
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/private?config",
-            Cfg.Folder(Cfg.Perms(inherit: false, rwAllow: ["u:carol"]))));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/private?perms",
+            Cfg.PermsText(Cfg.Perms(inherit: false, rwAllow: ["u:carol"]))));
         _ = Tree.File("docs/b.txt", "text");
 
         Assert.False(Ok(await WatchAsync(await PageAsync(Users.Alice, "private/a.md"), "secret")));

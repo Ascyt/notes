@@ -37,7 +37,7 @@ In `src/Notes`:
 An action is something done with one entry, asked for by a parameter of the query (`POST /docs?create=file`).
 
 1. A class in its feature implements `IEntryGetAction`, `IEntryPostAction` or `IEntryDeleteAction` (several, if it answers several methods). Its `Parameter` is the name in the query; its value is in `EntryRequest.Value`. A `Parameter` of null makes it what the method does when no parameter asks for anything else (saving a file for POST, deleting for DELETE); each method has at most one such action.
-2. `Needs` says what the user must be allowed before it is asked at all: `Known` (every request needs this), `Readable`, or `ManagesConfiguration`. The page checks it and answers like the [security specification](development/security-specification.md) says. Anything else the action checks itself.
+2. `Needs` says what the user must be allowed before it is asked at all: `Known` (every request needs this), `Readable`, `SeesConfiguration`, `ChangesConfiguration` or `ManagesPermissions`. The page checks it and answers like the [security specification](development/security-specification.md) says. Anything else the action checks itself.
 3. The feature registers it with `services.AddEntryAction<TheAction>()`. Two actions of a method with the same parameter don't let the app start.
 
 A request asks for at most one action: one that names two is refused with 400 rather than one of them chosen. Parameters that go with an action (`&name=`, `&offset=` of an upload) or with a view (`?edit`) are no actions. The value of the parameter, and everything else the request sends, is checked like all [user input](development/user-input.md).

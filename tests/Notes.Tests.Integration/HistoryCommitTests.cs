@@ -185,7 +185,7 @@ public sealed class HistoryCommitTests(NotesAppFactory app) : HistoryStateTest(a
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/readme.md?commits"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault/secret.md?commits"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault?commits"));
-        Tree.Config("docs", Cfg.Folder(gitignore: true, Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder(gitignore: true));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/a.md?commits"));
     }
 

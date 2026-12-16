@@ -73,7 +73,8 @@ public sealed class HistoryRequests(
     {
         IQueryCollection query = context.Request.Query;
         // They are about the entries as they are now; and a page shows one state, not two
-        if (query.ContainsKey(ConfigHandler.ConfigParameter) || query.ContainsKey(Preferences.Editing.PreferencesHandler.PreferencesParameter)
+        if (query.ContainsKey(ConfigHandler.ConfigParameter) || query.ContainsKey(Permissions.PermsHandler.PermsParameter)
+            || query.ContainsKey(Preferences.Editing.PreferencesHandler.PreferencesParameter)
             || query.ContainsKey(SelectionHandler.SelectionParameter)
             || (query.ContainsKey(EarlierStateParameter.Before) && query.ContainsKey(EarlierStateParameter.Commit)))
             return new(new BadRequestResult());

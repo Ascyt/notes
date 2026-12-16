@@ -45,6 +45,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
 | `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |
 | `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
+| `perms` | Entry, *action* | Its permissions, for admins: the page (`GET`), saving them (`POST`). |
 
 ### Creating by an address
 
@@ -54,7 +55,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 - **Without `edit`** a new Markdown file opens rendered, unlike one made with the plus.
 - **Once:** the parameters are taken out of the address before anything is made, and the new entry takes the place of the directory in the browser's history, so neither loading the page again nor going back makes another.
 - **Where it can't be made**, a message says why, and the page stays at the directory, without making the rest. Whoever isn't logged in has the parameters kept through the login button.
-- An earlier state, `?config` and `?preferences` ignore them.
+- An earlier state, `?config`, `?perms` and `?preferences` ignore them.
 
 ## Work that runs
 

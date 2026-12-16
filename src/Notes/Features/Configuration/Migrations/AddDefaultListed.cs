@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Notes.Features.Permissions;
 using Semver;
 
 namespace Notes.Features.Configuration.Migrations;
@@ -17,16 +18,16 @@ public sealed class AddDefaultListed : ITextConfigMigration
 
     public void Apply(JsonObject root)
     {
-        AddTo(root[ConfigParser.PermsKey]);
+        AddTo(root[PermsParser.PermsKey]);
         if (root[ConfigParser.FilesKey] is JsonArray files)
             foreach (JsonNode? file in files)
-                AddTo((file as JsonObject)?[ConfigParser.PermsKey]);
+                AddTo((file as JsonObject)?[PermsParser.PermsKey]);
     }
 
     /// <summary>Adds the list to the block, if it is one and has no listed list yet (what isn't a block is for the parser to report).</summary>
     private static void AddTo(JsonNode? perms)
     {
-        if (perms is JsonObject block && !block.ContainsKey(ConfigParser.ListedAllowKey) && !block.ContainsKey(ConfigParser.ListedDenyKey))
-            block[ConfigParser.ListedAllowKey] = new JsonArray("l");
+        if (perms is JsonObject block && !block.ContainsKey(PermsParser.ListedAllowKey) && !block.ContainsKey(PermsParser.ListedDenyKey))
+            block[PermsParser.ListedAllowKey] = new JsonArray("l");
     }
 }

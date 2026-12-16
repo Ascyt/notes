@@ -55,9 +55,9 @@ public sealed record NextToArchive(IReadOnlyList<EntryNextToArchive> Entries, IR
         return new NextToArchive(entries, links, KnownArchives.Fingerprint(lines));
     }
 
-    /// <summary>Whether the name is the folder's own configuration or archive, which belong where they are.</summary>
+    /// <summary>Whether the name is that of the folder's own settings or archive, which belong where they are.</summary>
     public static bool IsItsOwn(string name)
-        => string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase) || ArchivedFolder.IsArchiveFileName(name);
+        => PathService.IsSettingsFile(name) || ArchivedFolder.IsArchiveFileName(name);
 
     /// <summary>
     /// Whether the directory <paramref name="copy"/> has the entry of the folder with exactly the same contents (a directory: each of its

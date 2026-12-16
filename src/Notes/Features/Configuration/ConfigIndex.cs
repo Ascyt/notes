@@ -5,7 +5,7 @@ using Notes.Features.Helpers;
 namespace Notes.Features.Configuration;
 
 /// <summary>
-/// Which folders have a configuration file, so that finding out needs no look at the disk (principles.md, 22): most folders have none. Each
+/// Which folders have a file with settings (<c>.config.json</c>, <c>.perms.json</c> or both), so that finding out needs no look at the disk (principles.md, 22): most folders have none. Each
 /// location (the root, a bridge, an unzipped archived folder) is walked once (<see cref="Walk"/>: when the app starts, when it is mounted), and
 /// the index is kept up to date by what the app changes (<see cref="FolderConfigStore"/>: the files it writes, the trees that operations move,
 /// copy, delete, mount or unmount). A file added or deleted on the server by hand counts once <see cref="FolderConfigStore.Rescan"/> (a
@@ -13,7 +13,7 @@ namespace Notes.Features.Configuration;
 /// </summary>
 public sealed class ConfigIndex(EntryLocations locations)
 {
-    /// <summary>The directories (physical, normalized) that have a configuration file.</summary>
+    /// <summary>The directories (physical, normalized) that have a file with settings.</summary>
     private readonly ConcurrentDictionary<string, byte> _withConfig = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The locations (by physical path) that were walked completely: only for them the index is the truth.</summary>
@@ -28,7 +28,7 @@ public sealed class ConfigIndex(EntryLocations locations)
     public bool Knows(string directory)
         => locations.LocationOf(directory) is { } location && _walked.ContainsKey(location.PhysicalPath);
 
-    /// <summary>Whether the directory has a configuration file, as far as the index knows (see <see cref="Knows"/>).</summary>
+    /// <summary>Whether the directory has a file with settings, as far as the index knows (see <see cref="Knows"/>).</summary>
     public bool Has(string directory) => _withConfig.ContainsKey(directory);
 
     public void Add(string directory)
@@ -81,7 +81,7 @@ public sealed class ConfigIndex(EntryLocations locations)
     }
 
     /// <summary>
-    /// The configuration files at and below the directory (physical paths of the files), each directory listed once; links aren't followed.
+    /// The files with settings at and below the directory, each directory listed once; links aren't followed.
     /// A location's own data (<c>_</c> in its root) is left out. Throws if a directory can't be read: then what the index would say about it is
     /// unknown.
     /// </summary>
@@ -98,13 +98,13 @@ public sealed class ConfigIndex(EntryLocations locations)
                     if (!(next.IsLocationRoot && entry.Name == PathService.ReservedName))
                         pending.Push((inner, false));
                 }
-                else if (string.Equals(entry.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+                else if (PathService.IsSettingsFile(entry.Name))
                     found.Add((FileInfo)entry);
             }
         return found;
     }
 
-    /// <summary>The directories that have a configuration file in the location, as the index has them (for a rescan to compare).</summary>
+    /// <summary>The directories that have a file with settings in the location, as the index has them (for a rescan to compare).</summary>
     public List<string> In(EntryLocation location)
         => [.. _withConfig.Keys.Where(directory => locations.LocationOf(directory) == location)];
 

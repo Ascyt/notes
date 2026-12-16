@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.Preferences.Options;
+using Semver;
 
 namespace Notes.Features.Configuration;
 
@@ -26,11 +27,6 @@ public sealed class ConfigSchema(ConfigTexts texts)
     {
         Dictionary<string, object> properties = new()
         {
-            ["perms"] = new Dictionary<string, object>
-            {
-                ["$ref"] = "#/definitions/perms",
-                ["description"] = texts.SchemaPerms(forFile)
-            },
             ["password"] = Password(isFile: forFile),
             ["passwordHash"] = PasswordHash()
         };
@@ -40,13 +36,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
 
         if (!forFile)
         {
-            properties["version"] = new Dictionary<string, object>
-            {
-                ["type"] = "string",
-                ["pattern"] = @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
-                ["description"] = texts.SchemaVersion,
-                ["examples"] = new[] { ConfigVersions.Current.ToString() }
-            };
+            properties["version"] = Version(texts, ConfigVersions.Current);
             properties["gitignore"] = new Dictionary<string, object>
             {
                 ["type"] = "boolean",
@@ -82,12 +72,10 @@ public sealed class ConfigSchema(ConfigTexts texts)
                 {
                     ["type"] = "object",
                     ["additionalProperties"] = false,
-                    ["required"] = new[] { "name", "perms" },
+                    ["required"] = new[] { "name" },
                     ["properties"] = new Dictionary<string, object>
                     {
                         ["name"] = new Dictionary<string, object> { ["type"] = "string", ["description"] = texts.SchemaFileName },
-                        ["perms"] = new Dictionary<string, object> { ["$ref"] = "#/definitions/perms",
-                            ["description"] = texts.SchemaPerms(isFile: true) },
                         ["password"] = Password(isFile: true),
                         ["passwordHash"] = PasswordHash(),
                         [ConfigParser.UnzipPendingKey] = UnzipPending(),
@@ -104,19 +92,20 @@ public sealed class ConfigSchema(ConfigTexts texts)
             ["$schema"] = "http://json-schema.org/draft-07/schema#",
             ["type"] = "object",
             ["additionalProperties"] = false,
-            ["required"] = forFile ? new[] { "perms" } : new[] { "version", "perms", "gitignore", "files" },
-            ["properties"] = properties,
-            ["definitions"] = new Dictionary<string, object>
-            {
-                ["perms"] = Perms(),
-                ["principals"] = PrincipalList(@"^([al]|[ugr]:\S(.*\S)?)$",
-                    texts.SchemaPrincipals, ["u:alice", "g:team-a",
-                    "r:viewer", "l", "a"]),
-                // The lists that allow changing something: no "a", those who are not logged in may not change anything
-                ["changingPrincipals"] = PrincipalList(@"^(l|[ugr]:\S(.*\S)?)$", texts.SchemaChangingPrincipals, ["u:alice", "g:team-a", "r:editor", "l"])
-            }
+            ["required"] = forFile ? Array.Empty<string>() : ["version", "gitignore", "files"],
+            ["properties"] = properties
         };
     }
+
+    /// <summary>The version of the format, whose current one is completed (also for <see cref="Permissions.PermsSchema"/>).</summary>
+    internal static Dictionary<string, object> Version(ConfigTexts texts, SemVersion current)
+        => new()
+        {
+            ["type"] = "string",
+            ["pattern"] = @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
+            ["description"] = texts.SchemaVersion,
+            ["examples"] = new[] { current.ToString() }
+        };
 
     // (The editor can't count bytes: how long a password may be is said, and checked when it is saved)
     private Dictionary<string, object> Password(bool isFile)
@@ -142,48 +131,4 @@ public sealed class ConfigSchema(ConfigTexts texts)
 
     private Dictionary<string, object> UnzipError()
         => new() { ["type"] = new[] { "string", "null" }, ["description"] = texts.SchemaUnzipError };
-
-    private static Dictionary<string, object> PrincipalList(string pattern, string description, string[] examples)
-        => new()
-        {
-            ["type"] = "array",
-            ["uniqueItems"] = true,
-            ["items"] = new Dictionary<string, object>
-            {
-                ["type"] = "string",
-                ["pattern"] = pattern,
-                ["description"] = description,
-                ["examples"] = examples
-            }
-        };
-
-    private Dictionary<string, object> Perms()
-    {
-        Dictionary<string, object> properties = new()
-        {
-            ["inherit"] = new Dictionary<string, object>
-            {
-                ["type"] = "boolean",
-                ["description"] = texts.SchemaInherit
-            }
-        };
-
-        foreach (string key in ConfigParser.PermsListKeys)
-        {
-            string definition = key is "rwAllow" or "cdAllow" or "cdCreateOnly" ? "changingPrincipals" : "principals";
-            properties[key] = new Dictionary<string, object>
-            {
-                ["$ref"] = "#/definitions/" + definition,
-                ["description"] = texts.SchemaList(key) + " " + texts.SchemaOneListOfEach
-            };
-        }
-
-        return new Dictionary<string, object>
-        {
-            ["type"] = "object",
-            ["additionalProperties"] = false,
-            ["required"] = new[] { "inherit" },
-            ["properties"] = properties
-        };
-    }
 }

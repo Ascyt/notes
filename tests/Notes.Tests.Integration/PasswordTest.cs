@@ -33,7 +33,7 @@ public abstract class PasswordTest : IntegrationTest
         Tree.Config("papers", WithFilePassword(Cfg.Folder(Cfg.Perms(inherit: true), ("pw.md", Cfg.Perms()), ("plain.md", Cfg.Perms())), "pw.md",
             FilePassword));
         Tree.File("vault/pw/x.md", "x");
-        Tree.Config("vault/pw", WithPassword(Cfg.Folder(Cfg.Perms(inherit: true)), "vault"));
+        Tree.Config("vault/pw", WithPassword(Cfg.Folder(), "vault"));
     }
 
     /// <summary>The configuration of a folder with the hash of a password of its own.</summary>

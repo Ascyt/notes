@@ -60,13 +60,30 @@ public enum HistoryAccess
 }
 
 /// <summary>
+/// What may be done with the configuration of an entry (<c>?config</c>). Each level includes the one before. Both also need the entry to be
+/// openable, see <see cref="AccessTree.GetConfigAccess"/>. Never about the permissions: those are for admins only.
+/// </summary>
+public enum ConfigAccess
+{
+    /// <summary>The entry has no configuration, as far as the user is told.</summary>
+    None,
+
+    /// <summary>The configuration may be opened (without the hashes of passwords).</summary>
+    Read,
+
+    /// <summary>It may also be saved.</summary>
+    ReadAndWrite,
+}
+
+/// <summary>
 /// Everything a user may do with one path. More may be added here; it is all found out by a single <see cref="IEntryAccess.GetAccess"/>.
 /// </summary>
 /// <param name="Listed">
 /// Whether the entry is shown in the listing of its directory. An entry that isn't is still opened by its address if it may be read; one that
 /// may neither be read nor is listed is hidden, and answered like a missing path (see <see cref="AccessTree.IsKnown(ClaimsPrincipal, string)"/>).
 /// </param>
-public sealed record EntryAccessInfo(ReadAccess Read, CreateAccess Create, HistoryAccess History = HistoryAccess.None, bool Listed = true)
+public sealed record EntryAccessInfo(ReadAccess Read, CreateAccess Create, HistoryAccess History = HistoryAccess.None, bool Listed = true,
+    ConfigAccess Config = ConfigAccess.None)
 {
     public static EntryAccessInfo None { get; } = new(ReadAccess.None, CreateAccess.None);
 
@@ -113,30 +130,33 @@ public interface IEntryAccess
     EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath, IConfigSnapshot snapshot);
 
     /// <summary>
-    /// Whether the user may see and change the configuration of each folder and file (the permissions among it) rather than just
-    /// live by it. Answered once for all of the entries: it is not up to the entry.
+    /// Whether the user may see and change everything that is set for each folder and file, the permissions among it, rather than just live by
+    /// it: whether they are an admin. Answered once for all of the entries: it is not up to the entry. (Others may be given the
+    /// configuration of single entries: <see cref="EntryAccessInfo.Config"/>.)
     /// </summary>
     bool CanManageConfiguration(ClaimsPrincipal user);
 }
 
 /// <summary>
-/// Decides from the configuration file of each folder (docs/administration/permissions.md). Admins may do anything; for everyone else the permissions
+/// Decides from the <c>.perms.json</c> of each folder (docs/administration/permissions.md). Admins may do anything; for everyone else the permissions
 /// come from the nearest entries that say anything about them, looking at the file's own entry first, then at its folder, then at the folders
 /// above it, going up only past entries with <c>inherit: true</c> (the first one with <c>inherit: false</c> is the last one looked at). What
 /// nothing says anything about is denied, and so is everything under a folder whose
-/// configuration is invalid. The folders above are those of the entries: above a bridge comes the directory it is mounted in.
+/// permissions or configuration are invalid. The folders above are those of the entries: above a bridge comes the directory it is mounted in.
 /// </summary>
 /// <remarks>
 /// Before all of that, a path that a password locks (<see cref="PasswordLocks"/>) gets nothing, admins included: a password is there so that
 /// only those who know it see what it protects.
 /// </remarks>
 /// <remarks>
-/// A locked user (<see cref="Locking.LockedUsers"/>) keeps what they may read and see of the history, but writes, creates and deletes nothing.
+/// A locked user (<see cref="Locking.LockedUsers"/>) keeps what they may read and see of the history, but writes, creates and deletes nothing,
+/// and changes no configuration.
 /// </remarks>
 public sealed class EntryAccess(EntryLocations locations, FolderConfigStore store, PasswordLocks passwordLocks, RequestLookups? lookups = null,
     Locking.LockedUsers? lockedUsers = null) : IEntryAccess
 {
-    private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted);
+    private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted,
+        Config: ConfigAccess.ReadAndWrite);
 
     public bool CanManageConfiguration(ClaimsPrincipal user)
         => user.IsInRole(AppAccess.AdminRole);
@@ -151,7 +171,7 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
     public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath, IConfigSnapshot snapshot)
         => Resolve(user, physicalPath, snapshot.FolderConfigOf, snapshot.IsDirectory);
 
-    /// <param name="configOf">The configuration of a folder (physical path).</param>
+    /// <param name="configOf">The settings of a folder (physical path).</param>
     /// <param name="isDirectory">Whether the path (physical) is a directory.</param>
     private EntryAccessInfo Resolve(ClaimsPrincipal user, string physicalPath, Func<string, FolderConfigState> configOf, Func<string,
         bool> isDirectory)
@@ -168,8 +188,7 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         if (ArchivedFolder.IsArchiveFileName(Path.GetFileName(path)) && !directory)
             return EntryAccessInfo.None;
 
-        bool isEntry = !string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
-                       && locations.Contains(path);
+        bool isEntry = !PathService.IsSettingsFile(Path.GetFileName(path)) && locations.Contains(path);
         PrincipalSet principals = PrincipalSet.Of(user);
         List<PermsBlock>? layers = isEntry ? FindLayers(path, configOf, directory) : null;
 
@@ -180,8 +199,8 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
             return (locked ? EntryAccessInfo.None : Everything) with { Listed = listedForAdmin };
         }
 
-        // The configuration files themselves are for admins only, and what isn't part of the entries (also what a bridge hides) is for nobody
-        // else; neither is anything under an invalid configuration
+        // The files with the settings are for admins only, and what isn't part of the entries (also what a bridge hides) is for nobody
+        // else; neither is anything under invalid ones
         if (layers is null)
             return EntryAccessInfo.None;
 
@@ -191,13 +210,16 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
             ?? CreateAccess.None;
         HistoryAccess history = layers.Select(perms => perms.DecideHistory(principals)).FirstOrDefault(decision => decision is not null)
             ?? HistoryAccess.None;
+        ConfigAccess config = layers.Select(perms => perms.DecideConfig(principals)).FirstOrDefault(decision => decision is not null)
+            ?? ConfigAccess.None;
         bool listed = DecideListed(layers, principals);
         if (locked)
             return EntryAccessInfo.None with { Listed = listed };
         // A locked user only reads
         if (lockedUsers?.IsLocked(user) == true)
-            return new EntryAccessInfo(read > ReadAccess.Read ? ReadAccess.Read : read, CreateAccess.None, history, listed);
-        return new EntryAccessInfo(read, create, history, listed);
+            return new EntryAccessInfo(read > ReadAccess.Read ? ReadAccess.Read : read, CreateAccess.None, history, listed,
+                config > ConfigAccess.Read ? ConfigAccess.Read : config);
+        return new EntryAccessInfo(read, create, history, listed, config);
     }
 
     /// <summary>
@@ -222,13 +244,13 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         {
             folder = locations.ParentOf(path)!;
             FolderConfigState parent = configOf(folder);
-            if (parent.IsInvalid)
+            if (parent.IsClosed)
                 return null;
 
-            if (parent.Config?.FindFile(Path.GetFileName(path)) is { } entry)
+            if (parent.Perms?.FindFile(Path.GetFileName(path)) is { } ownPerms)
             {
-                layers.Add(entry.Perms);
-                if (!entry.Perms.Inherit)
+                layers.Add(ownPerms);
+                if (!ownPerms.Inherit)
                     return layers;
             }
         }
@@ -236,13 +258,13 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         while (true)
         {
             FolderConfigState state = configOf(folder);
-            if (state.IsInvalid)
+            if (state.IsClosed)
                 return null;
 
-            if (state.Config is not null)
+            if (state.Perms is not null)
             {
-                layers.Add(state.Config.Perms);
-                if (!state.Config.Perms.Inherit)
+                layers.Add(state.Perms.Perms);
+                if (!state.Perms.Perms.Inherit)
                     return layers;
             }
 

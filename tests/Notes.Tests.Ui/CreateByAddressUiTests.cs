@@ -51,7 +51,7 @@ public sealed class CreateByAddressUiTests(UiFixture fixture) : UiTest(fixture),
     public async Task A_redirect_can_lead_to_it()
     {
         Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false,
+            { "version": "{{Cfg.Version}}", "gitignore": false,
               "options": { "redirects": { "today": "/docs/nested?new-directory&new-file&edit" } }, "files": [] }
             """);
 

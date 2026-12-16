@@ -239,7 +239,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
     {
         // As the app leaves it: in place, and its entry says it is to be unzipped (nothing runs for it after a restart)
         File.WriteAllBytes(Tree.Physical("docs/later.zip"), await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A")));
-        Tree.Config("docs", Cfg.Folder(Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder());
         string config = Tree.ReadConfig("docs")!;
         File.WriteAllText(Tree.Physical("docs/.config.json"), Notes.Features.Configuration.ConfigText.SetFileProperty(config, "later.zip",
             Notes.Features.Configuration.ConfigParser.UnzipPendingKey, "true")!);

@@ -27,7 +27,7 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
 
     private static string WithArchive(JsonObject? archive)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = archive;
         return config.ToJsonString();
     }
@@ -92,7 +92,7 @@ public sealed class ArchiveLowestLevelTests() : IntegrationTest(new NotesAppFact
     public async Task It_is_refused_over_entries_with_a_password_which_it_would_get_around()
     {
         MakeMedia();
-        JsonObject withPassword = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject withPassword = JsonNode.Parse(Cfg.Folder())!.AsObject();
         withPassword["passwordHash"] = PasswordHashing.Hash("secret", 4);
         Tree.Config("docs/media/2024/a", withPassword.ToJsonString());
 

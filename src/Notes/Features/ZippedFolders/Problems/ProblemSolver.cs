@@ -46,7 +46,7 @@ public sealed class ProblemSolver(EntryLocations locations, FolderConfigStore co
         string copy = mounted.PhysicalPath;
         List<(EntryNextToArchive Entry, string Target)> targets =
             [.. next.Entries.Select(entry => (entry, contentsMover.FreePathIn(copy, entry.Name, entry.IsDirectory)))];
-        List<string> changed = [.. targets.Select(target => target.Target), configs.ConfigPathOf(copy)];
+        List<string> changed = [.. targets.Select(target => target.Target), .. configs.SettingsPathsOf(copy)];
         history.BeforeChange(user, changed);
         work.Begin(WorkPhases.MovingEntries, files: targets.Count);
         try

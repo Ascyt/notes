@@ -31,7 +31,8 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
     private async Task ArchivedAsync(string folder, JsonObject perms)
     {
         Tree.File(folder + "/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(perms))!.AsObject();
+        Tree.Perms(folder, Cfg.PermsText(perms));
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/" + folder + "?config", config.ToJsonString()));
     }

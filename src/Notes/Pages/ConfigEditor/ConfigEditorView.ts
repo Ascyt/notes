@@ -1,4 +1,4 @@
-// The editor of the configuration of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
+// The editor of the configuration or permissions of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
 // about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The account
 // page (Account.cshtml) edits a user's preferences with it too, saving them to an address of its own.
 (function () {
@@ -7,14 +7,16 @@
         contents: string;
         defaultContents: string;
         schema: string;
-        /** Where Save sends the text; the configuration of the page's entry if not given. */
-        saveUrl?: string;
+        /** Where Save sends the text: "?config" or "?perms" for those of the page's entry. */
+        saveUrl: string;
+        /** Said to who types, if the editor is read-only (there is no Save and no Reset then). */
+        readOnlyMessage?: string | null;
     }
 
     const options: ConfigEditorOptions = JSON.parse(document.getElementById('config-editor-options')!.textContent!);
     const texts = textsOf('config-editor-texts');
     const errorBox = document.getElementById('config-errors')!;
-    const saveButton = document.getElementById('save-button')!;
+    const saveButton = document.getElementById('save-button');
     let savedVersionId: number | null = null;
     let isDirty = false;
     let isSaving = false;
@@ -27,13 +29,15 @@
     });
 
     function updateDirty(): void {
+        if (!saveButton)
+            return;
         isDirty = window.editor!.getModel()!.getAlternativeVersionId() !== savedVersionId;
         setButtonDisabled(saveButton, isDirty ? null : texts.nothingToSave);
     }
 
     function setSaving(saving: boolean): void {
         isSaving = saving;
-        setButtonBusy(saveButton, saving);
+        setButtonBusy(saveButton!, saving);
     }
 
     // With nothing to save the Save button (and so its shortcut) does nothing, but the browser's own "save page" is never what is meant
@@ -73,7 +77,7 @@
             const body = window.editor.getValue();
             const send = async function (headers: Record<string, string> = {}): Promise<Response | undefined> {
                 try {
-                    return await fetch(options.saveUrl ?? window.location.pathname + '?config', {
+                    return await fetch(options.saveUrl, {
                         method: 'POST',
                         headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', ...headers },
                         body
@@ -84,7 +88,7 @@
             };
             // The configuration of an entry: turning archiving off unzips its archive, which may take long. The page is covered meanwhile,
             // showing that operation (by the id sent along) with Cancel
-            const response = options.saveUrl
+            const response = options.saveUrl !== '?config'
                 ? await send()
                 : await whileBusy(async function (cover) {
                     const operation = live.newId();
@@ -114,8 +118,10 @@
         }
     }
 
-    onClickOf('save-button', save);
-    onClickOf('reset-button', resetConfig);
+    if (saveButton) {
+        onClickOf('save-button', save);
+        onClickOf('reset-button', resetConfig);
+    }
 
     // Built-in browser prompt when leaving with unsaved changes
     window.addEventListener('beforeunload', function (e) {
@@ -129,6 +135,8 @@
         value: options.contents,
         language: 'json',
         uri: 'inmemory://app/config.json',
+        readOnly: !!options.readOnlyMessage,
+        readOnlyMessage: options.readOnlyMessage ?? undefined,
         // Comments are allowed in the configuration, and the schema is what completes and checks them while typing
         onBeforeCreate: function (monaco) {
             monaco.languages.json.jsonDefaults.setDiagnosticsOptions({

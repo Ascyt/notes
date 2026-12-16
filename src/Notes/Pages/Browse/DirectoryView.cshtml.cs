@@ -245,8 +245,11 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>Whether it is archived encrypted (the zip button is the shield then).</summary>
     public bool IsEncryptedArchive { get; init; }
 
-    /// <summary>Whether the user may manage permissions, so the page has the way to the permissions of the directory.</summary>
-    public bool CanConfigure { get; init; }
+    /// <summary>Whether the user is an admin: the page has the way to the permissions of the directory, and to what isn't listed.</summary>
+    public bool IsAdmin { get; init; }
+
+    /// <summary>What the user may do with the configuration of the directory; the page has the way to it if they may open it.</summary>
+    public ConfigAccess ConfigAccess { get; init; }
 
     /// <summary>
     /// The parameter with which an admin asks to see also the entries that aren't listed for them, marked (everyone else is refused it).
@@ -386,7 +389,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         // it (by its address) or not, unless an admin asks for it, or the viewer selected it (they found it by its address, and see it marked
         // where it is, as long as it is selected).
         bool seesUnreadable = tree.SeesUnreadableNames(Viewer);
-        bool showsUnlisted = ShowsUnlisted && CanConfigure;
+        bool showsUnlisted = ShowsUnlisted && IsAdmin;
         bool IsShown(ListedEntry entry) => (entry.Kind != ListedKind.Locked || seesUnreadable)
                                            && (!entry.IsUnlisted || showsUnlisted || IsSelected(path.ToVirtualPath(entry.Path)));
         // (Only what would be shown but for not being listed counts, so the button never says more than the user may know)
@@ -399,9 +402,8 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         ListedEntry[] directories = [..children.Where(child => child.Entry is DirectoryInfo && child.Name != PathService.ReservedName)
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: true))];
-        // The configuration file is not an entry: it is changed through the configuration page, and never listed
-        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !string.Equals(child.Name,
-                PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+        // The files with the settings are no entries: they are changed through pages of their own, and never listed
+        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !PathService.IsSettingsFile(child.Name))
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: false))];
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);

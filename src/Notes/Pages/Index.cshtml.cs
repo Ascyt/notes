@@ -13,6 +13,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Passwords;
+using Notes.Features.Permissions;
 using Notes.Features.Preferences.OnPage;
 using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
@@ -43,6 +44,8 @@ public sealed class IndexModel(Config config,
     AccessTree tree,
     EntryActions actions,
     ConfigHandler configHandler,
+    PermsHandler permsHandler,
+    ConfigTexts configTexts,
     HistoryRequests historyRequests,
     HistoryButtons historyButtons,
     ISelectionService selectionService,
@@ -83,7 +86,9 @@ public sealed class IndexModel(Config config,
     /// <summary>The changes of a commit to a file (<c>?commit=&amp;changes</c>), instead of the file.</summary>
     public _FileChanges? FileChanges { get; private set; }
 
-    /// <summary>The editor of the configuration of the entry (<c>?config</c>), instead of the entry itself.</summary>
+    /// <summary>
+    /// The editor of the configuration (<c>?config</c>) or of the permissions (<c>?perms</c>) of the entry, instead of the entry itself.
+    /// </summary>
     public ConfigEditorView? ConfigEditor { get; private set; }
 
     /// <summary>The preferences of the entry (<c>?preferences</c>), instead of the entry itself.</summary>
@@ -172,11 +177,14 @@ public sealed class IndexModel(Config config,
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
-        // The configuration and the preferences are other views of the entry, not actions, but no more than one of them is asked for either
+        // The configuration, the permissions and the preferences are other views of the entry, not actions, but no more than one of them is
+        // asked for either
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
+        bool asksForPerms = Request.Query.ContainsKey(PermsHandler.PermsParameter);
         bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
-        if (choice.NamesSeveral || ((asksForConfig || asksForPreferences) && choice.Action is not null) || (asksForConfig && asksForPreferences))
+        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0);
+        if (choice.NamesSeveral || views > 1 || (views == 1 && choice.Action is not null))
             return BadRequest();
 
         // Whether the user may know of it is asked as if no password locked anything: what a password locks is asked for, not hidden. Asked
@@ -197,12 +205,14 @@ public sealed class IndexModel(Config config,
         if (TakeAddressOptions(PhysicalPath) is { } refusedOptions)
             return refusedOptions;
 
-        if (asksForConfig)
+        if (asksForConfig || asksForPerms)
         {
-            if (Refusal(AccessNeeded.ManagesConfiguration, forChange: false) is { } refused)
+            if (Refusal(asksForConfig ? AccessNeeded.SeesConfiguration : AccessNeeded.ManagesPermissions, forChange: false) is { } refused)
                 return refused;
             SetPageOptions(PhysicalPath);
-            ConfigEditor = configHandler.CreateView(VirtualPath, PhysicalPath);
+            ConfigEditor = asksForConfig
+                ? configHandler.CreateView(User, VirtualPath, PhysicalPath)
+                : permsHandler.CreateView(VirtualPath, PhysicalPath);
             return Page();
         }
 
@@ -300,7 +310,8 @@ public sealed class IndexModel(Config config,
                 Unzipper = unzipper,
                 Configs = configs,
                 Arranger = arranger,
-                CanConfigure = tree.CanManageConfiguration(User),
+                IsAdmin = tree.CanManageConfiguration(User),
+                ConfigAccess = tree.GetConfigAccess(User, PhysicalPath),
                 CreatesByAddress = _CreateByAddress.IsAskedFor(Request.Query),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
@@ -326,7 +337,8 @@ public sealed class IndexModel(Config config,
                 PhysicalPath = PhysicalPath,
                 MaxTextBytes = config.Limits.MaxTextBytes,
                 CanWrite = access.CanWrite,
-                CanConfigure = tree.CanManageConfiguration(User),
+                IsAdmin = tree.CanManageConfiguration(User),
+                ConfigAccess = tree.GetConfigAccess(User, PhysicalPath),
                 MediaNeighbours = MediaEntries.IsMedia(locations.NameOf(PhysicalPath)) ? MediaEntries.NeighboursNow(User, PhysicalPath,
                     locations, tree, path, arranger) : null,
                 HistoryButton = historyButton,
@@ -426,10 +438,19 @@ public sealed class IndexModel(Config config,
         AccessNeeded.Readable => tree.GetAccess(User, PhysicalPath).CanRead ? null
             : VirtualPath == "" ? NotFound() : StatusCode(StatusCodes.Status403Forbidden),
         // For everyone else there is no such thing, which is answered like a missing one
-        AccessNeeded.ManagesConfiguration => tree.CanManageConfiguration(User) ? null
-            : forChange ? NotFound(texts.PathNotFound) : NotFound(),
+        AccessNeeded.SeesConfiguration => tree.GetConfigAccess(User, PhysicalPath) >= ConfigAccess.Read ? null : Missing(forChange),
+        AccessNeeded.ChangesConfiguration => tree.GetConfigAccess(User, PhysicalPath) switch
+        {
+            ConfigAccess.ReadAndWrite => null,
+            ConfigAccess.Read => StatusCode(StatusCodes.Status403Forbidden, configTexts.ReadOnly),
+            _ => Missing(forChange)
+        },
+        AccessNeeded.ManagesPermissions => tree.CanManageConfiguration(User) ? null : Missing(forChange),
         _ => throw new InvalidOperationException($"Unknown access {needs}.")
     };
+
+    private IActionResult Missing(bool forChange)
+        => forChange ? NotFound(texts.PathNotFound) : NotFound();
 
     /// <summary>Whether the user may know of the entry if no password locked anything.</summary>
     private bool IsKnownBehindPasswords(string physicalPath)

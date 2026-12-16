@@ -18,7 +18,7 @@ A password is set in the [configuration](configuration.md) of the entry, as `pas
 }
 ```
 
-In the configuration of a single file (the gear button on its page), it is `password` next to its `perms`. A new configuration already has `"password": null` (no password), with a comment that says how to set one, and an older one of a directory gets it when it is migrated (1.4.0); `null` is the same as leaving it out.
+In the configuration of a single file (the gear button on its page), it is `password` too. A new configuration already has `"password": null` (no password), with a comment that says how to set one, and an older one of a directory gets it when it is migrated (1.4.0); `null` is the same as leaving it out.
 
 - **Saving keeps only the hash.** The editor replaces the password with `"passwordHash": "$2a$12$…"`, a bcrypt hash, and shows the configuration as it was saved. The password itself is never written anywhere. A hash can't be turned back into the password, and checking a guess takes about a quarter of a second (`Config:Passwords:WorkFactor`), also on a graphics card.
 - **At most 72 bytes.** That is what bcrypt reads of a password (UTF-8: a letter of ASCII is one byte, an umlaut two, most emoji four). A longer one is refused when it is saved, not cut off. It may not be empty or have control characters in it.

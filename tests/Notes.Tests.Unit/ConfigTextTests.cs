@@ -1,9 +1,12 @@
 using Semver;
 using Notes.Features.Configuration;
+using Notes.Features.Permissions;
 
 namespace Notes.Tests.Unit;
 
-/// <summary>Editing the configuration text without losing comments, and keeping it valid.</summary>
+/// <summary>
+/// Editing the text of a configuration or of permissions (both have <c>files</c>, edited the same) without losing comments, and keeping it valid.
+/// </summary>
 public sealed class ConfigTextTests
 {
     private const string Commented = """
@@ -12,8 +15,7 @@ public sealed class ConfigTextTests
             "perms": {
                 "inherit": true // keep
             },
-            "gitignore": false,
-            "files": [
+                    "files": [
                 // the plan
                 { "name": "plan.md", "perms": { "inherit": true } },
                 { "name": "secret.md", "perms": { "inherit": false, "rwAllow": ["u:carol"] } } // carol's
@@ -21,7 +23,25 @@ public sealed class ConfigTextTests
         }
         """;
 
+    private const string CommentedConfig = """
+        {
+            "gitignore": false, // keep
+            "files": [
+                // the plan
+                { "name": "plan.md" },
+                { "name": "secret.md" } // carol's
+            ]
+        }
+        """;
+
     private static void AssertValid(string? text)
+    {
+        Assert.NotNull(text);
+        ParseResult<FolderPerms> parsed = PermsParser.ParseFolder(text, existingFiles: null);
+        Assert.True(parsed.IsValid, parsed.ErrorText + "\n" + text);
+    }
+
+    private static void AssertValidConfig(string? text)
     {
         Assert.NotNull(text);
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, existingFiles: null);
@@ -33,17 +53,29 @@ public sealed class ConfigTextTests
     {
         string text = ConfigText.Default(["b.md", "A.md", "it's ü & co.md"], new SemVersion(1, 2, 3));
 
+        AssertValidConfig(text);
+        Assert.Contains("\"version\": \"1.2.3\"", text);
+        Assert.Equal(["A.md", "b.md", "it's ü & co.md"], ConfigText.FileNames(text));
+        AssertValidConfig(ConfigText.Default([], new SemVersion(1, 0, 0)));
+        Assert.True(ConfigParser.ParseFileBody(ConfigText.DefaultFileBody()).IsValid);
+    }
+
+    [Fact]
+    public void The_default_permissions_are_valid_and_have_an_entry_for_every_file()
+    {
+        string text = ConfigText.DefaultPerms(["b.md", "A.md", "it's ü & co.md"], new SemVersion(1, 2, 3));
+
         AssertValid(text);
         Assert.Contains("\"version\": \"1.2.3\"", text);
         Assert.Equal(["A.md", "b.md", "it's ü & co.md"], ConfigText.FileNames(text));
-        AssertValid(ConfigText.Default([], new SemVersion(1, 0, 0)));
-        Assert.True(ConfigParser.ParseFileBody(ConfigText.DefaultFileBody()).IsValid);
+        AssertValid(ConfigText.DefaultPerms([], new SemVersion(1, 0, 0)));
+        Assert.True(PermsParser.ParseFileBody(ConfigText.DefaultPermsFileBody()).IsValid);
     }
 
     [Fact]
     public void Adding_a_file_keeps_the_comments()
     {
-        string? text = ConfigText.AddFile(Commented, "new.md");
+        string? text = ConfigText.AddFilePerms(Commented, "new.md");
 
         AssertValid(text);
         Assert.Equal(["plan.md", "secret.md", "new.md"], ConfigText.FileNames(text!));
@@ -54,12 +86,12 @@ public sealed class ConfigTextTests
 
     [Fact]
     public void Adding_a_file_that_has_an_entry_changes_nothing()
-        => Assert.Equal(Commented, ConfigText.AddFile(Commented, "PLAN.md"));
+        => Assert.Equal(Commented, ConfigText.AddFilePerms(Commented, "PLAN.md"));
 
     [Fact]
     public void Adding_to_an_empty_list()
     {
-        string? text = ConfigText.AddFile("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""", "a.md");
+        string? text = ConfigText.AddFilePerms("""{ "perms": { "inherit": true }, "files": [] }""", "a.md");
         AssertValid(text);
         Assert.Equal(["a.md"], ConfigText.FileNames(text!));
     }
@@ -71,7 +103,7 @@ public sealed class ConfigTextTests
     [Fact]
     public void Adding_to_an_empty_list_with_a_comment_keeps_it_valid()
     {
-        string? withComment = ConfigText.AddFile("""{ "perms": { "inherit": true }, "gitignore": false, "files": [ /* none yet */ ] }""", "a.md");
+        string? withComment = ConfigText.AddFilePerms("""{ "perms": { "inherit": true }, "files": [ /* none yet */ ] }""", "a.md");
         AssertValid(withComment);
         Assert.Equal(["a.md"], ConfigText.FileNames(withComment!));
     }
@@ -91,7 +123,7 @@ public sealed class ConfigTextTests
     [Fact]
     public void Removing_every_file_one_by_one()
     {
-        string text = ConfigText.Default(["a.md", "b.md", "c.md"], new SemVersion(1, 0, 0));
+        string text = ConfigText.DefaultPerms(["a.md", "b.md", "c.md"], new SemVersion(1, 0, 0));
         foreach (string name in new[] { "b.md", "c.md", "a.md" })
         {
             text = ConfigText.RemoveFile(text, name)!;
@@ -109,7 +141,7 @@ public sealed class ConfigTextTests
         AssertValid(text);
         Assert.Equal(["plan.md", "renamed 'x'.md"], ConfigText.FileNames(text!));
         Assert.Contains("// carol's", text);
-        Assert.False(ConfigParser.ParseFolder(text!, null).Value!.FindFile("renamed 'x'.md")!.Perms.Inherit);
+        Assert.False(PermsParser.ParseFolder(text!, null).Value!.FindFile("renamed 'x'.md")!.Inherit);
     }
 
     /// <summary>
@@ -124,7 +156,7 @@ public sealed class ConfigTextTests
 
         AssertValid(text);
         Assert.Equal(["secret.md"], ConfigText.FileNames(text!));
-        Assert.True(ConfigParser.ParseFolder(text!, null).Value!.FindFile("secret.md")!.Perms.Inherit);
+        Assert.True(PermsParser.ParseFolder(text!, null).Value!.FindFile("secret.md")!.Inherit);
         Assert.Contains("// the plan", text);
     }
 
@@ -143,7 +175,7 @@ public sealed class ConfigTextTests
         string? text = ConfigText.RenameFile(Commented, "secret.md", "SECRET.md");
 
         Assert.Equal(["plan.md", "SECRET.md"], ConfigText.FileNames(text!));
-        Assert.False(ConfigParser.ParseFolder(text!, null).Value!.FindFile("secret.md")!.Perms.Inherit);
+        Assert.False(PermsParser.ParseFolder(text!, null).Value!.FindFile("secret.md")!.Inherit);
     }
 
     [Fact]
@@ -153,7 +185,7 @@ public sealed class ConfigTextTests
 
         Assert.NotNull(body);
         Assert.DoesNotContain("\"name\"", body);
-        Assert.True(ConfigParser.ParseFileBody(body).IsValid, body);
+        Assert.True(PermsParser.ParseFileBody(body).IsValid, body);
 
         string? updated = ConfigText.SetFileBody(Commented, "secret.md", """
             {
@@ -163,7 +195,7 @@ public sealed class ConfigTextTests
             """);
         AssertValid(updated);
         Assert.Contains("still carol's", updated);
-        Assert.Contains("u:alice", ConfigParser.ParseFolder(updated!, null).Value!.FindFile("secret.md")!.Perms.RwReadOnly);
+        Assert.Contains("u:alice", PermsParser.ParseFolder(updated!, null).Value!.FindFile("secret.md")!.RwReadOnly);
         Assert.Equal(["plan.md", "secret.md"], ConfigText.FileNames(updated!));
     }
 
@@ -200,18 +232,18 @@ public sealed class ConfigTextTests
         string? updated = ConfigText.SetFileBody(Commented, "plan.md", """{ "name": "secret.md", "perms": { "inherit": true, "rwAllow": ["u:mallory"] } }""");
 
         if (updated is not null)
-            Assert.False(ConfigParser.ParseFolder(updated, null).IsValid);
+            Assert.False(PermsParser.ParseFolder(updated, null).IsValid);
     }
 
     [Theory]
     [InlineData("{")]
     [InlineData("[]")]
     [InlineData("""{ "perms": { "inherit": true } }""")]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "files": {} }""")]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "files": [ 1 ] }""")]
+    [InlineData("""{ "perms": { "inherit": true }, "files": {} }""")]
+    [InlineData("""{ "perms": { "inherit": true }, "files": [ 1 ] }""")]
     public void Text_that_can_not_be_edited_gives_null(string text)
     {
-        Assert.Null(ConfigText.AddFile(text, "a.md"));
+        Assert.Null(ConfigText.AddFilePerms(text, "a.md"));
         Assert.Null(ConfigText.RemoveFile(text, "a.md"));
         Assert.Null(ConfigText.RenameFile(text, "a.md", "b.md"));
         Assert.Null(ConfigText.SetFileBody(text, "a.md", """{ "perms": { "inherit": true } }"""));
@@ -224,11 +256,11 @@ public sealed class ConfigTextTests
     [Fact]
     public void Only_the_files_array_of_the_root_object_is_edited()
     {
-        const string text = """{ "perms": { "inherit": true }, "gitignore": false, "files": [ { "name": "a.md", "perms": { "inherit": true } } ] }""";
-        const string nested = """{ "x": { "files": [] }, "perms": { "inherit": true }, "gitignore": false, "files": [] }""";
+        const string text = """{ "perms": { "inherit": true }, "files": [ { "name": "a.md", "perms": { "inherit": true } } ] }""";
+        const string nested = """{ "x": { "files": [] }, "perms": { "inherit": true }, "files": [] }""";
 
         Assert.Equal(["a.md"], ConfigText.FileNames(text));
-        string? added = ConfigText.AddFile(nested, "a.md");
+        string? added = ConfigText.AddFilePerms(nested, "a.md");
         Assert.Contains("\"x\": { \"files\": [] }", added);
     }
 
@@ -255,9 +287,9 @@ public sealed class ConfigTextTests
     [Fact]
     public void Setting_the_version_on_one_line_stays_on_it()
     {
-        string? text = ConfigText.SetVersion("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""", new SemVersion(1, 0, 0));
+        string? text = ConfigText.SetVersion("""{ "perms": { "inherit": true }, "files": [] }""", new SemVersion(1, 0, 0));
 
-        Assert.Equal("""{ "version": "1.0.0", "perms": { "inherit": true }, "gitignore": false, "files": [] }""", text);
+        Assert.Equal("""{ "version": "1.0.0", "perms": { "inherit": true }, "files": [] }""", text);
         AssertValid(text);
     }
 
@@ -271,33 +303,33 @@ public sealed class ConfigTextTests
     [Fact]
     public void Non_ascii_names_and_comments_survive()
     {
-        string text = "{ \"perms\": { \"inherit\": true }, \"gitignore\": false, // ümlauts 🎉\n \"files\": [ { \"name\": \"日本.md\", \"perms\": { \"inherit\": true } } ] }";
+        string text = "{ \"perms\": { \"inherit\": true }, // ümlauts 🎉\n \"files\": [ { \"name\": \"日本.md\", \"perms\": { \"inherit\": true } } ] }";
 
         string? renamed = ConfigText.RenameFile(text, "日本.md", "ü.md");
         AssertValid(renamed);
         Assert.Contains("// ümlauts 🎉", renamed);
         Assert.Equal(["ü.md"], ConfigText.FileNames(renamed!));
-        string? added = ConfigText.AddFile(renamed!, "🎉.md");
+        string? added = ConfigText.AddFilePerms(renamed!, "🎉.md");
         Assert.Equal(["ü.md", "🎉.md"], ConfigText.FileNames(added!));
     }
 
     [Fact]
     public void A_property_of_a_file_is_set_and_removed_without_touching_the_rest()
     {
-        string? pending = ConfigText.SetFileProperty(Commented, "plan.md", ConfigParser.UnzipPendingKey, "true");
-        AssertValid(pending);
+        string? pending = ConfigText.SetFileProperty(CommentedConfig, "plan.md", ConfigParser.UnzipPendingKey, "true");
+        AssertValidConfig(pending);
         Assert.True(ConfigParser.ParseFolder(pending!, existingFiles: null).Value!.FindFile("plan.md")!.UnzipPending);
         Assert.Contains("// carol's", pending);
 
         string? failed = ConfigText.SetFileProperty(ConfigText.RemoveFileProperties(pending!, "plan.md", [ConfigParser.UnzipPendingKey])!,
             "plan.md", ConfigParser.UnzipErrorKey, "\"it is \\\"damaged\\\"\"");
-        AssertValid(failed);
+        AssertValidConfig(failed);
         FileEntry entry = ConfigParser.ParseFolder(failed!, existingFiles: null).Value!.FindFile("plan.md")!;
         Assert.False(entry.UnzipPending);
         Assert.Equal("it is \"damaged\"", entry.UnzipError);
 
         string? cleared = ConfigText.RemoveFileProperties(failed!, "plan.md", ConfigParser.UnzipKeys);
-        AssertValid(cleared);
+        AssertValidConfig(cleared);
         Assert.Null(ConfigParser.ParseFolder(cleared!, existingFiles: null).Value!.FindFile("plan.md")!.UnzipError);
         Assert.Contains("// the plan", cleared);
     }
@@ -305,9 +337,9 @@ public sealed class ConfigTextTests
     [Fact]
     public void A_file_without_an_entry_gets_one_for_its_property()
     {
-        string? text = ConfigText.SetFileProperty(Commented, "new.zip", ConfigParser.UnzipPendingKey, "true");
+        string? text = ConfigText.SetFileProperty(CommentedConfig, "new.zip", ConfigParser.UnzipPendingKey, "true");
 
-        AssertValid(text);
+        AssertValidConfig(text);
         Assert.True(ConfigParser.ParseFolder(text!, existingFiles: null).Value!.FindFile("new.zip")!.UnzipPending);
     }
 
@@ -320,5 +352,74 @@ public sealed class ConfigTextTests
 
     [Fact]
     public void A_file_body_with_an_unzip_mark_is_valid()
-        => Assert.True(ConfigParser.ParseFileBody("{ \"perms\": { \"inherit\": true }, \"unzipError\": \"x\" }").IsValid);
+        => Assert.True(ConfigParser.ParseFileBody("{ \"unzipError\": \"x\" }").IsValid);
+
+    [Fact]
+    public void An_entry_of_a_configuration_needs_nothing_but_its_name()
+    {
+        string? added = ConfigText.AddFile(CommentedConfig, "new.md");
+        AssertValidConfig(added);
+        Assert.Equal(["plan.md", "secret.md", "new.md"], ConfigText.FileNames(added!));
+        Assert.Equal("{}", ConfigText.GetFileBody(added!, "new.md")!.Trim());
+
+        string? set = ConfigText.SetFileBody(added!, "new.md", """{ "options": { "pinned": true } }""");
+        AssertValidConfig(set);
+        string? emptied = ConfigText.SetFileBody(set!, "new.md", "{}\n");
+        AssertValidConfig(emptied);
+        AssertValidConfig(ConfigText.SetFileBody(CommentedConfig, "other.md", "{\n    // nothing yet\n}\n"));
+        AssertValidConfig(ConfigText.SetFileBody(CommentedConfig, "plan.md", "// nothing\n{}"));
+    }
+
+    // ---- Entries that a user isn't shown
+
+    [Theory]
+    [InlineData("plan.md")]
+    [InlineData("secret.md")]
+    public void An_entry_is_taken_out_with_its_comments_and_put_back(string name)
+    {
+        (string text, string entry) = ConfigText.TakeFile(CommentedConfig, name)!.Value;
+
+        AssertValidConfig(text);
+        Assert.DoesNotContain(name, text);
+        Assert.Contains("// keep", text);
+        string comment = name == "plan.md" ? "// the plan" : "// carol's";
+        Assert.DoesNotContain(comment, text);
+        string? back = ConfigText.PutBackFile(text, entry);
+        AssertValidConfig(back);
+        Assert.Contains(comment, back);
+        Assert.Equal(2, ConfigText.FileNames(back!)!.Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "gitignore": false, "files": [ { "name": "a.md" }, { "name": "x.md" }, { "name": "b.md" } ] }""")]
+    [InlineData("""{ "gitignore": false, "files": [ { "name": "x.md" } ] }""")]
+    [InlineData("""{ "gitignore": false, "files": [ { "name": "a.md" } /* one */, /* two */ { "name": "x.md" } /* three */ ] }""")]
+    [InlineData("{ \"gitignore\": false, \"files\": [\n { \"name\": \"a.md\" } // a, b\n , { \"name\": \"x.md\" } // x, y\n ] }")]
+    public void Taking_an_entry_out_leaves_the_text_valid_however_it_is_laid_out(string text)
+    {
+        (string without, _) = ConfigText.TakeFile(text, "x.md")!.Value;
+
+        AssertValidConfig(without);
+        Assert.DoesNotContain("x.md", without);
+        Assert.Equal(ConfigText.FileNames(text)!.Count - 1, ConfigText.FileNames(without)!.Count);
+    }
+
+    [Fact]
+    public void Hashes_are_hidden_also_in_comments()
+    {
+        string hash = Notes.Features.Passwords.PasswordHashing.Hash("pw", 4);
+        string text = $$"""
+            {
+                // was "{{hash}}"
+                "passwordHash": "{{hash}}",
+                "gitignore": false,
+                "files": [ { "name": "a.md", "passwordHash": "{{hash.Replace("$", "\\u0024")}}" } ]
+            }
+            """;
+
+        string hidden = ConfigText.HideHashes(text)!;
+
+        Assert.DoesNotContain(hash[7..], hidden);
+        Assert.Equal(3, hidden.Split(ConfigText.HiddenHash).Length - 1);
+    }
 }

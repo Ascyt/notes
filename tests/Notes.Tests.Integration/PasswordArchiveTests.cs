@@ -28,7 +28,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
     {
         Tree.File("outer/open.md", "open");
         Tree.File("outer/locked/x.md", "x");
-        Tree.Config("outer/locked", WithPassword(Cfg.Folder(Cfg.Perms(inherit: true)), InnerPassword));
+        Tree.Config("outer/locked", WithPassword(Cfg.Folder(), InnerPassword));
     }
 
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
@@ -139,7 +139,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
     /// <summary>The configuration of an archived folder, with the password typed (as an admin saves it) if there is one.</summary>
     private static string ArchivedConfig(bool encrypted = false, string? typedPassword = null)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         if (typedPassword is not null)
             config["password"] = typedPassword;
         config["archive"] = new JsonObject { ["enabled"] = true, ["encrypted"] = encrypted };
@@ -151,7 +151,7 @@ public sealed class PasswordArchiveTests : PasswordTest, IAsyncDisposable
     {
         Tree.File($"{name}/open.md", "open");
         Tree.File($"{name}/locked/x.md", "x");
-        Tree.Config($"{name}/locked", WithPassword(Cfg.Folder(Cfg.Perms(inherit: true)), InnerPassword));
+        Tree.Config($"{name}/locked", WithPassword(Cfg.Folder(), InnerPassword));
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, $"/{name}?config", ArchivedConfig()));
     }
 

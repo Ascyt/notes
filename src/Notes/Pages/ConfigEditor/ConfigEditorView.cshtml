@@ -7,19 +7,20 @@
 @inject Notes.Features.Editor.EditorTexts EditorTexts
 @inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 
-@* The configuration of a directory or file (?config), edited as the JSON they are saved as. It is an editor like the one of a file, with
-   Save, and a Reset that puts the default into it. What is wrong with the text is told by the server when saving, and by the schema
-   while typing. *@
+@* The configuration of a directory or file (?config) or its permissions (?perms), edited as the JSON they are saved as. It is an editor like
+   the one of a file, with Save, and a Reset that puts the default into it (neither for who may only see it). What is wrong with the text is
+   told by the server when saving, and by the schema while typing. *@
 
 @{
-    List<ToolbarButton> toolbarButtons =
-    [
-        Buttons.Save(),
-        Buttons.ResetConfig(),
-        Buttons.ZoomOut(),
-        Buttons.ZoomIn(),
-        Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath))
-    ];
+    List<ToolbarButton> toolbarButtons = [];
+    if (!Model.IsReadOnly)
+    {
+        toolbarButtons.Add(Buttons.Save());
+        toolbarButtons.Add(Model.IsPermissions ? Buttons.ResetPermissions() : Buttons.ResetConfig());
+    }
+    toolbarButtons.Add(Buttons.ZoomOut());
+    toolbarButtons.Add(Buttons.ZoomIn());
+    toolbarButtons.Add(Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath)));
 }
 
 <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
@@ -32,17 +33,22 @@
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 
 <p class="small text-secondary mb-2">
-    @* Only what the configuration is: what each setting means is in the comments of the default (Reset) and in the schema's tooltips *@
-    <i class="fa-solid fa-gear"></i> @Texts.ConfigurationOf(Model.IsFile)
-    @if (Model.IsFile)
+    @* Only what it is: what each setting means is in the comments of the default (Reset) and in the schema's tooltips *@
+    <i class="fa-solid @(Model.IsPermissions ? "fa-user-shield" : "fa-gear")"></i>
+    @(Model.IsPermissions ? Texts.PermissionsOf(Model.IsFile) : Texts.ConfigurationOf(Model.IsFile))
+    @(Model.IsFile ? Texts.OfAFile(Model.IsPermissions) : Texts.OfADirectory)
+    @if (Model.IsPermissions)
     {
-        <text>@Texts.OfAFile</text>
+        <text>@Texts.AdminsMayDoEverything</text>
     }
-    else
+    @if (Model.IsReadOnly)
     {
-        <text>@Texts.OfADirectory</text>
+        <text>@Texts.IsReadOnly</text>
     }
-    @Texts.AdminsMayDoEverything
+    @if (Model.MayLeaveOutEntries)
+    {
+        <text>@Texts.MayLeaveOutEntries</text>
+    }
 </p>
 
 @if (Model.Warning is not null)
@@ -55,12 +61,15 @@
 <div id="config-editor-page">
     <div id="editor" key="Enter"></div>
 </div>
-<p id="config-physical-path" class="small text-secondary mt-2 mb-0 text-break"><i
-    class="fa-solid fa-hard-drive"></i> @Texts.OnDisk <code>@Model.PhysicalPath</code></p>
+@if (Model.PhysicalPath is not null)
+{
+    <p id="config-physical-path" class="small text-secondary mt-2 mb-0 text-break"><i
+        class="fa-solid fa-hard-drive"></i> @Texts.OnDisk <code>@Model.PhysicalPath</code></p>
+}
 
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
 <script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>
 <script type="application/json"
-    id="config-editor-options">@Json.Serialize(Model.EditorOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs")))</script>
+    id="config-editor-options">@Json.Serialize(Model.EditorOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), Texts.IsReadOnly))</script>
 <script-texts id="config-editor-texts" texts="@Texts"/>
 <script component-asset="@ConfigEditorView.Script"></script>

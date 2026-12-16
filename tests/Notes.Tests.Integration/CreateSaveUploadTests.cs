@@ -1,4 +1,5 @@
 using System.Net;
+using Notes.Features.Helpers;
 
 namespace Notes.Tests.Integration;
 
@@ -46,9 +47,9 @@ public sealed class CreateSaveUploadTests(NotesAppFactory app) : IntegrationTest
         // Told why, without naming anything inside
         Assert.NotEmpty(await BodyOf(vault));
 
-        Assert.Equal(new[] { "existing.md", NextName() }.Order(), Directory.GetFiles(Tree.Physical("drop")).Select(Path.GetFileName).Where(n => n != ".config.json").Order());
-        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")).Where(p => !p.EndsWith(".config.json")));
-        Assert.Equal(3, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
+        Assert.Equal(new[] { "existing.md", NextName() }.Order(), Directory.GetFiles(Tree.Physical("drop")).Select(Path.GetFileName).Where(n => !PathService.IsSettingsFile(n!)).Order());
+        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")).Where(p => !PathService.IsSettingsFile(Path.GetFileName(p))));
+        Assert.Equal(4, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
     }
 
     [Fact]

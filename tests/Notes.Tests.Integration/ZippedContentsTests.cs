@@ -37,7 +37,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
 
     private static string ArchivedConfig(string filetype = "7z", string? password = null, string? passwordHash = null)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         if (password is not null)
             config["password"] = password;
         if (passwordHash is not null)
@@ -189,7 +189,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
             "unreadable file" => Cfg.Folder(Cfg.Perms(), ("more.md", Cfg.Perms(inherit: false))),
             "not to be deleted" => Cfg.Folder(Cfg.Perms(cdDeny: ["u:alice"])),
             "invalid configuration" => "{ this isn't one",
-            _ => WithPassword(Cfg.Folder(Cfg.Perms()), "another")
+            _ => WithPassword(Cfg.Folder(), "another")
         };
         byte[] archive = await ZippedVaultAsync(copy => Write(copy, "deeper/.config.json", config));
 
@@ -207,7 +207,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     [Fact]
     public async Task What_is_locked_in_it_goes_along_with_its_password()
     {
-        _ = await ZippedVaultAsync(copy => Write(copy, "deeper/.config.json", WithPassword(Cfg.Folder(Cfg.Perms()), "another")));
+        _ = await ZippedVaultAsync(copy => Write(copy, "deeper/.config.json", WithPassword(Cfg.Folder(), "another")));
 
         await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Alice, HttpMethod.Post, "/docs/vault?rename=vault2", "another"));
 
@@ -218,7 +218,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     [Fact]
     public async Task What_the_user_does_not_know_of_in_it_goes_along_without_a_word()
     {
-        byte[] archive = await ZippedVaultAsync(copy => Write(copy, "deeper/.config.json", Cfg.Folder(Cfg.Perms(listedDeny: ["u:alice"]))));
+        byte[] archive = await ZippedVaultAsync(copy => Write(copy, "deeper/.perms.json", Cfg.PermsText(Cfg.Perms(listedDeny: ["u:alice"]))));
 
         HttpResponseMessage response = await TakeAsync(Users.Alice, "move");
 
@@ -253,7 +253,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     public async Task An_archived_folder_in_it_is_checked_too(string how)
     {
         byte[] archive = await ZippedVaultWithInnerAsync(
-            changeInner: copy => Write(copy, "below/.config.json", Cfg.Folder(Cfg.Perms(inherit: false))));
+            changeInner: copy => Write(copy, "below/.perms.json", Cfg.PermsText(Cfg.Perms(inherit: false))));
 
         await AssertRefusedAsync(HttpStatusCode.Forbidden, await TakeAsync(Users.Alice, how), archive, "docs/vault/inner/below");
         await AssertStatus(HttpStatusCode.OK, await TakeAsync(Users.Admin, how));
@@ -270,11 +270,11 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     [Fact]
     public async Task Below_an_onLowestLevel_folder_they_are_checked_too()
     {
-        JsonObject lowest = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject lowest = JsonNode.Parse(Cfg.Folder())!.AsObject();
         lowest["archive"] = new JsonObject { ["enabled"] = true, ["onLowestLevel"] = true };
         Tree.File("docs/vault/a/x.md", "x");
         Tree.File("docs/vault/a/sub/y.md", "y");
-        Tree.Config("docs/vault/a", JsonWithoutArchive(Cfg.Folder(Cfg.Perms())));
+        Tree.Config("docs/vault/a", JsonWithoutArchive(Cfg.Folder()));
         Tree.Config("docs/vault/a/sub", JsonWithoutArchive(Cfg.Folder(Cfg.Perms(inherit: false))));
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?config", lowest.ToJsonString()));
         Assert.True(await FolderZipper.ZipAsync(Tree.Physical("docs/vault/a")));
@@ -327,7 +327,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     [Fact]
     public async Task So_does_one_in_it_that_is_not_set_to_be_archived_or_whose_archive_is_damaged()
     {
-        byte[] archive = await ZippedVaultWithInnerAsync(change: copy => Write(copy, "inner/.config.json", Cfg.Folder(Cfg.Perms())));
+        byte[] archive = await ZippedVaultWithInnerAsync(change: copy => Write(copy, "inner/.config.json", Cfg.Folder()));
         await AssertRefusedAsync(HttpStatusCode.Conflict, await TakeAsync(Users.Admin, "move"), archive, "/docs/vault/inner needs attention",
             "isn't set to be archived");
 
@@ -399,7 +399,7 @@ public sealed class ZippedContentsTests : PasswordTest, IAsyncDisposable
     public async Task One_in_an_encrypted_one_is_checked_and_nothing_of_it_stays_on_the_disk()
     {
         byte[] archive = await ZippedVaultWithInnerAsync(password: Secret,
-            changeInner: copy => Write(copy, "below/.config.json", Cfg.Folder(Cfg.Perms(inherit: false))));
+            changeInner: copy => Write(copy, "below/.perms.json", Cfg.PermsText(Cfg.Perms(inherit: false))));
 
         await AssertRefusedAsync(HttpStatusCode.Forbidden, await WithPasswordAsync(Users.Alice, HttpMethod.Delete, "/docs/vault", Secret), archive,
             "docs/vault/inner/below");

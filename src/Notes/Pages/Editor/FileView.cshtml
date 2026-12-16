@@ -1,3 +1,4 @@
+@using Notes.Features.Auth
 @using Notes.Features.Components.Breadcrumb
 @using Notes.Features.Components.Toolbar
 @using Notes.Features.HistoryViewing.Commits
@@ -57,10 +58,12 @@
         toolbarButtons.Add(Buttons.ZoomIn());
         toolbarButtons.Add(Buttons.SimpleView());
     }
-    // The configuration (only there for those who manage it), then the history (its changes, then the choice of a time), left of the other views
+    // The permissions and the configuration (only there for admins, and for those who may open it), then the history (its changes, then the choice of a time), left of the other views
     // and the download
-    if (Model.CanConfigure)
-        toolbarButtons.Add(Buttons.Config(isFile: true));
+    if (Model.IsAdmin)
+        toolbarButtons.Add(Buttons.Permissions(isFile: true));
+    if (Model.ConfigAccess >= ConfigAccess.Read)
+        toolbarButtons.Add(Buttons.Config(isFile: true, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.Preferences());
     if (Model.HistoryButton.IsShown)

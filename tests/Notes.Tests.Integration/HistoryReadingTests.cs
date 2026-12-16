@@ -23,7 +23,7 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
         _ = Tree.File("mixed/kept-out/x.md", "x");
         DateTimeOffset then = CommitNow();
         File.Delete(Tree.Physical("mixed/gone.md"));
-        Tree.Config("mixed/kept-out", Cfg.Folder(gitignore: true, Cfg.Perms()));
+        Tree.Config("mixed/kept-out", Cfg.Folder(gitignore: true));
         _ = CommitNow();
 
         string body = await BodyOf(await Client.GetAsync(Users.Alice, "/mixed?" + At(then)));
@@ -103,8 +103,8 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
     public async Task Only_those_who_manage_the_configuration_are_told_that_a_directory_above_is_left_out_of_the_history()
     {
         SetRoot(historyAllow: ["g:team"]);
-        Tree.Config("docs", Cfg.Folder(gitignore: true, Cfg.Perms()));
-        Tree.Config("docs/nested", Cfg.Folder(gitignore: false, Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder(gitignore: true));
+        Tree.Config("docs/nested", Cfg.Folder());
         DateTimeOffset then = CommitNow();
 
         string admin = await BodyOf(await Client.GetAsync(Users.Admin, "/docs/nested/b.md?" + At(then)));
@@ -207,7 +207,7 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/readme.md?history"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault/secret.md?history"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/vault?history"));
-        Tree.Config("docs", Cfg.Folder(gitignore: true, Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder(gitignore: true));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/docs/a.md?history"));
     }
 }

@@ -24,7 +24,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
 
     private static string ArchivedConfig()
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         return config.ToJsonString();
     }
@@ -119,7 +119,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
     {
         await ZippedVaultAsync("in the archive");
         // Turned off: the marker written and the copy moved next to it, but nothing after that
-        Tree.Config("docs/vault", Cfg.Folder(Cfg.Perms()));
+        Tree.Config("docs/vault", Cfg.Folder());
         Tree.File("_/temp/zipping/turning-off/abc/note.md", "in the copy");
         Tree.File("_/temp/zipping/turning-off/abc/_/history/HEAD", "ref: refs/heads/main");
         Tree.File("_/temp/zipping/turning-off/abc.target", "docs/vault");
@@ -136,7 +136,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
     public async Task What_cannot_be_put_back_when_it_is_turned_off_is_kept_whole()
     {
         await ZippedVaultAsync("in the archive");
-        Tree.Config("docs/vault", Cfg.Folder(Cfg.Perms()));
+        Tree.Config("docs/vault", Cfg.Folder());
         Tree.File("docs/vault/note.md", "next to the archive");
         Tree.File("_/temp/zipping/turning-off/abc/first.md", "moved, and back");
         Tree.File("_/temp/zipping/turning-off/abc/note.md", "in the copy");
@@ -154,7 +154,7 @@ public sealed class ArchivedFolderRecoveryTests() : IntegrationTest(new NotesApp
     public async Task A_folder_turned_off_while_the_app_did_not_run_is_unzipped_into_place()
     {
         await ZippedVaultAsync("in the archive");
-        Tree.Config("docs/vault", Cfg.Folder(Cfg.Perms()));
+        Tree.Config("docs/vault", Cfg.Folder());
         await StartAsync();
 
         Assert.Equal("in the archive", await ContentsOf("/docs/vault/note.md"));

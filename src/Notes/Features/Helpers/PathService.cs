@@ -199,11 +199,22 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
     public const string ReservedName = "_";
 
     /// <summary>
-    /// Name of the file in every directory that holds its configuration, such as its permissions (see docs/administration/configuration.md). It is
+    /// Name of the file in every directory that holds its configuration, such as its options (see docs/administration/configuration.md). It is
     /// never listed, and not a valid name, so no path, upload, create or rename can ever lead to it: only the configuration editor reads and
     /// writes it.
     /// </summary>
     public const string ConfigFileName = ".config.json";
+
+    /// <summary>
+    /// Name of the file in every directory that holds its permissions (see docs/administration/permissions.md). Treated as
+    /// <see cref="ConfigFileName"/>, but only admins ever see what is in it.
+    /// </summary>
+    public const string PermsFileName = ".perms.json";
+
+    /// <summary>Whether the name is that of one of the two files that hold a directory's settings: its configuration or its permissions.</summary>
+    public static bool IsSettingsFile(string? name)
+        => string.Equals(name, ConfigFileName, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(name, PermsFileName, StringComparison.OrdinalIgnoreCase);
 
     public bool IsValidName(string name)
         => IsValid(name);
@@ -218,7 +229,7 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
            && name == name.Trim()
            && !name.EndsWith('.')
            && name is not ("." or ".." or ReservedName)
-           && !string.Equals(name, ConfigFileName, StringComparison.OrdinalIgnoreCase)
+           && !IsSettingsFile(name)
            // The archive of an archived folder (and the one being written): reserved everywhere, so that one is never taken for a user's file
            && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name)
            && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0

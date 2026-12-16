@@ -8,7 +8,7 @@ public sealed class AddressOptionsTests(NotesAppFactory app) : IntegrationTest(a
     /// <summary>Forced options for /docs, which keeps the permissions of the root.</summary>
     private void ForceInDocs(string forced)
         => Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false, "forcedOptions": {{forced}}, "files": [] }
+            { "version": "{{Cfg.Version}}", "gitignore": false, "forcedOptions": {{forced}}, "files": [] }
             """);
 
     [Theory]

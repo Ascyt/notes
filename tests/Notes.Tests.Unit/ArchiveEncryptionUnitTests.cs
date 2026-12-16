@@ -168,9 +168,9 @@ public sealed class ArchiveEncryptionUnitTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "archive": { "enabled": true, "encrypted": true }, "files": [] }""", false)]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "password": "typed", "archive": { "enabled": true, "encrypted": true }, "files": [] }""", true)]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "password": null, "archive": { "enabled": true, "encrypted": true }, "files": [] }""", false)]
+    [InlineData("""{ "gitignore": false, "archive": { "enabled": true, "encrypted": true }, "files": [] }""", false)]
+    [InlineData("""{ "gitignore": false, "password": "typed", "archive": { "enabled": true, "encrypted": true }, "files": [] }""", true)]
+    [InlineData("""{ "gitignore": false, "password": null, "archive": { "enabled": true, "encrypted": true }, "files": [] }""", false)]
     public void Encryption_needs_a_password_of_the_folder(string text, bool isValid)
     {
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(text, existingFiles: null, allowsPlainPasswords: true);

@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using LibGit2Sharp;
 using Notes.Features.Configuration;
-using Notes.Features.Configuration.Migrations;
+
 using Notes.Features.History;
 
 namespace Notes.Features.HistoryViewing.States;
@@ -10,14 +10,15 @@ namespace Notes.Features.HistoryViewing.States;
 /// Reads earlier states from the history (<see cref="EarlierState"/>). Each reader opens the repository on its own: reading
 /// what is committed needs no lock, so it doesn't wait for <see cref="HistoryService"/>, which is the only one that writes.
 /// </summary>
-public sealed class EarlierStateReader(Config config, HistoryService history, ConfigMigrator migrator, ILogger<EarlierStateReader> logger)
+public sealed class EarlierStateReader(Config config, HistoryService history, FolderSettingsReader settingsReader)
 {
     private readonly HistoryPaths _paths = new(config.Dir);
 
     /// <summary>
-    /// What each configuration file of the history says, by the id of its contents: they never change, so neither does what they say.
+    /// What the configuration and permissions of a folder in the history say, by the ids of the contents of the two files (null where there is
+    /// none): they never change, so neither does what they say.
     /// </summary>
-    private readonly ConcurrentDictionary<ObjectId, FolderConfigState> _configurationFiles = new();
+    private readonly ConcurrentDictionary<(ObjectId? Config, ObjectId? Perms), FolderConfigState> _settings = new();
 
     /// <summary>Whether there is a history to read: it is turned on, and was started.</summary>
     public bool HasHistory => config.History.Enabled && Repository.IsValid(history.GitDirectory);
@@ -42,7 +43,7 @@ public sealed class EarlierStateReader(Config config, HistoryService history, Co
         using Repository repository = new(history.GitDirectory);
         Commit? start = fromCommitId is null ? repository.Head.Tip : CommitsNewestFirst(repository).FirstOrDefault(commit
             => commit.Sha == fromCommitId);
-        EarlierState? state = start is null ? null : new EarlierState(repository, ownsRepository: false, start, _paths, ReadConfigurationFile);
+        EarlierState? state = start is null ? null : new EarlierState(repository, ownsRepository: false, start, _paths, ReadSettings);
         // Each state's previous one is the next state: it is opened once, and what it has looked up is kept
         while (state is not null)
         {
@@ -61,7 +62,7 @@ public sealed class EarlierStateReader(Config config, HistoryService history, Co
         try
         {
             if (CommitsNewestFirst(repository).FirstOrDefault(isTheOne) is { } found)
-                return new EarlierState(repository, ownsRepository: true, found, _paths, ReadConfigurationFile);
+                return new EarlierState(repository, ownsRepository: true, found, _paths, ReadSettings);
         }
         catch
         {
@@ -86,7 +87,7 @@ public sealed class EarlierStateReader(Config config, HistoryService history, Co
         DateTimeOffset? replacedAt = null;
         foreach (Commit commit in CommitsNewestFirst(repository))
         {
-            using EarlierState state = new(repository, ownsRepository: false, commit, _paths, ReadConfigurationFile);
+            using EarlierState state = new(repository, ownsRepository: false, commit, _paths, ReadSettings);
             yield return (state, replacedAt);
             // The next one (going back) was replaced by this one
             replacedAt = state.CommitTime;
@@ -101,20 +102,12 @@ public sealed class EarlierStateReader(Config config, HistoryService history, Co
     }
 
     /// <summary>
-    /// Read as the configuration on disk is (see <see cref="FolderConfigStore"/>): brought up to the current format, and never guessed at when
-    /// it can't be read.
+    /// Read as those on disk are (see <see cref="FolderConfigStore"/>): brought up to the current format (so that the permissions of a
+    /// configuration from before they had a file of their own count), and never guessed at when they can't be read.
     /// </summary>
-    private FolderConfigState ReadConfigurationFile(Blob blob)
-        => _configurationFiles.GetOrAdd(blob.Id, _ =>
-        {
-            MigrationResult migrated = migrator.Migrate(EarlierState.ReadText(blob));
-            if (migrated.Error is not null)
-            {
-                logger.LogDebug("A configuration file of the history can't be brought up to date: {error}", migrated.Error);
-                return new FolderConfigState(null, [migrated.Error]);
-            }
-
-            ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(migrated.Text, existingFiles: null);
-            return new FolderConfigState(parsed.Value, parsed.Errors);
-        });
+    private FolderConfigState ReadSettings(Blob? config, Blob? perms)
+        => config is null && perms is null
+            ? FolderConfigState.Missing
+            : _settings.GetOrAdd((config?.Id, perms?.Id), _ => settingsReader.Read(config is null ? null : EarlierState.ReadText(config),
+                perms is null ? null : EarlierState.ReadText(perms)));
 }

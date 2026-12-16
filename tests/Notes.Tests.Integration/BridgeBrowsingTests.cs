@@ -103,11 +103,14 @@ public sealed class BridgeBrowsingTests(BridgedNotesAppFactory app) : BridgeTest
     [Fact]
     public async Task The_configuration_of_a_bridge_is_kept_in_its_physical_directory()
     {
-        string text = Cfg.Folder(Cfg.Perms(inherit: true, rwReadOnly: ["g:guests"]));
+        string text = Cfg.Folder();
+        string perms = Cfg.PermsText(Cfg.Perms(inherit: true, rwReadOnly: ["g:guests"]));
 
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/hdd?config", text));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/hdd?perms", perms));
 
         Assert.Equal(text.ReplaceLineEndings(), App.Hdd.ReadConfig("")?.ReplaceLineEndings());
+        Assert.Equal(perms.ReplaceLineEndings(), App.Hdd.ReadPerms("")?.ReplaceLineEndings());
         Assert.Null(App.Tree.ReadConfig("hdd"));
     }
 

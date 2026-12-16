@@ -249,8 +249,8 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
 
     /// <summary>
     /// The item as it is once the archived folders at or in it are zipped (<paramref name="source"/>: the folder, for one that was its unzipped
-    /// copy): what the plan found in each of them (in its copy) is now in its archive, so each goes as its configuration and archive. Those go
-    /// for everyone, unlike other configurations: without its own, an archive would be a file like any other, which hands out what is in it.
+    /// copy): what the plan found in each of them (in its copy) is now in its archive, so each goes as its settings and archive. Those go
+    /// for everyone, unlike other settings: without its own, an archive would be a file like any other, which hands out what is in it.
     /// </summary>
     private TransferItem AsZipped(TransferItem item, string source)
     {
@@ -278,7 +278,9 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         foreach (string relative in archived)
         {
             string folder = Path.Combine(source, relative);
-            contents.Add(new InsideEntry(Path.Combine(folder, PathService.ConfigFileName), Path.Combine(relative, PathService.ConfigFileName), false));
+            foreach (string settingsFile in new[] { PathService.PermsFileName, PathService.ConfigFileName })
+                if (File.Exists(Path.Combine(folder, settingsFile)))
+                    contents.Add(new InsideEntry(Path.Combine(folder, settingsFile), Path.Combine(relative, settingsFile), false));
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is { } archive)
                 contents.Add(new InsideEntry(archive, Path.Combine(relative, Path.GetFileName(archive)), false));
         }
@@ -358,9 +360,9 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             if (kind != TransferKind.Delete)
                 changed.Add(Path.Combine(physicalTarget, item.Name));
             if (!item.IsDirectory && kind != TransferKind.Copy)
-                changed.Add(configs.ConfigPathOf(Path.GetDirectoryName(item.Source)!));
+                changed.AddRange(configs.SettingsPathsOf(Path.GetDirectoryName(item.Source)!));
             if (!item.IsDirectory && kind != TransferKind.Delete)
-                changed.Add(configs.ConfigPathOf(physicalTarget));
+                changed.AddRange(configs.SettingsPathsOf(physicalTarget));
         }
 
         return [.. changed.Distinct(StringComparer.OrdinalIgnoreCase)];

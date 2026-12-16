@@ -142,6 +142,14 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
         });
 
     [Fact]
+    public Task Permissions_editor()
+        => CaptureAsync("permissions", Users.Admin, "/docs?perms", async page =>
+        {
+            await WaitForMonacoAsync(page);
+            _ = await page.EvaluateAsync("() => document.querySelector('#config-physical-path code').textContent = '/data/notes/docs'");
+        });
+
+    [Fact]
     public Task Not_logged_in()
         => CaptureAsync("not-logged-in", Users.Anonymous, "/docs");
 

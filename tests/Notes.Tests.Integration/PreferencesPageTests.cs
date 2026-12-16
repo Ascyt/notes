@@ -106,7 +106,7 @@ public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(
     public async Task Which_configuration_sets_a_value_is_told_to_admins_only()
     {
         Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false, "options": { "zoom": 120 }, "files": [] }
+            { "version": "{{Cfg.Version}}", "gitignore": false, "options": { "zoom": 120 }, "files": [] }
             """);
 
         JsonElement admins = await PageOptionsAsync(await Client.GetAsync(Users.Admin, "/docs/a.md?preferences"));

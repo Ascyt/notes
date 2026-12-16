@@ -58,11 +58,11 @@ public static class UploadedArchives
     }
 
     /// <summary>
-    /// Whether an entry of the archive (its path, by its parts) is left out: what can't be an entry anywhere (a configuration, the archive of an
+    /// Whether an entry of the archive (its path, by its parts) is left out: what can't be an entry anywhere (settings, the archive of an
     /// archived folder, the app's data folder), which a download by an admin may hold. Uploading is no way to set permissions or passwords.
     /// </summary>
     public static bool IsLeftOut(IEnumerable<string> parts)
-        => parts.Any(part => part == PathService.ReservedName || string.Equals(part, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)
+        => parts.Any(part => part == PathService.ReservedName || PathService.IsSettingsFile(part)
                              || ArchivedFolder.IsArchiveFileName(part));
 
     /// <summary>

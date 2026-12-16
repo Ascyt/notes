@@ -8,7 +8,7 @@ namespace Notes.Features.Permissions;
 // What the permissions mean, and how they are resolved, is specified in docs/administration/permissions.md. Keep the two in step.
 
 /// <summary>
-/// Who a permission is for. Written in the configuration as <c>u:name</c> (a user), <c>g:name</c> (a Keycloak group) or <c>r:name</c> (a
+/// Who a permission is for. Written in the <c>.perms.json</c> as <c>u:name</c> (a user), <c>g:name</c> (a Keycloak group) or <c>r:name</c> (a
 /// realm role); this is the one place that knows how those are spelled and how they are compared.
 /// </summary>
 public static class Principal
@@ -17,7 +17,7 @@ public static class Principal
 
     /// <summary>
     /// Written <c>a</c>: all users, logged in or not. So a user who is logged in never gets less than one who is not. It can't be given
-    /// anything that changes the entries, as those who are not logged in may not change anything, see <see cref="ConfigParser"/>.
+    /// anything that changes the entries, as those who are not logged in may not change anything, see <see cref="PermsParser"/>.
     /// </summary>
     public const string Everyone = "a";
 
@@ -25,7 +25,7 @@ public static class Principal
     public const string LoggedIn = "l";
 
     /// <summary>
-    /// The canonical spelling of a principal as written in the configuration: user names are not case sensitive (Keycloak makes them
+    /// The canonical spelling of a principal as written in the permissions: user names are not case sensitive (Keycloak makes them
     /// lower case), group and role names are. Returns null (with the reason) if it isn't a principal.
     /// </summary>
     /// <param name="texts">How the reason is worded: the site's, where it is shown; the app's own without.</param>
@@ -108,7 +108,7 @@ public sealed class PrincipalSet
 }
 
 /// <summary>
-/// The permissions one configuration block gives: eleven lists of principals, and whether what the block says nothing about is decided by the
+/// The permissions one <c>perms</c> block gives: fourteen lists of principals, and whether what the block says nothing about is decided by the
 /// block above it. The lists are the spellings of <see cref="Principal.Normalize"/>.
 /// </summary>
 /// <param name="Inherit">Whether, for a principal none of the lists mention, the permissions of the folder (for a folder: the one above it)
@@ -125,12 +125,28 @@ public sealed record PermsBlock(
     IReadOnlySet<string> HistoryExistingOnly,
     IReadOnlySet<string> HistoryDeny,
     IReadOnlySet<string> ListedAllow,
-    IReadOnlySet<string> ListedDeny)
+    IReadOnlySet<string> ListedDeny,
+    IReadOnlySet<string> ConfigAllow,
+    IReadOnlySet<string> ConfigReadOnly,
+    IReadOnlySet<string> ConfigDeny)
 {
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
 
     /// <summary>What a block without any list says: nothing, and the block above decides.</summary>
-    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None, None, None);
+    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None, None, None, None, None, None);
+
+    /// <summary>
+    /// What the block says about the configuration of the entry for the user, or null if it says nothing about it. Decided like
+    /// <see cref="DecideRead"/>.
+    /// </summary>
+    public ConfigAccess? DecideConfig(PrincipalSet user)
+    {
+        if (user.IsAnyOf(ConfigDeny))
+            return ConfigAccess.None;
+        if (user.IsAnyOf(ConfigAllow))
+            return ConfigAccess.ReadAndWrite;
+        return user.IsAnyOf(ConfigReadOnly) ? ConfigAccess.Read : null;
+    }
 
     /// <summary>
     /// What the block says about the entry being shown in the listing of its directory for the user, or null if it says nothing about it. A

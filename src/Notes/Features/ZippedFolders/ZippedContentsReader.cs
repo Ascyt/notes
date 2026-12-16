@@ -154,18 +154,23 @@ public sealed class ZippedContentsReader(EntryLocations locations, FolderArchive
         EntryLocation unzipped = new(locations.ToVirtualPath(folder), root, Normalize(folder), KeepsHistory: false, IsArchive: true);
 
         // What can fail first: either all of the archive is shown or nothing of it
-        Dictionary<string, FolderConfigState> configurations = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> settingsTexts = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> withTwo = new(StringComparer.OrdinalIgnoreCase);
         IReadOnlyList<ArchiveEntry> entries = ArchiveReading.ReadSome(archived.ArchivePath, archived.Format, archive.Password,
             entry => !entry.IsDirectory && !IsOwnData(entry)
-                     && Path.GetFileName(entry.Path).Equals(PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase),
+                     && PathService.IsSettingsFile(Path.GetFileName(entry.Path)),
             (entry, contents) =>
             {
                 using StreamReader reader = new(contents, Encoding.UTF8);
-                string directory = Path.GetDirectoryName(PathOf(entry))!;
-                // (Two, in different case: which of them counts can't be told, so nobody but admins gets anything there)
-                if (!configurations.TryAdd(directory, configs.Parse(reader.ReadToEnd(), directory)))
-                    configurations[directory] = new FolderConfigState(null, [$"{directory} has two configurations."]);
+                // (Two of a kind, in different case: which of them counts can't be told, so nobody but admins gets anything there)
+                if (!settingsTexts.TryAdd(PathOf(entry), reader.ReadToEnd()))
+                    _ = withTwo.Add(Path.GetDirectoryName(PathOf(entry))!);
             }, reading.Work.Token);
+        FolderConfigState SettingsIn(string directory)
+            => withTwo.Contains(directory)
+                ? new FolderConfigState(null, [$"{directory} has two configurations or two files with permissions."])
+                : configs.Parse(settingsTexts.GetValueOrDefault(Path.Combine(directory, PathService.ConfigFileName)),
+                    settingsTexts.GetValueOrDefault(Path.Combine(directory, PathService.PermsFileName)), directory);
         List<(string Path, ArchiveEntry Entry)> found = [.. entries.Where(entry => !IsOwnData(entry)).Select(entry => (PathOf(entry), entry))];
         // (It couldn't be unzipped either)
         if (found.Where(pair => !pair.Entry.IsDirectory).GroupBy(pair => pair.Path).FirstOrDefault(same => same.Count() > 1) is { } twice)
@@ -184,9 +189,9 @@ public sealed class ZippedContentsReader(EntryLocations locations, FolderArchive
             if (ArchivedFolder.ArchivePathsIn(directory).Any(archivePath => IsSame(archivePath, path)))
                 (archivesIn.TryGetValue(directory, out List<ArchiveEntry>? there) ? there : archivesIn[directory] = []).Add(entry);
         }
-        // (The configuration of the folder itself is the one next to its archive)
+        // (The settings of the folder itself are those next to its archive)
         foreach (string directory in directories.Where(directory => directory != root))
-            reading.Contents.SetConfiguration(directory, configurations.GetValueOrDefault(directory) ?? FolderConfigState.Missing);
+            reading.Contents.SetConfiguration(directory, SettingsIn(directory));
         shown.Mount(unzipped);
 
         foreach (string directory in directories.Where(archivesIn.ContainsKey).Order(StringComparer.OrdinalIgnoreCase))

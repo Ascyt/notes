@@ -22,7 +22,8 @@ public sealed class TempNotes : IDisposable
         Migrator = new ConfigMigrator(ConfigVersions.Current, ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance);
         Locations = new EntryLocations(Config);
         Paths = new PathService(Locations);
-        Store = new FolderConfigStore(Locations, Migrator, NullLogger<FolderConfigStore>.Instance);
+        Store = new FolderConfigStore(Locations, new FolderSettingsReader(Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance)),
+            NullLogger<FolderConfigStore>.Instance);
         // The request whose unlocks count: a test sets one (Request), none means nothing is unlocked
         PasswordsConfig passwords = new();
         Unlocks = new PasswordUnlocks(passwords, TimeProvider.System);

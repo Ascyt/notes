@@ -1,9 +1,7 @@
 using System.Text.Json;
 using Notes.Features.Components.Archive;
-using Notes.Features.Configuration.Migrations;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
-using Notes.Features.Permissions;
 using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
@@ -24,8 +22,8 @@ public sealed record ParseResult<T>(T? Value, IReadOnlyList<string> Errors) wher
 /// <summary>
 /// Reads and validates the text of a configuration: JSON in which comments are allowed, and nothing else the schema
 /// (docs/administration/configuration.md)
-/// doesn't say. It is strict: unknown or repeated properties, a value of the wrong type or a principal that is spelled wrong are errors, so
-/// is a principal that is in two of the lists that exclude each other. A problem is never guessed away, as that could grant what nobody meant to.
+/// doesn't say. It is strict: unknown or repeated properties or a value of the wrong type are errors. A problem is never guessed away, as that
+/// could open what a password should protect. The permissions are in a file of their own (<see cref="Permissions.PermsParser"/>).
 /// </summary>
 public static class ConfigParser
 {
@@ -33,8 +31,6 @@ public static class ConfigParser
     public const int MaxLength = 1024 * 1024;
 
     public const string VersionKey = "version";
-    public const string InheritKey = "inherit";
-    public const string PermsKey = "perms";
     public const string GitignoreKey = "gitignore";
     public const string FilesKey = "files";
     public const string NameKey = "name";
@@ -67,32 +63,15 @@ public static class ConfigParser
     /// <summary>The highest <c>compressionLevel</c>; 0 is none (a 7z, which can't store, the least).</summary>
     public const int MaxCompressionLevel = 3;
 
-    private static readonly string[] RwKeys = ["rwAllow", "rwReadOnly", "rwDeny"];
-    private static readonly string[] CdKeys = ["cdAllow", "cdCreateOnly", "cdDeny"];
-    private static readonly string[] HistoryKeys = ["historyAllow", "historyExistingOnly", "historyDeny"];
-    private static readonly string[] ListedKeys = [ListedAllowKey, ListedDenyKey];
-
-    /// <summary>The list that every new <c>perms</c> block has, with <c>l</c> in it (see <see cref="Permissions.PermsBlock.DecideListed"/>).</summary>
-    public const string ListedAllowKey = "listedAllow";
-    public const string ListedDenyKey = "listedDeny";
-
-    /// <summary>The perms lists there are, in the order a configuration has them.</summary>
-    public static readonly string[] PermsListKeys = [.. RwKeys, .. CdKeys, .. HistoryKeys, .. ListedKeys];
-
     /// <summary>
-    /// The lists that give the right to change something (write, create, delete), which "everyone" (including those not logged in) can't be in.
-    /// </summary>
-    private static readonly string[] NoAnonymousKeys = ["rwAllow", "cdAllow", "cdCreateOnly"];
-
-    /// <summary>
-    /// Reads the configuration of a folder: <c>{ "version": "...", "perms": {...}, "gitignore": false, "files": [ { "name": "...", "perms":
-    /// {...} } ] }</c>.
+    /// Reads the configuration of a folder: <c>{ "version": "...", "gitignore": false, "files": [ { "name": "..." } ] }</c> and what is
+    /// optional in it.
     /// The version only has to be spelled right here: that it is the current one is for <see cref="Migrations.ConfigMigrator"/> to see to,
     /// before the text is read.
     /// </summary>
     /// <param name="existingFiles">
     /// The names of the files in the folder. If given, every entry of <c>files</c> must be one of them (this is what saving checks). The
-    /// permissions that are in force are read without it: a file that was removed from outside doesn't make its folder unusable.
+    /// settings that are in force are read without it: a file that was removed from outside doesn't make its folder unusable.
     /// </param>
     /// <param name="texts">How the errors are worded: the site's, where they are shown; the app's own (<see cref="ConfigTexts.Default"/>) without.</param>
     /// <param name="allowsPlainPasswords">
@@ -105,26 +84,23 @@ public static class ConfigParser
     public static ParseResult<FolderConfig> ParseFolder(string text, IReadOnlySet<string>? existingFiles, ConfigTexts? texts = null,
         bool allowsPlainPasswords = false, int? maxPathBytes = null)
     {
-        Problems errors = new(texts ?? ConfigTexts.Default);
-        using JsonDocument? document = Open(text, errors);
+        ConfigProblems errors = new(texts);
+        using JsonDocument? document = errors.Open(text);
         if (document is null)
             return ParseResult<FolderConfig>.Failed(errors);
 
-        Dictionary<string, JsonElement>? root = ReadObject(document.RootElement, "",
-            [VersionKey, PermsKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, OptionsKey, ForcedOptionsKey, FilesKey],
-            required: [PermsKey, GitignoreKey, FilesKey], errors);
+        Dictionary<string, JsonElement>? root = errors.ReadObject(document.RootElement, "",
+            [VersionKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, OptionsKey, ForcedOptionsKey, FilesKey],
+            required: [GitignoreKey, FilesKey]);
         if (root is null)
             return ParseResult<FolderConfig>.Failed(errors);
 
-        if (root.TryGetValue(VersionKey, out JsonElement version) && (version.ValueKind != JsonValueKind.String
-            || !ConfigVersions.TryParse(version.GetString(), out _)))
-            errors.Add(errors.Texts.NotAVersion(VersionKey));
+        errors.CheckVersion(root);
 
         bool gitignore = root[GitignoreKey].ValueKind == JsonValueKind.True;
         if (root[GitignoreKey].ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             errors.Add(errors.Texts.NotABoolean(GitignoreKey));
 
-        PermsBlock? perms = ParsePerms(root[PermsKey], PermsKey, errors);
         string? passwordHash = ParsePassword(root, "", allowsPlainPasswords, errors);
         // Optional, so that a file without it (written by hand) is still valid; every file the app writes has it (principle 20). Null (or none)
         // is not set: an "onLowestLevel" folder above may archive this one (ArchiveSettingsResolver)
@@ -138,39 +114,30 @@ public static class ConfigParser
             errors.Add(errors.Texts.EncryptedNeedsPassword(ArchiveKey + "." + ArchiveEncryptedKey, PasswordKey));
         (OptionsBlock? options, OptionsBlock? forcedOptions) = ParseOptions(root, "", OptionsPlace.Directory, errors, maxPathBytes);
         List<FileEntry> files = [];
-        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string path, string? name, Dictionary<string, JsonElement> entry) in errors.ReadFiles(root[FilesKey], [NameKey, .. FileKeys],
+                     required: [NameKey], existingFiles))
+            if (ParseEntry(entry, name ?? "", path, errors, allowsPlainPasswords, maxPathBytes) is { } file && name is not null)
+                files.Add(file);
 
-        if (root[FilesKey].ValueKind != JsonValueKind.Array)
-            errors.Add(errors.Texts.NotAnArray(FilesKey));
-        else
-        {
-            int index = 0;
-            foreach (JsonElement element in root[FilesKey].EnumerateArray())
-            {
-                string path = $"{FilesKey}[{index++}]";
-                Dictionary<string, JsonElement>? entry = ReadObject(element, path,
-                    [NameKey, PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey],
-                    required: [NameKey, PermsKey], errors);
-                if (entry is null)
-                    continue;
-
-                string? name = ParseName(entry[NameKey], path, names, existingFiles, errors);
-                PermsBlock? entryPerms = ParsePerms(entry[PermsKey], path + "." + PermsKey, errors);
-                string? entryPasswordHash = ParsePassword(entry, path, allowsPlainPasswords, errors);
-                (bool unzipPending, string? unzipError) = ParseUnzip(entry, path, errors);
-                (OptionsBlock? entryOptions, OptionsBlock? entryForced) = ParseOptions(entry, path, OptionsPlace.File, errors, maxPathBytes);
-                if (name is not null && entryPerms is not null && entryOptions is not null && entryForced is not null)
-                    files.Add(new FileEntry(name, entryPerms, entryPasswordHash)
-                    {
-                        UnzipPending = unzipPending, UnzipError = unzipError, Options = entryOptions, ForcedOptions = entryForced
-                    });
-            }
-        }
-
-        return errors.Count > 0 || perms is null || archive is null || options is null || forcedOptions is null
+        return errors.Count > 0 || archive is null || options is null || forcedOptions is null
             ? ParseResult<FolderConfig>.Failed(errors)
-            : ParseResult<FolderConfig>.Ok(new FolderConfig(perms, gitignore, files, passwordHash, archiveIsSet ? archive : null, options,
+            : ParseResult<FolderConfig>.Ok(new FolderConfig(gitignore, files, passwordHash, archiveIsSet ? archive : null, options,
                 forcedOptions));
+    }
+
+    /// <summary>What a file's entry may have besides its name, all of it optional.</summary>
+    private static readonly string[] FileKeys = [PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey];
+
+    private static FileEntry? ParseEntry(Dictionary<string, JsonElement> entry, string name, string path, ConfigProblems errors,
+        bool allowsPlainPasswords, int? maxPathBytes)
+    {
+        string? passwordHash = ParsePassword(entry, path, allowsPlainPasswords, errors);
+        (bool unzipPending, string? unzipError) = ParseUnzip(entry, path, errors);
+        (OptionsBlock? options, OptionsBlock? forcedOptions) = ParseOptions(entry, path, OptionsPlace.File, errors, maxPathBytes);
+        return options is null || forcedOptions is null ? null : new FileEntry(name, passwordHash)
+        {
+            UnzipPending = unzipPending, UnzipError = unzipError, Options = options, ForcedOptions = forcedOptions
+        };
     }
 
     /// <summary>
@@ -178,7 +145,7 @@ public static class ConfigParser
     /// writes has them, principle 20). Null for one that isn't valid.
     /// </summary>
     private static (OptionsBlock? Options, OptionsBlock? Forced) ParseOptions(Dictionary<string, JsonElement> properties, string path,
-        OptionsPlace place, Problems errors, int? maxPathBytes)
+        OptionsPlace place, ConfigProblems errors, int? maxPathBytes)
     {
         OptionsBlock? Parse(string key)
             => properties.TryGetValue(key, out JsonElement element)
@@ -191,11 +158,11 @@ public static class ConfigParser
     /// <summary>
     /// Reads the <c>archive</c> block: <c>enabled</c> is required, the others have the defaults of <see cref="ArchiveSettings.Disabled"/>.
     /// </summary>
-    private static ArchiveSettings? ParseArchive(JsonElement element, Problems errors)
+    private static ArchiveSettings? ParseArchive(JsonElement element, ConfigProblems errors)
     {
-        Dictionary<string, JsonElement>? properties = ReadObject(element, ArchiveKey,
+        Dictionary<string, JsonElement>? properties = errors.ReadObject(element, ArchiveKey,
             [ArchiveEnabledKey, ArchiveFiletypeKey, ArchiveCompressionLevelKey, ArchiveEncryptedKey, ArchiveOnLowestLevelKey],
-            required: [ArchiveEnabledKey], errors);
+            required: [ArchiveEnabledKey]);
         if (properties is null)
             return null;
 
@@ -243,7 +210,7 @@ public static class ConfigParser
     }
 
     /// <summary>The <c>unzipPending</c> and <c>unzipError</c> of a file's entry (false and null where they aren't there).</summary>
-    private static (bool Pending, string? Error) ParseUnzip(Dictionary<string, JsonElement> properties, string path, Problems errors)
+    private static (bool Pending, string? Error) ParseUnzip(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors)
     {
         string Where(string key) => path == "" ? key : path + "." + key;
         bool pending = false;
@@ -269,7 +236,7 @@ public static class ConfigParser
     /// Checks the <c>password</c> or <c>passwordHash</c> of an object (the root, a file's entry) and returns the hash, or null if there is none
     /// (also for a password, whose hash is only made when it is saved). A password of null is none, as if it weren't there.
     /// </summary>
-    private static string? ParsePassword(Dictionary<string, JsonElement> properties, string path, bool allowsPlainPasswords, Problems errors)
+    private static string? ParsePassword(Dictionary<string, JsonElement> properties, string path, bool allowsPlainPasswords, ConfigProblems errors)
     {
         string Where(string key) => path == "" ? key : path + "." + key;
         bool hasPassword = properties.TryGetValue(PasswordKey, out JsonElement password) && password.ValueKind != JsonValueKind.Null;
@@ -304,175 +271,20 @@ public static class ConfigParser
     }
 
     /// <summary>
-    /// Reads what the editor shows for a single file: <c>{ "perms": {...} }</c>, the entry of the file without its name (which is the file's own).
+    /// Reads what the editor shows for a single file: the entry of the file without its name (which is the file's own, and empty in the result).
     /// </summary>
     /// <param name="texts">How the errors are worded (see <see cref="ParseFolder"/>).</param>
     /// <param name="allowsPlainPasswords">See <see cref="ParseFolder"/>.</param>
-    public static ParseResult<PermsBlock> ParseFileBody(string text, ConfigTexts? texts = null, bool allowsPlainPasswords = false)
+    public static ParseResult<FileEntry> ParseFileBody(string text, ConfigTexts? texts = null, bool allowsPlainPasswords = false)
     {
-        Problems errors = new(texts ?? ConfigTexts.Default);
-        using JsonDocument? document = Open(text, errors);
-        if (document is null)
-            return ParseResult<PermsBlock>.Failed(errors);
-
-        Dictionary<string, JsonElement>? root = ReadObject(document.RootElement, "",
-            [PermsKey, PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey], required: [PermsKey], errors);
-        PermsBlock? perms = root is null ? null : ParsePerms(root[PermsKey], PermsKey, errors);
-        if (root is not null)
-        {
-            _ = ParsePassword(root, "", allowsPlainPasswords, errors);
-            _ = ParseUnzip(root, "", errors);
-            _ = ParseOptions(root, "", OptionsPlace.File, errors, maxPathBytes: null);
-        }
-
-        return errors.Count > 0 || perms is null
-            ? ParseResult<PermsBlock>.Failed(errors)
-            : ParseResult<PermsBlock>.Ok(perms);
-    }
-
-    private static JsonDocument? Open(string text, Problems errors)
-        => StrictJson.Open(text, MaxLength, errors.Texts, errors);
-
-    /// <summary>See <see cref="StrictJson.ReadObject"/>.</summary>
-    private static Dictionary<string, JsonElement>? ReadObject(JsonElement element, string path, string[] allowed, string[] required,
-        Problems errors)
-        => StrictJson.ReadObject(element, path, allowed, required, errors.Texts, errors);
-
-    private static string? ParseName(JsonElement element, string path, HashSet<string> names, IReadOnlySet<string>? existingFiles,
-        Problems errors)
-    {
-        if (element.ValueKind != JsonValueKind.String || element.GetString() is not { } name)
-        {
-            errors.Add(errors.Texts.NotAString($"{path}.{NameKey}"));
-            return null;
-        }
-
-        if (!PathService.IsValid(name))
-        {
-            errors.Add(errors.Texts.NotAFileName($"{path}.{NameKey}", name));
-            return null;
-        }
-
-        if (!names.Add(name))
-        {
-            errors.Add(errors.Texts.FileTwice($"{path}.{NameKey}", name));
-            return null;
-        }
-
-        if (existingFiles is not null && !existingFiles.Contains(name))
-        {
-            errors.Add(errors.Texts.NoSuchFile($"{path}.{NameKey}", name));
-            return null;
-        }
-
-        return name;
-    }
-
-    /// <summary>Reads a <c>perms</c> block. Everything but <c>inherit</c> is optional, and a list that is missing is an empty one.</summary>
-    private static PermsBlock? ParsePerms(JsonElement element, string path, Problems errors)
-    {
-        string[] keys = [InheritKey, .. PermsListKeys];
-        Dictionary<string, JsonElement>? properties = ReadObject(element, path, keys, required: [InheritKey], errors);
-        if (properties is null)
-            return null;
-
-        bool valid = true;
-        bool inherit = false;
-        if (properties[InheritKey].ValueKind is JsonValueKind.True or JsonValueKind.False)
-            inherit = properties[InheritKey].GetBoolean();
-        else
-        {
-            errors.Add(errors.Texts.NotABoolean($"{path}.{InheritKey}"));
-            valid = false;
-        }
-
-        // A principal can be in one list of each kind, not in several: what is allowed and denied can't both be meant.
-        // (It may be in an rw, a cd, a history and a listed list: they are about different things.)
-        Dictionary<string, HashSet<string>> lists = [];
-        foreach (string key in keys.Skip(1))
-        {
-            HashSet<string>? list = ParseList(properties.GetValueOrDefault(key), $"{path}.{key}", errors);
-            valid &= list is not null;
-            lists[key] = list ?? [];
-        }
-
-        valid &= CheckExclusive(lists, RwKeys, path, errors);
-        valid &= CheckExclusive(lists, CdKeys, path, errors);
-        valid &= CheckExclusive(lists, HistoryKeys, path, errors);
-        valid &= CheckExclusive(lists, ListedKeys, path, errors);
-
-        // Someone who is not logged in must never be able to change the entries: they may be allowed to read, or denied, and that is all
-        foreach (string key in NoAnonymousKeys.Where(key => lists[key].Contains(Principal.Everyone)))
-        {
-            errors.Add(errors.Texts.EveryoneMayNotChange($"{path}.{key}"));
-            valid = false;
-        }
-
-        return valid
-            ? new PermsBlock(inherit, lists["rwAllow"], lists["rwReadOnly"], lists["rwDeny"], lists["cdAllow"], lists["cdCreateOnly"],
-                lists["cdDeny"], lists["historyAllow"], lists["historyExistingOnly"], lists["historyDeny"],
-                lists[ListedAllowKey], lists[ListedDenyKey])
+        ConfigProblems errors = new(texts);
+        using JsonDocument? document = errors.Open(text);
+        FileEntry? entry = document is not null && errors.ReadObject(document.RootElement, "", FileKeys, required: []) is { } root
+            ? ParseEntry(root, "", "", errors, allowsPlainPasswords, maxPathBytes: null)
             : null;
-    }
 
-    private static HashSet<string>? ParseList(JsonElement element, string path, Problems errors)
-    {
-        HashSet<string> list = new(StringComparer.Ordinal);
-        if (element.ValueKind == JsonValueKind.Undefined)
-            return list;
-
-        if (element.ValueKind != JsonValueKind.Array)
-        {
-            errors.Add(errors.Texts.NotPrincipals(path));
-            return null;
-        }
-
-        bool valid = true;
-        int index = 0;
-        foreach (JsonElement item in element.EnumerateArray())
-        {
-            string itemPath = $"{path}[{index++}]";
-            if (item.ValueKind != JsonValueKind.String)
-            {
-                errors.Add(errors.Texts.NotAString(itemPath));
-                valid = false;
-            }
-            else if (Principal.Normalize(item.GetString()!, out string? error, errors.Texts) is not { } principal)
-            {
-                errors.Add($"{itemPath}: {error}");
-                valid = false;
-            }
-            else if (!list.Add(principal))
-            {
-                errors.Add(errors.Texts.PrincipalTwice(itemPath, item.GetString()!));
-                valid = false;
-            }
-        }
-
-        return valid ? list : null;
-    }
-
-    private static bool CheckExclusive(Dictionary<string, HashSet<string>> lists, string[] keys, string path, Problems errors)
-    {
-        bool valid = true;
-        for (int i = 0; i < keys.Length; i++)
-        {
-            for (int j = i + 1; j < keys.Length; j++)
-            {
-                foreach (string principal in lists[keys[i]].Intersect(lists[keys[j]], StringComparer.Ordinal))
-                {
-                    errors.Add(errors.Texts.InExclusiveLists(path, principal, keys[i], keys[j]));
-                    valid = false;
-                }
-            }
-        }
-
-        return valid;
-    }
-
-    /// <summary>The errors found so far, and how they are worded.</summary>
-    private sealed class Problems(ConfigTexts texts) : List<string>
-    {
-        public ConfigTexts Texts { get; } = texts;
+        return errors.Count > 0 || entry is null
+            ? ParseResult<FileEntry>.Failed(errors)
+            : ParseResult<FileEntry>.Ok(entry);
     }
 }

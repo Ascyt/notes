@@ -13,7 +13,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     /// <summary>Gives the configuration of the directory (of BaseTree, or a new one) these redirects in its <c>options</c>.</summary>
     private void Redirect(string directory, string redirects)
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig(directory) ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig(directory) ?? Cfg.Folder())!.AsObject();
         config["options"] = new JsonObject { ["redirects"] = JsonNode.Parse(redirects) };
         Tree.Config(directory, config.ToJsonString());
     }
@@ -118,7 +118,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
 
         Assert.Contains("href=\"/docs/a.md?edit&amp;zoom=150\" title=\"Leads to /docs/a.md?edit&amp;zoom=150\"", listing);
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""{ "redirects": { "plan": "../../x?edit" } }""");
         Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsync(Users.Admin, "/docs?config", config.ToJsonString())).StatusCode);
     }
@@ -343,7 +343,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     {
         HttpResponseMessage namesEntry = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "A.md": "/team" } }""");
         HttpResponseMessage aboveRoot = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "up": "../../x" } }""");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""{ "redirects": { "nested": "/team" } }""");
         HttpResponseMessage configured = await Client.PostAsync(Users.Admin, "/docs?config", config.ToJsonString());
 

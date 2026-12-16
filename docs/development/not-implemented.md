@@ -41,5 +41,3 @@ Specified in [Storage operations](storage-operations.md). All of it is built.
 - [The listing](../preferences/listing.md#order): an earlier state (`?before=`, `?commit=`) is ordered by the order of the directory as it is now, but the history doesn't know when its entries were changed or made, nor their sizes: ordered by `modified`, `created` or `size`, it is ordered by name instead (in the direction of the order), and by `title` too, as an earlier state shows no titles.
 
 - [Redirects](../preferences/redirects.md#keywords-and-targets): saving the configuration of an archived directory while it is zipped doesn't refuse a keyword that names an entry in it, as what is in it is in its archive then.
-
-- The example of a configuration in [Configuration](../administration/configuration.md#the-file) has no `listedAllow` in its `perms`, which every configuration the app writes has.

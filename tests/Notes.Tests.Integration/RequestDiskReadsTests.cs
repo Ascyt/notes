@@ -24,7 +24,7 @@ public sealed class RequestDiskReadsTests(NotesAppFactory app) : IntegrationTest
     {
         Tree.File("a/b/c/d/e/note.md", "deep");
         foreach (string folder in new[] { "a", "a/b", "a/b/c", "a/b/c/d", "a/b/c/d/e" })
-            Tree.Config(folder, Cfg.Folder(Cfg.Perms()));
+            Tree.Config(folder, Cfg.Folder());
 
         // The root's was read before (by the test's own requests or not); the five below it are new to the app
         Assert.InRange(await ConfigReadsOf(Users.Alice, "/a/b/c/d/e/note.md"), 5, 6);
@@ -38,7 +38,7 @@ public sealed class RequestDiskReadsTests(NotesAppFactory app) : IntegrationTest
         foreach (string folder in new[] { "a/b/x", "a/b/y", "a/b/z" })
         {
             Tree.File(folder + "/one.md", "x");
-            Tree.Config(folder, Cfg.Folder(Cfg.Perms()));
+            Tree.Config(folder, Cfg.Folder());
         }
         // One without a configuration of its own is never looked at
         Tree.File("a/b/plain/one.md", "p");

@@ -31,7 +31,7 @@ public sealed class RunnerUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
     [Fact]
     public async Task A_redirect_typed_exactly_is_chosen_and_Enter_goes_to_its_target()
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""{ "redirects": { "nest": { "to": "a.md?edit", "title": "Edit A" } } }""");
         Tree.Config("docs", config.ToJsonString());
 

@@ -33,11 +33,11 @@ public sealed class FolderConfigStoreTests : IDisposable
     public void A_changed_file_is_read_again()
     {
         _notes.Files.Config("", Cfg.Folder(Cfg.Perms(rwAllow: ["g:a"])));
-        Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+        Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
 
         // Same length, so only the time tells
         _notes.Files.Config("", Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
-        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
     }
 
     [Fact]
@@ -47,16 +47,16 @@ public sealed class FolderConfigStoreTests : IDisposable
 
         using (ConfigReadScope.Begin())
         {
-            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
 
             // The scope keeps what it saw, a file that appears or changes meanwhile is not looked at
             _notes.Files.Config("", Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
             _notes.Files.Config("sub", Cfg.Folder(Cfg.Perms()));
-            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
             Assert.NotNull(_notes.Store.Get(_notes.P("sub")).Config);
         }
 
-        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
     }
 
     [Fact]
@@ -67,19 +67,19 @@ public sealed class FolderConfigStoreTests : IDisposable
         using (ConfigReadScope.Begin())
         {
             using (ConfigReadScope.Begin())
-                Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+                Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
 
             _notes.Files.Config("", Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
-            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+            Assert.Contains("g:a", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
         }
 
-        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", _notes.Store.Get(_notes.Root).Perms!.Perms.RwAllow);
     }
 
     [Fact]
     public void Writing_replaces_the_file_and_leaves_no_temp_file_in_the_folder()
     {
-        _notes.Store.WriteText(_notes.Root, Cfg.Folder(Cfg.Perms()));
+        _notes.Store.WriteText(_notes.Root, ConfigText.Default([], ConfigVersions.Current));
 
         Assert.True(_notes.Store.Get(_notes.Root).Config is not null);
         Assert.Equal([".config.json"], Directory.EnumerateFiles(_notes.Root).Select(Path.GetFileName));
@@ -170,8 +170,10 @@ public sealed class FolderConfigStoreTests : IDisposable
 
     private const string OldFolder = """{ "version": "1.0.0", "perms": { "inheritance": false }, "gitignore": false, "files": [] }""";
 
-    private FolderConfigStore StoreOf(string version, params IConfigMigration[] steps)
-        => new(_notes.Locations, new ConfigMigrator(ConfigVersions.Parse(version), steps, NullLogger<ConfigMigrator>.Instance), NullLogger<FolderConfigStore>.Instance);
+    private FolderConfigStore StoreOf(params IConfigMigration[] steps)
+        => new(_notes.Locations, new FolderSettingsReader(
+                new ConfigMigrator(ConfigVersions.Parse("2.3.0"), [.. steps, new MovePermsToOwnFile()], NullLogger<ConfigMigrator>.Instance),
+                new PermsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance);
 
     [Fact]
     public void A_file_without_a_version_is_read_as_the_current_one()
@@ -181,7 +183,7 @@ public sealed class FolderConfigStoreTests : IDisposable
         FolderConfigState state = _notes.Store.Get(_notes.Root);
 
         Assert.False(state.IsInvalid);
-        Assert.False(state.Config!.Perms.Inherit);
+        Assert.False(state.Perms!.Perms.Inherit);
         Assert.Contains($"\"version\": \"{Cfg.Version}\"", _notes.Store.ReadText(_notes.Root));
     }
 
@@ -189,13 +191,13 @@ public sealed class FolderConfigStoreTests : IDisposable
     public void A_file_of_an_older_version_is_migrated_when_it_is_read_but_not_written()
     {
         _notes.Files.Config("", OldFolder);
-        FolderConfigStore store = StoreOf("1.1.0", new RenameInheritance());
+        FolderConfigStore store = StoreOf(new RenameInheritance());
 
         FolderConfigState state = store.Get(_notes.Root);
 
         Assert.False(state.IsInvalid, string.Join(", ", state.Errors));
-        Assert.False(state.Config!.Perms.Inherit);
-        Assert.Contains("\"inherit\": false", store.ReadText(_notes.Root));
+        Assert.False(state.Perms!.Perms.Inherit);
+        Assert.Contains("\"inherit\": false", store.ReadPermsText(_notes.Root));
         Assert.Equal(OldFolder, File.ReadAllText(Path.Combine(_notes.Root, ".config.json")));
     }
 
@@ -215,7 +217,7 @@ public sealed class FolderConfigStoreTests : IDisposable
     {
         // Nothing to rename in this one
         _notes.Files.Config("", """{ "version": "1.0.0", "perms": { "inherit": true }, "files": [] }""");
-        FolderConfigStore store = StoreOf("1.1.0", new RenameInheritance());
+        FolderConfigStore store = StoreOf(new RenameInheritance());
 
         Assert.True(store.Get(_notes.Root).IsInvalid);
         Assert.Contains("\"inherit\": true", File.ReadAllText(Path.Combine(_notes.Root, ".config.json")));
@@ -226,14 +228,16 @@ public sealed class FolderConfigStoreTests : IDisposable
     {
         _notes.Files.Config("dir", OldFolder);
         string dir = _notes.P("dir");
-        FolderConfigStore store = StoreOf("1.1.0", new RenameInheritance());
+        FolderConfigStore store = StoreOf(new RenameInheritance());
 
         store.FileAdded(dir, "a.md");
 
         string written = File.ReadAllText(Path.Combine(dir, ".config.json"));
-        Assert.Contains("\"version\": \"1.1.0\"", written);
-        Assert.Contains("\"inherit\": false", written);
-        Assert.DoesNotContain("inheritance", written);
+        Assert.Contains("\"version\": \"2.3.0\"", written);
+        string perms = File.ReadAllText(Path.Combine(dir, ".perms.json"));
+        Assert.Contains("\"inherit\": false", perms);
+        Assert.DoesNotContain("inheritance", perms);
+        Assert.Equal(["a.md"], ConfigText.FileNames(perms));
         Assert.Equal(["a.md"], ConfigText.FileNames(written));
     }
 
@@ -243,11 +247,11 @@ public sealed class FolderConfigStoreTests : IDisposable
         _notes.Files.Config("", OldFolder);
         _notes.Files.Config("a/b", OldFolder);
         _notes.Files.Config("broken", "{ broken");
-        string current = """{ "version": "1.1.0", "perms": { "inherit": true }, "files": [] }""";
+        string current = """{ "version": "2.3.0", "gitignore": false, "files": [] }""";
         _notes.Files.Config("current", current);
         // What is kept for the app itself is not part of the notes
         _notes.Files.Config("_/temp", OldFolder);
-        FolderConfigStore store = StoreOf("1.1.0", new RenameInheritance());
+        FolderConfigStore store = StoreOf(new RenameInheritance());
 
         int migrated = store.MigrateAll();
 
@@ -255,8 +259,8 @@ public sealed class FolderConfigStoreTests : IDisposable
         foreach (string path in new[] { "", "a/b" })
         {
             string text = File.ReadAllText(Path.Combine(_notes.P(path), ".config.json"));
-            Assert.Contains("\"version\": \"1.1.0\"", text);
-            Assert.Contains("\"inherit\": false", text);
+            Assert.Contains("\"version\": \"2.3.0\"", text);
+            Assert.Contains("\"inherit\": false", File.ReadAllText(Path.Combine(_notes.P(path), ".perms.json")));
         }
 
         Assert.Equal("{ broken", File.ReadAllText(Path.Combine(_notes.P("broken"), ".config.json")));

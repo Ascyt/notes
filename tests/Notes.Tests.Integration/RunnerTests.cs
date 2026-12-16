@@ -48,7 +48,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
 
     private void Redirects(string directory, string redirects)
     {
-        JsonObject config = JsonNode.Parse(Tree.ReadConfig(directory) ?? Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig(directory) ?? Cfg.Folder())!.AsObject();
         config["options"] = new JsonObject { ["redirects"] = JsonNode.Parse(redirects) };
         Tree.Config(directory, config.ToJsonString());
     }

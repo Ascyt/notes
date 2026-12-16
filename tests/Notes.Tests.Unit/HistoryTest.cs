@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LibGit2Sharp;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Notes.Features.Configuration;
 using Notes.Features.Bridges;
 using Notes.Features.History;
 
@@ -96,6 +97,8 @@ public abstract class HistoryTest : IDisposable
     /// <summary>Saves a folder's configuration as the configuration editor does.</summary>
     protected void SaveConfig(HistoryService history, ClaimsPrincipal user, string folder, string text)
     {
+        // (Which has nothing to do with the permissions that the text may have in it)
+        text = ConfigText.RemovePerms(text)!;
         string physical = Path.Combine(Notes.P(folder), ".config.json");
         history.BeforeChange(user, [physical], text);
         Notes.Files.Config(folder, text);

@@ -13,13 +13,13 @@ public sealed class ArchiveConfigTests
     private static readonly ConfigMigrator Migrator = new(ConfigVersions.Parse(Cfg.Version), ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance);
 
     private static ParseResult<FolderConfig> Parse(string archive)
-        => ConfigParser.ParseFolder($$"""{ "perms": { "inherit": true }, "gitignore": false, "archive": {{archive}}, "files": [] }""",
+        => ConfigParser.ParseFolder($$"""{ "gitignore": false, "archive": {{archive}}, "files": [] }""",
             existingFiles: null);
 
     [Fact]
     public void Without_it_a_folder_is_not_archived()
     {
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""",
+        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder("""{ "gitignore": false, "files": [] }""",
             existingFiles: null);
 
         Assert.True(parsed.IsValid, parsed.ErrorText);
@@ -77,7 +77,7 @@ public sealed class ArchiveConfigTests
         const string old = """
                            {
                                "version": "1.4.0",
-                               "perms": { "inherit": true }, // mine
+                               // mine
                                "gitignore": false,
                                "password": null,
                                "files": []
@@ -99,15 +99,15 @@ public sealed class ArchiveConfigTests
     public void Null_or_none_is_not_set_and_onLowestLevel_may_be_true()
     {
         Assert.Null(Parse("null").Value!.OwnArchive);
-        Assert.Null(ConfigParser.ParseFolder("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""", existingFiles: null)
+        Assert.Null(ConfigParser.ParseFolder("""{ "gitignore": false, "files": [] }""", existingFiles: null)
             .Value!.OwnArchive);
         Assert.Equal(new ArchiveSettings(true, ArchiveFormat.SevenZip, ArchiveCompression.High, false, true),
             Parse("""{ "enabled": true, "onLowestLevel": true }""").Value!.OwnArchive);
     }
 
     [Theory]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "archive": { "enabled": false }, "files": [] }""")]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""")]
+    [InlineData("""{ "gitignore": false, "archive": { "enabled": false }, "files": [] }""")]
+    [InlineData("""{ "gitignore": false, "files": [] }""")]
     public void Setting_it_to_inherit_replaces_or_adds_it(string text)
     {
         string inheriting = ConfigText.SetArchiveToInherit(text)!;
@@ -121,7 +121,7 @@ public sealed class ArchiveConfigTests
     [Fact]
     public void A_folder_that_has_it_already_keeps_its_own()
     {
-        string text = """{ "perms": { "inherit": true }, "gitignore": false, "archive": { "enabled": true }, "files": [] }""";
+        string text = """{ "gitignore": false, "archive": { "enabled": true }, "files": [] }""";
 
         Assert.Equal(text, ConfigText.AddDisabledArchive(text));
     }

@@ -72,7 +72,7 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
         Assert.Empty((await GetSelectionAsync(Users.Alice)).Paths);
     }
 
-    // ---- The permissions themselves (?config)
+    // ---- The permissions themselves (?perms), and the configuration where it is the same (more in ConfigForUsersTests)
 
     [Theory]
     [InlineData("")]
@@ -83,12 +83,12 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         foreach (TestUser user in new[] { Users.Alice, Users.Bob, Users.Anonymous, Users.Carol })
         {
-            HttpResponseMessage response = await Client.GetAsync(user, "/" + path + "?config");
+            HttpResponseMessage response = await Client.GetAsync(user, "/" + path + "?perms");
             await AssertStatus(HttpStatusCode.NotFound, response);
-            Assert.DoesNotContain("perms", await BodyOf(response));
+            Assert.DoesNotContain("inherit", await BodyOf(response));
         }
 
-        HttpResponseMessage admin = await Client.GetAsync(Users.Admin, "/" + path + "?config");
+        HttpResponseMessage admin = await Client.GetAsync(Users.Admin, "/" + path + "?perms");
         await AssertStatus(HttpStatusCode.OK, admin);
         Assert.Contains("inherit", await BodyOf(admin));
     }
@@ -106,10 +106,10 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
 
         foreach (TestUser user in new[] { Users.Alice, Users.Bob, Users.Anonymous })
         {
-            HttpResponseMessage response = await Client.PostAsync(user, "/" + path + "?config", grant);
+            HttpResponseMessage response = await Client.PostAsync(user, "/" + path + "?perms", grant);
             await AssertStatus(HttpStatusCode.NotFound, response);
             // Exactly like a path that doesn't exist
-            HttpResponseMessage missing = await Client.PostAsync(user, "/does-not-exist.md?config", grant);
+            HttpResponseMessage missing = await Client.PostAsync(user, "/does-not-exist.md?perms", grant);
             Assert.Equal(await BodyOf(missing), await BodyOf(response));
         }
 
@@ -121,19 +121,18 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         string text = $$"""
             {
-                "version": "{{Cfg.Version}}",
+                "version": "{{Cfg.PermsVersion}}",
                 // only carol
                 "perms": { "inherit": false, "rwAllow": ["u:carol"], "cdAllow": ["u:carol"] },
-                "gitignore": false,
                 "files": [
                 ]
             }
             """;
 
-        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs?config", text);
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs?perms", text);
 
         await AssertStatus(HttpStatusCode.OK, response);
-        string saved = Tree.ReadConfig("docs")!;
+        string saved = Tree.ReadPerms("docs")!;
         Assert.Equal(saved, await BodyOf(response));
         Assert.Contains("// only carol", saved);
         Assert.Contains("\"a.md\"", saved);
@@ -146,17 +145,16 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         string text = $$"""
             {
-                "version": "{{Cfg.Version}}",
+                "version": "{{Cfg.PermsVersion}}",
                 "perms": { "inherit": true },
-                "gitignore": false,
                 "files": [ // filled in by the app
                 ]
             }
             """;
 
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?config", text));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?perms", text));
 
-        Assert.Contains("// filled in by the app", Tree.ReadConfig("docs"));
+        Assert.Contains("// filled in by the app", Tree.ReadPerms("docs"));
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs"));
         // ...and so does the next file that comes in
         await AssertStatus(HttpStatusCode.Redirect, await Client.PostAsync(Users.Alice, "/docs?create=file"));
@@ -166,7 +164,7 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     [Fact]
     public async Task An_admin_changes_the_permissions_of_one_file()
     {
-        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/mixed/open.md?config", """{ "perms": { "inherit": false } }""");
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/mixed/open.md?perms", """{ "perms": { "inherit": false } }""");
 
         await AssertStatus(HttpStatusCode.OK, response);
         await AssertStatus(HttpStatusCode.Forbidden, await Client.GetAsync(Users.Alice, "/mixed/open.md"));
@@ -175,14 +173,15 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     }
 
     [Fact]
-    public async Task The_permissions_of_a_file_in_a_folder_without_a_configuration_keep_it_out_of_the_history_as_the_folder_above_does()
+    public async Task The_configuration_of_a_file_in_a_folder_without_one_keeps_it_out_of_the_history_as_the_folder_above_does()
     {
         Tree.File("ignored/inner/note.md", "x");
-        Tree.Config("ignored", Cfg.Folder(gitignore: true, Cfg.Perms(inherit: true)));
+        Tree.Config("ignored", Cfg.Folder(gitignore: true));
 
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/ignored/inner/note.md?config", """{ "perms": { "inherit": true } }"""));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/ignored/inner/note.md?config", """{ "password": null }"""));
 
         Assert.Contains("\"gitignore\": true", Tree.Read("ignored/inner/.config.json"));
+        Assert.Null(Tree.ReadPerms("ignored/inner"));
     }
 
     [Theory]
@@ -200,7 +199,7 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         string before = Tree.Snapshot();
 
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Admin, "/docs?config", text));
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Admin, "/docs?perms", text));
 
         Assert.Equal(before, Tree.Snapshot());
     }
@@ -210,9 +209,9 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         string before = Tree.Snapshot();
         // Valid but for the one byte at the end, in a comment
-        byte[] text = [.. System.Text.Encoding.UTF8.GetBytes($$"""{ "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false, "files": [] } // """), 0x80];
+        byte[] text = [.. System.Text.Encoding.UTF8.GetBytes($$"""{ "version": "{{Cfg.PermsVersion}}", "perms": { "inherit": true }, "files": [] } // """), 0x80];
 
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostBytesAsync(Users.Admin, "/docs?config", text));
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostBytesAsync(Users.Admin, "/docs?perms", text));
 
         Assert.Equal(before, Tree.Snapshot());
     }
@@ -220,41 +219,47 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     [Fact]
     public async Task The_first_configuration_of_a_folder_is_saved_and_one_being_read_is_replaced()
     {
-        string valid = $$"""{ "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false, "files": [] }""";
-        File.Delete(Tree.Physical("docs/.config.json"));
+        string valid = $$"""{ "version": "{{Cfg.PermsVersion}}", "perms": { "inherit": true }, "files": [] }""";
+        File.Delete(Tree.Physical("docs/.perms.json"));
 
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?config", valid));
-        Assert.NotNull(Tree.ReadConfig("docs"));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?perms", valid));
+        Assert.NotNull(Tree.ReadPerms("docs"));
 
         // Someone reading it while it is saved again goes on reading the old one
-        await using FileStream reader = new(Tree.Physical("docs/.config.json"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?config", valid.Replace("\"inherit\": true", "\"inherit\": false")));
-        Assert.Contains("\"inherit\": false", Tree.ReadConfig("docs"));
+        await using FileStream reader = new(Tree.Physical("docs/.perms.json"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs?perms", valid.Replace("\"inherit\": true", "\"inherit\": false")));
+        Assert.Contains("\"inherit\": false", Tree.ReadPerms("docs"));
         using StreamReader old = new(reader);
         Assert.Contains("\"inherit\": true", await old.ReadToEndAsync());
     }
 
     [Fact]
-    public async Task A_configuration_of_an_older_version_is_saved_as_the_current_one()
+    public async Task A_configuration_with_permissions_from_an_older_version_is_not_saved()
     {
-        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs?config", """{ "version": "0.5.0", "perms": { "inherit": true }, "files": [] }""");
+        string before = Tree.Snapshot();
 
-        await AssertStatus(HttpStatusCode.OK, response);
-        Assert.Contains($"\"version\": \"{Cfg.Version}\"", Tree.ReadConfig("docs"));
+        HttpResponseMessage response = await Client.PostAsync(Users.Admin, "/docs?config",
+            """{ "version": "2.2.0", "perms": { "inherit": true }, "gitignore": false, "files": [] }""");
+
+        await AssertStatus(HttpStatusCode.BadRequest, response);
+        Assert.Contains(".perms.json", await BodyOf(response));
+        Assert.Equal(before, Tree.Snapshot());
     }
 
-    [Fact]
-    public async Task The_configuration_the_editor_shows_has_the_current_version_even_if_the_file_has_none()
+    [Theory]
+    [InlineData("config")]
+    [InlineData("perms")]
+    public async Task What_the_editor_shows_has_the_current_version_even_if_the_file_has_none(string parameter)
     {
         Tree.Config("legacy", """{ "perms": { "inherit": true }, "files": [] }""");
 
         // A page, in which the text of the editor is in the options of its script
-        string page = await BodyOf(await Client.GetAsync(Users.Admin, "/legacy?config"));
+        string page = await BodyOf(await Client.GetAsync(Users.Admin, "/legacy?" + parameter));
         Match options = Regex.Match(page, @"<script type=""application/json"" id=""config-editor-options"">(.*?)</script>", RegexOptions.Singleline);
         Assert.True(options.Success, page);
 
         string? contents = JsonDocument.Parse(options.Groups[1].Value).RootElement.GetProperty("contents").GetString();
-        Assert.Contains($"\"version\": \"{Cfg.Version}\"", contents);
+        Assert.Contains($"\"version\": \"{(parameter == "config" ? Cfg.Version : Cfg.PermsVersion)}\"", contents);
     }
 
     [Fact]
@@ -262,42 +267,52 @@ public sealed class SelectionAndConfigTests(NotesAppFactory app) : IntegrationTe
     {
         string before = Tree.Snapshot();
 
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Admin, "/mixed/open.md?config", """{ "name": "locked.md", "perms": { "inherit": true, "rwAllow": ["g:team"] } }"""));
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Admin, "/mixed/open.md?perms", """{ "name": "locked.md", "perms": { "inherit": true, "rwAllow": ["g:team"] } }"""));
 
         Assert.Equal(before, Tree.Snapshot());
     }
 
     [Fact]
-    public async Task The_permissions_of_a_file_in_a_folder_with_an_invalid_configuration_can_not_be_saved()
+    public async Task What_belongs_to_a_file_in_a_folder_where_that_is_invalid_can_not_be_saved()
     {
+        Tree.Perms("broken", "{ neither is this");
         string before = Tree.Snapshot();
 
-        await AssertStatus(HttpStatusCode.Conflict, await Client.PostAsync(Users.Admin, "/broken/x.md?config", """{ "perms": { "inherit": true } }"""));
+        await AssertStatus(HttpStatusCode.Conflict, await Client.PostAsync(Users.Admin, "/broken/x.md?perms", """{ "perms": { "inherit": true } }"""));
+        await AssertStatus(HttpStatusCode.Conflict, await Client.PostAsync(Users.Admin, "/broken/x.md?config", "{}"));
 
         Assert.Equal(before, Tree.Snapshot());
     }
 
     [Fact]
-    public async Task An_invalid_saved_configuration_is_pointed_out_to_admins()
-        => Assert.Contains("id=\"config-warning\"", await BodyOf(await Client.GetAsync(Users.Admin, "/broken?config")));
+    public async Task What_is_saved_but_invalid_is_pointed_out_to_admins()
+    {
+        Assert.Contains("id=\"config-warning\"", await BodyOf(await Client.GetAsync(Users.Admin, "/broken?config")));
+        Assert.DoesNotContain("id=\"config-warning\"", await BodyOf(await Client.GetAsync(Users.Admin, "/broken?perms")));
+        Tree.Perms("docs", "{ this is not json");
+        Assert.Contains("id=\"config-warning\"", await BodyOf(await Client.GetAsync(Users.Admin, "/docs?perms")));
+        await AssertStatus(HttpStatusCode.Forbidden, await Client.GetAsync(Users.Alice, "/docs"));
+    }
 
     [Fact]
     public async Task Too_long_permissions_are_refused()
-        => await AssertStatus(HttpStatusCode.RequestEntityTooLarge, await Client.PostAsync(Users.Admin, "/docs?config", new string(' ', 1024 * 1024 + 1)));
+        => await AssertStatus(HttpStatusCode.RequestEntityTooLarge, await Client.PostAsync(Users.Admin, "/docs?perms", new string(' ', 1024 * 1024 + 1)));
 
-    [Fact]
-    public async Task Configuration_files_can_not_be_reached_by_any_other_way()
+    [Theory]
+    [InlineData(".config.json")]
+    [InlineData(".perms.json")]
+    public async Task Files_with_settings_can_not_be_reached_by_any_other_way(string name)
     {
         foreach (TestUser user in new[] { Users.Admin, Users.Alice })
         {
-            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/mixed/.config.json"));
-            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/mixed/.config.json?raw"));
-            await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(user, "/mixed/.config.json", "{}"));
-            await AssertStatus(HttpStatusCode.NotFound, await Client.DeleteAsync(user, "/mixed/.config.json"));
+            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/mixed/" + name));
+            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/mixed/" + name + "?raw"));
+            await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(user, "/mixed/" + name, "{}"));
+            await AssertStatus(HttpStatusCode.NotFound, await Client.DeleteAsync(user, "/mixed/" + name));
         }
 
-        SelectionSnapshotDto selection = await SelectAsync(Users.Alice, "mixed/.config.json");
+        SelectionSnapshotDto selection = await SelectAsync(Users.Alice, "mixed/" + name);
         Assert.Empty(selection.Paths);
-        Assert.NotNull(Tree.ReadConfig("mixed"));
+        Assert.True(Tree.Exists("mixed/" + name));
     }
 }

@@ -42,6 +42,7 @@ public class LayoutTexts
     public virtual string SourceState => "Source";
 
     public virtual string ConfigurationState => "Configuration";
+    public virtual string PermissionsState => "Permissions";
     public virtual string PasswordState => "Locked";
     public virtual string UnzippingState => "Unzipping";
     public virtual string ZippedState => "Zipped";

@@ -8,7 +8,7 @@ namespace Notes.Features.Configuration;
 
 /// <summary>The settings of one file of a folder, which are there by the file's name only (so also for a name that is about to be created).</summary>
 /// <param name="PasswordHash">The hash of the file's password (see <see cref="Passwords.PasswordHashing"/>), or null if it has none.</param>
-public sealed record FileEntry(string Name, PermsBlock Perms, string? PasswordHash = null)
+public sealed record FileEntry(string Name, string? PasswordHash = null)
 {
     /// <summary>An uploaded archive that is to be unzipped into a folder next to it (see <see cref="Components.Upload.UploadedArchiveUnzipper"/>).</summary>
     public bool UnzipPending { get; init; }
@@ -40,7 +40,7 @@ public sealed record ArchiveSettings(bool Enabled, ArchiveFormat Format, Archive
 }
 
 /// <summary>The valid content of the configuration file of one folder.</summary>
-/// <param name="Perms">The permissions of the folder, and what is in it unless it says otherwise.</param>
+
 /// <param name="Gitignore">Whether the history leaves out the folder's files and what is below it (see <see cref="History.HistoryService"/>).</param>
 /// <param name="PasswordHash">
 /// The hash of the folder's password, which protects everything in it (see <see cref="Passwords.PasswordHashing"/>), or null if it has none.
@@ -51,7 +51,7 @@ public sealed record ArchiveSettings(bool Enabled, ArchiveFormat Format, Archive
 /// </param>
 /// <param name="Options">The folder's <c>options</c> (docs/preferences/layers.md); <c>{}</c> where it has none.</param>
 /// <param name="ForcedOptions">The folder's <c>forcedOptions</c>; <c>{}</c> where it has none.</param>
-public sealed class FolderConfig(PermsBlock perms, bool gitignore, IReadOnlyList<FileEntry> files, string? passwordHash = null,
+public sealed class FolderConfig(bool gitignore, IReadOnlyList<FileEntry> files, string? passwordHash = null,
     ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null)
 {
     public OptionsBlock Options { get; } = options ?? OptionsBlock.Empty;
@@ -63,7 +63,6 @@ public sealed class FolderConfig(PermsBlock perms, bool gitignore, IReadOnlyList
 
     private readonly Dictionary<string, FileEntry> _files = files.ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
 
-    public PermsBlock Perms { get; } = perms;
 
     public bool Gitignore { get; } = gitignore;
 
@@ -78,17 +77,26 @@ public sealed class FolderConfig(PermsBlock perms, bool gitignore, IReadOnlyList
         => _files.GetValueOrDefault(name);
 }
 
-/// <summary>What the configuration of a folder is.</summary>
+/// <summary>What the two files with the settings of a folder say: its configuration, and its permissions.</summary>
 /// <param name="Config">The configuration, if there is a valid one.</param>
-/// <param name="Errors">Why the file that is there can't be used; empty if it is valid or there is none.</param>
+/// <param name="Errors">Why the <c>.config.json</c> that is there can't be used; empty if it is valid or there is none.</param>
 public sealed record FolderConfigState(FolderConfig? Config, IReadOnlyList<string> Errors)
 {
-    /// <summary>There is no configuration file: the folder says nothing, and the one above it decides.</summary>
+    /// <summary>There is neither file: the folder says nothing, and the one above it decides.</summary>
     public static FolderConfigState Missing { get; } = new(null, []);
 
-    /// <summary>
-    /// There is a configuration file, but it is not valid. Nobody but admins gets anything wherever it applies: a folder is never left
-    /// open because someone broke its file.
-    /// </summary>
+    /// <summary>The permissions, if there are valid ones.</summary>
+    public FolderPerms? Perms { get; init; }
+
+    /// <summary>Why the permissions that are there can't be used; empty if they are valid or there are none.</summary>
+    public IReadOnlyList<string> PermsErrors { get; init; } = [];
+
+    /// <summary>There is a configuration file, but it is not valid.</summary>
     public bool IsInvalid => Errors.Count > 0;
+
+    /// <summary>
+    /// One of the two files is not valid. Nobody but admins gets anything wherever it applies: a folder is never left open because someone
+    /// broke one of its files (the configuration may have said that there is a password).
+    /// </summary>
+    public bool IsClosed => IsInvalid || PermsErrors.Count > 0;
 }

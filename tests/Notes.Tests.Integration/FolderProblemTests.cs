@@ -37,7 +37,7 @@ public sealed partial class FolderProblemTests() : PasswordTest(new NotesAppFact
 
     private static string ConfigOf(bool archived, bool encrypted = false, string? password = null)
     {
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = archived, ["encrypted"] = encrypted };
         if (password is not null)
             config["password"] = password;
@@ -572,7 +572,8 @@ public sealed partial class FolderProblemTests() : PasswordTest(new NotesAppFact
     public async Task Who_may_not_read_it_is_told_nothing()
     {
         Tree.File("docs/closed/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms(inherit: false)))!.AsObject();
+        Tree.Perms("docs/closed", Cfg.PermsText(Cfg.Perms(inherit: false)));
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/closed?config", config.ToJsonString()));
         Assert.True(await FolderZipper.ZipAsync(Tree.Physical("docs/closed")));

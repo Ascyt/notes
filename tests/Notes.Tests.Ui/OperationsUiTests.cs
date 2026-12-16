@@ -24,7 +24,7 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
     private async Task<string> ArchivedFolderAsync(string name)
     {
         Tree.File($"docs/{name}/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(Cfg.Perms()))!.AsObject();
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true };
         Tree.Config($"docs/{name}", config.ToJsonString());
         string folder = Tree.Physical($"docs/{name}");

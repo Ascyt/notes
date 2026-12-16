@@ -29,8 +29,8 @@ public sealed class ConfigIndexTests : IDisposable
         _ = Store.MigrateAll();
 
         Assert.Equal(0, ReadsOf(() => Assert.Null(Store.Get(_notes.P("plain/below")).Config)));
-        Assert.Equal(1, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Config!.Perms.RwAllow)));
-        Assert.Equal(0, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Config!.Perms.RwAllow)));
+        Assert.Equal(1, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
+        Assert.Equal(0, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public sealed class ConfigIndexTests : IDisposable
         _notes.Files.Dir("new");
         _ = Store.MigrateAll();
 
-        Store.WriteText(_notes.P("new"), Cfg.Folder(Cfg.Perms(rwAllow: ["g:a"])));
-        Assert.Contains("g:a", Store.Get(_notes.P("new")).Config!.Perms.RwAllow);
-        Store.WriteText(_notes.P("new"), Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
-        Assert.Contains("g:b", Store.Get(_notes.P("new")).Config!.Perms.RwAllow);
+        Store.WritePermsText(_notes.P("new"), Cfg.PermsText(Cfg.Perms(rwAllow: ["g:a"])));
+        Assert.Contains("g:a", Store.Get(_notes.P("new")).Perms!.Perms.RwAllow);
+        Store.WritePermsText(_notes.P("new"), Cfg.PermsText(Cfg.Perms(rwAllow: ["g:b"])));
+        Assert.Contains("g:b", Store.Get(_notes.P("new")).Perms!.Perms.RwAllow);
     }
 
     [Fact]
@@ -55,14 +55,15 @@ public sealed class ConfigIndexTests : IDisposable
 
         _notes.Files.Config("edited", Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
         _notes.Files.Config("added", Cfg.Folder(Cfg.Perms(rwAllow: ["g:c"])));
-        Assert.Contains("g:a", Store.Get(_notes.P("edited")).Config!.Perms.RwAllow);
+        Assert.Contains("g:a", Store.Get(_notes.P("edited")).Perms!.Perms.RwAllow);
         Assert.Null(Store.Get(_notes.P("added")).Config);
 
         Store.Rescan();
-        Assert.Contains("g:b", Store.Get(_notes.P("edited")).Config!.Perms.RwAllow);
-        Assert.Contains("g:c", Store.Get(_notes.P("added")).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", Store.Get(_notes.P("edited")).Perms!.Perms.RwAllow);
+        Assert.Contains("g:c", Store.Get(_notes.P("added")).Perms!.Perms.RwAllow);
 
         File.Delete(Path.Combine(_notes.P("added"), ".config.json"));
+        File.Delete(Path.Combine(_notes.P("added"), ".perms.json"));
         Store.Rescan();
         Assert.Null(Store.Get(_notes.P("added")).Config);
     }
@@ -77,7 +78,7 @@ public sealed class ConfigIndexTests : IDisposable
         Directory.Move(_notes.P("from"), _notes.P("to"));
         Store.TreeMoved(_notes.P("from"), _notes.P("to"));
 
-        Assert.Contains("g:a", Store.Get(_notes.P("to/inner")).Config!.Perms.RwAllow);
+        Assert.Contains("g:a", Store.Get(_notes.P("to/inner")).Perms!.Perms.RwAllow);
         Assert.Null(Store.Get(_notes.P("from/inner")).Config);
     }
 
@@ -96,7 +97,7 @@ public sealed class ConfigIndexTests : IDisposable
         Directory.Delete(_notes.P("gone"), recursive: true);
         Store.TreeChanged(_notes.P("gone"));
 
-        Assert.Contains("g:b", Store.Get(_notes.P("came/inner")).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", Store.Get(_notes.P("came/inner")).Perms!.Perms.RwAllow);
         Assert.Null(Store.Get(_notes.P("gone/inner")).Config);
     }
 
@@ -106,6 +107,6 @@ public sealed class ConfigIndexTests : IDisposable
         _notes.Files.Config("own", Cfg.Folder(Cfg.Perms(rwAllow: ["g:a"])));
         Assert.Equal(1, ReadsOf(() => Store.Get(_notes.P("own"))));
         _notes.Files.Config("own", Cfg.Folder(Cfg.Perms(rwAllow: ["g:b"])));
-        Assert.Contains("g:b", Store.Get(_notes.P("own")).Config!.Perms.RwAllow);
+        Assert.Contains("g:b", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow);
     }
 }

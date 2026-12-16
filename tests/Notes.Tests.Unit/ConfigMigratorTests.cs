@@ -60,13 +60,13 @@ public sealed class ConfigMigratorTests
     [Fact]
     public void Text_without_a_version_gets_the_current_one_and_keeps_its_comments_if_no_step_applies()
     {
-        string text = "{\n    // kept\n    \"perms\": { \"inherit\": true },\n    \"gitignore\": false,\n    \"files\": []\n}";
+        string text = "{\n    // kept\n    \"gitignore\": false,\n    \"files\": []\n}";
 
         MigrationResult result = Migrator("1.0.0").Migrate(text);
 
         Assert.True(result.Changed);
         Assert.Equal(ConfigVersions.Zero, result.From);
-        Assert.Equal("{\n    \"version\": \"1.0.0\",\n    // kept\n    \"perms\": { \"inherit\": true },\n    \"gitignore\": false,\n    \"files\": []\n}", result.Text);
+        Assert.Equal("{\n    \"version\": \"1.0.0\",\n    // kept\n    \"gitignore\": false,\n    \"files\": []\n}", result.Text);
         Assert.True(ConfigParser.ParseFolder(result.Text, existingFiles: null).IsValid);
     }
 

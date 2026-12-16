@@ -28,7 +28,6 @@ public sealed class RunnerArchiveTests() : IntegrationTest(new NotesAppFactory()
         string config = $$"""
                           {
                               "version": "{{Cfg.Version}}",
-                              "perms": { "inherit": true },
                               "gitignore": false,
                               "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 1 },
                               "files": []

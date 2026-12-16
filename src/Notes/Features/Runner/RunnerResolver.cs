@@ -103,14 +103,13 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             return null;
 
         List<(RunnerCandidate Candidate, ListedLook Look, FileSystemInfo Info)> found = [];
-        // As the listing has them: with the bridges mounted here, without what the site doesn't show, the app's data or the configuration file
+        // As the listing has them: with the bridges mounted here, without what the site doesn't show, the app's data or the settings
         IEnumerable<ChildEntry> children = locations.ListDirectory(new DirectoryInfo(physicalDirectory), ListOptions)
             .Where(child => tree.IsExposed(child.Entry.FullName));
         foreach (ChildEntry child in children)
         {
             bool isDirectory = child.Entry is DirectoryInfo;
-            if (isDirectory ? child.Name == PathService.ReservedName
-                    : string.Equals(child.Name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsSettingsFile(child.Name))
                 continue;
 
             string physicalPath = child.Entry.FullName;

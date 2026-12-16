@@ -142,7 +142,7 @@ public sealed class HistoryGitignoreTests : HistoryTest
         Snapshot latest = Commits(history)[0];
         Assert.Equal("#gitignore", latest.Message);
         Assert.Equal(Users.Admin.Name, latest.Author);
-        Assert.Equal([".config.json"], latest.Files.Keys);
+        Assert.Equal([".config.json", ".perms.json"], latest.Files.Keys);
     }
 
     [Fact]
@@ -176,8 +176,10 @@ public sealed class HistoryGitignoreTests : HistoryTest
             "/_/",
             "/docs/raw/*",
             "!/docs/raw/.config.json",
+            "!/docs/raw/.perms.json",
             "/media/*",
             "!/media/.config.json",
+            "!/media/.perms.json",
             "!/media/deep/",
             "/media/deep/*",
             "!/media/deep/keep/",
@@ -200,7 +202,7 @@ public sealed class HistoryGitignoreTests : HistoryTest
         history.CommitPending(CommitReason.Startup);
 
         string[] exclude = File.ReadAllLines(Path.Combine(history.GitDirectory, "info", "exclude"));
-        Assert.Equal(["/_/", "/media/*", "!/media/.config.json"], exclude);
+        Assert.Equal(["/_/", "/media/*", "!/media/.config.json", "!/media/.perms.json"], exclude);
         IReadOnlyDictionary<string, string> files = Commits(history)[0].Files;
         Assert.Contains("docs/a.md", files.Keys);
         Assert.Contains("media/.config.json", files.Keys);
@@ -218,7 +220,7 @@ public sealed class HistoryGitignoreTests : HistoryTest
         history.CommitPending(CommitReason.Startup);
 
         string[] exclude = File.ReadAllLines(Path.Combine(history.GitDirectory, "info", "exclude"));
-        Assert.Equal(["/_/", "/docs/raw\\[1]/*", "!/docs/raw\\[1]/.config.json"], exclude);
+        Assert.Equal(["/_/", "/docs/raw\\[1]/*", "!/docs/raw\\[1]/.config.json", "!/docs/raw\\[1]/.perms.json"], exclude);
         // "[1]" as a pattern would have meant "raw1" too
         IReadOnlyDictionary<string, string> files = Commits(history)[0].Files;
         Assert.Contains("docs/raw1/a.md", files.Keys);

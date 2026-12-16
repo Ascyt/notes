@@ -1,12 +1,5 @@
 {
-    "version": "2.1.0",
-    "perms": {
-        "inherit": true,
-        "rwReadOnly": [
-            "a"
-        ],
-        "listedAllow": ["l"]
-    },
+    "version": "2.3.0",
     "gitignore": false,
     // A password protects this folder and everything in it, admins included. null for none; saving replaces a password with its hash (passwordHash).
     // The entry of a file can have a "password" too.
@@ -21,11 +14,7 @@
     "forcedOptions": {},
     "files": [
         {
-            "name": "some filetest.md",
-            "perms": {
-                "inherit": false,
-                "listedAllow": ["l"]
-            }
+            "name": "some filetest.md"
         }
     ]
 }

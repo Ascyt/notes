@@ -32,7 +32,8 @@ public sealed class OperationToastsTests() : IntegrationTest(new NotesAppFactory
     private async Task ArchivedAsync(string folder, JsonObject? perms = null, string? password = null)
     {
         Tree.File(folder + "/note.md", "inside");
-        JsonObject config = JsonNode.Parse(Cfg.Folder(perms ?? Cfg.Perms()))!.AsObject();
+        Tree.Perms(folder, Cfg.PermsText(perms ?? Cfg.Perms()));
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
         config["archive"] = new JsonObject { ["enabled"] = true, ["encrypted"] = password is not null };
         if (password is not null)
             config["password"] = password;

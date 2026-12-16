@@ -48,7 +48,7 @@ public sealed class AddNoOptionsTests
         Assert.Contains("\"archive\": { \"enabled\": false }, // not zipped\n", result.Text);
         Assert.Matches(@"// not zipped\n(    //[^\n]*\n)+    ""options"": \{\},\n(    //[^\n]*\n)+    ""forcedOptions"": \{\},\n    // the files\n",
             result.Text);
-        Assert.Equal(["version", "perms", "gitignore", "password", "archive", "options", "forcedOptions", "files"], Keys(result.Text));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"], Keys(result.Text));
         FolderConfig config = Parsed(result.Text);
         Assert.True(config.Options.IsEmpty);
         Assert.True(config.ForcedOptions.IsEmpty);
@@ -82,10 +82,10 @@ public sealed class AddNoOptionsTests
     {
         FolderConfig config = Parsed($$"""
             {
-              "version": "{{Cfg.Version}}", "perms": { "inherit": true }, "gitignore": false,
+              "version": "{{Cfg.Version}}", "gitignore": false,
               "options": { "ordering": { "by": "modified" }, "redirects": { "cats": "/catPictures" } },
               "forcedOptions": { "lock": "readonly" },
-              "files": [ { "name": "plan.md", "perms": { "inherit": true }, "options": { "pinned": true }, "forcedOptions": { "lock": null } } ]
+              "files": [ { "name": "plan.md", "options": { "pinned": true }, "forcedOptions": { "lock": null } } ]
             }
             """);
 
@@ -98,9 +98,9 @@ public sealed class AddNoOptionsTests
     }
 
     [Theory]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "options": { "lock": "frozen" }, "files": [] }""", "options.lock")]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "forcedOptions": [], "files": [] }""", "forcedOptions")]
-    [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "files": [ { "name": "a.md", "perms": { "inherit": true }, "options": { "redirects": {} } } ] }""",
+    [InlineData("""{ "gitignore": false, "options": { "lock": "frozen" }, "files": [] }""", "options.lock")]
+    [InlineData("""{ "gitignore": false, "forcedOptions": [], "files": [] }""", "forcedOptions")]
+    [InlineData("""{ "gitignore": false, "files": [ { "name": "a.md", "options": { "redirects": {} } } ] }""",
         "files[0].options.redirects")]
     public void Invalid_options_make_the_configuration_invalid_and_say_where(string text, string where)
     {

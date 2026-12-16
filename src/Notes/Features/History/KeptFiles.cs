@@ -7,8 +7,8 @@ namespace Notes.Features.History;
 
 /// <summary>
 /// What the history keeps: every file, unless the configuration of its folder (or of the nearest folder above that has one) says
-/// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. Configuration files are always kept, and the app's own
-/// data (<c>_</c>) never is, nor is what lies in an archived folder besides its configuration. The folders above are those of the entries:
+/// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. The files with the settings are always
+/// kept (<see cref="PathService.IsSettingsFile"/>), and the app's own data (<c>_</c>) never is, nor is what lies in an archived folder besides its settings. The folders above are those of the entries:
 /// above a bridge, whose history is a repository of its own, comes the directory it is mounted in.
 /// </summary>
 public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, EntryLocations locations, HistoryConfig settings)
@@ -47,7 +47,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     /// </summary>
     public bool ChangesWhatIsKept(string path, string newContents)
     {
-        if (!IsConfigFile(path))
+        if (!string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
             return false;
 
         string folder = Path.GetDirectoryName(paths.ToPhysicalPath(path))!;
@@ -65,7 +65,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     /// <summary>
     /// Patterns for git's exclude file that leave out what this leaves out, so that git doesn't look through it at all (they are only a
     /// shortcut: what is staged is still decided by <see cref="IsKept(string)"/>). A folder with nothing kept in it or below is left out whole;
-    /// in one that is left out but holds something kept (its configuration, or a subfolder kept again), only what is directly in it is left
+    /// in one that is left out but holds something kept (its settings, or a subfolder kept again), only what is directly in it is left
     /// out, and git looks into what is kept. Git can't take back a pattern for something inside a folder it left out, so each folder git has to
     /// look into is taken back on its own.
     /// </summary>
@@ -78,13 +78,11 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     private List<string>? PatternsInside(string folder, string pattern, Known known)
     {
         bool leftOut = IsLeftOut(folder, known);
-        bool hasConfig = File.Exists(Path.Combine(folder, PathService.ConfigFileName));
-        bool holdsKept = !leftOut || hasConfig;
+        string[] settingsFiles = [.. SettingsFileNames.Where(name => File.Exists(Path.Combine(folder, name)))];
+        bool holdsKept = !leftOut || settingsFiles.Length > 0;
         List<string> patterns = [];
         if (leftOut)
-            patterns.Add(pattern + "*");
-        if (leftOut && hasConfig)
-            patterns.Add("!" + pattern + EscapeForPattern(PathService.ConfigFileName));
+            patterns.AddRange([pattern + "*", .. settingsFiles.Select(name => TakenBack(pattern, name))]);
 
         foreach (string subfolder in SubfoldersOf(folder))
         {
@@ -94,10 +92,10 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
                 continue;
 
             string subfolderPattern = pattern + EscapeForPattern(name) + "/";
-            // What a bridge hides is no part of the entries, so nothing in it is kept. Of an archived folder, only its own configuration is
+            // What a bridge hides is no part of the entries, so nothing in it is kept. Of an archived folder, only its own settings are
             // (what is in the folder has the history of its unzipped copy).
             List<string>? inside = IsArchivedFolder(subfolder)
-                ? [subfolderPattern + "*", "!" + subfolderPattern + EscapeForPattern(PathService.ConfigFileName)]
+                ? [subfolderPattern + "*", .. SettingsFileNames.Select(name => TakenBack(subfolderPattern, name))]
                 : locations.IsHiddenByBridge(subfolder) ? null : PatternsInside(subfolder, subfolderPattern, known);
             if (inside is null)
             {
@@ -117,6 +115,12 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         return holdsKept ? patterns : null;
     }
 
+    private static readonly string[] SettingsFileNames = [PathService.ConfigFileName, PathService.PermsFileName];
+
+    /// <summary>The pattern that takes the file in the folder (as a pattern) back from one that leaves out everything in it.</summary>
+    private static string TakenBack(string folderPattern, string name)
+        => "!" + folderPattern + EscapeForPattern(name);
+
     /// <summary>
     /// The subfolders as git sees them: hidden ones too, links to folders not (git doesn't follow them). In order, so that the exclude file
     /// only changes when what is left out does.
@@ -135,16 +139,17 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         if (path.Split('/')[0] == PathService.ReservedName)
             return false;
 
-        // What a bridge hides is no part of the entries, though it is in the work tree; but for the configuration of an archived folder, which
-        // stays next to its archive while the folder is unzipped
+        // What a bridge hides is no part of the entries, though it is in the work tree; but for the settings of an archived folder, which
+        // stay next to its archive while the folder is unzipped
         string physicalPath = paths.ToPhysicalPath(path);
         string folder = Path.GetDirectoryName(physicalPath)!;
-        if (locations.IsHiddenByBridge(physicalPath) && !(IsConfigFile(path) && IsUnzippedArchiveFolder(folder)))
+        bool isSettingsFile = PathService.IsSettingsFile(Path.GetFileName(path));
+        if (locations.IsHiddenByBridge(physicalPath) && !(isSettingsFile && IsUnzippedArchiveFolder(folder)))
             return false;
 
         // Neither is what lies next to the archive of an archived folder: while it is unzipped that is hidden too, and next to an encrypted one
         // it may be what that was to protect
-        if (IsConfigFile(path) ? locations.ParentOf(folder) is { } above && IsInArchivedFolder(above, known) : IsInArchivedFolder(folder, known))
+        if (isSettingsFile ? locations.ParentOf(folder) is { } above && IsInArchivedFolder(above, known) : IsInArchivedFolder(folder, known))
             return false;
 
         // The archive of an archived folder never is: what is in it has a history of its own (in it), and it changes as a whole every time.
@@ -153,7 +158,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
             return false;
 
         // A file that grew too big leaves the history like one its gitignore left out: its earlier versions stay in it
-        return IsConfigFile(path) || (!IsLeftOut(folder, known) && !settings.IsTooBig(physicalPath));
+        return isSettingsFile || (!IsLeftOut(folder, known) && !settings.IsTooBig(physicalPath));
     }
 
     /// <summary>Whether the (physical) folder is an archived folder whose unzipped copy is mounted there now.</summary>
@@ -197,7 +202,4 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         known.LeftOut[folder] = leftOut;
         return leftOut;
     }
-
-    private static bool IsConfigFile(string path)
-        => string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase);
 }

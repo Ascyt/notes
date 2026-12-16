@@ -123,13 +123,23 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             Label: texts.Upload, Key: "!PageUp", DisabledReason: disabledReason);
 
     /// <summary>
-    /// The way to the configuration page. Only for those who manage the configuration, and not there at all for anyone else (unlike the other
-    /// buttons, which are disabled with a reason): nobody else is to know that such a page exists.
+    /// The way to the page of the permissions, left of that to the configuration. Only for admins, and not there at all for anyone else (unlike
+    /// the other buttons, which are disabled with a reason): nobody else is to know that such a page exists.
+    /// </summary>
+    /// <param name="isFile">Whether the permissions are of a file (otherwise of a directory).</param>
+    public ToolbarButton Permissions(bool isFile)
+        => new(Id: "perms-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-user-shield",
+            Label: texts.EditPermissions(isFile), Key: "+C", Href: "?perms");
+
+    /// <summary>
+    /// The way to the configuration page. Only for those who may open the configuration, and like <see cref="Permissions"/> not there at all for
+    /// anyone else.
     /// </summary>
     /// <param name="isFile">Whether the configuration is of a file (otherwise of a directory).</param>
-    public ToolbarButton Config(bool isFile)
+    /// <param name="canChange">Whether the user may also change it.</param>
+    public ToolbarButton Config(bool isFile, bool canChange)
         => new(Id: "config-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-gear",
-            Label: texts.EditConfiguration(isFile), Key: "c", Href: "?config");
+            Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config");
 
     /// <summary>
     /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
@@ -219,6 +229,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <summary>Puts the default configuration into the editor of the configuration page (it is only saved by Save).</summary>
     public ToolbarButton ResetConfig()
         => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetConfiguration, Key: "^!r");
+
+    /// <summary>The same on the page of the permissions.</summary>
+    public ToolbarButton ResetPermissions()
+        => ResetConfig() with { Label = texts.ResetPermissions };
 
     /// <summary>From the configuration page back to the file or directory itself.</summary>
     public ToolbarButton BackToEntry(bool isFile, string href)

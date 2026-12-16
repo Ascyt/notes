@@ -129,7 +129,7 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         // The last chunk gave the file its place (the path of it), and an entry in the configuration of its directory
         if (result != "" && path.ToPhysicalPath(result) is { } finished)
         {
-            history.AfterChange(user, [finished, configs.ConfigPathOf(Path.GetDirectoryName(finished)!)],
+            history.AfterChange(user, [finished, .. configs.SettingsPathsOf(Path.GetDirectoryName(finished)!)],
                 HistoryChangeKind.Change);
             if (unzip && configs.Get(Path.GetDirectoryName(finished)!).Config?.FindFile(Path.GetFileName(finished))?.UnzipPending == true)
                 unzipper.Start(finished, user);

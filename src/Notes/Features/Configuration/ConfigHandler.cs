@@ -1,22 +1,22 @@
 using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Notes.Features.Auth;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
 using Notes.Features.Operations;
 using Notes.Features.Passwords;
-using Notes.Features.Permissions;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.ConfigEditor;
+using static Notes.Features.Configuration.SettingsSaving;
 
 namespace Notes.Features.Configuration;
 
 /// <summary>
 /// Answers <c>?config</c>: the configuration of a folder (its configuration file, as text) or of a file (its entry in the configuration file of its
-/// folder, as text without its name). A GET is made into a page, a POST with the new text saves it. The caller has made sure the user may manage
-/// the configuration. The text is checked completely before anything is written (<see cref="ConfigParser"/>), and what is saved is the text as
+/// folder, as text without its name). A GET is made into a page, a POST with the new text saves it. The caller has made sure the user may open
+/// the configuration, or change it; what of it they are shown is for <see cref="ConfigForUsers"/>. The text is checked completely before anything is written (<see cref="ConfigParser"/>), and what is saved is the text as
 /// it was sent, with its comments, plus the entries that the files of the folder need (and with the hash of a password in its place).
 /// </summary>
 /// <remarks>
@@ -26,8 +26,8 @@ namespace Notes.Features.Configuration;
 /// A <c>password</c> in what is sent is saved as its hash (<c>passwordHash</c>), and the editor then shows that. A password that is there may
 /// only be changed or removed while the entry is unlocked, by admins too: otherwise editing the configuration would be a way around it.
 /// </remarks>
-public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, EntryLocks entryLocks, HistoryService history,
-    ConfigSchema schema, ConfigTexts texts, EntryTexts entryTexts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
+public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, SettingsSaving saving, EntryLocks entryLocks,
+    HistoryService history, AccessTree tree, ConfigForUsers forUsers, ConfigSchema schema, ConfigTexts texts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
     IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
     Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
@@ -37,94 +37,53 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     public const string ConfigParameter = "config";
 
     public string Parameter => ConfigParameter;
-    public AccessNeeded Needs => AccessNeeded.ManagesConfiguration;
+    public AccessNeeded Needs => AccessNeeded.ChangesConfiguration;
 
     public Task<IActionResult> PostAsync(EntryRequest request)
-        => SaveAsync(request.Request, request.PhysicalPath);
+        => saving.SaveAsync(request, text => SaveSentFolderAsync(request.Context, request.PhysicalPath, text),
+            text => SaveFile(request.Context, request.PhysicalPath, text));
 
-    public ConfigEditorView CreateView(string virtualPath, string physicalPath)
+    public ConfigEditorView CreateView(ClaimsPrincipal user, string virtualPath, string physicalPath)
     {
         bool isFile = File.Exists(physicalPath);
         string folder = isFile ? Path.GetDirectoryName(physicalPath)! : physicalPath;
         string? saved = store.ReadText(folder);
 
-        // A configuration that was saved but doesn't hold up is said so, as the folder is closed to everyone else until it does
-        // (the store says why: it also knows what couldn't be migrated)
-        string? warning = null;
-        if (saved is not null && store.Get(folder) is { IsInvalid: true } invalid)
-            warning = texts.SavedIsInvalid + "\n"
-                + ParseResult<FolderConfig>.Failed(invalid.Errors).ErrorText;
-
+        string contents;
+        string defaultText;
         if (isFile)
         {
+            defaultText = ConfigText.DefaultFileBody();
+            // (An entry that has nothing but its name is shown as the default, whose comments say what could be in it)
             string? body = saved is null ? null : ConfigText.GetFileBody(saved, Path.GetFileName(physicalPath));
-            return new ConfigEditorView
-            {
-                VirtualPath = virtualPath,
-                PhysicalPath = physicalPath,
-                IsFile = true,
-                Contents = body ?? ConfigText.DefaultFileBody(),
-                DefaultContents = ConfigText.DefaultFileBody(),
-                Schema = schema.FileBody,
-                Warning = warning
-            };
+            contents = body is null || body.Trim() == "{}" ? defaultText : forUsers.FileShownTo(user, physicalPath, body);
+        }
+        else
+        {
+            // (A zipped folder's files are in its archive, whose own name is no file's)
+            IEnumerable<string> fileNames = archives.IsZipped(folder) ? [] : FolderConfigStore.FileNamesOf(folder);
+            defaultText = ConfigText.Default(forUsers.ShownNames(user, folder, fileNames), migrator.Current, store.IsLeftOutOfHistory(folder));
+            contents = saved is null ? defaultText : forUsers.ShownTo(user, folder, saved);
         }
 
-        // (A zipped folder's files are in its archive, whose own name is no file's)
-        IEnumerable<string> fileNames = archives.IsZipped(folder) ? [] : FolderConfigStore.FileNamesOf(folder);
-        string defaultText = ConfigText.Default(fileNames, migrator.Current, store.IsLeftOutOfHistory(folder));
+        bool isAdmin = tree.CanManageConfiguration(user);
         return new ConfigEditorView
         {
             VirtualPath = virtualPath,
-            PhysicalPath = physicalPath,
-            IsFile = false,
-            Contents = saved ?? defaultText,
+            // (Where the server keeps its files is for those who run the site)
+            PhysicalPath = isAdmin ? physicalPath : null,
+            IsFile = isFile,
+            IsReadOnly = tree.GetConfigAccess(user, physicalPath) != ConfigAccess.ReadAndWrite,
+            MayLeaveOutEntries = !isFile && !isAdmin,
+            Contents = contents,
             DefaultContents = defaultText,
-            Schema = schema.Folder,
-            Warning = warning
+            Schema = isFile ? schema.FileBody : schema.Folder,
+            // A configuration that was saved but doesn't hold up is said so, as the folder is closed to everyone else until it does
+            // (the store says why: it also knows what couldn't be migrated)
+            Warning = saved is not null && store.Get(folder) is { IsInvalid: true } invalid
+                ? texts.SavedIsInvalid + "\n" + ParseResult<FolderConfig>.Failed(invalid.Errors).ErrorText
+                : null
         };
-    }
-
-    /// <summary>Saves the text in the body. Answers with the text as it is saved, which the editor then shows.</summary>
-    private async Task<IActionResult> SaveAsync(HttpRequest request, string physicalPath)
-    {
-        string? sent;
-        try
-        {
-            sent = await BodyText.ReadAsync(request.Body, ConfigParser.MaxLength);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Failed(StatusCodes.Status400BadRequest, texts.NotUtf8);
-        }
-        if (sent is null)
-            return Failed(StatusCodes.Status413PayloadTooLarge, texts.TooLong);
-
-        // The editor's lines end the way the browser's platform does. The file always has the same, so the entries that are added to it fit in.
-        string text = sent.ReplaceLineEndings("\n");
-
-        // Entries are added and removed as files come and go, so what is read here and written back must not be changed in between. A folder's
-        // decides for all that is below it (and may make it an archived folder): all of it; a file's is its entry in its folder's configuration
-        string[] locked = Directory.Exists(physicalPath)
-            ? [physicalPath]
-            : [physicalPath, store.ConfigPathOf(Path.GetDirectoryName(physicalPath)!)];
-        using (await entryLocks.EnterAsync(locked))
-        {
-            try
-            {
-                if (Directory.Exists(physicalPath))
-                    return await SaveFolderAsync(request.HttpContext, physicalPath, text);
-                if (File.Exists(physicalPath))
-                    return SaveFile(request.HttpContext, physicalPath, text);
-
-                return new NotFoundObjectResult(entryTexts.PathNotFound);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                logger.LogError(e, "Could not save the configuration for {path}", physicalPath);
-                return Failed(StatusCodes.Status500InternalServerError, texts.CantBeWritten);
-            }
-        }
     }
 
     /// <summary>
@@ -143,6 +102,13 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
     }
 
+    /// <summary>Saves what the user sent, who is answered with what they may see of what is saved.</summary>
+    private async Task<IActionResult> SaveSentFolderAsync(HttpContext context, string folder, string text)
+    {
+        IActionResult result = await SaveFolderAsync(context, folder, text);
+        return result is ContentResult { Content: { } saved } ? Saved(forUsers.ShownTo(context.User, folder, saved)) : result;
+    }
+
     private async Task<IActionResult> SaveFolderAsync(HttpContext context, string folder, string text)
     {
         // The files of a zipped folder are in its archive: their entries are neither checked nor added until it is unzipped
@@ -157,13 +123,25 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         // Without a version it can't be told which one it is written for, and guessing would apply migrations to what may be up to date already
         if (migrated.From == ConfigVersions.Zero)
         {
-            List<string> errors = [.. ConfigParser.ParseFolder(text, files, texts, allowsPlainPasswords: true).Errors];
+            IReadOnlySet<string>? shownFiles = files is null ? null : forUsers.ShownNames(context.User, folder, files);
+            List<string> errors = [.. ConfigParser.ParseFolder(text, shownFiles, texts, allowsPlainPasswords: true).Errors];
             if (errors.Count == 0)
                 errors.Add(texts.VersionRequired(ConfigParser.VersionKey, migrator.Current.ToString()));
             return Failed(StatusCodes.Status400BadRequest, ParseResult<FolderConfig>.Failed(errors).ErrorText);
         }
 
-        text = migrated.Text;
+        // (It is for an admin to say what becomes of permissions that come with it, not for the editor of the configuration)
+        if (migrated.Perms is not null)
+            return Failed(StatusCodes.Status400BadRequest, texts.PermsHaveTheirOwnFile(ConfigParser.VersionKey, migrator.Current.ToString()));
+
+        // The entries the user wasn't shown are part of it as they are
+        ParseResult<CompletedConfig> whole = forUsers.Complete(context.User, folder, migrated.Text, store.ReadText(folder));
+        if (!whole.IsValid)
+            return Failed(StatusCodes.Status400BadRequest, whole.ErrorText);
+        text = whole.Value!.Text;
+        // (Also one for a file that is gone, which the user could do nothing about)
+        if (files is not null && whole.Value.PutBack.Count > 0)
+            files = files.Concat(whole.Value.PutBack).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Archived from now on, with an archive that is there already (from a backup, say): what is in that is what the entries are for
         if (files is not null && archives.MountedAt(folderPath) is null && ArchivedFolders.ArchiveFileOf(folderPath) is not null
             && ConfigParser.ParseFolder(text, existingFiles: null, texts, allowsPlainPasswords: true).Value?.OwnArchive
@@ -183,14 +161,14 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         FolderConfig? before = store.Get(folder).Config;
         if (RefusedPasswordChange(context, folder, before, parsed.Value!, ConfigText.FolderPassword(text)) is { } refused)
             return refused;
-        if (RefusedArchiveChange(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) is { } refusedArchive)
+        if (RefusedArchiveChange(context.User, folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) is { } refusedArchive)
             return refusedArchive;
         // What needs attention would be taken for what was archived, or lost with its archive
-        if (TurnsArchivingOff(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) && problems.WhyNotTurnedOff(folderPath) is { } needsAttention)
+        if (TurnsArchivingOff(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) && problems.WhyNotTurnedOff(context.User, folderPath) is { } needsAttention)
             return Failed(StatusCodes.Status409Conflict, needsAttention + " " + texts.NothingSaved);
         // Encryption on or off, or a new password of an encrypted folder: its archives are unzipped first where they have to be. Refused over
         // archives that couldn't be opened afterwards
-        EncryptionChange encryption = await encryptionChanges.BeforeSaveAsync(folderPath, before, parsed.Value!, text);
+        EncryptionChange encryption = await encryptionChanges.BeforeSaveAsync(context.User, folderPath, before, parsed.Value!, text);
         if (encryption.Refusal is { } refusedEncryption)
             return Failed(encryption.Status, refusedEncryption);
         // (The password the folder has already, typed again, is saved as the hash it had, not as a new one)
@@ -242,7 +220,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 return Failed(StatusCodes.Status409Conflict, notDone switch
                 {
                     { Reason: OperationReason.Cancelled } => texts.UnarchivingCancelled,
-                    _ when NamesTakenIn(folderPath) is { Count: > 0 } taken => texts.CantUnarchiveOver(taken),
+                    _ when NamesTakenIn(folderPath) is { Count: > 0 } taken => texts.CantUnarchiveOver(forUsers.NamedIn(context.User, folderPath, taken)),
                     { Outcome: OperationOutcome.Failed, Reason: not OperationReason.InUse } => texts.CouldNotUnarchive,
                     _ => texts.CantUnarchiveNow
                 });
@@ -301,7 +279,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     /// entries with a password (archiving them that way would get around it, see docs/administration/archived-directories.md), nor over folders
     /// archived with settings of their own.
     /// </summary>
-    private ObjectResult? RefusedArchiveChange(string folderPath, ArchiveSettings? before, ArchiveSettings? after)
+    private ObjectResult? RefusedArchiveChange(ClaimsPrincipal user, string folderPath, ArchiveSettings? before, ArchiveSettings? after)
     {
         bool archivesItself = after is { Enabled: true, OnLowestLevel: false };
         if (archivesItself && before is not { Enabled: true, OnLowestLevel: false }
@@ -313,6 +291,9 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         if (IsLowestLevel(after) && !IsLowestLevel(before))
         {
             (List<string> below, _) = archives.DirectoriesBelow(folderPath);
+            // It changes their configurations (LeaveArchivingToAbove): only for who may do that with each
+            if (below.Any(directory => tree.GetConfigAccess(user, directory) != ConfigAccess.ReadAndWrite))
+                return Failed(StatusCodes.Status403Forbidden, texts.LowestLevelNeedsAllBelow);
             List<string> withPasswords = [];
             List<string> archivedOnTheirOwn = [];
             foreach (string directory in below)
@@ -320,16 +301,16 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 if (store.Get(directory).Config is not { } config)
                     continue;
                 if (config.PasswordHash is not null)
-                    withPasswords.Add(paths.ToVirtualPath(directory));
+                    withPasswords.Add(directory);
                 withPasswords.AddRange(config.Files.Where(file => file.PasswordHash is not null)
-                    .Select(file => paths.ToVirtualPath(Path.Combine(directory, file.Name))));
+                    .Select(file => Path.Combine(directory, file.Name)));
                 if (config.OwnArchive is { Enabled: true })
-                    archivedOnTheirOwn.Add(paths.ToVirtualPath(directory));
+                    archivedOnTheirOwn.Add(directory);
             }
             if (withPasswords.Count > 0)
-                return Failed(StatusCodes.Status400BadRequest, texts.LowestLevelWithPasswords(withPasswords));
+                return Failed(StatusCodes.Status400BadRequest, texts.LowestLevelWithPasswords(forUsers.Named(user, withPasswords)));
             if (archivedOnTheirOwn.Count > 0)
-                return Failed(StatusCodes.Status400BadRequest, texts.LowestLevelOverArchived(archivedOnTheirOwn));
+                return Failed(StatusCodes.Status400BadRequest, texts.LowestLevelOverArchived(forUsers.Named(user, archivedOnTheirOwn)));
         }
         return null;
     }
@@ -351,7 +332,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
 
     private IActionResult SaveFile(HttpContext context, string physicalPath, string text)
     {
-        ParseResult<PermsBlock> parsed = ConfigParser.ParseFileBody(text, texts, allowsPlainPasswords: true);
+        ParseResult<FileEntry> parsed = ConfigParser.ParseFileBody(text, texts, allowsPlainPasswords: true);
         if (!parsed.IsValid)
             return Failed(StatusCodes.Status400BadRequest, parsed.ErrorText);
 
@@ -455,11 +436,4 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         store.WriteText(folder, text);
         history.AfterChange(user, [path], HistoryChangeKind.Save);
     }
-
-    private static ContentResult Saved(string text)
-        => new() { Content = text, ContentType = "text/plain; charset=utf-8" };
-
-    private static ObjectResult Failed(int statusCode, string message)
-        => new(message) { StatusCode = statusCode };
-
 }

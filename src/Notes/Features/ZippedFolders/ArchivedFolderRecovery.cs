@@ -135,7 +135,7 @@ public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchi
                 string folder = Path.Combine(location.PhysicalPath, Path.GetRelativePath(unzippedRoot, inner));
                 bool isCopy = Directory.Exists(folder)
                     ? archives.IsArchived(folder) || ArchiveSettingsResolver.HoldsOnlyItsOwn(folder)
-                    : File.Exists(Path.Combine(inner, PathService.ConfigFileName));
+                    : File.Exists(Path.Combine(inner, PathService.ConfigFileName)) || File.Exists(Path.Combine(inner, PathService.PermsFileName));
                 if (isCopy)
                     yield return inner;
                 else if (Directory.Exists(folder))

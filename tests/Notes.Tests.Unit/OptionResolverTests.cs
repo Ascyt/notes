@@ -26,10 +26,10 @@ public sealed class OptionResolverTests : IDisposable
     private void Config(string directory, string options = "{}", string forced = "{}", params (string Name, string Options, string Forced)[] files)
         => _notes.Files.Config(directory, $$"""
             {
-              "version": "{{Cfg.Version}}", "perms": { "inherit": true, "rwAllow": ["l"] }, "gitignore": false,
+              "version": "{{Cfg.Version}}", "gitignore": false,
               "options": {{options}}, "forcedOptions": {{forced}},
               "files": [ {{string.Join(", ", files.Select(file =>
-                  $$"""{ "name": "{{file.Name}}", "perms": { "inherit": true }, "options": {{file.Options}}, "forcedOptions": {{file.Forced}} }"""))}} ]
+                  $$"""{ "name": "{{file.Name}}", "options": {{file.Options}}, "forcedOptions": {{file.Forced}} }"""))}} ]
             }
             """);
 

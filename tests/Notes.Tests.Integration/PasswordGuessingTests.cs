@@ -35,7 +35,7 @@ public sealed class PasswordGuessingTests() : PasswordTest(new NotesAppFactory()
     [Fact]
     public async Task A_few_passwords_for_several_entries_in_one_header_still_work()
     {
-        Tree.Config("safe/deeper", WithPassword(Cfg.Folder(Cfg.Perms(inherit: true)), "inner"));
+        Tree.Config("safe/deeper", WithPassword(Cfg.Folder(), "inner"));
 
         string header = $"{Encoded("inner")},{Encoded(SafePassword)}";
         for (int i = 0; i < 8; i++)
@@ -47,7 +47,7 @@ public sealed class PasswordGuessingTests() : PasswordTest(new NotesAppFactory()
     {
         Tree.File("outer/open.md", "open");
         Tree.File("outer/locked/x.md", "locked");
-        Tree.Config("outer/locked", WithPassword(Cfg.Folder(Cfg.Perms(inherit: true)), "inner"));
+        Tree.Config("outer/locked", WithPassword(Cfg.Folder(), "inner"));
 
         // The right one comes after more wrong ones than are free, so it isn't tried
         Assert.Equal(["open.md"], await NamesInArchiveAsync(Guesses(8, "inner")));

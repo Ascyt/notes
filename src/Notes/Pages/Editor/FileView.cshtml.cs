@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc.RazorPages;
+using Notes.Features.Auth;
 using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Toolbar;
 using Notes.Features.Editor;
@@ -71,8 +72,11 @@ public class FileView : PageModel
     /// <summary>The query of the raw bytes of the file (of the state that is shown).</summary>
     public string RawBytesQuery => ShowsEarlierState ? "raw&" + Earlier!.Shown.QueryPart : "raw";
 
-    /// <summary>Whether the user may manage permissions, so the page has the way to the permissions of the file.</summary>
-    public bool CanConfigure { get; init; }
+    /// <summary>Whether the user is an admin: the page has the way to the permissions of the file.</summary>
+    public bool IsAdmin { get; init; }
+
+    /// <summary>What the user may do with the configuration of the file; the page has the way to it if they may open it.</summary>
+    public ConfigAccess ConfigAccess { get; init; }
 
     /// <summary>
     /// For an image, video or audio file: the media before and after it in the grid of its directory (in the state that is shown), which the

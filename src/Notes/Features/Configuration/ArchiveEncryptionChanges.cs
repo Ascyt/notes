@@ -1,4 +1,4 @@
-using Notes.Features.Helpers;
+using System.Security.Claims;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 
@@ -31,9 +31,10 @@ public sealed record EncryptionChange(string? Refusal = null, int Status = 0, st
 /// See docs/development/storage-operations.md (Passwords and existing archives).
 /// </summary>
 public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, FolderPasswords folderPasswords, ArchivePasswords passwords,
-    IPathService paths, ConfigTexts texts)
+    ConfigForUsers forUsers, ConfigTexts texts)
 {
-    public async Task<EncryptionChange> BeforeSaveAsync(string folderPath, FolderConfig? before, FolderConfig sent, string sentText)
+    /// <param name="user">Who saves it: a refusal only names folders they may know of.</param>
+    public async Task<EncryptionChange> BeforeSaveAsync(ClaimsPrincipal user, string folderPath, FolderConfig? before, FolderConfig sent, string sentText)
     {
         bool was = before?.OwnArchive is { Enabled: true, Encrypted: true };
         bool will = sent.OwnArchive is { Enabled: true, Encrypted: true };
@@ -50,7 +51,7 @@ public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, Folde
                 return Refused(StatusCodes.Status400BadRequest, texts.EncryptionOffWrongPassword);
             List<string> unopened = await Task.Run(() => NotOpenedBy(typed, encryption.ZippedFoldersOf(folderPath, before.OwnArchive)));
             if (unopened.Count > 0)
-                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(AsVirtual(unopened)));
+                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(forUsers.Named(user, unopened)));
             passwords.Remember(folderPath, typed, keptHash);
             if (!await encryption.UnzipEncryptedAsync(folderPath))
                 return Refused(StatusCodes.Status409Conflict, texts.CantUnzipEncryptedNow);
@@ -62,7 +63,7 @@ public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, Folde
             // Archived without encryption from now on: an encrypted archive that is there could never be opened
             if (sent.OwnArchive is { Enabled: true } && !Equals(before?.OwnArchive, sent.OwnArchive)
                 && encryption.ZippedFoldersOf(folderPath, sent.OwnArchive).Where(folderPasswords.IsArchiveEncrypted).ToList() is { Count: > 0 } encrypted)
-                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesAreEncrypted(AsVirtual(encrypted)));
+                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesAreEncrypted(forUsers.Named(user, encrypted)));
             return new EncryptionChange(KeptHash: keptHash);
         }
 
@@ -79,7 +80,7 @@ public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, Folde
 
         if (!was || keptHash is not null)
             return notOpened.Count > 0
-                ? Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(AsVirtual(notOpened)))
+                ? Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(forUsers.Named(user, notOpened)))
                 : new EncryptionChange(KeptHash: keptHash, NewPassword: password, Reencrypt: !was);
 
         // A new password: the others can only be opened with the old one. Unzipped with it now, zipped with the new one later
@@ -89,7 +90,7 @@ public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, Folde
                 return Refused(StatusCodes.Status409Conflict, texts.UnlockBeforePasswordChange);
             List<string> neither = await Task.Run(() => NotOpenedBy(old, notOpened));
             if (neither.Count > 0)
-                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(AsVirtual(neither)));
+                return Refused(StatusCodes.Status400BadRequest, texts.ArchivesWithAnotherPassword(forUsers.Named(user, neither)));
         }
         if (!await encryption.UnzipEncryptedAsync(folderPath, keepsZipped: folder => folderPasswords.ArchiveOpensWith(folder, password)))
             return Refused(StatusCodes.Status409Conflict, texts.CantUnzipEncryptedNow);
@@ -111,7 +112,6 @@ public sealed class ArchiveEncryptionChanges(ArchiveEncryption encryption, Folde
     private List<string> NotOpenedBy(string password, IEnumerable<string> folders)
         => [.. folders.Where(folder => !folderPasswords.ArchiveOpensWith(folder, password))];
 
-    private IEnumerable<string> AsVirtual(IEnumerable<string> folders) => folders.Select(paths.ToVirtualPath);
 
     private static EncryptionChange Refused(int status, string why) => new(Refusal: why, Status: status);
 }

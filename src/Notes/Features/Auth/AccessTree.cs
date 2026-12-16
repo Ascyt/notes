@@ -48,9 +48,18 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     public EntryAccessInfo GetAccess(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => access.GetAccess(user, physicalPath, isDirectory);
 
-    /// <summary>Whether the user may see and change the permissions themselves (the configuration of each folder and file).</summary>
+    /// <summary>Whether the user is an admin: may see and change everything that is set for each folder and file, the permissions too.</summary>
     public bool CanManageConfiguration(ClaimsPrincipal user)
         => access.CanManageConfiguration(user);
+
+    /// <summary>
+    /// What the user may do with the configuration of the entry (<c>?config</c>): everything for admins, also where a password locks it (the
+    /// request is asked for the password before this). For anyone else what the permissions give them, if they may open the entry.
+    /// </summary>
+    public ConfigAccess GetConfigAccess(ClaimsPrincipal user, string physicalPath)
+        => access.CanManageConfiguration(user) ? ConfigAccess.ReadAndWrite
+            : CanOpen(user, physicalPath) ? access.GetAccess(user, physicalPath).Config
+            : ConfigAccess.None;
 
     /// <summary>
     /// Whether the user is shown the names of entries they may not read (with a lock). Logged-in users are: they could find out that such
@@ -170,8 +179,8 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     /// out. What isn't listed for the user is returned as <see cref="WalkedEntry.IsHidden"/> and not entered, whether they may read it or not
     /// (unless they manage the configuration, who see everything): its name is only known to who knows it already, and the directory
     /// that is walked is no way to learn it. Links are not entered either (they could lead out of the root or in circles). The bridges mounted
-    /// in a directory are part of it, and what they hide is not. The configuration files (<see cref="PathService.ConfigFileName"/>) are only there for those who may manage
-    /// permissions: for everyone else they don't exist, so a copy or a download leaves them out.
+    /// in a directory are part of it, and what they hide is not. The files with the settings (<see cref="PathService.IsSettingsFile"/>) are
+    /// only there for admins: for everyone else they don't exist, so a copy or a download leaves them out.
     /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if a directory can't be read.
     /// </summary>
     public IEnumerable<WalkedEntry> Walk(ClaimsPrincipal user, DirectoryInfo directory)
@@ -184,7 +193,7 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
             // The folder of the app's own data (of the root, or of a bridge) is never part of the entries
             if (entry is DirectoryInfo && name == PathService.ReservedName)
                 continue;
-            if (!seesConfigs && entry is FileInfo && string.Equals(name, PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+            if (!seesConfigs && entry is FileInfo && PathService.IsSettingsFile(name))
                 continue;
             // (Everything inside an exposed directory is exposed, but at the root an address of the app may take a name)
             if (!IsExposed(entry.FullName))

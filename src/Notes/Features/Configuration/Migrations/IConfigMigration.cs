@@ -41,10 +41,24 @@ public interface ITextConfigMigration : IConfigMigration
 }
 
 /// <summary>
+/// A migration that moves something out of the <c>.config.json</c> into the <c>.perms.json</c> next to it. What it splits off counts as the
+/// permissions wherever the old configuration is read, until both files are written (<see cref="FolderConfigStore"/>).
+/// </summary>
+public interface ISplittingConfigMigration : ITextConfigMigration
+{
+    /// <summary>
+    /// The text of the <c>.perms.json</c>, in the format of <see cref="PermsVersions"/> at the time of the migration, from the text as it is
+    /// before the migration. Something in it that isn't valid must stay so: the folder was closed by it, and must not be opened.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If the text is not what the migration can work with. Nothing is saved then.</exception>
+    string SplitOffPerms(string text);
+}
+
+/// <summary>
 /// All migrations there are, oldest first. A new one is a class that implements <see cref="IConfigMigration"/> and goes into this list.
 /// </summary>
 public static class ConfigMigrations
 {
     public static IReadOnlyList<IConfigMigration> All { get; } = [new AddGitignore(), new AddNoPassword(), new AddDisabledArchive(),
-        new AddDefaultListed(), new AddNoOptions(), new RenameDisplayNameToTitle()];
+        new AddDefaultListed(), new AddNoOptions(), new RenameDisplayNameToTitle(), new MovePermsToOwnFile()];
 }

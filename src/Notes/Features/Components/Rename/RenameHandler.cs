@@ -171,7 +171,7 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
     {
         string[] changed = isDirectory
             ? [physicalPath, newPhysicalPath]
-            : [physicalPath, newPhysicalPath, configs.ConfigPathOf(directory)];
+            : [physicalPath, newPhysicalPath, .. configs.SettingsPathsOf(directory)];
         history.BeforeChange(user, changed);
         if (isDirectory)
         {

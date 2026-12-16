@@ -10,7 +10,8 @@ public sealed class EntryAccessTests : IDisposable
     public void Dispose() => _notes.Dispose();
 
     private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete);
-    private static readonly EntryAccessInfo AdminAccess = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted);
+    private static readonly EntryAccessInfo AdminAccess = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted,
+        Config: ConfigAccess.ReadAndWrite);
     private static readonly EntryAccessInfo ReadOnly = new(ReadAccess.Read, CreateAccess.None);
 
     [Fact]
@@ -226,6 +227,8 @@ public sealed class EntryAccessTests : IDisposable
         Assert.Equal(EntryAccessInfo.None, _notes.Get(Users.Alice, "dir/.config.json"));
         Assert.Equal(EntryAccessInfo.None, _notes.Get(Users.Alice, "dir/.CONFIG.JSON"));
         Assert.Equal(EntryAccessInfo.None, _notes.Get(Users.Alice, "new/.config.json"));
+        Assert.Equal(EntryAccessInfo.None, _notes.Get(Users.Alice, ".perms.json"));
+        Assert.Equal(EntryAccessInfo.None, _notes.Get(Users.Alice, "new/.PERMS.json"));
         Assert.Equal(AdminAccess, _notes.Get(Users.Admin, "dir/.config.json"));
     }
 

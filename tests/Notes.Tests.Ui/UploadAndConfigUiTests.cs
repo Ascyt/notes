@@ -274,34 +274,72 @@ public sealed class UploadAndConfigUiTests(UiFixture fixture) : UiTest(fixture),
         await Expect(Page.Locator(".toast-card")).ToHaveCountAsync(0);
     }
 
-    // ---- Configuration editor (admins)
+    // ---- Configuration editor (of the permissions, for admins; of the configuration, for who is given it)
 
     [Fact]
     public async Task The_permissions_editor_says_what_is_wrong_and_saves_what_is_right()
     {
         IBrowserContext admin = await NewContextAsync(Users.Admin);
         IPage page = await admin.NewPageAsync();
-        _ = await page.GotoAsync("/docs?config");
+        _ = await page.GotoAsync("/docs?perms");
         _ = await page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'");
 
         _ = await page.EvaluateAsync("() => window.editor.setValue('{ \"version\": \"1.0.0\", \"perms\": { \"inherit\": true, \"rwAllow\": [\"a\"] }, \"files\": [] }')");
         await page.Locator("#save-button").ClickAsync();
         await Assertions.Expect(page.Locator("#config-errors")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".toast-card[data-kind='danger']")).ToBeVisibleAsync();
-        Assert.Null(Tree.ReadConfig("docs"));
+        Assert.Null(Tree.ReadPerms("docs"));
 
         _ = await page.EvaluateAsync("() => window.editor.setValue('{ \"version\": \"1.0.0\", \"perms\": { \"inherit\": false, \"rwAllow\": [\"u:carol\"] }, \"files\": [] }')");
         await page.Locator("#save-button").ClickAsync();
         await Assertions.Expect(page.Locator("#config-errors")).ToBeHiddenAsync();
-        await Eventually(() => Tree.ReadConfig("docs")?.Contains("u:carol") == true, "the permissions are saved");
+        await Eventually(() => Tree.ReadPerms("docs")?.Contains("u:carol") == true, "the permissions are saved");
         await ExpectDisabledWithReason(page.Locator("#save-button"));
         // What was saved has the entry for the file, and the editor shows it
         _ = await page.WaitForFunctionAsync("() => window.editor.getValue().includes('a.md')");
 
         await page.Locator("#reset-button").ClickAsync();
         Assert.Contains("\"inherit\": true", await page.EvaluateAsync<string>("() => window.editor.getValue()"));
-        Assert.Contains("u:carol", Tree.ReadConfig("docs"));
+        Assert.Contains("u:carol", Tree.ReadPerms("docs"));
         await admin.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task The_configuration_is_edited_or_only_shown_as_the_permissions_say()
+    {
+        Tree.File("docs/hidden.md", "x");
+        Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(configAllow: ["u:alice"], configReadonly: ["a"]), ("hidden.md", Cfg.Perms(rwDeny: ["l", "a"]))));
+        IBrowserContext admin = await NewContextAsync(Users.Admin);
+        IPage page = await admin.NewPageAsync();
+        _ = await page.GotoAsync("/docs");
+        // The permissions are left of the configuration, and Shift+C opens them
+        Assert.Equal(["perms-button", "config-button"], await page.EvaluateAsync<string[]>(
+            "() => [...document.querySelectorAll('#perms-button, #config-button')].map(button => button.id)"));
+        await page.Keyboard.PressAsync("Shift+C");
+        await page.WaitForURLAsync("**/docs?perms");
+        await admin.DisposeAsync();
+
+        IBrowserContext alice = await NewContextAsync(Users.Alice);
+        page = await alice.NewPageAsync();
+        _ = await page.GotoAsync("/docs?config");
+        _ = await page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'");
+        Assert.DoesNotContain("hidden.md", await page.EvaluateAsync<string>("() => window.editor.getValue()"));
+        _ = await page.EvaluateAsync("() => window.editor.setValue(window.editor.getValue().replace('\"gitignore\": false', '\"gitignore\": true'))");
+        await page.Locator("#save-button").ClickAsync();
+        await Eventually(() => Tree.ReadConfig("docs")?.Contains("\"gitignore\": true") == true, "the configuration is saved");
+        await ExpectDisabledWithReason(page.Locator("#save-button"));
+        await alice.DisposeAsync();
+
+        IBrowserContext bob = await NewContextAsync(Users.Bob);
+        page = await bob.NewPageAsync();
+        List<string> scriptErrors = [];
+        page.PageError += (_, error) => scriptErrors.Add(error);
+        _ = await page.GotoAsync("/docs?config");
+        _ = await page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'");
+        Assert.True(await page.EvaluateAsync<bool>("() => window.editor.getOption(monaco.editor.EditorOption.readOnly)"));
+        await Assertions.Expect(page.Locator("#save-button, #reset-button")).ToHaveCountAsync(0);
+        Assert.Empty(scriptErrors);
+        await bob.DisposeAsync();
     }
 
     [Fact]

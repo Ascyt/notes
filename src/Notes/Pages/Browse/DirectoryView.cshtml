@@ -1,3 +1,4 @@
+@using Notes.Features.Auth
 @using Notes.Features.Components.Archive
 @using Notes.Features.Components.Breadcrumb
 @using Notes.Features.Components.Create
@@ -20,7 +21,7 @@
 
 @{
     // Whoever can't change anything isn't offered the buttons that do (create, upload), instead of seeing them disabled.
-    // The configuration leftmost (only there for those who manage it), then the history (its changes, then the choice of a time), then
+    // The permissions and the configuration leftmost (only there for admins, and for those who may open it), then the history (its changes, then the choice of a time), then
     // what moves files in and out.
     List<ToolbarButton> toolbarButtons = [];
     // What puts the directory away again comes first: locking its password, zipping it (as it is now only)
@@ -32,12 +33,14 @@
         if (Model.IsUnzippedArchive && Model.Viewer.Identity?.IsAuthenticated == true)
             toolbarButtons.Add(Buttons.ZipEntry(Model.IsEncryptedArchive));
     }
-    if (Model.CanConfigure)
-        toolbarButtons.Add(Buttons.Config(isFile: false));
+    if (Model.IsAdmin)
+        toolbarButtons.Add(Buttons.Permissions(isFile: false));
+    if (Model.ConfigAccess >= ConfigAccess.Read)
+        toolbarButtons.Add(Buttons.Config(isFile: false, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.Preferences());
     // (Only an admin may ask for what isn't listed, and only where there is some)
-    if (Model.CanConfigure && Model.HasUnlisted && !Model.ShowsEarlierState)
+    if (Model.IsAdmin && Model.HasUnlisted && !Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.ShowUnlisted(Model.ShowsUnlisted));
     if (Model.HistoryButton.IsShown)
     {

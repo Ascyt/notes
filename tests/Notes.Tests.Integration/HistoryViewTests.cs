@@ -90,8 +90,8 @@ public sealed class HistoryViewTests(NotesAppFactory app) : IntegrationTest(app)
     public async Task What_the_history_leaves_out_has_no_way_to_it_and_admins_see_why()
     {
         Tree.Config("", Cfg.Folder(Cfg.Perms(inherit: false, rwAllow: ["g:team"], rwReadOnly: ["g:guests", "a", "u:carol"], cdAllow: ["g:team"], historyAllow: ["g:team"])));
-        Tree.Config("docs", Cfg.Folder(gitignore: true, Cfg.Perms()));
-        Tree.Config("docs/nested", Cfg.Folder(gitignore: false, Cfg.Perms()));
+        Tree.Config("docs", Cfg.Folder(gitignore: true));
+        Tree.Config("docs/nested", Cfg.Folder());
 
         foreach (string path in new[] { "/docs", "/docs/a.md" })
         {

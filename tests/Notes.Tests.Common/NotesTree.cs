@@ -1,5 +1,9 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Notes.Features.Configuration;
+using Notes.Features.Configuration.Migrations;
+using Notes.Features.Helpers;
 
 namespace Notes.Tests.Common;
 
@@ -20,7 +24,7 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
         string physical = Physical(virtualPath);
         _ = Directory.CreateDirectory(Path.GetDirectoryName(physical)!);
         System.IO.File.WriteAllText(physical, contents);
-        if (string.Equals(Path.GetFileName(physical), ".config.json", StringComparison.OrdinalIgnoreCase))
+        if (PathService.IsSettingsFile(Path.GetFileName(physical)))
             configsChanged?.Invoke();
         else if (physical.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
             markdownChanged?.Invoke();
@@ -38,10 +42,27 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
     public string Dir(string virtualPath)
         => Directory.CreateDirectory(Physical(virtualPath)).FullName;
 
-    /// <summary>Writes the configuration file of the directory as it is (see <see cref="Cfg"/> to make one).</summary>
+    /// <summary>
+    /// Writes the files with the settings of the directory (see <see cref="Cfg"/> to make the text). The permissions in a text of the current
+    /// version go into their own file, so a test can say both in one. Any other text becomes the configuration as it is.
+    /// </summary>
     public void Config(string directoryVirtualPath, string text)
     {
-        string physical = Path.Combine(Dir(directoryVirtualPath), ".config.json");
+        if (Regex.IsMatch(text, $"\"version\":\\s*\"{Regex.Escape(Cfg.Version)}\"") && text.Contains("\"perms\"", StringComparison.Ordinal)
+            && ConfigText.SplitOffPerms(text, PermsVersions.Current) is { } perms && ConfigText.RemovePerms(text) is { } config)
+        {
+            Perms(directoryVirtualPath, perms);
+            text = config;
+        }
+        WriteSettings(directoryVirtualPath, ".config.json", text);
+    }
+
+    /// <summary>Writes the permissions of the directory as they are.</summary>
+    public void Perms(string directoryVirtualPath, string text) => WriteSettings(directoryVirtualPath, ".perms.json", text);
+
+    private void WriteSettings(string directoryVirtualPath, string fileName, string text)
+    {
+        string physical = Path.Combine(Dir(directoryVirtualPath), fileName);
         System.IO.File.WriteAllText(physical, text);
         // The app caches a configuration for as long as its time and length stay the same. The file system's clock may not have moved since
         // the last write (a test that changes the permissions right after a request), so every write gets a time of its own.
@@ -51,9 +72,13 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
 
     private static long _configWrites;
 
-    public string? ReadConfig(string directoryVirtualPath)
+    public string? ReadConfig(string directoryVirtualPath) => ReadSettings(directoryVirtualPath, ".config.json");
+
+    public string? ReadPerms(string directoryVirtualPath) => ReadSettings(directoryVirtualPath, ".perms.json");
+
+    private string? ReadSettings(string directoryVirtualPath, string fileName)
     {
-        string physical = Path.Combine(Physical(directoryVirtualPath), ".config.json");
+        string physical = Path.Combine(Physical(directoryVirtualPath), fileName);
         return System.IO.File.Exists(physical) ? System.IO.File.ReadAllText(physical) : null;
     }
 
@@ -78,16 +103,23 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
         => string.Join('\n', List().Select(path => System.IO.File.Exists(Physical(path)) ? path + "=" + Read(path) : path + "/"));
 }
 
-/// <summary>Writes configuration files (docs/administration/configuration.md) for the tests.</summary>
+/// <summary>
+/// Writes configurations (docs/administration/configuration.md) for the tests, with the permissions in them, which
+/// <see cref="NotesTree.Config"/> takes apart.
+/// </summary>
 public static class Cfg
 {
     /// <summary>The version the configurations are written with: the app's own.</summary>
     public static string Version { get; } = Notes.Features.Configuration.Migrations.ConfigVersions.Current.ToString();
 
+    /// <summary>The same of the permissions.</summary>
+    public static string PermsVersion { get; } = PermsVersions.Current.ToString();
+
     /// <summary>A <c>perms</c> block.</summary>
     public static JsonObject Perms(bool inherit = true, string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,
         string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null,
-        string[]? listedAllow = null, string[]? listedDeny = null)
+        string[]? listedAllow = null, string[]? listedDeny = null, string[]? configAllow = null, string[]? configReadonly = null,
+        string[]? configDeny = null)
     {
         JsonObject perms = new() { ["inherit"] = inherit };
         void Add(string key, string[]? list)
@@ -107,8 +139,21 @@ public static class Cfg
         Add("historyDeny", historyDeny);
         Add("listedAllow", listedAllow);
         Add("listedDeny", listedDeny);
+        Add("configAllow", configAllow);
+        Add("configReadonly", configReadonly);
+        Add("configDeny", configDeny);
         return perms;
     }
+
+    /// <summary>What is left of such a configuration without the permissions in it, as it is posted to <c>?config</c>.</summary>
+    public static string WithoutPerms(string config) => ConfigText.RemovePerms(config)!;
+
+    /// <summary>The text of a <c>.perms.json</c>.</summary>
+    public static string PermsText(JsonObject perms, params (string Name, JsonObject Perms)[] files)
+        => ConfigText.SplitOffPerms(Folder(perms, files), PermsVersions.Current)!;
+
+    /// <summary>The configuration of a folder without any permissions (so it has those of the folder above), as it is posted to <c>?config</c>.</summary>
+    public static string Folder(bool gitignore = false) => ConfigText.RemovePerms(Folder(gitignore, Perms()))!;
 
     /// <summary>The configuration of a folder, with its own permissions and those of some of its files. The folder is kept in the history.</summary>
     public static string Folder(JsonObject perms, params (string Name, JsonObject Perms)[] files)
