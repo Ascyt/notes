@@ -1,6 +1,7 @@
 using System.Text;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown;
 
@@ -36,6 +37,26 @@ internal static class MarkdownLinks
         attributes.AddProperty("target", "_blank");
         attributes.AddProperty("rel", ExternalLinkRel);
     }
+
+    /// <summary>
+    /// The address of a link or image in a file that is put in place in another one, so that it leads where it does in its own file. A heading
+    /// stays one of the page, which has all of both.
+    /// </summary>
+    public static string? FromFile(string? url, SourceFile file)
+    {
+        if (file.Address is not { } address || url is null)
+            return url;
+        // (As browsers see it: without the whitespace and control characters before it, and "\\" is "/")
+        ReadOnlySpan<char> text = url.AsSpan().TrimStart(ControlCharactersAndSpace);
+        if (text.IsEmpty || text[0] is '/' or '\\' or '#')
+            return url;
+        int colon = text.IndexOf(':'), firstOther = text.IndexOfAny('/', '?', '#');
+        if (colon > 0 && (firstOther < 0 || colon < firstOther))
+            return url; // it has a scheme
+        return text[0] == '?' ? $"{address}{text}" : $"{address[..(address.LastIndexOf('/') + 1)]}{text}";
+    }
+
+    private static readonly string ControlCharactersAndSpace = string.Concat(Enumerable.Range(0, ' ' + 1).Select(c => (char)c));
 
     /// <summary>The address as it may be used in the page: unchanged if it is harmless, otherwise nothing.</summary>
     /// <param name="rawQuery">What an image of the entries gets as its query, to load its bytes.</param>

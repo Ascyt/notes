@@ -1,11 +1,12 @@
 {
     // The version of this file's format. The app keeps it up to date: don't change it.
-    "version": "2.3.0",
+    "version": "2.4.0",
     // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
     // A subfolder with a configuration of its own decides for itself.
     "gitignore": false,
     // true keeps this folder in an archive (_.7z or _.zip in it), unzipped while it is used and zipped again after a while.
-    // filetype: "7z" or "zip". compressionLevel: 0 (none; for 7z the least), 1, 2 or 3 (most). encrypted, onLowestLevel: not supported yet.
+    // filetype: "7z" or "zip". compressionLevel: 0 (none; for 7z the least), 1, 2 or 3 (most). encrypted: with the folder's password.
+    // onLowestLevel: true archives only the folders below that hold files, instead of this one. Below such a folder, null leaves it to that one.
     "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 0, "encrypted": false, "onLowestLevel": false },
     // Options of this folder and of what is in it (the order, the names of new entries, a lock, ...). Users may set otherwise for themselves.
     // The sliders button (P) shows every option, its value and what it means. A file's entry can have options and forcedOptions too.

@@ -72,7 +72,7 @@ public sealed class HistoryReadingTests(NotesAppFactory app) : HistoryStateTest(
 
         // A directory above that can be seen as it was is an ordinary link
         Assert.Matches(@"<a class=""text-decoration-none"" href=""/docs/nested""", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/nested/b.md?" + At(then))));
-        // The breadcrumb of the notes as they are has none of it
+        // The breadcrumb of the entries as they are has none of it
         Assert.DoesNotContain("data-no-history-parent", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/nested/b.md")));
         // Admins may see everything as it was
         Assert.DoesNotContain("data-no-history-parent", await BodyOf(await Client.GetAsync(Users.Admin, "/docs/nested/b.md?" + At(then))));

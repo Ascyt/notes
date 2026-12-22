@@ -25,7 +25,7 @@
                 {
                     <a id="@button.Id" href="@button.Href" download="@(button.IsDownload ? "" : null)" class="toolbar-button @tone" key="@button.Key"
                         action-label="@button.Label" disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden"
-                        data-preview="@(button.HasPreview ? "hold" : "no")">
+                        data-peek="@(button.HasPeek ? "hold" : "no")">
                         <button-icon icon="@button.Icon"/>
                     </a>
                 }

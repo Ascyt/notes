@@ -8,7 +8,7 @@ How the shortcuts are made:
 - **On an image, video or audio file**, the arrow keys left and right go to the media before and after it in its directory, unless a video or audio player has the focus, which seeks with them.
 - **What is done often has a single key** on its page: `e` edits a Markdown file and goes back to it rendered, `Delete` deletes, `n` creates a subdirectory, Space opens the [runner](browsing.md#the-runner), which goes to any entry below by a part of each name.
 - **What is done less often has a modifier**, such as Alt+PageDown to download or Alt+ArrowUp (or Backspace) to go to the parent directory. Home goes to the root.
-- **Shift and a click opens a [preview](browsing.md#preview)**, and so does Shift+Enter while an entry has the focus. While the preview is open, the shortcuts are its own, and Escape closes it where it does nothing else.
+- **Shift and a click opens a [peek](browsing.md#peek)**, and so does Shift+Enter while an entry has the focus. While the peek is open, the shortcuts are its own, and Escape closes it where it does nothing else.
 - **What is rare or dangerous has several**, such as Ctrl+Alt+Shift+Delete for the kill switch.
 - **A group of rarely used links has one shortcut for all of them**, which moves the focus to the group; from there Tab goes through the links and Enter opens one. The links at the bottom of the page work like this (Alt+Shift+F).
 - **In a dialog**, Enter confirms and Escape cancels. One that is longer than the screen scrolls with the arrow keys up and down as soon as it opens.

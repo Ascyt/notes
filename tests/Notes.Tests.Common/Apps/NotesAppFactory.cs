@@ -130,7 +130,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
            && (descriptor.ImplementationType ?? descriptor.ImplementationFactory?.Method.DeclaringType ?? descriptor.ImplementationInstance?.GetType())
            ?.Assembly.GetName().Name?.StartsWith("Hangfire", StringComparison.Ordinal) == true;
 
-    /// <summary>Empties the notes directory (also the temp files of uploads and transfers).</summary>
+    /// <summary>Empties the data directory (also the temp files of uploads and transfers).</summary>
     public void ResetNotes()
     {
         foreach (string directory in Directory.EnumerateDirectories(NotesDir))

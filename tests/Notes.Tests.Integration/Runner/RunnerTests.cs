@@ -50,7 +50,7 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
-    public async Task The_whole_keyword_of_a_redirect_comes_before_every_entry()
+    public async Task The_whole_short_name_of_a_redirect_comes_before_every_entry()
     {
         // "te" would be team, and "nest" nested
         Redirects("", """{ "te": "/docs/a.md?edit", "Out": "https://example.com/x" }""");
@@ -69,20 +69,20 @@ public sealed class RunnerTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
-    public async Task A_keyword_before_the_last_part_goes_on_in_the_directory_it_leads_to()
+    public async Task A_short_name_before_the_last_part_goes_on_in_the_directory_it_leads_to()
     {
         Redirects("", """{ "cats": "/docs?zoom=150", "do": "https://example.com", "closed": "/vault" }""");
 
         Assert.Equal("/docs/nested/b.md", await RunAsync(Users.Alice, "/", "cats/nest/b"));
         Assert.Contains((await AnswerAsync(Users.Alice, "/", "cats/"))!.Results, entry => entry.Path == "/docs/a.md");
-        // Another site has no entries: the part is matched as if it were no keyword
+        // Another site has no entries: the part is matched as if it were no short name
         Assert.Equal("/docs/a.md", await RunAsync(Users.Alice, "/", "do/a"));
         // Nor does it lead into what the user may not read
         Assert.Null(await RunAsync(Users.Alice, "/", "closed/secret"));
     }
 
     [Fact]
-    public async Task Only_the_whole_keyword_counts_and_only_where_the_directory_may_be_read()
+    public async Task Only_the_whole_short_name_counts_and_only_where_the_directory_may_be_read()
     {
         Redirects("", """{ "unlisted-one": "/docs", "listed-one": { "to": "/docs", "title": "Shown", "listed": true } }""");
         Redirects("vault", """{ "inside": "/docs" }""");

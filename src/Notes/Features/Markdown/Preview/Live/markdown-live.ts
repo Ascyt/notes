@@ -1,4 +1,4 @@
-// Keeps the preview of a markdown file up to date while it is open (LivePreviews): once connected, the page says which text it shows (the
+// Keeps the preview of a markdown file up to date while it is open (LivePreviews): once connected, the page says what it shows (the
 // version of it), and is sent the blocks that changed from then on, whenever the file is edited live or saved. Only the pages of logged-in
 // users, who have the live connection, load this.
 //
@@ -14,7 +14,7 @@
     const emptyFile = document.getElementById('empty-file');
     const MARKER = 'block';
 
-    // The version of the text shown (FileVersions.Of): told again after the connection was lost, to get what changed meanwhile
+    // The version of what is shown (RenderedMarkdown.Version): told again after the connection was lost, to get what changed meanwhile
     let version = Number(preview.dataset.version);
 
     interface Change { from: number; remove: number; insert: string[]; shift: number; version: number }
@@ -74,7 +74,7 @@
 
     live.on('previewChange', data => apply(data as Change));
 
-    // Each time it is connected (again): what it shows, and all of it anew if the text changed meanwhile
+    // Each time it is connected (again): what it shows, and all of it anew if it changed meanwhile
     live.onConnected(async function () {
         try {
             const answer = await live.invoke('WatchPreview', version) as { ok: boolean; blocks?: string[]; version?: number };

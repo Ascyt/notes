@@ -29,7 +29,7 @@
                 <tr class="recent-entry" data-path="@entry.Path">
                     <td><span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span><span class="entry-index"></span><i class="@entry.Icon"></i>
                         <a id="recent-@(entry.Address.Replace("'", "%27"))" class="text-decoration-none" href="@entry.Address" title="@entry.Path"
-                            data-preview="hold"
+                            data-peek="hold"
                             data-has-editor="@(entry.HasEditor ? "true" : "false")" data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")"
                             key-held-text="@(entry.ShownName == entry.Name ? null : entry.Name)">@entry.ShownName</a>
                         <span class="recent-entry-folder small text-secondary text-break">@entry.Folder</span></td>

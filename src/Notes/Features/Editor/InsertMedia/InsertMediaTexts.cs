@@ -18,7 +18,7 @@ public class InsertMediaTexts
 
     public virtual string NoFileChosen => "No file has been chosen.";
     public virtual string NoFileName => "The path has no file name.";
-    public virtual string OutsideOfTheNotes => "The path leads outside of the notes.";
+    public virtual string OutsideOfTheApp => "The path leads outside of the app.";
     public virtual string Uploading => "Uploading {name}";
     public virtual string Failed => "Failed to upload {name} ({reason}).";
 

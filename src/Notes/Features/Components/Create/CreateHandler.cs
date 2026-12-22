@@ -13,7 +13,7 @@ namespace Notes.Features.Components.Create;
 
 /// <summary>
 /// Answers <c>?create=file</c> and <c>?create=directory</c>: makes an entry in the directory, named by its <c>newFileName</c> or
-/// <c>newFolderName</c> with the time put in (docs/preferences/listing.md), and redirects to it (a file to its editor).
+/// <c>newDirectoryName</c> with the time put in (docs/preferences/listing.md), and redirects to it (a file to its editor).
 /// </summary>
 public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
@@ -33,7 +33,7 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
         bool isFile = create == "file";
         // The format was checked where it was set (with any time, as the placeholders are digits only)
         ResolvedOptions options = entryOptions.For(user, physicalDirectory, isDirectory: true);
-        string format = isFile ? options.NewFileName : options.NewFolderName;
+        string format = isFile ? options.NewFileName : options.NewDirectoryName;
         if (NewNameFormat.Apply(format, time.GetLocalNow()) is not { } formatted || NewNames.Check(formatted, out string newName) is not null)
             return new BadRequestObjectResult(entryTexts.InvalidRequest);
         // A taken name gets a number before a file's extension (a directory has none: its dots are part of its name)
@@ -59,7 +59,7 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             // (The number may make it too long)
             if (NewNames.Check(name, out _) is { } problem)
                 return new BadRequestObjectResult(nameTexts.Problem(problem));
-            if (entryOptions.IsKeywordIn(user, physicalDirectory, name))
+            if (entryOptions.IsShortNameIn(user, physicalDirectory, name))
                 return new BadRequestObjectResult(nameTexts.TakenByRedirect(name));
 
             string newPhysicalPath = Path.Combine(physicalDirectory, name);

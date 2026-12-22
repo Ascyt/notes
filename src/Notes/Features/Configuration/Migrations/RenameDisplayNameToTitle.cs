@@ -37,7 +37,7 @@ public sealed class RenameDisplayNameToTitle : ITextConfigMigration
 
     /// <summary>
     /// Whether the path leads to a <c>displayName</c> of the block of options that starts at <paramref name="start"/>: its own, or that of one of its
-    /// redirects (a redirect's keyword may be <c>displayName</c> too, and stays). The same for a user's preferences.
+    /// redirects (a redirect's short name may be <c>displayName</c> too, and stays). The same for a user's preferences.
     /// </summary>
     internal static bool IsOldNameInBlock(IReadOnlyList<string> path, int start)
         => path[^1] == OldName && (path.Count == start + 1 || (path.Count == start + 3 && path[start] == OptionSettings.Redirects));

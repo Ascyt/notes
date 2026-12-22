@@ -135,7 +135,7 @@ public sealed class StorageOperationsTests() : IntegrationTest(new NotesAppFacto
     public async Task What_a_crash_left_is_deleted_in_view_of_admins_only_wherever_it_is()
     {
         using WorkProgress work = new(WorkSteps.DeletingLeftovers);
-        // (As the start does it: where the notes are, which Alice may read, but it says something about how the site is run)
+        // (As the start does it: where the entries are, which Alice may read, but it says something about how the site is run)
         using IDisposable operation = App.Services.GetRequiredService<StorageOperations>().Begin(OperationKind.DeletingLeftovers,
             Tree.Physical("docs"), work, adminsOnly: true);
 

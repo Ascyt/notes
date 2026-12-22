@@ -1,0 +1,40 @@
+using Markdig.Syntax.Inlines;
+
+namespace Notes.Features.Markdown.References;
+
+/// <summary>
+/// A reference in the text of a markdown file. What it shows is inside it, so that whatever only looks for the text (the id of a heading, the
+/// description of an image) finds it.
+/// </summary>
+public sealed class ReferenceInline : ContainerInline
+{
+    public required PathReference Reference { get; init; }
+
+    /// <summary>All of it as it is written, or null for one that was written as a link (<c>[text](./a.md:default)</c>).</summary>
+    public string? Written { get; init; }
+
+    public string? Title { get; init; }
+
+    /// <summary>Where its path is written in the text, if that is elsewhere (the definition of a link).</summary>
+    public int? DefinedAt { get; init; }
+
+    public int PathPosition => DefinedAt ?? Span.Start;
+
+    /// <summary>Whether it is in the text of a link or the description of an image, where it is only text.</summary>
+    public bool IsInLink
+    {
+        get
+        {
+            for (ContainerInline? around = Parent; around is not null; around = around.Parent)
+                if (around is LinkInline or ReferenceInline)
+                    return true;
+            return false;
+        }
+    }
+
+    /// <summary>Whether it was looked up. One that wasn't (a text with too many) is ordinary text.</summary>
+    public bool IsLookedUp { get; set; }
+
+    /// <summary>Where it leads for who reads it, or null if nowhere.</summary>
+    public ReferenceTarget? Target { get; set; }
+}

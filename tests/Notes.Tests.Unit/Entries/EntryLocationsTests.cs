@@ -57,7 +57,7 @@ public sealed class EntryLocationsTests : IDisposable
     public void Physical_directories_that_overlap_are_refused()
     {
         string a = Outside("a");
-        // Inside the notes, inside another bridge, around another bridge, the same as another bridge
+        // Inside the data directory, inside another bridge, around another bridge, the same as another bridge
         Assert.Throws<InvalidOperationException>(() => With(("/hdd", _notes.Files.Dir("inside"))));
         Assert.Throws<InvalidOperationException>(() => With(("/one", a), ("/two", Path.Combine(a, "inner"))));
         Assert.Throws<InvalidOperationException>(() => With(("/one", Path.Combine(a, "inner")), ("/two", a)));

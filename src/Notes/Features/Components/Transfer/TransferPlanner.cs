@@ -154,7 +154,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
 
         CheckEntry(user, kind, what, root, rootAccess, destination);
         // ...with a name that no redirect of the directory it goes into has (what is inside it goes into a directory of its own)
-        if (destination is not null && entryOptions.IsKeywordIn(user, Path.GetDirectoryName(destination)!, Path.GetFileName(destination)))
+        if (destination is not null && entryOptions.IsShortNameIn(user, Path.GetDirectoryName(destination)!, Path.GetFileName(destination)))
             throw new TransferException(StatusCodes.Status400BadRequest, nameTexts.TakenByRedirect(Path.GetFileName(destination)));
         if (!item.IsDirectory)
             return item;

@@ -31,7 +31,7 @@ An entry with `"pinned": true` is listed under **Pinned**, at the top of the lis
 
 Under Pinned, entries are rows, as files are (also media), with directories first, then files, then media, each in the order of the listing. They keep the numbers and shortcuts of their kind, numbered first: the pinned directories are `1`, `2`, …, and the other directories go on from there.
 
-A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the keywords. It has no number and can't be selected, as it is no entry.
+A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the short names. It has no number and can't be selected, as it is no entry.
 
 `pinned` is an option of the entry itself (*entry only*): set for `/photos`, it pins `/photos` in the root, not what is in it. As every option, it can be set in the configuration (for everyone) or in a user's preferences (for them).
 
@@ -75,7 +75,7 @@ The app keeps the last 100 tabs of each user in memory: after a restart the sect
 
 ## Names of new entries
 
-`newFileName` and `newFolderName` are what a new file and a new directory created in a directory are called (see [Organizing](../usage/organizing.md#creating)), with the time they are made put in:
+`newFileName` and `newDirectoryName` are what a new file and a new directory created in a directory are called (see [Organizing](../usage/organizing.md#creating)), with the time they are made put in:
 
 | Placeholder | Is | Example |
 |---|---|---|

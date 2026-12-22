@@ -7,11 +7,11 @@ using Notes.Features.Preferences.Resolution;
 namespace Notes.Features.Redirects;
 
 /// <summary>Where an address leads once its redirects are followed (<see cref="RedirectFollower.Follow"/>).</summary>
-/// <param name="VirtualPath">The path of the notes it leads to (the one followed, if no redirect was in it).</param>
-/// <param name="LookupFrom">How many names at the start of <see cref="VirtualPath"/> came from a target, and aren't looked up as keywords.</param>
+/// <param name="VirtualPath">The path of the app it leads to (the one followed, if no redirect was in it).</param>
+/// <param name="LookupFrom">How many names at the start of <see cref="VirtualPath"/> came from a target, and aren't looked up as short names.</param>
 /// <param name="Stopped">Whether a name on the way wasn't found (it may be in an archived directory that is zipped), so that what came after it
-/// wasn't looked up as keywords.</param>
-/// <param name="Query">The query of the targets in the notes that were followed, from the "?" on, or "". The address's own isn't in it.</param>
+/// wasn't looked up as short names.</param>
+/// <param name="Query">The query of the targets in the app that were followed, from the "?" on, or "". The address's own isn't in it.</param>
 /// <param name="OtherSite">The address of another site it leads to instead, or null.</param>
 /// <param name="LeadsNowhere">Whether it goes on after a <c>mailto:</c> target, which takes nothing after it: answered like a missing path.</param>
 public sealed record FollowedAddress(string VirtualPath, int LookupFrom, bool Stopped, string Query = "",
@@ -25,7 +25,7 @@ public sealed record FollowedAddress(string VirtualPath, int LookupFrom, bool St
 public sealed class RedirectFollower(IPathService paths, EntryOptions options, ExposedFolders exposed, AppAddresses app)
 {
     /// <param name="virtualPath">The path of the address (without "/" at the start).</param>
-    /// <param name="lookupFrom">How many of its names at the start aren't looked up as keywords (they came from a target): 0 for an address
+    /// <param name="lookupFrom">How many of its names at the start aren't looked up as short names (they came from a target): 0 for an address
     /// as it was opened, the <see cref="FollowedAddress.LookupFrom"/> of an earlier follow to go on with it.</param>
     /// <param name="query">The <see cref="FollowedAddress.Query"/> of an earlier follow.</param>
     public FollowedAddress Follow(ClaimsPrincipal user, string virtualPath, int lookupFrom = 0, string query = "")
@@ -33,7 +33,7 @@ public sealed class RedirectFollower(IPathService paths, EntryOptions options, E
         List<string> names = [.. virtualPath.Split('/', StringSplitOptions.RemoveEmptyEntries)];
         int index = 0;
         string currentDirectory = paths.ToPhysicalPath("")!;
-        // Without a redirect, the address stays as it was written, also where it isn't a path of the notes ("a//b")
+        // Without a redirect, the address stays as it was written, also where it isn't a path of the app ("a//b")
         bool redirected = false;
         string Path() => redirected ? string.Join('/', names) : virtualPath;
 
@@ -42,7 +42,7 @@ public sealed class RedirectFollower(IPathService paths, EntryOptions options, E
             string name = names[index];
             string walked = string.Join('/', names.Take(index));
 
-            // Looked up among the keywords of the directory, unless the name came from a target (redirects never chain at the same name)
+            // Looked up among the short names of the directory, unless the name came from a target (redirects never chain at the same name)
             if (index >= lookupFrom && exposed.IsExposed(walked) && Directory.Exists(currentDirectory)
                 && options.RedirectsOf(user, currentDirectory).TryGetValue(name, out ResolvedRedirect? redirect)
                 && Followed(names, index, redirect.Redirect.To) is { } followed)
@@ -61,7 +61,7 @@ public sealed class RedirectFollower(IPathService paths, EntryOptions options, E
                 continue;
             }
 
-            // Not a keyword: an entry, as always. Where none is found, nothing after it can be a keyword either.
+            // Not a short name: an entry, as always. Where none is found, nothing after it can be a short name either.
             if (paths.ToPhysicalPath(walked == "" ? name : walked + "/" + name) is not { } entry)
                 return new FollowedAddress(Path(), lookupFrom, Stopped: true, query);
             currentDirectory = entry;
@@ -97,7 +97,7 @@ public sealed class RedirectFollower(IPathService paths, EntryOptions options, E
         }
     }
 
-    /// <summary>A target in the notes, with what is left of the address after it; the target's names aren't looked up as keywords again.</summary>
+    /// <summary>A target in the app, with what is left of the address after it; the target's names aren't looked up as short names again.</summary>
     private FollowedAddress? Within(IReadOnlyList<string> target, List<string> rest, string query)
         => target.Count > 0 && app.TakesPath(target[0])
             ? null

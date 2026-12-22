@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 namespace Notes.Tests.Integration.Site;
 
 /// <summary>
-/// A site with a <c>_ViewStart</c> and a <c>_Layout</c> of its own (<see cref="SiteNotesAppFactory"/>): the notes stay in their own layout,
+/// A site with a <c>_ViewStart</c> and a <c>_Layout</c> of its own (<see cref="SiteNotesAppFactory"/>): the app stays in its own layout,
 /// as long as the setup doesn't name another.
 /// </summary>
 public sealed class SiteViewsTests(SiteNotesAppFactory app) : IntegrationTest(app), IClassFixture<SiteNotesAppFactory>
@@ -23,7 +23,7 @@ public sealed class SiteViewsTests(SiteNotesAppFactory app) : IntegrationTest(ap
     }
 }
 
-/// <summary>A site that shows the notes in a layout it made for them (<see cref="NotesSetup.Layout"/>, docs/library.md).</summary>
+/// <summary>A site that shows the app in a layout it made for it (<see cref="NotesSetup.Layout"/>, docs/library.md).</summary>
 public sealed class SiteLayoutTests(SiteLayoutNotesAppFactory app) : IntegrationTest(app), IClassFixture<SiteLayoutNotesAppFactory>
 {
     [Theory]
@@ -37,7 +37,7 @@ public sealed class SiteLayoutTests(SiteLayoutNotesAppFactory app) : Integration
 
         Assert.Contains("data-site-layout", page);
         Assert.DoesNotContain("id=\"navbar-menu\"", page);
-        // The parts of the notes: the head, the stack of messages, the scripts, and what the site chose of the menu
+        // The parts of the app: the head, the stack of messages, the scripts, and what the site chose of the menu
         Assert.Contains("name=\"app-root-names\"", page);
         Assert.Contains("id=\"floating-cards\"", page);
         // (The static assets are served under a name with their fingerprint in it)

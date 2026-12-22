@@ -121,7 +121,7 @@
     @* What the markdown looks like. The HTML is made by MarkdownRenderer, which leaves nothing in it that could run a script.
        Kept up to date while it is open (markdown-live.ts), for logged-in users (who have the live connection) and the file as it is now. *@
     bool updatesLive = User.Identity?.IsAuthenticated == true && !Model.ShowsEarlierState;
-    // Opened from its editor in a preview, it has what isn't saved there (markdown-unsaved.ts)
+    // Opened from its editor in a peek, it has what isn't saved there (markdown-unsaved.ts)
     bool showsUnsaved = Model.CanWrite && !Model.ShowsEarlierState;
     <component-style path="@MarkdownAssets.Styles"/>
     @* Unlike the rest of the page, the text is kept to Bootstrap's container widths: long lines over the whole screen are hard to read.
@@ -134,7 +134,7 @@
             {
                 <p id="unsaved-notice" class="small text-secondary" hidden>@MarkdownTexts.WithUnsavedChanges</p>
             }
-            <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-version="@FileVersions.Of(Model.Contents)"
+            <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-version="@Model.Preview.Version"
                 data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
                 data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
                 data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">

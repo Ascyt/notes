@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Hosting;
 namespace Notes.Tests.Integration.Site;
 
 /// <summary>
-/// The pages of the app at the root (<c>Config:AppPath</c> empty, security specification, "Pages outside the notes"): they come first, so the
-/// names they take at the root are no part of the notes.
+/// The pages of the app at the root (<c>Config:AppPath</c> empty, security specification, "Pages that are no entries"): they come first, so the
+/// names they take at the root are no part of the entries.
 /// </summary>
 public sealed class RootAppPathTests(RootAppPathNotesAppFactory app) : IntegrationTest(app), IClassFixture<RootAppPathNotesAppFactory>
 {

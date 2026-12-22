@@ -1,6 +1,6 @@
 # URL parameters
 
-Every parameter the addresses of the notes take, and what it does. An address is the path of an entry (`/docs/plan.md`) with a query; the query says what is asked of it. How each value is checked, and what a wrong one is answered with, is in [User input](user-input.md#the-query); who may do what, in the [security specification](security-specification.md#operations).
+Every parameter the addresses of entries take, and what it does. An address is the path of an entry (`/docs/plan.md`) with a query; the query says what is asked of it. How each value is checked, and what a wrong one is answered with, is in [User input](user-input.md#the-query); who may do what, in the [security specification](security-specification.md#operations).
 
 The rules for all of them:
 
@@ -18,6 +18,7 @@ The rules for all of them:
 | `new-directory`, `new-file` | Directory, *page* | The page makes a new directory or file in it at once and goes there. See [Creating by an address](#creating-by-an-address). |
 | `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
+| `card` | Markdown file, image, video or audio file, *action* | What the [card](../usage/references.md#the-card) of a reference to it shows, as HTML. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), and those a [lock](../preferences/locks.md) hides, marked. Admins only (403 otherwise). |
 | `fragment=<name>` | Any, *action* | A part of the page as HTML, without the page around it: a dialog (`upload`, `archive` with `of=selection`, `history` with `kind`, `open-tabs`, …) or an extra (`recently-opened` with `max`, `tab`). 404 for one that doesn't exist or isn't for the user. See [Fragments](components.md#fragments). |
@@ -38,7 +39,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | Parameter | On | Does |
 |---|---|---|
 | (none), `POST` | File | Saves the body as its text. The header `X-Notes-Version` names the version the text was made on; see [Saving by hand](live-connection.md#saving-by-hand). |
-| `render` (`POST`) | Markdown file, *action* | Renders the body, a text that isn't saved, as the page of the file would show it, as HTML. Saves nothing. For the [preview](components.md#the-preview) opened from the editor. |
+| `render` (`POST`) | Markdown file, *action* | Renders the body, a text that isn't saved, as the page of the file would show it, as HTML. Saves nothing. For the [peek](components.md#the-peek) opened from the editor. |
 | (none), `DELETE` | Entry | Deletes it. |
 | `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). |
 | `rename=<name>` | Entry, *action* | Renames it. |
@@ -98,4 +99,4 @@ See the [history specification](history-specification.md#the-address).
 
 ## Redirects
 
-Any address of the notes may have a [redirect](../preferences/redirects.md) in it, which is followed before anything else, for `GET` and `HEAD`: the query goes along to a target in the notes, together with the target's own (a page answered at once, anything else with a 302; the address wins where both have a parameter), and is dropped for another site (a 302).
+Any address of an entry may have a [redirect](../preferences/redirects.md) in it, which is followed before anything else, for `GET` and `HEAD`: the query goes along to a target in the app, together with the target's own (a page answered at once, anything else with a 302; the address wins where both have a parameter), and is dropped for another site (a 302).

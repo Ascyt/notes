@@ -32,6 +32,19 @@ public sealed class HistoryStateTests(NotesAppFactory app) : HistoryStateTest(ap
     }
 
     [Fact]
+    public async Task References_of_an_earlier_state_are_links_whatever_is_there_now()
+    {
+        SetRoot(historyAllow: ["g:team"]);
+        _ = Tree.File("readme.md", "./docs/a.md:inplace ./vault/secret.md ./missing.md ../x.md");
+        DateTimeOffset then = CommitNow();
+
+        string body = await BodyOf(await Client.GetAsync(Users.Alice, "/readme.md?" + At(then)));
+
+        Assert.Contains("<a href=\"/docs/a.md\">./docs/a.md</a> <a href=\"/vault/secret.md\">./vault/secret.md</a> "
+            + "<a href=\"/missing.md\">./missing.md</a> <span class=\"reference-not-found\">../x.md</span>", body);
+    }
+
+    [Fact]
     public async Task Edit_shows_the_source_of_an_entry_as_it_was_read_only()
     {
         SetRoot(historyAllow: ["g:team"]);

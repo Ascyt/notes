@@ -141,7 +141,7 @@ public sealed class OptionResolverTests : IDisposable
     }
 
     [Fact]
-    public void Redirects_are_decided_keyword_by_keyword_and_only_in_their_own_directory()
+    public void Redirects_are_decided_name_by_name_and_only_in_their_own_directory()
     {
         Config("", options: """{ "redirects": { "cats": "/catPictures", "dogs": "/dogPictures", "fish": "/fishPictures" } }""",
             forced: """{ "redirects": { "fish": "/aquarium" } }""");

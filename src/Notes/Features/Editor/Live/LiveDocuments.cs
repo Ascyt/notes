@@ -391,6 +391,21 @@ public sealed partial class LiveDocuments(LiveConnections connections, IPathServ
         }
     }
 
+    /// <summary>The text as the page of the file reads it: as it is edited live, otherwise on disk. Null if it is gone or no text.</summary>
+    public async Task<string?> CurrentTextOfAsync(string physicalPath)
+    {
+        if (await TextOfAsync(physicalPath) is { } live)
+            return live;
+        try
+        {
+            return File.Exists(physicalPath) ? await FileVersions.ReadTextAsync(physicalPath, config.Limits.MaxTextBytes) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// A save of the file (from a page that doesn't edit it live) while it is edited live. Made on the version the document is at
     /// (<paramref name="expectedVersion"/>, null: not said), it is taken as a change of the document, which its pages get, and written with the

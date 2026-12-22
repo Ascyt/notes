@@ -50,7 +50,7 @@ Some options can be set in the address of a page, for that page only: `autoSave`
 
 In every layer, an option that isn't there is **not set**: the next layer decides. An option set to `null` is **set to automatic**: it stops the layers below it from deciding, and the value is what is inferred, or the default. So `"title": null` in a user's preferences takes away a title the configuration gives, and the entry is shown by its Markdown title or its name again; `"lock": null` lifts a lock of `options` (not one of `forcedOptions`, which comes first).
 
-An option whose value is an object (`ordering`, `downloadArchive`) is decided property by property: `"ordering": { "direction": "asc" }` changes the direction and leaves `by` to the layers below. `redirects` is decided keyword by keyword (see [Redirects](redirects.md#where-they-are-set)).
+An option whose value is an object (`ordering`, `downloadArchive`) is decided property by property: `"ordering": { "direction": "asc" }` changes the direction and leaves `by` to the layers below. `redirects` is decided name by name (see [Redirects](redirects.md#where-they-are-set)).
 
 ## Along the path
 
@@ -109,17 +109,17 @@ The options of a configuration are checked like everything else in it, when it i
 
 ### A user's preferences
 
-Each user who set anything has a file in the app's data, `_/users/<id>/preferences.json`, named after their Keycloak id (as the folder of their uploads: a hash of it where the id isn't letters, digits and `-`). No path of the notes leads to it, and only the user changes it, through the pages of the app.
+Each user who set anything has a file in the app's data, `_/users/<id>/preferences.json`, named after their Keycloak id (as the folder of their uploads: a hash of it where the id isn't letters, digits and `-`). No path of the app leads to it, and only the user changes it, through the pages of the app.
 
 ```jsonc
 {
-    "version": "3.2.0",
+    "version": "3.3.0",
     // About the user themselves, shown to others.
     "profile": {
         "displayName": "Alice",
         "color": "#3b82f6"
     },
-    // Options for paths of the notes, as in a configuration.
+    // Options for paths of the app, as in a configuration.
     "entries": [
         { "path": "/", "options": { "theme": "dark", "autoSave": false } },
         { "path": "/work", "options": { "ordering": { "by": "modified" } } },

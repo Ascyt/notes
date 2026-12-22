@@ -19,7 +19,7 @@
     }
 
     interface AppliedRedirect {
-        keyword: string;
+        shortName: string;
         to: string;
         title: string | null;
         listed: boolean;
@@ -29,7 +29,7 @@
 
     interface AppliedOptions {
         settings: AppliedSetting[];
-        /** Null for a file, which has no keywords. */
+        /** Null for a file, which has no short names. */
         redirects: AppliedRedirect[] | null;
         redirectsDescription: string;
         redirectsValues: string;
@@ -306,7 +306,7 @@
                 lines.push('    "redirects": {   // ' + applies.redirectsValues);
                 applies.redirects.forEach(function (redirect, index) {
                     const json = redirectText(redirect);
-                    const start = '        ' + JSON.stringify(redirect.keyword) + ': ';
+                    const start = '        ' + JSON.stringify(redirect.shortName) + ': ';
                     lines.push(start + json + (index < applies.redirects!.length - 1 ? ',' : ''));
                     marks.push({
                         line: lines.length, startColumn: start.length + 1, endColumn: start.length + 1 + json.length, source: redirect.source,

@@ -20,5 +20,5 @@ Every page of an entry has the sliders button in its toolbar (P). It opens the p
 - [The options](preferences/options.md): every option, with its values and default.
 - [The listing](preferences/listing.md): titles, pinned entries, the order of a directory, and the names of new entries.
 - [Locks](preferences/locks.md): freezing an entry (`readonly`), closing it (`locked`) or hiding it (`hidden`), also for admins.
-- [Redirects](preferences/redirects.md): short addresses that lead somewhere else, inside the notes or out of them.
+- [Redirects](preferences/redirects.md): short addresses that lead somewhere else, inside the app or out of them.
 - [Editing preferences](preferences/editing.md): the preferences page of an entry, and the account page.

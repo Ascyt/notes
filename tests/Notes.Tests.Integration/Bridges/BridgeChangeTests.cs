@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Notes.Tests.Integration.Bridges;
 
-/// <summary>Changing the notes through bridges: creating, saving, uploading, and copies and moves between physical directories (docs/administration/bridges.md).</summary>
+/// <summary>Changing the entries through bridges: creating, saving, uploading, and copies and moves between physical directories (docs/administration/bridges.md).</summary>
 public sealed class BridgeChangeTests(BridgedNotesAppFactory app) : BridgeTest(app)
 {
     [Fact]

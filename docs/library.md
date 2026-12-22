@@ -1,8 +1,8 @@
-# Using the notes in a site
+# Using the app in a site
 
-The notes are a library (the project `src/Notes`), which a site of its own uses: it adds them in its `Program.cs` and keeps everything else of its own. The site the repository deploys (`src/Notes.Host`) is one such site, with nothing but the notes; it is the example to start from.
+The app is a library (the project `src/Notes`), which a site of its own uses: it adds them in its `Program.cs` and keeps everything else of its own. The site the repository deploys (`src/Notes.Host`) is one such site, with nothing but the app; it is the example to start from.
 
-## A site with the notes
+## A site with the app
 
 ```csharp
 using Notes;
@@ -20,11 +20,11 @@ app.Run();
 
 The three calls, in this order:
 
-- **`builder.AddNotes()`** adds the services of the notes, with their settings from the site's configuration (the section `Config`, see [Configuration](administration/configuration.md) and [Limits](administration/limits.md)). Settings that make no sense don't let the site start.
-- **`app.UseNotes()`** gets the notes ready before the first request (their folder, the [bridges](administration/bridges.md), the [history](administration/history.md), the migrations of the configurations), schedules the background jobs, and adds what the requests of the notes go through: the security headers, the [kill switch](administration/kill-switch.md), the error page, routing and the login. It comes where the pipeline would have its routing, after what the site does with every request first (forwarded headers, HTTPS, an exception handler).
-- **`app.MapNotes()`** maps the pages of the notes and, if the setup has it, Hangfire's dashboard. The scripts and styles of the notes are static assets of the library (at `/_content/Notes/…`), which `app.MapStaticAssets()` of the site serves along with its own.
+- **`builder.AddNotes()`** adds the services of the app, with their settings from the site's configuration (the section `Config`, see [Configuration](administration/configuration.md) and [Limits](administration/limits.md)). Settings that make no sense don't let the site start.
+- **`app.UseNotes()`** gets the app ready before the first request (its directory, the [bridges](administration/bridges.md), the [history](administration/history.md), the migrations of the configurations), schedules the background jobs, and adds what the requests of the app go through: the security headers, the [kill switch](administration/kill-switch.md), the error page, routing and the login. It comes where the pipeline would have its routing, after what the site does with every request first (forwarded headers, HTTPS, an exception handler).
+- **`app.MapNotes()`** maps the pages of entries and, if the setup has it, Hangfire's dashboard. The scripts and styles of the app are static assets of the library (at `/_content/Notes/…`), which `app.MapStaticAssets()` of the site serves along with its own.
 
-What is the site's own: forwarded headers behind a reverse proxy, HTTPS and HSTS, an exception handler (the notes have an error page, `app.NotesErrorPage()`, that says nothing about how the site is run), and anything else the site has.
+What is the site's own: forwarded headers behind a reverse proxy, HTTPS and HSTS, an exception handler (the app has an error page, `app.NotesErrorPage()`, that says nothing about how the site is run), and anything else the site has.
 
 ## Choices in code
 
@@ -40,23 +40,23 @@ builder.AddNotes(setup =>
 
 | Choice | Default | What it is |
 |---|---|---|
-| `ConfigSection` | `"Config"` | The section of the configuration with the settings of the notes. |
-| `Layout` | the notes' own | The layout the pages of the notes are shown in, by its full path (see [A layout of the site's own](#a-layout-of-the-sites-own)). |
+| `ConfigSection` | `"Config"` | The section of the configuration with the settings of the app. |
+| `Layout` | the app's own | The layout the pages of entries are shown in, by its full path (see [A layout of the site's own](#a-layout-of-the-sites-own)). |
 | `ConfigureHangfire` | in memory | Where Hangfire keeps the background jobs. They are scheduled again at every start, so memory loses nothing that matters. |
 | `HangfireDashboard` | `true` | Whether the site has Hangfire's dashboard, for admins only, among the pages of the app (`/_/Hangfire`). Without it there is no link to it in the menu either. |
 
-Hangfire is part of the notes: the background jobs need it, the dashboard doesn't. When the jobs run is a setting (`Config:Jobs`, see [Background jobs](administration/jobs.md)).
+Hangfire is part of the app: the background jobs need it, the dashboard doesn't. When the jobs run is a setting (`Config:Jobs`, see [Background jobs](administration/jobs.md)).
 
-## What the notes take of the site
+## What the app takes of the site
 
-By default the notes answer every address of the site, and the pages of the app itself are under `/_/` (`/_/Login`, `/_/About`, …). Two settings change that:
+By default the app answers every address of the site, and the pages of the app itself are under `/_/` (`/_/Login`, `/_/About`, …). Two settings change that:
 
 | Setting | Default | What it is |
 |---|---|---|
-| `Config:Exposed` | all of the notes | The directories of the notes the site shows, each with everything in it, at their paths as they are in the notes. |
+| `Config:Exposed` | all of the app | The directories of the app the site shows, each with everything in it, at their paths as they are in the app. |
 | `Config:AppPath` | `/_` | Where the pages of the app are: `/_`, another address such as `/app`, or empty for the root (`/Login`). |
 
-A site with pages of its own, and the notes in its `files` directory:
+A site with pages of its own, and the app in its `files` directory:
 
 ```json
 "Config": {
@@ -66,12 +66,12 @@ A site with pages of its own, and the notes in its `files` directory:
 }
 ```
 
-Then `/files/report.md` is `files/report.md` of the notes, and its breadcrumb starts at `files`. Every other address is the site's: its own start page at `/`, with a link to `/files`, and the pages of the app at `/Login`, `/About` and so on. A directory may also be deeper in the notes (`"notes/files"` is shown at `/notes/files`). Both kinds of name are taken from the notes:
+Then `/files/report.md` is the app's `files/report.md`, and its breadcrumb starts at `files`. Every other address is the site's: its own start page at `/`, with a link to `/files`, and the pages of the app at `/Login`, `/About` and so on. A directory may also be deeper in the app (`"notes/files"` is shown at `/notes/files`). Both kinds of name are taken from the app:
 
 - **What isn't exposed is no part of the site**, for anyone, admins too: it answers like a missing path, also in the history, and nothing exposed leads out of it. Whether someone may see an exposed directory is still up to the permissions, also of the directories above it, which aren't shown (see the [security specification](development/security-specification.md#exposed-folders)). An exposed directory can't be deleted, moved or renamed. A directory in the setting that isn't there doesn't let the site start.
-- **The pages of the app come first.** The name they take at the root of the notes (`_` for `/_`, `app` for `/app`, or with an empty address `Login`, `About`, `Error`, `Logout`, `Shutdown` and `Hangfire`) is no part of the notes: a directory of that name is hidden, and nothing new at the root gets it. So is `_content`, where the scripts and styles are.
+- **The pages of the app come first.** The name they take at the root (`_` for `/_`, `app` for `/app`, or with an empty address `Login`, `About`, `Error`, `Logout`, `Shutdown` and `Hangfire`) is not free for entries: a directory of that name is hidden, and nothing new at the root gets it. So is `_content`, where the scripts and styles are.
 
-A breadcrumb starts at the exposed directory. Links of the site can stand before it, as if they were directories above (`Config:BreadcrumbParents`, in their order), so that the notes look like a part of the site:
+A breadcrumb starts at the exposed directory. Links of the site can stand before it, as if they were directories above (`Config:BreadcrumbParents`, in their order), so that the app looks like a part of the site:
 
 ```json
 "BreadcrumbParents": [
@@ -80,7 +80,7 @@ A breadcrumb starts at the exposed directory. Links of the site can stand before
 ]
 ```
 
-Each has a name and an address: one of the site (`/…`) or of another one (`https://…`). They lead out of the notes, so an earlier state that is shown stays behind. One without a name, or with an address that is none, doesn't let the site start.
+Each has a name and an address: one of the site (`/…`) or of another one (`https://…`). They lead out of the app, so an earlier state that is shown stays behind. One without a name, or with an address that is none, doesn't let the site start.
 
 The logins go through Keycloak, which the settings name (`Config:Auth`, see [Sessions](administration/sessions.md)).
 
@@ -123,7 +123,7 @@ What is changed of one component doesn't change another, and none of it needs th
 
 ## A layout of the site's own
 
-By default the pages of the notes are shown in the notes' own layout: a menu with the title, About, the theme and the login, and a footer. A site can show them in a layout of its own instead (`setup.Layout = "/Pages/Shared/_NotesInSite.cshtml"`), made of its own header and footer and these parts of the notes, which need nothing of the page:
+By default the pages of entries are shown in the app's own layout: a menu with the title, About, the theme and the login, and a footer. A site can show them in a layout of its own instead (`setup.Layout = "/Pages/Shared/_NotesInSite.cshtml"`), made of its own header and footer and these parts of the app, which need nothing of the page:
 
 | Part | Where | What it is |
 |---|---|---|
@@ -136,7 +136,7 @@ By default the pages of the notes are shown in the notes' own layout: a menu wit
 | `/Pages/Shared/AppLayout/_AccountUser.cshtml` | optional, in place of `_AccountMenu` | Who is logged in, as the way to their account page (where logging out is), or logging in. |
 | `/Pages/Shared/AppLayout/_ThemeToggle.cshtml` | optional | The button with the menu of the [themes](usage/browsing.md#themes); without it the theme is the one the option `theme` sets, else the system's. |
 
-In a [preview](usage/browsing.md#preview) a page is shown without what is around it: the header, the footer and anything else of the site get the attribute `data-outside-preview`, which hides them there.
+In a [peek](usage/browsing.md#peek) a page is shown without what is around it: the header, the footer and anything else of the site get the attribute `data-outside-peek`, which hides them there.
 
 ```cshtml
 <!DOCTYPE html>
@@ -146,7 +146,7 @@ In a [preview](usage/browsing.md#preview) a page is shown without what is around
     <partial name="/Pages/Shared/AppLayout/_Head.cshtml"/>
 </head>
 <body>
-<header id="site-header" class="sticky-top" data-outside-preview>
+<header id="site-header" class="sticky-top" data-outside-peek>
     <a href="/">The organization</a>
     <partial name="/Pages/Shared/AppLayout/_AccountMenu.cshtml"/>
 </header>
@@ -157,4 +157,4 @@ In a [preview](usage/browsing.md#preview) a page is shown without what is around
 </html>
 ```
 
-The title of the page is in `ViewData["Title"]`: what the page shows, the directory it is in and the title of the site (`File • docs/notes • Notes`), made by `LayoutTexts.PageTitle`, which a site can override. A header that stays at the top gets the id `site-header`, so that the breadcrumb of the notes stays below it. The site's own `_ViewStart` and `_Layout` stay its own: the notes never use them unless the setup names one.
+The title of the page is in `ViewData["Title"]`: what the page shows, the directory it is in and the title of the site (`File • docs/notes • Notes`), made by `LayoutTexts.PageTitle`, which a site can override. A header that stays at the top gets the id `site-header`, so that the breadcrumb of the app stays below it. The site's own `_ViewStart` and `_Layout` stay its own: the app never uses them unless the setup names one.

@@ -84,7 +84,7 @@ public sealed class UserPreferencesTests : IDisposable
     [Fact]
     public void Saving_text_keeps_it_as_it_is_and_refuses_what_is_invalid()
     {
-        const string text = "{\n    // mine\n    \"version\": \"3.2.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
+        const string text = "{\n    // mine\n    \"version\": \"3.3.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
 
         Assert.Empty(_store.SaveText("alice-id", text));
         Assert.Equal(text, File.ReadAllText(FileOf("alice-id")));
@@ -128,7 +128,7 @@ public sealed class UserPreferencesTests : IDisposable
         Assert.Equal("Al", preferences.Profile.DisplayName);
         Assert.Equal("B", preferences.OptionsOf("displayName")!.Redirects["a"]!.Title);
         Assert.Equal("""
-            { "version": "3.2.0", /* me */ "profile": { "displayName": "Al" },
+            { "version": "3.3.0", /* me */ "profile": { "displayName": "Al" },
               "entries": [ { "path": "/displayName", "options": { "title": "Plan", "redirects": { "a": { "to": "/b", "title": "B" } } } } ] }
             """, File.ReadAllText(FileOf("alice-id")));
     }
@@ -145,7 +145,22 @@ public sealed class UserPreferencesTests : IDisposable
 
         Assert.Equal("Al", _store.Get("alice-id").Counting.Profile.DisplayName);
         Assert.Equal("""
-            { "version": "3.2.0", "profile": { "displayName": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
+            { "version": "3.3.0", "profile": { "displayName": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
+            """, File.ReadAllText(FileOf("alice-id")));
+    }
+
+    [Fact]
+    public void A_file_of_3_2_0_gets_the_new_name_of_the_option_of_new_directories()
+    {
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(FileOf("alice-id"))!);
+        File.WriteAllText(FileOf("alice-id"), """
+            { "version": "3.2.0", "entries": [ { "path": "/newFolderName", "options": { "newFolderName": "x", "redirects": { "newFolderName": "/b" } } } ] }
+            """);
+
+        _store.LoadAll();
+
+        Assert.Equal("""
+            { "version": "3.3.0", "entries": [ { "path": "/newFolderName", "options": { "newDirectoryName": "x", "redirects": { "newFolderName": "/b" } } } ] }
             """, File.ReadAllText(FileOf("alice-id")));
     }
 

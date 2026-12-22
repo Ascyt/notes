@@ -122,7 +122,7 @@ public sealed class FileServingTests : IDisposable
     {
         string path = _notes.Files.File(name, contents);
         FileView view = new() { VirtualPath = name, PhysicalPath = path };
-        await view.InitAsync(_previews);
+        await view.InitAsync(_previews, new System.Security.Claims.ClaimsPrincipal());
         return view;
     }
 
@@ -162,7 +162,7 @@ public sealed class FileServingTests : IDisposable
     {
         string path = _notes.Files.File("big.md", new string('a', 2000));
         FileView view = new() { VirtualPath = "big.md", PhysicalPath = path, MaxTextBytes = 1000 };
-        await view.InitAsync(_previews);
+        await view.InitAsync(_previews, new System.Security.Claims.ClaimsPrincipal());
 
         Assert.True(view.IsTooLarge);
         Assert.Equal("", view.Contents);
@@ -185,7 +185,7 @@ public sealed class FileServingTests : IDisposable
         {
             string path = _notes.Files.File(name, "# T");
             FileView view = new() { VirtualPath = name, PhysicalPath = path, CanWrite = canWrite, EditRequested = edit };
-            await view.InitAsync(_previews);
+            await view.InitAsync(_previews, new System.Security.Claims.ClaimsPrincipal());
             return view;
         }
 

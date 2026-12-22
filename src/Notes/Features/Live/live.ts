@@ -25,8 +25,8 @@
     const LONGEST_WAIT_MS = 30000;
     const PAGE_HEADER = 'X-Notes-Page';
     const OPERATION_HEADER = 'X-Notes-Operation';
-    // (A preview over the page has the storage of the page's tab, but is one of its own)
-    const TAB_KEY = window.isInPreview ? 'notes.preview-tab' : 'notes.tab';
+    // (A peek over the page has the storage of the page's tab, but is one of its own)
+    const TAB_KEY = window.isInPeek ? 'notes.peek-tab' : 'notes.tab';
     const handlers: Array<[string, (data: unknown) => void]> = [];
     const connectedHandlers: Array<() => void> = [];
     const disconnectedHandlers: Array<() => void> = [];

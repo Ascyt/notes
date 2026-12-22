@@ -5,7 +5,7 @@ using Notes.Features.History;
 
 namespace Notes.Tests.Integration.History;
 
-/// <summary>What the endpoints that change the notes put into the history (when it commits is tested on its own, in the unit tests).</summary>
+/// <summary>What the endpoints that change the entries put into the history (when it commits is tested on its own, in the unit tests).</summary>
 public sealed class HistoryTests : IntegrationTest
 {
     public HistoryTests(NotesAppFactory app) : base(app)

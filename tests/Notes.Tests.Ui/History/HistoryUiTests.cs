@@ -23,7 +23,7 @@ public sealed class HistoryUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     private async Task<string> InUtcAsync(string localTime)
         => await Page.EvaluateAsync<string>("value => new Date(value).toISOString().replace(/\\.\\d{3}Z$/, 'Z')", localTime);
 
-    /// <summary>Commits the notes as they are, and moves the app's clock past it. Returns a time (as the address has it) of which this is the state before.</summary>
+    /// <summary>Commits the entries as they are, and moves the app's clock past it. Returns a time (as the address has it) of which this is the state before.</summary>
     private string CommitState()
     {
         App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Idle);

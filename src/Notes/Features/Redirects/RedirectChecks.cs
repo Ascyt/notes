@@ -5,7 +5,7 @@ using Notes.Features.Preferences.Options;
 namespace Notes.Features.Redirects;
 
 /// <summary>
-/// What saving redirects checks beyond their form, which needs to know where they are (docs/preferences/redirects.md): a keyword may not be the
+/// What saving redirects checks beyond their form, which needs to know where they are (docs/preferences/redirects.md): a short name may not be the
 /// name of an entry in the directory, and a target may not lead above the root or to the app's own addresses.
 /// </summary>
 public sealed class RedirectChecks(IPathService paths, AppAddresses app, OptionTexts texts)
@@ -16,17 +16,17 @@ public sealed class RedirectChecks(IPathService paths, AppAddresses app, OptionT
     {
         List<string> problems = [];
         string[] directoryNames = virtualDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        foreach ((string keyword, Redirect? redirect) in block.Redirects)
+        foreach ((string shortName, Redirect? redirect) in block.Redirects)
         {
             if (redirect is null)
                 continue;
-            string at = StrictJson.Join(StrictJson.Join(where, OptionSettings.Redirects), keyword);
+            string at = StrictJson.Join(StrictJson.Join(where, OptionSettings.Redirects), shortName);
 
             // The entry would never be reached by its address any more
-            if (paths.ToPhysicalPath(virtualDirectory == "" ? keyword : virtualDirectory + "/" + keyword) is not null)
-                problems.Add(texts.KeywordNamesEntry(at));
+            if (paths.ToPhysicalPath(virtualDirectory == "" ? shortName : virtualDirectory + "/" + shortName) is not null)
+                problems.Add(texts.ShortNameNamesEntry(at));
 
-            // (Another site's address leads nowhere in the notes)
+            // (Another site's address leads nowhere in the app)
             if (RedirectTargets.KindOf(redirect.To) is RedirectTargetKind.OtherSite)
                 continue;
             if (RedirectTargets.PathOf(redirect.To, directoryNames) is not { } target)

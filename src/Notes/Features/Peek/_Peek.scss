@@ -1,7 +1,7 @@
-// The preview (preview.ts): its dialog, and what its page leaves out
+// The peek (peek.ts): its dialog, and what its page leaves out
 
 // As large as the screen allows, with a little of the page behind it to show that it is only over it
-#preview-modal {
+#peek-modal {
   .modal-dialog {
     width: calc(100% - 2rem);
     max-width: 100rem;
@@ -29,7 +29,7 @@
   }
 }
 
-#preview-frame {
+#peek-frame {
   display: block;
   width: 100%;
   height: 100%;
@@ -39,7 +39,7 @@
   color-scheme: light;
 }
 
-#preview-loading {
+#peek-loading {
   position: absolute;
   inset: 0;
   display: flex;
@@ -53,8 +53,8 @@
 }
 
 // The page in it: without what belongs to the page around it
-.in-preview {
-  [data-outside-preview],
+.in-peek {
+  [data-outside-peek],
   .sticky-breadcrumb {
     display: none !important;
   }
@@ -68,9 +68,9 @@
   }
 }
 
-// Holding a finger on a link opens the preview instead of the menu of the browser (iOS) and of selecting its text
+// Holding a finger on a link opens the peek instead of the menu of the browser (iOS) and of selecting its text
 @media (pointer: coarse) {
-  a[data-preview="hold"],
+  a[data-peek="hold"],
   .markdown-body a[href^="/"] {
     -webkit-touch-callout: none;
     user-select: none;

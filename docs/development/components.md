@@ -108,7 +108,7 @@ Markup that several components have the same is written once. What is a few attr
 | `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. |
 | `<progress-bar label percent striped inline>` | A progress bar. The script moves it; `percent` is where it starts. `inline` makes it of spans, to stand in a line of text. |
 | `<password-field id toggle-id label show-label>` | A password field with the button that shows it. |
-| `_UploadProgress` (a partial) | The spinner, status line and bar of a dialog that sends files: the upload's and that of the media of a note. |
+| `_UploadProgress` (a partial) | The spinner, status line and bar of a dialog that sends files: the upload's and that of the media of a file. |
 
 A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
 
@@ -118,7 +118,7 @@ A fragment is a part of a page that the browser fetches on its own, as HTML: a d
 
 | Kind | Answered | For |
 |---|---|---|
-| `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the preview, the kill switch |
+| `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the peek, the kill switch |
 | `IEntryFragment` | Like an action of the entry (`FragmentHandler`), for who may read it | What is about the entry: uploading, its history, downloading an archive |
 
 Each says itself who gets it (`ViewFor` gives null for everyone else), and is answered with 404 otherwise, like one that doesn't exist. Hiding the button is not enough.
@@ -140,15 +140,15 @@ An extra is loaded by HTMX once the page is there: an element with `hx-get="?fra
 
 HTMX comes through LibMan (`src/Notes/libman.json`), as the other libraries do: after a change of that file, `libman restore` is run in `src/Notes`.
 
-## The preview
+## The peek
 
-Shift and a click (or a long tap) on a link with `data-preview` opens its page in a dialog (`src/Notes/Features/Preview`, [for users](../usage/browsing.md#preview)). The page in it is the usual one in an `<iframe>`, not a fragment: a page has scripts, shortcuts and a live connection, which count on being the only ones.
+Shift and a click (or a long tap) on a link with `data-peek` opens its page in a dialog, the peek (`src/Notes/Features/Peek`, [for users](../usage/browsing.md#peek)). The page in it is the usual one in an `<iframe>`, not a fragment: a page has scripts, shortcuts and a live connection, which count on being the only ones.
 
-- **Which links:** `data-preview="hold"` opens by both ways, `"click"` only by Shift and a click (the picture of a media tile, as holding it selects). A button of the toolbar has it through `ToolbarButton.HasPreview`. The links of a rendered note to other entries need no attribute.
-- **The page in it** knows that it is in a preview (`window.isInPreview`, and the class `in-preview` on `<html>`). What is marked `data-outside-preview` (the header and the footer) and the breadcrumb are hidden. Another preview opened in it takes its place.
-- **Keys** are those of the page in it, also while the focus is on the frame of the dialog, which hands them on. Escape closes the preview where it did nothing in the page. Holding Right Ctrl shows the shortcuts of the dialog with those of the page: that of the × only where Escape would close the preview.
-- **From the editor of a note**, the Preview button shows the note with what isn't saved (`markdown-unsaved.ts`): the editor has its text rendered by the server (`POST ?render`), and the page in the preview puts it in place of the saved one and isn't updated live. With auto-save the server has the text already.
-- **The same file edited in both:** the editor in the preview starts with the draft of the one behind it. If it leaves another text, the page behind is loaded again and goes on with that one, rather than overwriting it with its older one.
+- **Which links:** `data-peek="hold"` opens by both ways, `"click"` only by Shift and a click (the picture of a media tile, as holding it selects). A button of the toolbar has it through `ToolbarButton.HasPeek`. The links of a rendered file to other entries need no attribute.
+- **The page in it** knows that it is in a peek (`window.isInPeek`, and the class `in-peek` on `<html>`). What is marked `data-outside-peek` (the header and the footer) and the breadcrumb are hidden. Another peek opened in it takes its place.
+- **Keys** are those of the page in it, also while the focus is on the frame of the dialog, which hands them on. Escape closes the peek where it did nothing in the page. Holding Right Ctrl shows the shortcuts of the dialog with those of the page: that of the × only where Escape would close the peek.
+- **From the editor of a Markdown file**, the Preview button shows the file with what isn't saved (`markdown-unsaved.ts`): the editor has its text rendered by the server (`POST ?render`), and the page in the peek puts it in place of the saved one and isn't updated live. With auto-save the server has the text already.
+- **The same file edited in both:** the editor in the peek starts with the draft of the one behind it. If it leaves another text, the page behind is loaded again and goes on with that one, rather than overwriting it with its older one.
 - **The focus** goes back to where it was, so typing in an editor goes on at the cursor.
 - **Closing it** asks first if the page in it has unsaved changes. If the page in it sent something (any request but a `GET`), the page behind is loaded again, unless it has unsaved changes itself.
 - It has its own id as a tab, so it is listed in the open tabs like any other page.
@@ -172,12 +172,12 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `ListingTexts` | The directory listing (headings, empty states, the media grid) |
 | `CreateTexts`, `RenameTexts`, `SelectionTexts`, `UploadTexts`, `TransferTexts`, `ArchiveTexts` | The components of those names (the archive's is the dialog that asks how to make one), and what their handlers answer |
 | `BusyTexts` | What covers the page while something long runs (`_BusyOverlay`, see `whileBusy` in `site.ts`) |
-| `EditorTexts`, `InsertMediaTexts`, `MarkdownTexts`, `MediaTexts` | The editors and the dialog that puts a file into a note, the preview, what is shown of media |
+| `EditorTexts`, `InsertMediaTexts`, `MarkdownTexts`, `MediaTexts` | The editors and the dialog that puts a file into a Markdown file, the preview, what is shown of media |
 | `HistoryTexts` | The history views, and the description of a commit |
 | `ConfigEditorTexts`, `ConfigTexts` | The configuration editor, and what is said about a configuration (errors, the meaning of each setting) |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |
 | `RunnerTexts` | The runner (the field that goes to an entry by name) |
-| `DialogTexts`, `LoadingTexts`, `PreviewTexts` | What is said while a dialog or an extra loads (or that it can't be), the preview |
+| `DialogTexts`, `LoadingTexts`, `PeekTexts` | What is said while a dialog or an extra loads (or that it can't be), the peek |
 | `LayoutTexts`, `AppPageTexts`, `AuthTexts`, `KillSwitchTexts` | The layout, the pages of the app, the login, the page of a shut down app |
 
 Texts are for the interface only. The names of things in the code stay English and generic (`App`, `Entry`).

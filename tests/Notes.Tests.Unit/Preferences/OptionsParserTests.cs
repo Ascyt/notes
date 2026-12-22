@@ -43,7 +43,7 @@ public sealed class OptionsParserTests
         OptionsBlock block = Valid("""
             {
               "inherit": false, "title": "Photos", "pinned": true, "lock": "readonly",
-              "newFileName": "{dd}.{MM}.{yyyy}.md", "newFolderName": "{{x}} {yy}",
+              "newFileName": "{dd}.{MM}.{yyyy}.md", "newDirectoryName": "{{x}} {yy}",
               "ordering": { "by": "modified", "direction": "asc" }, "recentlyOpened": 0, "downloadArchive": { "filetype": "zip", "compressionLevel": 0 },
               "autoSave": false, "openMarkdownIn": "editor", "editor": "simple", "zoom": 150, "theme": "dark",
               "redirects": { "cats": "/catPictures", "video": { "to": "https://example.com/v?x=1", "listed": true } }
@@ -92,8 +92,8 @@ public sealed class OptionsParserTests
     [InlineData("""{ "newFileName": "{year}.md" }""")]
     [InlineData("""{ "newFileName": "{yyyy.md" }""")]
     [InlineData("""{ "newFileName": "a}.md" }""")]
-    [InlineData("""{ "newFolderName": "con" }""")]
-    [InlineData("""{ "newFolderName": "x." }""")]
+    [InlineData("""{ "newDirectoryName": "con" }""")]
+    [InlineData("""{ "newDirectoryName": "x." }""")]
     public void A_value_an_option_doesnt_take_is_an_error(string json)
         => Invalid(json);
 
@@ -195,7 +195,7 @@ public sealed class OptionsParserTests
     [InlineData("""{ "redirects": { "a": { "title": "A" } } }""")]
     [InlineData("""{ "redirects": { "a": 1 } }""")]
     [InlineData("""{ "redirects": [] }""")]
-    public void Keywords_are_names_once_each_with_a_target(string json)
+    public void Short_names_are_names_once_each_with_a_target(string json)
         => Invalid(json);
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class OptionsParserTests
     }
 
     [Fact]
-    public void Null_takes_a_keyword_away()
+    public void Null_takes_a_short_name_away()
     {
         OptionsBlock block = Valid("""{ "redirects": { "cats": null } }""");
 

@@ -10,7 +10,7 @@ public class MarkdownTexts
     public virtual string EditHere => "Edit here";
     public virtual string ViewSourceHere => "View the source here";
 
-    /// <summary>Above the text, in a preview opened from the editor.</summary>
+    /// <summary>Above the text, in a peek opened from the editor.</summary>
     public virtual string WithUnsavedChanges => "With the changes that aren't saved yet.";
 
     // Above the source of a file that isn't rendered

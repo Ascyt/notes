@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Notes.Tests.Integration.Archives;
 
-/// <summary>A zip download is made while it is sent, so the notes can change (and time pass) while it runs.</summary>
+/// <summary>A zip download is made while it is sent, so the entries can change (and time pass) while it runs.</summary>
 public sealed class DownloadTimingTests : TimingTest
 {
     /// <summary>Holds the zip of alice's download when it asks about <paramref name="path"/>, until the returned release is called.</summary>

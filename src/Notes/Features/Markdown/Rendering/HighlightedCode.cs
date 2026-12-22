@@ -17,7 +17,7 @@ namespace Notes.Features.Markdown.Rendering;
 /// </summary>
 /// <remarks>
 /// Each block has a formatter of its own. ColorCode's keeps what it writes to in itself, so one that is shared by renderings running at
-/// the same time writes the code of one note into the page of another.
+/// the same time writes the code of one file into the page of another.
 /// </remarks>
 public sealed class HighlightedCode : IMarkdownExtension
 {

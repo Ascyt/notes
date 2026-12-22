@@ -58,14 +58,14 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
         }));
 
     /// <summary>
-    /// The redirect whose keyword the last part is, which comes before what it matches. Tab completes to its target, if that is a directory that
+    /// The redirect whose short name the last part is, which comes before what it matches. Tab completes to its target, if that is a directory that
     /// can be gone into.
     /// </summary>
     private RunnerResultEntry ResultOf(EntryRequest request, RedirectLink redirect)
     {
-        string path = PathOf(redirect.KeywordPath);
+        string path = PathOf(redirect.ShortNamePath);
         string completion = redirect.VirtualPath is { } target && resolver.CanGoInto(request.User, target) ? CompletionOf(target, canGoInto: true) : path;
-        return new RunnerResultEntry(redirect.Href, path, completion, redirect.Keyword, redirect.ShownName, redirect.Icon, PasswordLocked: false,
+        return new RunnerResultEntry(redirect.Href, path, completion, redirect.ShortName, redirect.ShownName, redirect.Icon, PasswordLocked: false,
             LeadsTo: redirect.Target);
     }
 

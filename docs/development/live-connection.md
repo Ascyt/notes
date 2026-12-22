@@ -154,7 +154,7 @@ The preview of a markdown file follows the file while it is open, for logged-in 
 
 | Method | Does | Answers |
 |---|---|---|
-| `WatchPreview(version)` | The page shows the preview of the file it has open (`EntryPath`), made of the text of `version` (`FileVersions.Of`, on the page as `data-version`). Called each time it is connected (again). | `{ ok }`, and if the text is another by now (changed before the page connected, or while its connection was lost) also `{ blocks, version }`: all of it, which the page puts in place of what it has. `{ ok: false }` for no markdown file, or one it may not read. |
+| `WatchPreview(version)` | The page shows the preview of the file it has open (`EntryPath`), as `version` (`RenderedMarkdown.Version`, on the page as `data-version`; that of what is shown, not of the text, as files put in place and references change without it). Called each time it is connected (again). | `{ ok }`, and if it is another by now (changed before the page connected, or while its connection was lost) also `{ blocks, version }`: all of it, which the page puts in place of what it has. `{ ok: false }` for no markdown file, or one it may not read. |
 
 | Message | Told |
 |---|---|
@@ -193,7 +193,7 @@ What a user opened last (specified in [The listing](../preferences/listing.md#re
 - The section is an [extra](components.md#extras) (`?fragment=recently-opened&max=&tab=`), which the page only has if there may be something to show (`RecentlyOpenedEntries.MayHaveSome`). It is fetched once the page is there, and again when the message has other paths than it shows.
 - It shows as many of them as the option says (`max`, `data-max-entries`): the option may come from the page's address, which the connection doesn't know.
 
-The page says which tab it is in when it fetches the list (`tab`), and the entry that tab showed before is left out: the server may not know yet that the tab went on to this page. A [preview](components.md#the-preview) is a tab of its own.
+The page says which tab it is in when it fetches the list (`tab`), and the entry that tab showed before is left out: the server may not know yet that the tab went on to this page. A [peek](components.md#the-peek) is a tab of its own.
 
 ## What the page does with requests
 

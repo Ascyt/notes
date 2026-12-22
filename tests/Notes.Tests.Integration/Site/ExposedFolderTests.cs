@@ -88,7 +88,7 @@ public sealed class ExposedFolderTests(ExposedNotesAppFactory app) : Integration
     }
 }
 
-/// <summary>What <c>Config:Exposed</c> may name: directories that are there, written as paths of the notes, that no address of the app takes.</summary>
+/// <summary>What <c>Config:Exposed</c> may name: directories that are there, written as paths of the app, that no address of the app takes.</summary>
 public sealed class ExposedFolderSettingTests
 {
     [Theory]

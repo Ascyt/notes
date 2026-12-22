@@ -49,7 +49,7 @@ public static class Users
     /// <summary>Has the admin role: may do anything, sees the configuration files.</summary>
     public static TestUser Admin { get; } = new("admin", "admin-id", [], [AppAccess.AdminRole]);
 
-    /// <summary>In the group "team": reads, writes, creates and deletes in most of the notes, but not in the vault.</summary>
+    /// <summary>In the group "team": reads, writes, creates and deletes in most of the entries, but not in the vault.</summary>
     public static TestUser Alice { get; } = new("alice", "alice-id", ["team"], []);
 
     /// <summary>In the group "guests": may only read what is public.</summary>

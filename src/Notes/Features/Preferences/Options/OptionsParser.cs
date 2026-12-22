@@ -154,7 +154,7 @@ public static class OptionsParser
     }
 
     /// <summary>
-    /// The keywords of <c>redirects</c>: each a target, <c>{ "to": target, "title": text, "listed": bool, "pinned": bool }</c>, or null.
+    /// The short names of <c>redirects</c>: each a target, <c>{ "to": target, "title": text, "listed": bool, "pinned": bool }</c>, or null.
     /// </summary>
     private static void ParseRedirects(JsonElement value, string where, Dictionary<string, Redirect?> redirects, OptionTexts texts,
         List<string> errors, int? maxPathBytes)
@@ -175,16 +175,16 @@ public static class OptionsParser
                 return;
             }
 
-            if (!RedirectTargets.IsKeyword(property.Name))
-                errors.Add(texts.NotARedirectKeyword(path));
+            if (!RedirectTargets.IsShortName(property.Name))
+                errors.Add(texts.NotARedirectShortName(path));
             else if (redirects.ContainsKey(property.Name))
-                errors.Add(texts.RedirectKeywordTwice(path));
+                errors.Add(texts.RedirectShortNameTwice(path));
             else if (property.Value.ValueKind == JsonValueKind.Null)
                 redirects[property.Name] = null;
             else if (ParseRedirect(property.Value, path, texts, errors, maxPathBytes) is { } redirect)
                 redirects[property.Name] = redirect;
             else
-                // (Taken, so that the same keyword again isn't also reported as twice)
+                // (Taken, so that the same short name again isn't also reported as twice)
                 redirects[property.Name] = null;
         }
     }
@@ -208,7 +208,7 @@ public static class OptionsParser
             if (!ReadFlag(properties, listed, where, texts, errors, out isListed)
                 || !ReadFlag(properties, pinned, where, texts, errors, out isPinned))
                 return null;
-            // (Null: the keyword)
+            // (Null: the short name)
             if (properties.TryGetValue(title, out JsonElement nameValue) && nameValue.ValueKind != JsonValueKind.Null)
             {
                 if (nameValue.ValueKind != JsonValueKind.String || !IsTitle(nameValue.GetString()!, MaxTitleLength))

@@ -32,7 +32,7 @@ public sealed class LiveConnection(string id, ClaimsPrincipal user, Func<Protect
     /// <summary>The query parameter with which a page names the tab it is in.</summary>
     public const string TabParameter = "tab";
 
-    /// <summary>Longer than any path the notes have: a page that names a longer one names none.</summary>
+    /// <summary>Longer than any path an entry has: a page that names a longer one names none.</summary>
     public const int MaxPathLength = 4096;
 
     public string Id { get; } = id;

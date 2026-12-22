@@ -15,7 +15,7 @@ namespace Notes.Features.Preferences.Users;
 public static class UserPreferencesParser
 {
     /// <summary>The version of the format this app writes and reads (an older text goes through <see cref="UserPreferencesMigration"/> first).</summary>
-    public static SemVersion CurrentVersion { get; } = new(3, 2, 0);
+    public static SemVersion CurrentVersion { get; } = new(3, 3, 0);
 
     /// <summary>The longest text that is read, in characters.</summary>
     public const int MaxLength = 1024 * 1024;

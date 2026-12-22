@@ -73,25 +73,25 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
         => [.. StepsOf(physicalPath, isDirectory).Select(step => step.VirtualPath)];
 
     /// <summary>
-    /// The redirects of the directory (physical path), keyword by keyword, from its own blocks only (they are about what is in it): forced
-    /// options, the user's preferences, then the options. A keyword set to null takes away the keyword of the layers after it.
+    /// The redirects of the directory (physical path), name by name, from its own blocks only (they are about what is in it): forced
+    /// options, the user's preferences, then the options. A short name set to null takes away the short name of the layers after it.
     /// </summary>
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(string physicalDirectory, UserPreferences? user)
     {
         Dictionary<string, ResolvedRedirect> redirects = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> decided = new(StringComparer.OrdinalIgnoreCase);
         foreach ((OptionSource source, OptionsBlock? block) in RedirectLayersOf(physicalDirectory, user))
-            foreach ((string keyword, Redirect? redirect) in block?.Redirects ?? new Dictionary<string, Redirect?>())
-                if (decided.Add(keyword) && redirect is not null)
-                    redirects[keyword] = new ResolvedRedirect(keyword, redirect, source);
+            foreach ((string shortName, Redirect? redirect) in block?.Redirects ?? new Dictionary<string, Redirect?>())
+                if (decided.Add(shortName) && redirect is not null)
+                    redirects[shortName] = new ResolvedRedirect(shortName, redirect, source);
         return redirects;
     }
 
     /// <summary>
-    /// Every keyword that some layer of the directory (physical path) has a redirect for, also one a layer before it takes away: a new entry
+    /// Every short name that some layer of the directory (physical path) has a redirect for, also one a layer before it takes away: a new entry
     /// may take none of them (docs/preferences/redirects.md, Redirects and names), as for someone else the redirect still counts.
     /// </summary>
-    public IReadOnlySet<string> KeywordsOf(string physicalDirectory, UserPreferences? user)
+    public IReadOnlySet<string> ShortNamesOf(string physicalDirectory, UserPreferences? user)
         => RedirectLayersOf(physicalDirectory, user)
             .SelectMany(layer => layer.Block?.Redirects.Where(redirect => redirect.Value is not null).Select(redirect => redirect.Key) ?? [])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);

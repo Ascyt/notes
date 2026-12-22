@@ -7,7 +7,7 @@ namespace Notes.Tests.Ui.Preferences;
 public sealed class RedirectUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     [Fact]
-    public async Task Holding_right_control_shows_the_keyword_of_a_redirect_with_a_title()
+    public async Task Holding_right_control_shows_the_short_name_of_a_redirect_with_a_title()
     {
         JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
         config["options"] = JsonNode.Parse("""
@@ -58,6 +58,21 @@ public sealed class RedirectUiTests(UiFixture fixture) : UiTest(fixture), IClass
 
         Assert.EndsWith("/docs/a.md?edit&zoom=150", Page.Url);
         Assert.Equal(1.5, await Page.EvaluateAsync<double>("() => editorZoom.factor"));
+    }
+
+    [Fact]
+    public async Task Shift_and_a_click_on_a_redirect_into_the_app_opens_its_target_over_the_page()
+    {
+        JsonObject config = JsonNode.Parse(Tree.ReadConfig("docs") ?? Cfg.Folder())!.AsObject();
+        config["options"] = JsonNode.Parse("""{ "redirects": { "plan": { "to": "/docs/a.md", "listed": true } } }""");
+        Tree.Config("docs", config.ToJsonString());
+        await OpenAsync("/docs");
+
+        await Page.Locator("#redirects-group a").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
+
+        await Expect(Page.Locator("#peek-address")).ToHaveTextAsync("/docs/a.md");
+        await Expect(Page.FrameLocator("#peek-frame").Locator(".markdown-body")).ToBeVisibleAsync();
+        Assert.EndsWith("/docs", Page.Url);
     }
 
     [Fact]

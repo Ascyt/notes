@@ -75,7 +75,7 @@ public static class OptionSettings
     public const string Pinned = "pinned";
     public const string Lock = "lock";
     public const string NewFileName = "newFileName";
-    public const string NewFolderName = "newFolderName";
+    public const string NewDirectoryName = "newDirectoryName";
     public const string Ordering = "ordering";
     public const string OrderingBy = "ordering.by";
     public const string OrderingDirection = "ordering.direction";
@@ -89,14 +89,14 @@ public static class OptionSettings
     public const string Zoom = "zoom";
     public const string Theme = "theme";
 
-    /// <summary>The keywords of the directory, which are decided one by one (<see cref="Redirect"/>), not as a setting.</summary>
+    /// <summary>The short names of the directory, which are decided one by one (<see cref="Redirect"/>), not as a setting.</summary>
     public const string Redirects = "redirects";
 
     /// <summary>Whether anything applies the redirects yet (see <see cref="OptionSetting.IsImplemented"/>).</summary>
     public const bool RedirectsImplemented = true;
 
     public const string DefaultNewFileName = "{yyyy}-{MM}-{dd}_{HH}-{mm}.md";
-    public const string DefaultNewFolderName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";
+    public const string DefaultNewDirectoryName = "{yyyy}-{MM}-{dd}_{HH}-{mm}";
 
     /// <summary>The most entries a listing has under "Recently opened".</summary>
     public const int MaxRecentlyOpened = 50;
@@ -108,7 +108,7 @@ public static class OptionSettings
         new(Pinned, OptionKind.EntryOnly, OptionValueType.Boolean, false) { IsImplemented = true },
         new(Lock, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true) { Choices = ["readonly", "locked", "hidden"] },
         new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName) { IsImplemented = true },
-        new(NewFolderName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFolderName) { IsImplemented = true },
+        new(NewDirectoryName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewDirectoryName) { IsImplemented = true },
         new(OrderingBy, OptionKind.PassedOn, OptionValueType.Choice, "name", InAddress: true)
             { Choices = ["name", "title", "modified", "created", "size", "type"], IsImplemented = true },
         new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true)

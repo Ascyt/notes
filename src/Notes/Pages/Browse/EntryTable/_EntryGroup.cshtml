@@ -44,7 +44,7 @@
             <td>@if (Model.Listing.CanSelect)
                 {<input type="checkbox" class="form-check-input entry-select" key="@_EntryGroup.SelectKey(row)" aria-label="@Texts.Select(shownName)"
                     checked="@isSelected"/>}<span class="entry-index">@Model.Number(row)</span><i class="@Model.IconOf(row)"></i>
-                <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-preview="hold"
+                <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
                     key-anchor="i" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
                     data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
                     key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)

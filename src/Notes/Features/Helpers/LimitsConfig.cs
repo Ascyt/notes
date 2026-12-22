@@ -27,6 +27,11 @@ public sealed class LimitsConfig
     /// </summary>
     public int MaxRenderedMarkdownBytes { get; init; } = 2 * 1024 * 1024;
 
+    /// <summary>
+    /// How many markdown files may be put in place inside each other (references of the type <c>inplace</c>). 0 puts none in place.
+    /// </summary>
+    public int MaxInplaceDepth { get; init; } = 5;
+
     /// <summary>The longest virtual path (UTF-8 bytes, without the leading <c>/</c>) a new entry may get, so that its address stays usable.</summary>
     public int MaxPathBytes { get; init; } = 2048;
 
@@ -59,7 +64,9 @@ public sealed class LimitsConfig
     {
         if (MaxUploadBytes <= 0 || MaxUploadsInProgressPerUser <= 0 || MaxTextBytes <= 0 || MaxRenderedMarkdownBytes <= 0 || MaxPathBytes <= 0 || MaxConvertedImageBytes <= 0
             || MaxConvertedImagePixels == 0 || MaxUnzippedBytes <= 0 || MaxUnzippedEntries <= 0)
-            throw new InvalidOperationException("Every value of Config:Limits must be greater than zero.");
+            throw new InvalidOperationException("Every value of Config:Limits but MaxInplaceDepth must be greater than zero.");
+        if (MaxInplaceDepth < 0)
+            throw new InvalidOperationException("Config:Limits:MaxInplaceDepth must be 0 (nothing is put in place) or more.");
         if (MaxPathBytes < NewNames.MaxNameBytes)
             throw new InvalidOperationException($"Config:Limits:MaxPathBytes must be at least {NewNames.MaxNameBytes}, the longest name.");
     }

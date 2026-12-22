@@ -12,7 +12,7 @@
 </head>
 <body>
 @* Stays at the top of the screen, and the breadcrumb of the page below it (site.scss, by its id) *@
-<header id="site-header" class="sticky-top" data-outside-preview>
+<header id="site-header" class="sticky-top" data-outside-peek>
     <nav class="navbar navbar-expand-sm navbar-toggleable-sm bg-body border-bottom box-shadow">
         <div class="container-fluid">
             <a class="navbar-brand" href="/" key="Home">@Config.Title</a>
@@ -46,9 +46,9 @@
     </main>
 </div>
 
-<footer class="container-fluid pb-3 small text-secondary" data-outside-preview>
+<footer class="container-fluid pb-3 small text-secondary" data-outside-peek>
     <div key-held-text="@Texts.ShortcutsShownHint">@Texts.ShortcutsHint</div>
-    <div>@Texts.PreviewHint</div>
+    <div>@Texts.PeekHint</div>
     @* Rarely used: one shortcut focuses the links, and Tab goes through them *@
     <div id="footer-links" tabindex="-1" key="!+F">
         @Texts.LicensedUnder <a class="text-secondary" href="https://github.com/Ascyt/notes/blob/main/LICENSE" target="_blank">AGPL-3.0</a>

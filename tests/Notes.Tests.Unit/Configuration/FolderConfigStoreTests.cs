@@ -249,7 +249,7 @@ public sealed class FolderConfigStoreTests : IDisposable
         _notes.Files.Config("broken", "{ broken");
         string current = """{ "version": "2.3.0", "gitignore": false, "files": [] }""";
         _notes.Files.Config("current", current);
-        // What is kept for the app itself is not part of the notes
+        // What is kept for the app itself is not part of the entries
         _notes.Files.Config("_/temp", OldFolder);
         FolderConfigStore store = StoreOf(new RenameInheritance());
 

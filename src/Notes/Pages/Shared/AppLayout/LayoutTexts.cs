@@ -21,7 +21,7 @@ public class LayoutTexts
     /// <summary>In place of <see cref="ShortcutsHint"/> while the shortcuts are shown.</summary>
     public virtual string ShortcutsShownHint => "Hovering over a shortcut shows it in full.";
 
-    public virtual string PreviewHint => "Shift-clicking or long-tapping a link to an entry, or the edit, preview, permissions, configuration or preferences button, opens it in a preview.";
+    public virtual string PeekHint => "Shift-clicking or long-tapping a link to an entry, or the edit, preview, permissions, configuration or preferences button, opens it in a peek over the page.";
 
     /// <summary>
     /// The title of a page (the browser's tab): what the page shows (an entry's name, a markdown file's title in its place, or the name of a

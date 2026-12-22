@@ -94,8 +94,8 @@
     // ---- Offering an unfinished one, when a page opens
 
     document.addEventListener('DOMContentLoaded', async function () {
-        // (The page behind a preview offered it already)
-        const operation = window.isInPreview ? null : load();
+        // (The page behind a peek offered it already)
+        const operation = window.isInPeek ? null : load();
         if (!operation)
             return;
         if (isFinished(operation)) {

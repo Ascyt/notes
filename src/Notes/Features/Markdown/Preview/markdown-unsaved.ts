@@ -1,5 +1,5 @@
-// The preview of a note opened from its editor (preview.ts) shows the text as it is there, also what isn't saved: the editor had it rendered
-// (POST ?render), and it takes the place of the file's here. It isn't kept up to date, as the editor is behind the preview.
+// The peek of a Markdown file opened from its editor (peek.ts) shows the text as it is there, also what isn't saved: the editor had it rendered
+// (POST ?render), and it takes the place of the file's here. It isn't kept up to date, as the editor is behind the peek.
 (async function () {
     if (!window.unsavedHtml)
         return;

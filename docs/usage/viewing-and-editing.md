@@ -4,7 +4,7 @@ What a file shows depends on its kind.
 
 ## Markdown
 
-A Markdown file (`.md`) opens rendered: headings, lists, tables, task lists, code blocks, quotes, links, images and footnotes. HTML written into a note is shown as text, never run. A line break in the text is a line break in the rendered view. A blank line between list items starts a new group of items, a small gap below the one before, instead of spreading the whole list out.
+A Markdown file (`.md`) opens rendered: headings, lists, tables, task lists, code blocks, quotes, links, images and footnotes. HTML written into a file is shown as text, never run. A line break in the text is a line break in the rendered view. A blank line between list items starts a new group of items, a small gap below the one before, instead of spreading the whole list out.
 
 Besides what Markdown always has:
 
@@ -19,9 +19,11 @@ Besides what Markdown always has:
 | `![Name](clip.mp4)`, `![Name](song.mp3)`: an image that is a video or audio file | The browser's player for it |
 | `^^ Text` | A footer, in small print |
 | `""Title""` | A citation |
-| `*[W3C]: World Wide Web Consortium` on a line of its own | Every "W3C" in the note marked as an abbreviation; hovering, tapping or focusing it shows what it stands for |
+| `*[W3C]: World Wide Web Consortium` on a line of its own | Every "W3C" in the file marked as an abbreviation; hovering, tapping or focusing it shows what it stands for |
 
-A link to another site opens in a new tab; a link to the notes stays in the same one.
+A file can also mention other entries by a keyword (`@johndoe`) or their path (`./prices.md`), show what is in them in a card, or put them in place (`./prices.md:inplace`): see [References in files](references.md).
+
+A link to another site opens in a new tab; a link to the entries stays in the same one.
 
 A file that can't be rendered (very large, nested very deeply, or taking too long) is shown as its source instead, with the reason above it.
 
@@ -29,9 +31,9 @@ A file that can't be rendered (very large, nested very deeply, or taking too lon
 |---|---|
 | ![A rendered Markdown file](../screenshots/markdown-preview-desktop.png) | ![A rendered Markdown file on a phone](../screenshots/markdown-preview-phone.png) |
 
-The pencil icon (or `e`) opens the editor, the book icon (or `e` again) goes back to the rendered view, at the part of the text the editor was scrolled to (and the editor opens where the rendered view was). Without permission to change the file, and in an earlier state of the notes (`?before=`, `?commit=`), the code icon (also `e`) takes the place of the pencil: it opens the source in the editor, read-only.
+The pencil icon (or `e`) opens the editor, the book icon (or `e` again) goes back to the rendered view, at the part of the text the editor was scrolled to (and the editor opens where the rendered view was). Without permission to change the file, and in an earlier state of the entries (`?before=`, `?commit=`), the code icon (also `e`) takes the place of the pencil: it opens the source in the editor, read-only.
 
-While it is open, the rendered view follows the file: what is written in another tab or by someone else (with auto-save, at most every half second) and every save shows up in it, without loading the page again. Only the parts that changed are replaced. This needs to be logged in; an earlier state of the notes doesn't change.
+While it is open, the rendered view follows the file: what is written in another tab or by someone else (with auto-save, at most every half second) and every save shows up in it, without loading the page again. Only the parts that changed are replaced. This needs to be logged in; an earlier state of the entries doesn't change.
 
 The PDF icon (or Ctrl+P) saves the rendered file as a PDF: it opens the browser's print dialog, where "Save as PDF" is chosen as the printer. The PDF has only the text, without the page around it, always in the light theme, with the name of the file and the date at the top of every page and the page number at the bottom; the browser suggests the name of the file as the name of the PDF. Browsers that can't replace their own header and footer with these (Firefox, for instance) print theirs at the edge of the paper instead; a message then says that unchecking "Print headers and footers" in the print dialog gives the best result. Math and diagrams are in it as they are shown, and its text can be selected and searched.
 
@@ -54,7 +56,7 @@ Every text file can be edited in the browser. There are two editors; the choice 
 
 The phone icon in the toolbar switches to the simple editor, the keyboard icon back to the code editor. In the simple editor, as a phone has no Tab key, the two icons next to the keyboard icon (or Ctrl+] and Ctrl+[) do what Tab and Shift+Tab do in the code editor: indent the selected lines, or put an indent at the cursor, and take an indent away again; the text field keeps the focus, and with it the keyboard of a phone. In Markdown and plain text files (`.md`, `.txt`) the code editor doesn't suggest words while typing. In a Markdown file, Enter in a list goes on with it: the next line gets the same bullet and indent, the next number, or an empty task box; Enter on an empty item takes its bullet away instead (its indent stays), and Shift+Enter is a plain line break. Tab on a list item indents the whole item, wherever the cursor is in it, and Shift+Tab takes it back, in both editors (in the simple editor, Tab elsewhere moves the focus on, as in any field); the indent icons do the same with a list item. On a phone, the editor ends above the open keyboard, so the breadcrumb and the toolbar stay in sight while typing at its bottom. The floppy disk icon (or Ctrl+S) saves; it is only blue while there is something to save. Leaving the page with unsaved changes asks first.
 
-In a Markdown file, the image icon (or Alt+I) puts an image, a video or any other file into the note. A dialog asks for the file and where it is saved: `./assets/` next to the note and the file's own name, unless another path is written there (relative to the note, `../` to go up, or from the root with `/`). Directories that aren't there are created. Uploading writes a link to it where the cursor is: `![Name](./assets/photo.jpg)` for an image, video or audio file, which the rendered view shows, and `[Name](./assets/file.zip)` for anything else. A name that is taken gets a number, as with any upload. Pasting an image (a screenshot, for instance) or dropping files into either editor opens the same dialog with the file already chosen; a dropped file is linked where it was dropped, and a pasted image is named after the date and time, as new notes are. What is pasted together with text (cells of a spreadsheet, for instance) is pasted as the text.
+In a Markdown file, the image icon (or Alt+I) puts an image, a video or any other file into the Markdown file. A dialog asks for the file and where it is saved: `./assets/` next to the Markdown file and the file's own name, unless another path is written there (relative to the Markdown file, `../` to go up, or from the root with `/`). Directories that aren't there are created. Uploading writes a link to it where the cursor is: `![Name](./assets/photo.jpg)` for an image, video or audio file, which the rendered view shows, and `[Name](./assets/file.zip)` for anything else. A name that is taken gets a number, as with any upload. Pasting an image (a screenshot, for instance) or dropping files into either editor opens the same dialog with the file already chosen; a dropped file is linked where it was dropped, and a pasted image is named after the date and time, as new files are. What is pasted together with text (cells of a spreadsheet, for instance) is pasted as the text.
 
 In the code editor, Ctrl+G goes to a line: `42`, `42:7` (with the column), or `+5` and `-5` for five lines below or above the cursor; while the field starts with `+` or `-`, the line numbers count from the cursor's line. Alt+Left and the mouse's back button go back to where the cursor was before it jumped (by a click, Ctrl+G, a search), Alt+Right and the forward button forward again.
 

@@ -22,11 +22,11 @@ public sealed record AppliedSetting(string Name, string Description, string? Par
     JsonNode? Inferred, string Source, bool Automatic, string? ConfigDirectory, bool Locally, bool EntryOnly, bool Implemented, JsonNode? Default, string Type, IReadOnlyList<string> Choices,
     int Min, int Max, int Step);
 
-/// <summary>A keyword of a directory as it applies, and the layer it comes from.</summary>
-public sealed record AppliedRedirect(string Keyword, string To, string? Title, bool Listed, bool Pinned, string Source);
+/// <summary>A short name of a directory as it applies, and the layer it comes from.</summary>
+public sealed record AppliedRedirect(string ShortName, string To, string? Title, bool Listed, bool Pinned, string Source);
 
 /// <summary>Everything that applies to the entry, as the server decides it.</summary>
-/// <param name="Redirects">The keywords of a directory; null for a file, which has none.</param>
+/// <param name="Redirects">The short names of a directory; null for a file, which has none.</param>
 /// <param name="RedirectsImplemented">Whether anything applies the redirects yet.</param>
 public sealed record AppliedOptions(IReadOnlyList<AppliedSetting> Settings, IReadOnlyList<AppliedRedirect>? Redirects,
     string RedirectsDescription, string RedirectsValues, bool RedirectsImplemented);

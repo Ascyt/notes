@@ -6,6 +6,7 @@
 //     Another tap on the same block, or anywhere else, takes it away.
 //   - Otherwise (a tap on a wide screen, the keyboard) for the block that is tapped or focused, in the gutter.
 // The editor reads that place from the address (#line=…&column=…, and &textBefore=… for a character, see editor-start-position.ts).
+// A part that starts in a file put in place in this one (data-inplace-…) leads to the editor of that file.
 // Whoever can't change the file gets the same button for its source, which the editor then shows read-only.
 (function () {
     const GAP_PX = 4;
@@ -14,21 +15,23 @@
     const preview = document.getElementById('markdown-preview')!;
     const button = (document.getElementById('edit-here-button') ?? document.getElementById('view-source-here-button')) as HTMLAnchorElement;
     const area = button.parentElement!; // the text and the button, which is positioned in it
+    const MARKED_BLOCK = '[data-source-line], [data-inplace-line]';
     let currentBlock: HTMLElement | null = null;
+    let ownAddress = ''; // of the editor of this file, while the button leads to that of another
     let isOverText = false; // shown over the text at a place, rather than in the gutter
     let pointer: { x: number; y: number } | null = null;     // where the mouse is, while it is on the page
     let isAltHeld = false;
     let wasPointerDown = false; // a focus that comes from a tap or click, not from the keyboard
 
     function blockAt(target: EventTarget | null): HTMLElement | null {
-        const block = target instanceof Element ? target.closest<HTMLElement>('[data-source-line]') : null;
+        const block = target instanceof Element ? target.closest<HTMLElement>(MARKED_BLOCK) : null;
         return block && preview.contains(block) ? block : null;
     }
 
     // The blocks right inside a container (or the preview), not those nested deeper. Blocks without a box (hidden) are left out.
     function childBlocks(container: HTMLElement): HTMLElement[] {
-        return Array.from(container.querySelectorAll<HTMLElement>('[data-source-line]')).filter(function (block) {
-            return block.parentElement!.closest('[data-source-line], #markdown-preview') === container
+        return Array.from(container.querySelectorAll<HTMLElement>(MARKED_BLOCK)).filter(function (block) {
+            return block.parentElement!.closest(MARKED_BLOCK + ', #markdown-preview') === container
                 && block.getBoundingClientRect().height > 0;
         });
     }
@@ -91,13 +94,17 @@
     }
 
     function linkTo(block: HTMLElement, before: string): void {
-        let place = '#line=' + encodeURIComponent(block.dataset.sourceLine!) + '&column=' + encodeURIComponent(block.dataset.sourceColumn!);
+        const otherFile = block.dataset.inplaceFile;
+        const line = otherFile ? block.dataset.inplaceLine! : block.dataset.sourceLine!;
+        const column = otherFile ? block.dataset.inplaceColumn! : block.dataset.sourceColumn!;
+        let place = '#line=' + encodeURIComponent(line) + '&column=' + encodeURIComponent(column);
         if (before)
             place += '&textBefore=' + encodeURIComponent(before.replace(/\s+/g,
                 ' ')); // the editor doesn't count spaces, which keeps the address short
         // Only the place changes: the rest of the address is the page's (in an earlier state it has the state, see _EarlierStateCard)
-        const address = button.getAttribute('href')!.split('#')[0];
-        button.setAttribute('href', address + place);
+        const address = ownAddress || button.getAttribute('href')!.split('#')[0];
+        ownAddress = otherFile ? address : '';
+        button.setAttribute('href', (otherFile ? otherFile + '?edit' : address) + place);
     }
 
     // In the gutter left of the text, at the height of the block's first line

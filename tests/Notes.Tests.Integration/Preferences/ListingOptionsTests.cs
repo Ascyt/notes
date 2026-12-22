@@ -99,7 +99,7 @@ public sealed class ListingOptionsTests(NotesAppFactory app) : IntegrationTest(a
     [Fact]
     public async Task New_entries_are_named_by_the_format_that_applies()
     {
-        await SetOwnAsync(Users.Alice, "/docs", """{ "newFileName": "note {dd}.{MM}.{yyyy}.txt", "newFolderName": "{yyyy}.{MM}" }""");
+        await SetOwnAsync(Users.Alice, "/docs", """{ "newFileName": "note {dd}.{MM}.{yyyy}.txt", "newDirectoryName": "{yyyy}.{MM}" }""");
         DateTimeOffset now = App.Time.GetLocalNow();
 
         HttpResponseMessage file = await Client.PostAsync(Users.Alice, "/docs?create=file");

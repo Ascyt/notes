@@ -64,7 +64,7 @@ public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts te
 
         // The file always has the same line breaks, whatever the browser's platform sends
         string text = sent.ReplaceLineEndings("\n");
-        // (Redirects are also checked against where they are: a keyword that names an entry, a target above the root)
+        // (Redirects are also checked against where they are: a short name that names an entry, a target above the root)
         IReadOnlyList<string> errors = store.SaveText(userId, text, preferences => [.. preferences.Entries.SelectMany((entry, index)
             => redirectChecks.ProblemsOf(entry.Options, entry.Path,
                 StrictJson.Join($"{UserPreferencesParser.EntriesKey}[{index}]", UserPreferencesParser.OptionsKey)))]);

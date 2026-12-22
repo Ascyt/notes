@@ -5,7 +5,7 @@ using Notes.Features.Helpers;
 namespace Notes.Features.Preferences.Options;
 
 /// <summary>
-/// The names of new entries (<c>newFileName</c>, <c>newFolderName</c>, docs/preferences/listing.md): a text with placeholders for the time
+/// The names of new entries (<c>newFileName</c>, <c>newDirectoryName</c>, docs/preferences/listing.md): a text with placeholders for the time
 /// the entry is made (<c>{yyyy}</c>, …), and <c>{{</c> and <c>}}</c> for a brace.
 /// </summary>
 public static class NewNameFormat

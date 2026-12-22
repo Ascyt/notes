@@ -1,0 +1,18 @@
+@model _PeekModal
+@inject PeekTexts Texts
+@inject Config Config
+
+@* A page over the page: that of an entry, its permissions, configuration or preferences (peek.ts, which fills in what it shows) *@
+<modal id="peek-modal" title="" close-label="@Texts.Close" data-site-title="@Config.Title" data-leave-text="@Texts.LeaveUnsaved">
+    <div class="modal-body">
+        <p id="peek-loading" class="small text-secondary mb-0" role="status">
+            <span><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> @Texts.Loading</span>
+        </p>
+        <iframe id="peek-frame" title="@Texts.Peek"></iframe>
+    </div>
+    <modal-footer class="justify-content-between">
+        <span id="peek-address" class="small text-secondary text-truncate"></span>
+        <a id="peek-full-screen" class="btn btn-sm border-0 text-secondary flex-shrink-0" action-label="@Texts.FullScreen" icon-only key="+F12"><i
+            class="fa-solid fa-expand"></i></a>
+    </modal-footer>
+</modal>

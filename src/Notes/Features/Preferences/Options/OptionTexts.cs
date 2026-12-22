@@ -51,8 +51,8 @@ public class OptionTexts
     /// <summary>An option that the place can't have: one that isn't set locally, in the address, or a file's <c>redirects</c>.</summary>
     public virtual string NotHere(string where) => $"{where}: can't be set here.";
 
-    public virtual string NotARedirectKeyword(string where) => $"{where}: is not a name an entry can have, so it can't be a keyword.";
-    public virtual string RedirectKeywordTwice(string where) => $"{where}: is a keyword of this block already (case is ignored).";
+    public virtual string NotARedirectShortName(string where) => $"{where}: is not a name an entry can have, so it can't be a short name.";
+    public virtual string RedirectShortNameTwice(string where) => $"{where}: is a short name of this block already (case is ignored).";
     public virtual string TooManyRedirects(string where, int max) => $"{where}: has more than {max} redirects.";
 
     public virtual string NotARedirect(string where)
@@ -66,10 +66,10 @@ public class OptionTexts
 
     // What is wrong with a redirect where it is saved (Features/Redirects/RedirectChecks.cs)
 
-    public virtual string KeywordNamesEntry(string where)
+    public virtual string ShortNameNamesEntry(string where)
         => $"{where}: is the name of an entry in this directory, which its address would no longer lead to.";
     public virtual string TargetAboveRoot(string where) => $"{where}: the path goes above the root.";
-    public virtual string TargetIsAppAddress(string where) => $"{where}: leads to an address of the app, not of the notes.";
+    public virtual string TargetIsAppAddress(string where) => $"{where}: leads to a page of the app itself, not to an entry.";
 
     // What is wrong with an option in the address
 
@@ -93,7 +93,7 @@ public class OptionTexts
         "pinned" => "Listed under \"Pinned\", at the top of the listing of its directory. This entry only.",
         "lock" => "Freezes, closes or hides the entry and everything in it, admins included. Its configuration stays editable.",
         "newFileName" => "Name of a new file created in the directory.",
-        "newFolderName" => "Name of a new directory created in the directory.",
+        "newDirectoryName" => "Name of a new directory created in the directory.",
         "ordering" => "Order of the listing. Directories, files and media are always listed apart, in that order.",
         "ordering.by" => "What the listing is ordered by.",
         "ordering.direction" => "Ascending or descending.",
@@ -106,13 +106,13 @@ public class OptionTexts
         "editor" => "The editor of text files.",
         "zoom" => "Size of the text in the editors, in percent.",
         "theme" => "Light, dark, or midnight (dark on black).",
-        "redirects" => "Keywords in this directory that lead elsewhere. What is in the directory only.",
+        "redirects" => "Short names in this directory that lead elsewhere. What is in the directory only.",
         _ => ""
     };
 
     // What the properties of a redirect mean (in the schema of the editors)
 
-    public virtual string RedirectTitle => "Shown in the listing in place of the keyword, if it is listed. null: the keyword.";
+    public virtual string RedirectTitle => "Shown in the listing in place of the short name, if it is listed. null: the short name.";
     public virtual string RedirectListed => "Whether the listing of the directory shows it, under \"Redirects\".";
     public virtual string RedirectPinned => "Whether it is shown under \"Pinned\", at the top of the listing, if it is listed.";
 
@@ -123,7 +123,7 @@ public class OptionTexts
         "title" => "text | null: the Markdown title, else the name",
         "pinned" => "true | false",
         "lock" => "null: not locked | \"readonly\" | \"locked\" | \"hidden\"",
-        "newFileName" or "newFolderName" => "text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}",
+        "newFileName" or "newDirectoryName" => "text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}",
         "ordering.by" => "\"name\" | \"title\" | \"modified\" | \"created\" | \"size\" | \"type\"",
         "ordering.direction" => "\"asc\" | \"desc\"",
         "recentlyOpened" => "0 to 50, 0: none",
@@ -134,7 +134,7 @@ public class OptionTexts
         "editor" => "null: simple on phones, else code | \"code\" | \"simple\"",
         "zoom" => "50 to 200, in steps of 10",
         "theme" => "null: as the system | \"light\" | \"dark\" | \"midnight\"",
-        "redirects" => "{ \"keyword\": \"target\" } | { \"keyword\": { \"to\": \"target\", \"title\": \"text\", \"listed\": true, \"pinned\": true } }",
+        "redirects" => "{ \"shortName\": \"target\" } | { \"shortName\": { \"to\": \"target\", \"title\": \"text\", \"listed\": true, \"pinned\": true } }",
         _ => ""
     };
 }

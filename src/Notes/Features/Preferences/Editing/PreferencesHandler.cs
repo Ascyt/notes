@@ -149,11 +149,11 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 Step: setting.Step));
         }
 
-        // The keywords are about what is in a directory: a file has none
+        // The short names are about what is in a directory: a file has none
         List<AppliedRedirect>? redirects = isDirectory
             ? [.. RedirectsToldTo(user, physicalPath, isAdmin)
-                .OrderBy(redirect => redirect.Keyword, StringComparer.OrdinalIgnoreCase)
-                .Select(redirect => new AppliedRedirect(redirect.Keyword, redirect.Redirect.To, redirect.Redirect.Title, redirect.Redirect.Listed,
+                .OrderBy(redirect => redirect.ShortName, StringComparer.OrdinalIgnoreCase)
+                .Select(redirect => new AppliedRedirect(redirect.ShortName, redirect.Redirect.To, redirect.Redirect.Title, redirect.Redirect.Listed,
                     redirect.Redirect.Pinned, redirect.Source.ToString().ToLowerInvariant()))]
             : null;
         // (Said whether any are left out or not: otherwise it would tell that there are some)

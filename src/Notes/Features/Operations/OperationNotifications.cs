@@ -101,7 +101,7 @@ public sealed class OperationNotifications(StorageOperations operations, LiveCon
 
     /// <summary>
     /// Whether the entry a page has open is the operation's path, inside it, or above it (both virtual paths, without slashes at either end).
-    /// Compared ignoring case, as the paths of the notes are.
+    /// Compared ignoring case, as the paths of the app are.
     /// </summary>
     public static bool IsAtInsideOrAbove(string entry, string operationPath)
         => entry.Length == 0 || operationPath.Length == 0

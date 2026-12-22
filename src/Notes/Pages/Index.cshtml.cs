@@ -245,7 +245,7 @@ public sealed class IndexModel(Config config,
             return Redirect(RedirectAddresses.EscapeOtherSite(otherSite));
         if (followed.LeadsNowhere)
             return NotFound();
-        // (Also where only the query is the target's: a keyword that leads to its own name with one. With it there already, it is answered.)
+        // (Also where only the query is the target's: a short name that leads to its own name with one. With it there already, it is answered.)
         string query = followed.Query == "" ? openedQuery : RedirectAddresses.Merge(followed.Query, openedQuery);
         if (followed.VirtualPath == VirtualPath && query == Request.QueryString.ToString())
             return null;
@@ -356,7 +356,7 @@ public sealed class IndexModel(Config config,
                     ? (bool?)selectionService.Get(selectingUser).Paths.Contains(VirtualPath.Trim('/'), StringComparer.OrdinalIgnoreCase)
                     : null
             };
-            await File.InitAsync(markdownPreviews);
+            await File.InitAsync(markdownPreviews, User);
         }
 
         return Page();

@@ -4,7 +4,7 @@
 //
 // - With the mouse it starts on a row anywhere but on its link (on a media tile, the picture), without highlighting text.
 // - On a touch screen a tap selects as a click does; a drag starts with a finger held still on a media tile for a moment (not on its name,
-//   which opens the preview then, preview.ts), and the page then
+//   which opens the peek then, peek.ts), and the page then
 //   doesn't scroll with the finger.
 // - While it goes on, the page scrolls by itself when the pointer is near the top or bottom of the window, the faster the closer.
 // The rows from the start to where the pointer is get what the start row didn't have; rows it leaves again go back to how they were. The
@@ -130,7 +130,7 @@
                 stopHolding();
                 const target = e.target instanceof Element ? e.target : null;
                 const row = target ? target.closest<HTMLElement>('.media-tile.entry-row') : null;
-                if (e.touches.length !== 1 || options.isBusy() || !row || !rows.includes(row) || target!.closest('input, button, label, a[data-preview="hold"]'))
+                if (e.touches.length !== 1 || options.isBusy() || !row || !rows.includes(row) || target!.closest('input, button, label, a[data-peek="hold"]'))
                     return;
                 const touch = e.touches[0];
                 hold = {

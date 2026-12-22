@@ -2,12 +2,12 @@
 @model _RedirectRow
 @inject RedirectTexts Texts
 
-@* A link leads to the target itself, another site in a new tab. One with a title is shown by it, and by its keyword while Right Ctrl is
+@* A link leads to the target itself, another site in a new tab. One with a title is shown by it, and by its short name while Right Ctrl is
    held (key-held-text), as entries are. *@
 @{
     RedirectLink redirect = Model.Redirect;
-    string? heldText = redirect.Title is null ? null : redirect.Keyword;
-    string tooltip = redirect.Title is null ? Texts.LeadsTo(redirect.Target) : Texts.KeywordLeadsTo(redirect.Keyword, redirect.Target);
+    string? heldText = redirect.Title is null ? null : redirect.ShortName;
+    string tooltip = redirect.Title is null ? Texts.LeadsTo(redirect.Target) : Texts.ShortNameLeadsTo(redirect.ShortName, redirect.Target);
 }
 <tr class="redirect-row">
     <td>@if (Model.KeepsSpaceOfCheckbox)
@@ -19,7 +19,7 @@
         }
         else
         {
-            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" key-held-text="@heldText">@redirect.ShownName</a>
+            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" data-peek="hold" key-held-text="@heldText">@redirect.ShownName</a>
         }
     </td>
 </tr>

@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Notes.Tests.Integration.Markdown;
 
-/// <summary>A text that isn't saved, rendered for the preview opened from the editor (<c>POST ?render</c>).</summary>
+/// <summary>A text that isn't saved, rendered for the peek opened from the editor (<c>POST ?render</c>).</summary>
 public sealed class RenderUnsavedTests(NotesAppFactory app) : IntegrationTest(app)
 {
     [Fact]

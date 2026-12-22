@@ -104,6 +104,17 @@ html.has-edit-here-at-pointer * {
     max-width: 100%;
   }
 
+  // References to other entries: part of the text around them, but for a line below
+  .reference {
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+
+  .reference-not-found {
+    color: var(--bs-danger-text-emphasis);
+  }
+
   table {
     display: block;
     max-width: 100%;

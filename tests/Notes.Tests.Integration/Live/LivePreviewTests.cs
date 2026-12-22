@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Notes.Features.Editor;
+using Notes.Features.Markdown;
 using Notes.Features.Markdown.Preview.Live;
 
 namespace Notes.Tests.Integration.Live;
@@ -29,7 +29,10 @@ public sealed class LivePreviewTests() : IntegrationTest(new NotesAppFactory()),
     }
 
     private static Task<JsonElement> WatchAsync(LiveClient page, string text)
-        => page.InvokeAsync("WatchPreview", [FileVersions.Of(text)], Cancellation);
+        => page.InvokeAsync("WatchPreview", [VersionOf(text)], Cancellation);
+
+    /// <summary>The version of the preview of the text, as the page has it.</summary>
+    private static uint VersionOf(string text) => MarkdownRenderer.Render(text, "localhost").Version;
 
     private static bool Ok(JsonElement answer) => answer.GetProperty("ok").GetBoolean();
 
@@ -48,7 +51,7 @@ public sealed class LivePreviewTests() : IntegrationTest(new NotesAppFactory()),
 
         JsonElement outdated = await WatchAsync(page, "one");
         Assert.Equal(2, outdated.GetProperty("blocks").GetArrayLength());
-        Assert.Equal(FileVersions.Of("one\n\ntwo"), outdated.GetProperty("version").GetUInt32());
+        Assert.Equal(VersionOf("one\n\ntwo"), outdated.GetProperty("version").GetUInt32());
     }
 
     [Fact]
@@ -64,7 +67,7 @@ public sealed class LivePreviewTests() : IntegrationTest(new NotesAppFactory()),
         Assert.Equal(1, change.GetProperty("from").GetInt32());
         Assert.Equal(1, change.GetProperty("remove").GetInt32());
         Assert.Contains("two!", Assert.Single(change.GetProperty("insert").EnumerateArray()).GetString());
-        Assert.Equal(FileVersions.Of("one\n\ntwo!\n\nthree"), change.GetProperty("version").GetUInt32());
+        Assert.Equal(VersionOf("one\n\ntwo!\n\nthree"), change.GetProperty("version").GetUInt32());
     }
 
     [Fact]

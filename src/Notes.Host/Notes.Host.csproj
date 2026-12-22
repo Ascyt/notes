@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-    <!-- The site that runs the notes (the Notes library) as they are, with Keycloak for the logins. -->
+    <!-- The site that runs the app (the Notes library) as it is, with Keycloak for the logins. -->
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <Nullable>enable</Nullable>
@@ -13,7 +13,7 @@
         <Content Include="..\..\.dockerignore">
             <Link>.dockerignore</Link>
         </Content>
-        <!-- The notes used in development are data, not part of the site -->
+        <!-- The entries used in development are data, not part of the site -->
         <Content Remove="notes-test\**" />
         <None Remove="notes-test\**" />
     </ItemGroup>

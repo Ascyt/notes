@@ -115,23 +115,23 @@ Where the server tells the page that something changed ([principle 14](#14-the-s
 
 ## Structure
 
-### 16. Addresses are the notes
+### 16. Addresses are the entries
 
-Every address of the notes is their path (a virtual directory or file): `/docs/a.md` is `docs/a.md`, also where a site shows only some of them (`Config:Exposed`); addresses are never translated. The pages of the app itself are at its own address (`Config:AppPath`, `/_/Login`, `/_/About`, … by default), which comes first, and are written in PascalCase. Code never writes these addresses out: links are made with `VirtualPaths.ToAddress` and `asp-page`, the app's own with `AppAddresses`.
+The address of an entry is its path (a virtual directory or file): `/docs/a.md` is `docs/a.md`, also where a site shows only some of them (`Config:Exposed`); addresses are never translated. The pages of the app itself are at its own address (`Config:AppPath`, `/_/Login`, `/_/About`, … by default), which comes first, and are written in PascalCase. Code never writes these addresses out: links are made with `VirtualPaths.ToAddress` and `asp-page`, the app's own with `AppAddresses`.
 
 ### 17. Another view is not another address
 
 Different ways to look at the same thing share its address. They are told apart by a query parameter (`?edit`, `?raw`, `?config`) or by a choice kept in the browser (the simple editor, the theme), never by another path.
 
-### 18. Data lives with the notes, not in a database
+### 18. Data lives with the entries, not in a database
 
-Notes are files and folders on disk, and what the app keeps about them lives with them: the configuration of a folder in its `.config.json`, its permissions in its `.perms.json`, anything that belongs to all of the notes (or isn't a note, like the temporary files of uploads, or their history) in the `_` directory at their root. Zipping the folder of the notes takes everything along. There is no database to set up, back up or migrate; only Keycloak has one, as it handles the logins. What the app keeps besides that lives in memory (selections, background jobs) and may be lost on a restart.
+Entries are files and directories on disk, and what the app keeps about them lives with them: the configuration of a folder in its `.config.json`, its permissions in its `.perms.json`, anything that belongs to all of the entries (or isn't an entry, like the temporary files of uploads, or their history) in the `_` directory at their root. Zipping the data directory takes everything along. There is no database to set up, back up or migrate; only Keycloak has one, as it handles the logins. What the app keeps besides that lives in memory (selections, background jobs) and may be lost on a restart.
 
-Some virtual directories are stored in physical directories of their own ([bridges](../administration/bridges.md)), each with its own `_`. Data that belongs to a directory is therefore kept with that directory, and nothing assumes that all of the notes are under one physical root: which directory an entry is in, and what is in a directory, is asked of `EntryLocations` (`src/Notes/Features/Bridges`), not read off the physical paths.
+Some virtual directories are stored in physical directories of their own ([bridges](../administration/bridges.md)), each with its own `_`. Data that belongs to a directory is therefore kept with that directory, and nothing assumes that all of the entries are under one physical root: which directory an entry is in, and what is in a directory, is asked of `EntryLocations` (`src/Notes/Features/Bridges`), not read off the physical paths.
 
 ### 19. The app serves its own files
 
-Scripts, styles and fonts come from the app itself (put in `wwwroot/lib` with LibMan), never from a CDN at runtime, so the browser only talks to the app and to Keycloak. Content that users put into their notes, such as an image in a Markdown file, may come from anywhere.
+Scripts, styles and fonts come from the app itself (put in `wwwroot/lib` with LibMan), never from a CDN at runtime, so the browser only talks to the app and to Keycloak. Content that users put into their files, such as an image in a Markdown file, may come from anywhere.
 
 Scripts and styles are files next to the component they belong to, written in TypeScript and SCSS (`_Name.ts`, `_Name.scss`, see [Components](components.md)) and built into the `_Name.js` and `_Name.css` beside them, which are served as static assets of the app. Scripts are never inline: no `<script>` with code in a view and no `onclick=` and the like, which the site's policy doesn't run (`script-src 'self'`), and no `<style>` in a view. What a script needs from the server goes into `data-` attributes or a `<script type="application/json">` block (its texts with `<script-texts>`), and a toolbar button gets its listener with `onClickOf` (`site.ts`).
 
@@ -186,4 +186,4 @@ Unit tests check methods, integration tests check endpoints, and UI tests check 
 - what kind of answer it is: the status code, the kind of message (`data-kind` of a toast), whether a disabled control gives a reason at all (`data-disabled-reason`),
 - that two answers are the same where they must be (a hidden entry answers exactly like a missing one).
 
-Elements are found by their id or a `data-` attribute, not by their text or their classes. Text is only checked where it is data: a file name the message has to mention, or what a user wrote into a note.
+Elements are found by their id or a `data-` attribute, not by their text or their classes. Text is only checked where it is data: a file name the message has to mention, or what a user wrote into a file.

@@ -248,24 +248,24 @@ interface OpenDialogOptions {
     prepare?: (dialog: HTMLElement) => void;
 }
 
-/** Whether this page is shown in a preview over another one (preview.ts). */
-declare var isInPreview: boolean;
+/** Whether this page is shown in a peek over another one (peek.ts). */
+declare var isInPeek: boolean;
 /**
  * In the editor of a markdown file: its text rendered by the server, where it has changes that aren't saved, otherwise null. What isn't saved is
  * kept in the browser by then, so that an editor opened next starts with it.
  */
 declare var renderUnsaved: (() => Promise<string> | null) | undefined;
-/** In the editor of a file that was also edited in a preview over the page: loads the page again if the text is another there. Whether it does. */
-declare var continueFromPreview: (() => boolean) | undefined;
-/** What renderUnsaved gave, on its way to the page of the file that a preview opens next. */
-declare var unsavedForPreview: { pathname: string; html: Promise<string> } | undefined;
-/** On that page, in the preview. */
+/** In the editor of a file that was also edited in a peek over the page: loads the page again if the text is another there. Whether it does. */
+declare var continueFromPeek: (() => boolean) | undefined;
+/** What renderUnsaved gave, on its way to the page of the file that a peek opens next. */
+declare var unsavedForPeek: { pathname: string; html: Promise<string> } | undefined;
+/** On that page, in the peek. */
 declare var unsavedHtml: Promise<string> | undefined;
 
-/** Whether Escape would close the preview this page is shown in, as it does nothing else in it; only there. */
-declare var wouldEscapeClosePreview: (() => boolean) | undefined;
-/** Closes the preview this page is shown in; only there. */
-declare var closePreview: (() => void) | undefined;
+/** Whether Escape would close the peek this page is shown in, as it does nothing else in it; only there. */
+declare var wouldEscapeClosePeek: (() => boolean) | undefined;
+/** Closes the peek this page is shown in; only there. */
+declare var closePeek: (() => void) | undefined;
 
 declare var openDialog: (name: string, options?: OpenDialogOptions) => Promise<HTMLElement | null>;
 

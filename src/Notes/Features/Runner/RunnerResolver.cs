@@ -13,7 +13,7 @@ namespace Notes.Features.Runner;
 /// <summary>Where a runner query leads.</summary>
 /// <param name="VirtualPath">The virtual path of the entry it goes to, or null if there is none.</param>
 /// <param name="Matches">What the last part of the query matches, best first (the first is where it goes), or with a trailing <c>/</c> what is in the directory; empty where it ends with <c>..</c> or <c>.</c>, or lists an empty directory.</param>
-/// <param name="Redirect">The redirect whose keyword the last part is, which it goes to before anything it matches; null if it is none.</param>
+/// <param name="Redirect">The redirect whose short name the last part is, which it goes to before anything it matches; null if it is none.</param>
 public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandidate> Matches, RedirectLink? Redirect = null)
 {
     public static readonly RunnerResult Nowhere = new(null, []);
@@ -25,7 +25,7 @@ public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandi
 /// leading <c>/</c> starts at the root. A trailing <c>/</c> lists what is in the directory reached (all of it matches, in the listing's order),
 /// except after nothing but slashes, which is the root itself. Only what the listing would show the user counts, and only what they may open; the last part may also
 /// be an entry a password locks (going there asks for it). Nothing below an archived folder that is zipped is matched: what is in it isn't on
-/// disk until it is unzipped. A part that is the whole keyword of a redirect in its directory means the redirect before any entry
+/// disk until it is unzipped. A part that is the whole short name of a redirect in its directory means the redirect before any entry
 /// (docs/preferences/redirects.md, In the runner).
 /// </summary>
 public sealed class RunnerResolver(EntryLocations locations, IPathService path, AccessTree tree, PasswordLocks passwords,
@@ -62,7 +62,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
 
             if (CandidatesIn(user, current, isLast) is not { } candidates)
                 return RunnerResult.Nowhere;
-            // A whole keyword comes before every entry. Before the last part it leads on only to a directory that can be gone into.
+            // A whole short name comes before every entry. Before the last part it leads on only to a directory that can be gone into.
             RedirectLink? redirect = redirects.Find(user, path.ToPhysicalPath(current)!, current, part);
             if (!isLast && redirect?.VirtualPath is { } target && CanGoInto(user, target))
             {

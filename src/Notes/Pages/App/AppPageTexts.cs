@@ -13,7 +13,7 @@ public class AppPageTexts
     /// <summary>What the app is, a paragraph each.</summary>
     public virtual IReadOnlyList<string> AboutTheApp =>
     [
-        "A self-hosted app for notes and other files: Markdown notes and any other files in directories, viewed and edited in the browser, "
+        "A self-hosted app for Markdown and any other files in directories, viewed and edited in the browser, "
             + "with permissions per directory and file.",
         "The app is a work in progress. Its source code is available under the AGPL-3.0 license."
     ];

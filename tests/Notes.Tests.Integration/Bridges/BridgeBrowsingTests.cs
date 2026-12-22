@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Notes.Tests.Integration.Bridges;
 
-/// <summary>Reading the notes through bridges: addresses, listings, permissions across a bridge, and what a bridge hides (docs/administration/bridges.md).</summary>
+/// <summary>Reading the entries through bridges: addresses, listings, permissions across a bridge, and what a bridge hides (docs/administration/bridges.md).</summary>
 public sealed class BridgeBrowsingTests(BridgedNotesAppFactory app) : BridgeTest(app)
 {
     [Fact]
@@ -13,7 +13,7 @@ public sealed class BridgeBrowsingTests(BridgedNotesAppFactory app) : BridgeTest
         await AssertStatus(HttpStatusCode.OK, response);
         Assert.Equal("note", await BodyOf(response));
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/hdd/archive/old.md"));
-        // Any case, as the notes are
+        // Any case, as the entries are
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/HDD/Archive/old.md"));
     }
 

@@ -2,9 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace Notes.Features.Preferences.Options;
 
-/// <summary>A keyword's target (docs/preferences/redirects.md), as checked by <see cref="RedirectTargets"/>.</summary>
+/// <summary>A short name's target (docs/preferences/redirects.md), as checked by <see cref="RedirectTargets"/>.</summary>
 /// <param name="Listed">Whether it is listed in the listing of its directory, under "Redirects".</param>
-/// <param name="Title">What the listing shows in place of the keyword, or null for the keyword. May be set where it isn't listed too.</param>
+/// <param name="Title">What the listing shows in place of the short name, or null for the short name. May be set where it isn't listed too.</param>
 /// <param name="Pinned">Whether it is listed under "Pinned" instead, where it is listed at all.</param>
 public sealed record Redirect(string To, bool Listed = false, string? Title = null, bool Pinned = false);
 
@@ -15,7 +15,7 @@ public sealed record Redirect(string To, bool Listed = false, string? Title = nu
 /// </summary>
 /// <param name="Inherit">Whether the blocks above (of the same place) count too; true where it isn't written.</param>
 /// <param name="Settings">The settings it sets, by name (<see cref="OptionSettings"/>), each a JSON value it may have, or null for automatic.</param>
-/// <param name="Redirects">The keywords it sets, ignoring case, each a target or null (which takes away the keyword of a block below).</param>
+/// <param name="Redirects">The short names it sets, ignoring case, each a target or null (which takes away the short name of a block below).</param>
 public sealed record OptionsBlock(bool Inherit, IReadOnlyDictionary<string, JsonNode?> Settings, IReadOnlyDictionary<string, Redirect?> Redirects)
 {
     /// <summary><c>{}</c>: inherits, and sets nothing.</summary>

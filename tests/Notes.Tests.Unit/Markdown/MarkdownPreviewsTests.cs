@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Claims;
 using Microsoft.Extensions.Logging.Abstractions;
 using Notes.Features.Helpers;
 using Notes.Features.Markdown;
@@ -10,6 +11,8 @@ namespace Notes.Tests.Unit.Markdown;
 public sealed class MarkdownPreviewsTests : IDisposable
 {
     private readonly MarkdownPreviews _previews = PreviewsWith(new LimitsConfig());
+
+    private static readonly MarkdownPage Page = new("a.md", new ClaimsPrincipal(), "notes.example");
 
     public void Dispose() => _previews.Dispose();
 
@@ -27,7 +30,7 @@ public sealed class MarkdownPreviewsTests : IDisposable
     [Fact]
     public async Task An_ordinary_text_is_rendered()
     {
-        RenderedMarkdown rendered = await _previews.RenderAsync("# Title\n\n```csharp\nint x;\n```", "notes.example");
+        RenderedMarkdown rendered = await _previews.RenderAsync("# Title\n\n```csharp\nint x;\n```", Page);
 
         Assert.DoesNotContain("data-shown-as-source", rendered.Html);
         Assert.Contains("<h1", rendered.Html);
@@ -37,7 +40,7 @@ public sealed class MarkdownPreviewsTests : IDisposable
     [Fact]
     public async Task A_text_nested_too_deeply_is_shown_as_its_source_escaped()
     {
-        RenderedMarkdown rendered = await _previews.RenderAsync(Repeated("> ", 300) + "<script>", "notes.example");
+        RenderedMarkdown rendered = await _previews.RenderAsync(Repeated("> ", 300) + "<script>", Page);
 
         AssertShownAsSource("not-renderable", rendered);
         Assert.Contains("&lt;script&gt;", rendered.Html);
@@ -49,8 +52,8 @@ public sealed class MarkdownPreviewsTests : IDisposable
     {
         using MarkdownPreviews previews = PreviewsWith(new LimitsConfig { MaxRenderedMarkdownBytes = 10 });
 
-        AssertShownAsSource("too-large", await previews.RenderAsync("# ééééé", "notes.example"));
-        Assert.Contains("<h1", (await previews.RenderAsync("# éééé", "notes.example")).Html);
+        AssertShownAsSource("too-large", await previews.RenderAsync("# ééééé", Page));
+        Assert.Contains("<h1", (await previews.RenderAsync("# éééé", Page)).Html);
     }
 
     public static TheoryData<string, string> SlowTexts => new()
@@ -70,7 +73,7 @@ public sealed class MarkdownPreviewsTests : IDisposable
     public async Task No_text_keeps_a_processor_busy_for_long(string kind, string markdown)
     {
         Stopwatch watch = Stopwatch.StartNew();
-        _ = await _previews.RenderAsync(markdown, "notes.example");
+        _ = await _previews.RenderAsync(markdown, Page);
 
         // (Far more than it may take, for slow machines; without the limit these take minutes)
         Assert.True(watch.Elapsed < 4 * MarkdownPreviews.MostTime, $"{kind} took {watch.Elapsed}");

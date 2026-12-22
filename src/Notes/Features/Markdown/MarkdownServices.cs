@@ -13,6 +13,8 @@ public static class MarkdownServices
     public static IServiceCollection AddMarkdown(this IServiceCollection services)
     {
         services.TryAddSingleton<MarkdownTexts>();
+        _ = services.AddSingleton<References.ReferenceResolver>();
+        _ = services.AddSingleton<References.InplaceFiles>();
         _ = services.AddSingleton<MarkdownPreviews>();
         // The titles of the markdown files, read once and kept up to date (walked when the app starts, see NotesHosting)
         _ = services.AddSingleton<Titles.MarkdownTitleIndex>();

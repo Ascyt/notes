@@ -151,7 +151,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             maxPathBytes: config.Limits.MaxPathBytes);
         if (!parsed.IsValid)
             return Failed(StatusCodes.Status400BadRequest, parsed.ErrorText);
-        // What redirects need to know where they are for: a keyword that names an entry here, a target above the root
+        // What redirects need to know where they are for: a short name that names an entry here, a target above the root
         string virtualFolder = locations.ToVirtualPath(folder);
         List<string> redirectProblems = [.. redirectChecks.ProblemsOf(parsed.Value!.Options, virtualFolder, ConfigParser.OptionsKey),
             .. redirectChecks.ProblemsOf(parsed.Value!.ForcedOptions, virtualFolder, ConfigParser.ForcedOptionsKey)];

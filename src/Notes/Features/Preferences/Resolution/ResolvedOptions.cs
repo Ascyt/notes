@@ -42,8 +42,8 @@ public sealed record ResolvedSetting(string Name, JsonNode? Value, OptionSource 
 /// <param name="Title">The title that is set, or null where it is automatic (the Markdown title, else the name).</param>
 public sealed record EntryOnlyOptions(string? Title, bool Pinned);
 
-/// <summary>A keyword of a directory, and where it comes from.</summary>
-public sealed record ResolvedRedirect(string Keyword, Redirect Redirect, OptionSource Source);
+/// <summary>A short name of a directory, and where it comes from.</summary>
+public sealed record ResolvedRedirect(string ShortName, Redirect Redirect, OptionSource Source);
 
 /// <summary>Every option of one entry, as the server decides them (all layers but the local preferences, see <see cref="OptionResolver"/>).</summary>
 public sealed class ResolvedOptions(IReadOnlyDictionary<string, ResolvedSetting> settings)
@@ -68,7 +68,7 @@ public sealed class ResolvedOptions(IReadOnlyDictionary<string, ResolvedSetting>
 
     public string NewFileName => Text(OptionSettings.NewFileName) ?? OptionSettings.DefaultNewFileName;
 
-    public string NewFolderName => Text(OptionSettings.NewFolderName) ?? OptionSettings.DefaultNewFolderName;
+    public string NewDirectoryName => Text(OptionSettings.NewDirectoryName) ?? OptionSettings.DefaultNewDirectoryName;
 
     public string OrderingBy => Text(OptionSettings.OrderingBy) ?? "name";
 

@@ -70,7 +70,7 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
             DeleteDeniedReason = texts.CantBeChanged,
             RenameDeniedReason = texts.CantBeChanged
         };
-        await file.InitAsync(markdownPreviews);
+        await file.InitAsync(markdownPreviews, user);
         return file;
     }
 

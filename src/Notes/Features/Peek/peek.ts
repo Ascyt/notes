@@ -1,24 +1,24 @@
-// The preview (docs/usage/browsing.md, Preview): Shift and a click, or holding a finger, on a link marked data-preview opens its page in a dialog
-// (_PreviewModal.cshtml) over this one. The page in it is the usual one, in an <iframe>: everything works there as it does on its own, and its
-// address, title and scripts are its own. What belongs to the page around it (navbar, footer, breadcrumb) is hidden (_Preview.scss).
+// The peek (docs/usage/browsing.md, Peek): Shift and a click, or holding a finger, on a link marked data-peek opens its page in a dialog
+// (_PeekModal.cshtml) over this one. The page in it is the usual one, in an <iframe>: everything works there as it does on its own, and its
+// address, title and scripts are its own. What belongs to the page around it (navbar, footer, breadcrumb) is hidden (_Peek.scss).
 //
-// data-preview says how the link opens it: "hold" by both, "click" by Shift and a click only (holding it does something else already). The links
-// of a note that lead to another entry open it by both, without the attribute.
+// data-peek says how the link opens it: "hold" by both, "click" by Shift and a click only (holding it does something else already). The links
+// of a Markdown file that lead to another entry open it by both, without the attribute.
 //
-// In the head of every page, as it is both sides: the page that has the dialog, and the page shown in it (window.isInPreview), in which another
-// preview opens in place of the first.
+// In the head of every page, as it is both sides: the page that has the dialog, and the page shown in it (window.isInPeek), in which another
+// peek opens in place of the first.
 (function () {
     const HOLD_MS = 500;
     const HOLD_TOLERANCE = 10; // px a resting finger may move (more is scrolling)
     const KEEP_SELECTION_KEY = 'notes.selection-kept'; // as _SelectionBar.ts has it
 
-    window.isInPreview = window.frameElement?.id === 'preview-frame';
+    window.isInPeek = window.frameElement?.id === 'peek-frame';
 
     // The window that has the dialog. What isn't saved in an editor goes through it to the page of the file that is opened from there.
-    const outer: typeof window = window.isInPreview ? window.parent as typeof window : window;
-    if (window.isInPreview) {
-        const unsaved = outer.unsavedForPreview;
-        outer.unsavedForPreview = undefined;
+    const outer: typeof window = window.isInPeek ? window.parent as typeof window : window;
+    if (window.isInPeek) {
+        const unsaved = outer.unsavedForPeek;
+        outer.unsavedForPeek = undefined;
         if (unsaved?.pathname === window.location.pathname)
             window.unsavedHtml = unsaved.html;
     }
@@ -27,9 +27,9 @@
 
     const linkOf = (target: EventTarget | null, ways: string) => target instanceof Element ? target.closest<HTMLAnchorElement>(ways) : null;
 
-    function previewLinkOf(target: EventTarget | null, isHeld: boolean): HTMLAnchorElement | null {
+    function peekLinkOf(target: EventTarget | null, isHeld: boolean): HTMLAnchorElement | null {
         const link = linkOf(target, 'a[href]');
-        if (!link || link.dataset.preview === 'hold' || (link.dataset.preview === 'click' && !isHeld))
+        if (!link || link.dataset.peek === 'hold' || (link.dataset.peek === 'click' && !isHeld))
             return link;
         const leadsToEntry = link.origin === window.location.origin && link.pathname !== window.location.pathname && !isAppAddress(link.pathname)
             && !link.hasAttribute('download') && !new URLSearchParams(link.search).has('raw');
@@ -37,14 +37,14 @@
     }
 
     function open(link: HTMLAnchorElement): void {
-        // From the editor of a note to the note: with what isn't saved
+        // From the editor of a Markdown file to the file: with what isn't saved
         const html = link.pathname === window.location.pathname && link.search === '' ? window.renderUnsaved?.() : null;
-        outer.unsavedForPreview = html ? { pathname: link.pathname, html } : undefined;
-        if (window.isInPreview) {
+        outer.unsavedForPeek = html ? { pathname: link.pathname, html } : undefined;
+        if (window.isInPeek) {
             window.location.href = link.href;
             return;
         }
-        void openDialog('preview', {
+        void openDialog('peek', {
             // (A button of the toolbar shows the spinner itself)
             button: link.querySelector('.btn-spinner') ? link : undefined,
             prepare: dialog => show(dialog, link)
@@ -52,7 +52,7 @@
     }
 
     document.addEventListener('click', function (e) {
-        const link = previewLinkOf(e.target, false);
+        const link = peekLinkOf(e.target, false);
         if (!link || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
             return;
         e.preventDefault(); // (the browser would open a new window)
@@ -61,7 +61,7 @@
 
     // The focus stays where it is (an editor), so that it can go back there
     document.addEventListener('mousedown', function (e) {
-        if (e.shiftKey && previewLinkOf(e.target, false))
+        if (e.shiftKey && peekLinkOf(e.target, false))
             e.preventDefault();
     });
 
@@ -78,7 +78,7 @@
     document.addEventListener('touchstart', function (e) {
         stopHolding();
         heldLong = false;
-        const link = previewLinkOf(e.target, true);
+        const link = peekLinkOf(e.target, true);
         if (e.touches.length !== 1 || !link)
             return;
         const { clientX: x, clientY: y } = e.touches[0];
@@ -110,11 +110,11 @@
     // ---- The dialog
 
     function show(dialog: HTMLElement, link: HTMLAnchorElement): void {
-        const frame = dialog.querySelector<HTMLIFrameElement>('#preview-frame')!;
-        const loading = dialog.querySelector<HTMLElement>('#preview-loading')!;
+        const frame = dialog.querySelector<HTMLIFrameElement>('#peek-frame')!;
+        const loading = dialog.querySelector<HTMLElement>('#peek-loading')!;
         const title = dialog.querySelector<HTMLElement>('.modal-title')!;
-        const address = dialog.querySelector<HTMLElement>('#preview-address')!;
-        const fullScreen = dialog.querySelector<HTMLAnchorElement>('#preview-full-screen')!;
+        const address = dialog.querySelector<HTMLElement>('#peek-address')!;
+        const fullScreen = dialog.querySelector<HTMLAnchorElement>('#peek-full-screen')!;
         const closeButton = dialog.querySelector<HTMLButtonElement>('.btn-close')!;
         const close = () => bootstrap.Modal.getOrCreateInstance(dialog).hide();
         const focusedBefore = document.activeElement;
@@ -125,7 +125,7 @@
         function page(): (Window & typeof globalThis) | null {
             try {
                 const shown = frame.contentWindow as (Window & typeof globalThis) | null;
-                return shown?.isInPreview ? shown : null;
+                return shown?.isInPeek ? shown : null;
             } catch {
                 return null;
             }
@@ -170,7 +170,7 @@
                 loading.hidden = false;
                 showKeyHints(false);
             });
-            shown.closePreview = close;
+            shown.closePeek = close;
             if (shown.location.pathname === window.location.pathname && shown.document.getElementById('file-editor-options'))
                 hasEditedSameFile = true;
 
@@ -179,7 +179,7 @@
                 const areShown = (e as CustomEvent<boolean>).detail;
                 if (areShown)
                     closeButton.toggleAttribute('key', false);
-                if (!areShown || shown.wouldEscapeClosePreview?.())
+                if (!areShown || shown.wouldEscapeClosePeek?.())
                     closeButton.setAttribute('key', 'Escape');
                 showKeyHints(areShown);
             });
@@ -206,12 +206,12 @@
         fullScreen.addEventListener('pointerdown', showWhere);
         fullScreen.addEventListener('click', showWhere);
 
-        // The keys are the preview's, also while the focus is on the frame of the dialog
+        // The keys are the peek's, also while the focus is on the frame of the dialog
         function handOn(e: KeyboardEvent): void {
             // (Another dialog over it: the password that something needs)
             if ([...document.querySelectorAll('.modal.show')].some(modal => modal !== dialog))
                 return;
-            const isOnButton = e.target instanceof Element && e.target.closest('#preview-modal button, #preview-modal a') !== null;
+            const isOnButton = e.target instanceof Element && e.target.closest('#peek-modal button, #peek-modal a') !== null;
             if (e.key === 'Tab' || (isOnButton && (e.key === 'Enter' || e.key === ' ')))
                 return;
             const shown = page();
@@ -237,7 +237,7 @@
         dialog.addEventListener('hidden.bs.modal', function () {
             window.removeEventListener('keydown', handOn, true);
             window.removeEventListener('keyup', handOn, true);
-            if (hasEditedSameFile && window.continueFromPreview?.())
+            if (hasEditedSameFile && window.continueFromPeek?.())
                 return;
             // This page is shown as it is now, unless something in it would be lost
             if (hasChanged && window.dispatchEvent(new Event('beforeunload', { cancelable: true }))) {
@@ -254,11 +254,11 @@
 
     // ---- The page in it
 
-    if (!window.isInPreview)
+    if (!window.isInPeek)
         return;
-    document.documentElement.classList.add('in-preview');
+    document.documentElement.classList.add('in-peek');
 
-    // What is no page of an entry leaves the preview: other sites and the bytes of a file open in a new tab, the app's own pages (the login) in
+    // What is no page of an entry leaves the peek: other sites and the bytes of a file open in a new tab, the app's own pages (the login) in
     // place of everything
     document.addEventListener('click', function (e) {
         const link = linkOf(e.target, 'a[href]');
@@ -270,11 +270,11 @@
             link.target = '_top';
     }, true);
 
-    // Escape closes the preview where it does nothing else. What it does is looked at before anything handles it (a dialog is closed by it, a
+    // Escape closes the peek where it does nothing else. What it does is looked at before anything handles it (a dialog is closed by it, a
     // field is left), and whether something did once everything had the chance to.
     const MEANS_SOMETHING = '.modal.show, .dropdown-menu.show';
     const FIELDS = 'input, textarea, select';
-    window.wouldEscapeClosePreview = () => document.fullscreenElement === null && document.querySelector(MEANS_SOMETHING) === null
+    window.wouldEscapeClosePeek = () => document.fullscreenElement === null && document.querySelector(MEANS_SOMETHING) === null
         && !isEscapeTaken();
     let didSomething = false;
     window.addEventListener('keydown', function (e) {
@@ -284,6 +284,6 @@
     }, true);
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && !e.repeat && !didSomething && !e.defaultPrevented)
-            window.closePreview?.();
+            window.closePeek?.();
     });
 })();

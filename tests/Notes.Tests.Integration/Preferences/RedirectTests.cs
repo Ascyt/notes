@@ -7,7 +7,7 @@ namespace Notes.Tests.Integration.Preferences;
 
 /// <summary>
 /// Redirects (docs/preferences/redirects.md): how an address is followed, what the browser gets, who they count for, the listing, and the
-/// names they keep new entries and keywords from taking.
+/// names they keep new entries and short names from taking.
 /// </summary>
 public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
 {
@@ -203,7 +203,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     }
 
     [Fact]
-    public async Task A_listed_redirect_with_a_title_is_shown_by_it_with_its_keyword_at_hand()
+    public async Task A_listed_redirect_with_a_title_is_shown_by_it_with_its_short_name_at_hand()
     {
         Redirect("docs", """
             {
@@ -218,12 +218,12 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
 
         Assert.Contains("title=\"a leads to /team\" key-held-text=\"a\">Zebra</a>", group);
         Assert.Contains("rel=\"noopener noreferrer\" key-held-text=\"video\">A &lt;b&gt;film&lt;/b&gt;</a>", group);
-        // In the order of the keywords
+        // In the order of the short names
         Assert.True(group.IndexOf("Zebra", StringComparison.Ordinal) < group.IndexOf("film", StringComparison.Ordinal));
         Assert.DoesNotContain("Not listed", listing);
         // Admins see it in what applies, also of the one that isn't listed
         JsonNode quiet = (await AppliesAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")))["redirects"]!.AsArray()
-            .Single(redirect => redirect!["keyword"]!.GetValue<string>() == "quiet")!;
+            .Single(redirect => redirect!["shortName"]!.GetValue<string>() == "quiet")!;
         Assert.Equal("Not listed", quiet["title"]!.GetValue<string>());
     }
 
@@ -267,8 +267,8 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         return JsonNode.Parse(json)!["applies"]!;
     }
 
-    private static async Task<string[]> AppliedKeywordsAsync(HttpResponseMessage response)
-        => [.. (await AppliesAsync(response))["redirects"]!.AsArray().Select(redirect => redirect!["keyword"]!.GetValue<string>())];
+    private static async Task<string[]> AppliedShortNamesAsync(HttpResponseMessage response)
+        => [.. (await AppliesAsync(response))["redirects"]!.AsArray().Select(redirect => redirect!["shortName"]!.GetValue<string>())];
 
     /// <summary>The comment above the redirects.</summary>
     private async Task<string> RedirectsCommentAsync(TestUser user)
@@ -282,9 +282,9 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         HttpResponseMessage alices = await Client.GetAsync(Users.Alice, "/docs?preferences");
         HttpResponseMessage anonymous = await Client.GetAsync(Users.Anonymous, "/docs?preferences");
 
-        Assert.Equal(["quiet", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")));
-        Assert.Equal(["shown"], await AppliedKeywordsAsync(alices));
-        Assert.Equal(["shown"], await AppliedKeywordsAsync(anonymous));
+        Assert.Equal(["quiet", "shown"], await AppliedShortNamesAsync(await Client.GetAsync(Users.Admin, "/docs?preferences")));
+        Assert.Equal(["shown"], await AppliedShortNamesAsync(alices));
+        Assert.Equal(["shown"], await AppliedShortNamesAsync(anonymous));
         Assert.DoesNotContain("secret-target", await BodyOf(alices));
         Assert.DoesNotContain("secret-target", await BodyOf(anonymous));
     }
@@ -296,9 +296,9 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
 
         HttpResponseMessage saved = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "mine": "/team" } }""");
 
-        Assert.Equal(["mine", "shown"], await AppliedKeywordsAsync(saved));
+        Assert.Equal(["mine", "shown"], await AppliedShortNamesAsync(saved));
         Assert.DoesNotContain("secret-target", await BodyOf(saved));
-        Assert.Equal(["mine", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Alice, "/docs?preferences")));
+        Assert.Equal(["mine", "shown"], await AppliedShortNamesAsync(await Client.GetAsync(Users.Alice, "/docs?preferences")));
     }
 
     [Fact]
@@ -307,8 +307,8 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         // Alice knows of it, but may not read it
         Redirect("mixed/closed", ListedAndUnlisted);
 
-        Assert.Empty(await AppliedKeywordsAsync(await Client.GetAsync(Users.Alice, "/mixed/closed?preferences")));
-        Assert.Equal(["quiet", "shown"], await AppliedKeywordsAsync(await Client.GetAsync(Users.Admin, "/mixed/closed?preferences")));
+        Assert.Empty(await AppliedShortNamesAsync(await Client.GetAsync(Users.Alice, "/mixed/closed?preferences")));
+        Assert.Equal(["quiet", "shown"], await AppliedShortNamesAsync(await Client.GetAsync(Users.Admin, "/mixed/closed?preferences")));
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     }
 
     [Fact]
-    public async Task A_new_entry_can_not_take_the_name_of_a_keyword()
+    public async Task A_new_entry_can_not_take_the_name_of_a_short_name()
     {
         Redirect("docs", """{ "taken.md": "/team" }""");
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "newFileName": "taken.md" }"""));
@@ -340,7 +340,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
     }
 
     [Fact]
-    public async Task Saving_refuses_a_keyword_that_names_an_entry_and_a_target_above_the_root()
+    public async Task Saving_refuses_a_short_name_that_names_an_entry_and_a_target_above_the_root()
     {
         HttpResponseMessage namesEntry = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "A.md": "/team" } }""");
         HttpResponseMessage aboveRoot = await Client.PostAsync(Users.Alice, "/docs?preferences", """{ "redirects": { "up": "../../x" } }""");

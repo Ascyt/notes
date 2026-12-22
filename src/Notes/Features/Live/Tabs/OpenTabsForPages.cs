@@ -22,7 +22,7 @@ public sealed record OpenTab(Guid Page, string Entry, DateTimeOffset? Opened, Da
 /// (<see cref="OpenTabsLiveUpdates"/>): an admin every user's, their own first; anyone else only their own.
 /// </summary>
 /// <remarks>
-/// The app's own pages (login, errors, …) aren't listed: they are no tab of the notes worth closing, and their addresses aren't sent where
+/// The app's own pages (login, errors, …) aren't listed: they are no tab of an entry worth closing, and their addresses aren't sent where
 /// nothing needs them.
 /// </remarks>
 public sealed class OpenTabsForPages(OpenTabs tabs, LiveDocuments documents, LockedUsers lockedUsers, LiveConnections connections)

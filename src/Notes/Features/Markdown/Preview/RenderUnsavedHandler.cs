@@ -31,7 +31,8 @@ public sealed class RenderUnsavedHandler(Config config, AccessTree tree, Markdow
         if (SaveHandler.DecodeOrNull(bytes) is not { } text)
             return new BadRequestObjectResult(texts.NotUtf8);
 
-        RenderedMarkdown rendered = await previews.RenderAsync(text, request.Request.Host.Host);
+        RenderedMarkdown rendered = await previews.RenderAsync(text,
+            new MarkdownPage(request.PhysicalPath, request.User, request.Request.Host.Host));
         return answers.Of(request.Context, new FragmentView("/Features/Markdown/Preview/_MarkdownBlocks.cshtml",
             new _MarkdownBlocks { Blocks = rendered.Blocks }));
     }

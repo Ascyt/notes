@@ -42,12 +42,12 @@ public class PreferencesTexts : OptionTexts
     /// <summary>The user's preferences file is there, but not valid (edited on the server by hand), so none of it counts.</summary>
     // What the schema of the account page says about each part of the preferences
 
-    public virtual string SchemaPreferences => "Your preferences: your profile, and options for paths of the notes.";
+    public virtual string SchemaPreferences => "Your preferences: your profile, and options for paths of the app.";
     public virtual string SchemaVersion => "The version of this format. It is kept up to date automatically.";
     public virtual string SchemaProfile => "About you, shown to others.";
     public virtual string SchemaDisplayName => "Shown to others in place of your user name, which stays in its tooltip. null: your user name.";
     public virtual string SchemaColor => "Marks your cursor and your name where others see you, like \"#3b82f6\". null: picked from your id.";
-    public virtual string SchemaEntries => "Options for paths of the notes, as in a configuration. A path need not exist.";
+    public virtual string SchemaEntries => "Options for paths of the app, as in a configuration. A path need not exist.";
     public virtual string SchemaPath => "The path from the root, like \"/work/plan.md\". Case is ignored.";
     public virtual string SchemaEntryOptions => "The options for this path, and for what is in it.";
 

@@ -29,7 +29,7 @@ public sealed class LockedUsers(IUserLockStore store, TimeProvider time, ILogger
     /// <summary>The realm role of the locked users in Keycloak.</summary>
     public const string RoleName = "locked";
 
-    public const string RoleDescription = "Can read what they may read in the notes, but change nothing (locked by an admin)";
+    public const string RoleDescription = "Can read what they may read in the app, but change nothing (locked by an admin)";
 
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(1);
 

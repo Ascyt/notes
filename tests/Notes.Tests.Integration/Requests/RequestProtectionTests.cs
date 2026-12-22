@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Notes.Tests.Integration.Requests;
 
-/// <summary>Forged requests (CSRF), what is outside of the notes (admin dashboard, login), and methods that are not used.</summary>
+/// <summary>Forged requests (CSRF), what is outside of the app (admin dashboard, login), and methods that are not used.</summary>
 public sealed class RequestProtectionTests(NotesAppFactory app) : IntegrationTest(app)
 {
     public static TheoryData<string, string, string?> ChangingRequests => new()

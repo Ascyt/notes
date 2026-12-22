@@ -1,6 +1,6 @@
 # notes
 
-A self-hosted notes app: Markdown notes and other files in directories, edited in the browser, with permissions per directory and file. Users log in through Keycloak. It runs as a Docker Compose stack behind a Cloudflare tunnel, so the server needs no public IP and no open port.
+A self-hosted app for Markdown and other files in directories, edited in the browser, with permissions per directory and file. Users log in through Keycloak. It runs as a Docker Compose stack behind a Cloudflare tunnel, so the server needs no public IP and no open port.
 
 ![A directory listing](docs/screenshots/directory-desktop.png)
 

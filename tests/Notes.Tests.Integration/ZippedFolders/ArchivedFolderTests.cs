@@ -108,6 +108,22 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     [Fact]
+    public async Task A_reference_into_a_zipped_one_is_a_link_which_unzips_nothing()
+    {
+        await ArchiveVaultAsync();
+        _ = Tree.File("docs/references.md", "./vault/note.md ./vault/missing.md");
+        string unzipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/references.md"));
+        Assert.Contains("<a href=\"/docs/vault/note.md\" class=\"reference\">./vault/note.md</a>", unzipped);
+        Assert.Contains("<span class=\"reference-not-found\">./vault/missing.md</span>", unzipped);
+
+        Assert.True(await FolderZipper.ZipAsync(Outer));
+        string zipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/references.md"));
+
+        Assert.Contains("<a href=\"/docs/vault/note.md\">./vault/note.md</a> <a href=\"/docs/vault/missing.md\">./vault/missing.md</a>", zipped);
+        Assert.True(Archives.IsZipped(Outer));
+    }
+
+    [Fact]
     public async Task Anonymous_users_see_it_but_get_nothing_unzipped_or_zipped_for_them()
     {
         await ArchiveVaultAsync();

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Notes;
 
-// The site of the notes as it is deployed (docs/administration/deployment.md): nothing but the notes, with their defaults, behind a
+// The site of the app as it is deployed (docs/administration/deployment.md): nothing but the app, with its defaults, behind a
 // reverse proxy. How another site uses them is described in docs/library.md.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -20,7 +20,7 @@ WebApplication app = builder.Build();
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
-    // The error page of the notes, which says nothing about how the site is run (docs/development/principles.md, 4)
+    // The error page of the app, which says nothing about how the site is run (docs/development/principles.md, 4)
     app.UseExceptionHandler(app.NotesErrorPage());
     app.UseHsts();
 }

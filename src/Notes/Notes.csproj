@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
 
-    <!-- The notes as a library: its pages, features, scripts and styles, for a site to use (see Notes.Host). Its files in wwwroot are served
+    <!-- The app as a library: its pages, features, scripts and styles, for a site to use (see Notes.Host). Its files in wwwroot are served
          at _content/Notes/. -->
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>

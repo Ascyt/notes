@@ -243,7 +243,7 @@
         document.dispatchEvent(new CustomEvent('notes:key-hints', { detail: false }));
     }
 
-    // For the dialog of a preview: its hints are shown with those of the page in it, which has the keys (preview.ts)
+    // For the dialog of a peek: its hints are shown with those of the page in it, which has the keys (peek.ts)
     window.showKeyHints = shown => shown ? showHints() : hideHints();
 
     // What can be used now and has the key as its shortcut
@@ -278,7 +278,7 @@
         const candidates = usableElements(combo => matches(combo, e));
         const scope = document.activeElement instanceof Element ? document.activeElement.closest('[key-scope]') : null;
         // (What isn't shown can be meant, such as an item of the collapsed menu; but Escape only leaves what is there, and otherwise it is left to
-        // the preview the page is shown in, preview.ts)
+        // the peek the page is shown in, peek.ts)
         const el = (scope && candidates.find(candidate => scope.contains(candidate) && isRendered(candidate)))
             || candidates.find(isRendered) || (e.key === 'Escape' ? undefined : candidates[0]);
         if (!el)

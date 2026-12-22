@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.RazorPages;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Auth;
 using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Toolbar;
@@ -166,7 +167,8 @@ public class FileView : PageModel
 
     public string FormattedSize => ByteSizes.Format(Size);
 
-    public async Task InitAsync(MarkdownPreviews previews)
+    /// <param name="user">Who the page is shown to.</param>
+    public async Task InitAsync(MarkdownPreviews previews, ClaimsPrincipal user)
     {
         Size = Earlier?.Size ?? new FileInfo(PhysicalPath).Length;
 
@@ -186,7 +188,7 @@ public class FileView : PageModel
         if (Earlier is null && LiveText is not null && await LiveText() is { } live)
             Contents = live;
         if (ShowsPreview)
-            Preview = await previews.RenderAsync(Contents, SiteHost, RawBytesQuery);
+            Preview = await previews.RenderAsync(Contents, new MarkdownPage(PhysicalPath, user, SiteHost, RawBytesQuery, ShowsEarlierState));
     }
 
     /// <summary>The contents of the file that is shown: as the earlier state has it, or on disk (which a save may replace meanwhile).</summary>

@@ -28,7 +28,7 @@ public sealed record FileEntry(string Name, string? PasswordHash = null)
 /// docs/development/zipped-folders.md), and how it is made.
 /// </summary>
 /// <param name="Compression">As the archive is written; for a 7z never <see cref="ArchiveCompression.Store"/>, which it can't do.</param>
-/// <param name="Encrypted">Whether it is encrypted with the folder's password (not supported yet).</param>
+/// <param name="Encrypted">Whether it is encrypted with the folder's password.</param>
 /// <param name="OnLowestLevel">
 /// Whether only the lowest folders below (those that hold files) are archived, with these settings, instead of this one (see
 /// <see cref="ZippedFolders.ArchiveSettingsResolver"/>).

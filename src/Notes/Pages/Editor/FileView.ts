@@ -148,7 +148,7 @@
         dismissDraftOffer = null;
     }
 
-    // ---- In a preview over this page (preview.ts)
+    // ---- In a peek over this page (peek.ts)
 
     if (canWrite && options.language === 'markdown') {
         window.renderUnsaved = function () {
@@ -157,7 +157,7 @@
             if (!unsaved)
                 return null;
             const rendering = renderOnServer(unsaved.text);
-            rendering.catch(() => { }); // (the page in the preview says so)
+            rendering.catch(() => { }); // (the page in the peek says so)
             return rendering;
         };
     }
@@ -174,9 +174,9 @@
         return response.text();
     }
 
-    // The editor in the preview started from the draft of this one, and left its own (or saved it): that is what this page goes on with, rather
+    // The editor in the peek started from the draft of this one, and left its own (or saved it): that is what this page goes on with, rather
     // than writing its older text over it
-    window.continueFromPreview = function () {
+    window.continueFromPeek = function () {
         if (liveSession || !usesDraft)
             return false;
         const own = unsavedDraft();

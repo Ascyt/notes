@@ -37,7 +37,7 @@ So a locked entry is treated as an entry the user may not read, and a hidden one
 - **A tree with a locked entry in it is all or nothing.** Copying, moving, renaming or deleting a directory that holds a `readonly`, `locked` or `hidden` entry at any depth fails (copying only for `locked` and `hidden`: a `readonly` entry may be copied), and nothing is done. The message names the entry in the way, as the user may know of it (see below).
 - **A download leaves out what is `locked` or `hidden`**, as it leaves out what may not be read, and says so.
 - **The configuration stays editable**: for admins, `?config` of an entry that a lock hides still opens, as the entry is known to them but for the lock; so does `?preferences` for whoever would know the entry but for the lock. Changing the configuration itself is never locked, so turning archiving on or off, setting a password or editing permissions works as always.
-- **Zipping and unzipping an archived directory** change nothing of the notes, and stay allowed in a locked directory (for who may otherwise do them).
+- **Zipping and unzipping an archived directory** change nothing of the entries, and stay allowed in a locked directory (for who may otherwise do them).
 - **Earlier states** are locked as the entry is now: the lock is an option of today, not of the time that is shown.
 
 A copy of a `readonly` entry is not locked: it has the options of where it goes, as it has its permissions. (A directory an admin copies takes its `.config.json` along, and with it a lock in its `forcedOptions`.)

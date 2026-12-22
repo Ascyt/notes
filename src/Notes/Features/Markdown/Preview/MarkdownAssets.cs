@@ -17,7 +17,7 @@ public static class MarkdownAssets
     /// <summary>Keeping the preview up to date while the file changes (logged-in users only, who have the live connection).</summary>
     public const string Live = "Features/Markdown/Preview/Live/markdown-live.js";
 
-    /// <summary>Showing what isn't saved, in a preview opened from the editor.</summary>
+    /// <summary>Showing what isn't saved, in a peek opened from the editor.</summary>
     public const string Unsaved = "Features/Markdown/Preview/markdown-unsaved.js";
 
     /// <summary>What comes before each block at the top of the preview, for the live preview to tell them apart (markdown-live.ts).</summary>

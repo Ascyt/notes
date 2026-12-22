@@ -47,8 +47,8 @@ public static class OptionsJson
     private static JsonObject RedirectsToJson(IReadOnlyDictionary<string, Redirect?> redirects)
     {
         JsonObject json = [];
-        foreach ((string keyword, Redirect? redirect) in redirects)
-            json[keyword] = redirect is null ? null : RedirectToJson(redirect);
+        foreach ((string shortName, Redirect? redirect) in redirects)
+            json[shortName] = redirect is null ? null : RedirectToJson(redirect);
         return json;
     }
 

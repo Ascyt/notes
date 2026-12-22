@@ -11,7 +11,7 @@ Every value is checked where it comes in, against a rule that says what it may b
 | The path of the address | Anyone | `PathService` (one name at a time, see [Paths](#paths)) |
 | The query (`?edit`, `?rename=…`, `?before=…`, …) | Anyone | `IndexModel`, then the feature it is for (see [The query](#the-query)) |
 | Bodies of requests (text of a file, chunks of an upload, JSON, a configuration) | Logged-in users (the antiforgery token is checked for every `POST` and `DELETE`) | The feature's handler (see [Bodies](#bodies)) |
-| Contents of the notes (Markdown, images) | Whoever may change a note, read by everyone who may read it | `MarkdownRenderer`, `ImageForBrowser` (see [Contents of the notes](#contents-of-the-notes)) |
+| Contents of files (Markdown, images) | Whoever may change a file, read by everyone who may read it | `MarkdownRenderer`, `ImageForBrowser` (see [Contents of files](#contents-of-files)) |
 | `.config.json` files | Admins and those with `configAllow` (through the editor), and whoever can write to the folder on the server | `ConfigParser` |
 | `.perms.json` files | Admins (through the editor) and whoever can write to the folder on the server | `PermsParser` |
 | A user's preferences (`_/users/<id>/preferences.json`) | The user (`?preferences`, `/_/Account`) and whoever can write to the folder on the server | The parser of the preferences, with the same rules for options as in a configuration (see [Bodies](#bodies)) |
@@ -23,25 +23,25 @@ Every value is checked where it comes in, against a rule that says what it may b
 
 ## Paths
 
-The path of an address names an entry of the notes, one name per segment. `PathService.Resolve` walks from the root one name at a time and only follows a name that is a bridge or an entry the file system actually lists in the current directory. So a path can never lead anywhere the file system didn't give it: `..`, drive letters, UNC paths, encoded slashes and the like name nothing and answer 404.
+The path of an address names an entry, one name per segment. `PathService.Resolve` walks from the root one name at a time and only follows a name that is a bridge or an entry the file system actually lists in the current directory. So a path can never lead anywhere the file system didn't give it: `..`, drive letters, UNC paths, encoded slashes and the like name nothing and answer 404.
 
 - Each name has to be one that could be looked up at all (`PathService.IsValid`): not empty, no space at the start or end, no dot at the end (Windows drops it, so `x.` would be another spelling of `x`), not `.`, `..`, `_` (the app's data), `.config.json` or `.perms.json` in any case, and none of the characters the system can't have in a name, nor `\`.
-- Links (symbolic links, junctions) are never followed: they could point out of the notes.
+- Links (symbolic links, junctions) are never followed: they could point out of the app.
 - Names are compared **ignoring case** everywhere: in paths (the exact spelling wins where a file system has several), in the entries of a configuration, and in name collisions (see [Concurrency](#concurrency)).
-- The addresses of the app (`/_/…` by default, see `Config:AppPath`) belong to the app, not to the notes, and so does the name they take at the root (`AppAddresses`). A path the site doesn't show (`Config:Exposed`, `ExposedFolders`) answers 404 before anything else looks at it.
+- The addresses of the app (`/_/…` by default, see `Config:AppPath`) belong to the app, not to the entries, and so does the name they take at the root (`AppAddresses`). A path the site doesn't show (`Config:Exposed`, `ExposedFolders`) answers 404 before anything else looks at it.
 
 How long a path may be in the address is limited by the server itself (see [Limits](#limits)). Names that are already there and break the stricter rules for new names (made outside the app) can still be opened, renamed and deleted.
 
 ### Names of new entries
 
-A name that a user gives (an upload, a rename) has to keep more rules (`NewNames.Check`), so that it means the same on every system the notes may be moved to and can be shown without fooling anyone:
+A name that a user gives (an upload, a rename) has to keep more rules (`NewNames.Check`), so that it means the same on every system the entries may be moved to and can be shown without fooling anyone:
 
 - at most 255 bytes in UTF-8 (what Linux allows; most characters take one byte, others up to four);
 - none of `< > : " | ? *` (which Windows doesn't allow), on every system;
 - no control characters (line breaks, tabs, …) and no invisible formatting characters, such as the marks that turn the direction of the text around (with U+202E in it, `photo<U+202E>gpj.exe` is shown as `photoexe.jpg`), zero-width spaces, line and paragraph separators. The zero-width joiner is allowed, as emoji are made of it;
 - not a name Windows keeps for devices (`CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`), also not with an extension (`nul.txt`);
-- not a keyword of a [redirect](../preferences/redirects.md#redirects-and-names) in the directory it goes into, of its configuration or of the user's own preferences (checked with the path the entry gets, as below);
-- at the root of the notes, not a name an address of the app takes (`AppAddresses.NewEntryRefusal`: `_content`, and the first name of `Config:AppPath`, or with an empty one the names of its pages, such as `Login`); this is checked with the path the entry gets, also for what is copied or moved there;
+- not a short name of a [redirect](../preferences/redirects.md#redirects-and-names) in the directory it goes into, of its configuration or of the user's own preferences (checked with the path the entry gets, as below);
+- at the root, not a name an address of the app takes (`AppAddresses.NewEntryRefusal`: `_content`, and the first name of `Config:AppPath`, or with an empty one the names of its pages, such as `Login`); this is checked with the path the entry gets, also for what is copied or moved there;
 - the rules of every name above.
 
 The name is stored in Unicode's composed form (NFC), so that `é` typed on a Mac (where it may arrive as `e` and an accent) is the same name as on any other system.
@@ -61,6 +61,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
 | `edit`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
+| `card` | Only whether it is there counts | 404 for an entry that has no card |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
 | `upload` | `start`, or an id the server made (a GUID) | 400 |
@@ -101,7 +102,11 @@ Parameters the page doesn't know are ignored. What each parameter does is in [UR
 | The preferences of an entry | `POST /entry?preferences` | At most 64 KiB of text, in UTF-8 (400 otherwise), parsed completely before anything is written: strict JSON with comments, `inherit` and the [options](../preferences/options.md) only, each with a value it may have (unknown or repeated properties, wrong types, a value that isn't allowed and an option that can't be set for this entry are errors). Saved into the user's preferences as the block of that path; `{}` removes the block. |
 | A user's preferences | `POST /_/Account` | At most 1 MiB of text, in UTF-8, parsed completely as above: `version`, `profile` (`displayName` with the rules of an option's `title` but at most 64 characters, `color` `#rrggbb` or `null`), and `entries`, at most 10,000, each a path from the root (each name one that could be looked up, at most `Config:Limits:MaxPathBytes`), unique ignoring case, with `inherit` and `options` as above. A version newer than the app's is refused. |
 
-The options themselves (in a configuration or in a user's preferences) are checked as [The options](../preferences/options.md#values) says: a title of at most 255 characters without control or invisible characters, formats of new names that give a valid name, and for [redirects](../preferences/redirects.md#keywords-and-targets) keywords that are names, unique ignoring case, at most 1,000 in one block, and targets that are paths of names (with a query of at most 2048 characters without spaces or `#`) or `http`, `https` or `mailto` addresses of at most 2048 characters, with a title that is checked like an entry's. A title, a keyword and an external target are always put into a page as text or as an escaped attribute, never as markup; an external target only into a link and the `Location` header.
+The options themselves (in a configuration or in a user's preferences) are checked as [The options](../preferences/options.md#values) says: a title of at most 255 characters without control or invisible characters, formats of new names that give a valid name, and for [redirects](../preferences/redirects.md#short-names-and-targets) short names that are names, unique ignoring case, at most 1,000 in one block, and targets that are paths of names (with a query of at most 2048 characters without spaces or `#`) or `http`, `https` or `mailto` addresses of at most 2048 characters, with a title that is checked like an entry's. A title, a short name and an external target are always put into a page as text or as an escaped attribute, never as markup; an external target only into a link and the `Location` header.
+
+### Keywords
+
+The [keywords](../administration/keywords.md) of a configuration are checked when it is read and when it is saved: names by [their rules](../administration/keywords.md#names), no name twice in one entry, types and colors (`#rrggbb`) by their values, titles as an entry's, directories of `useKeywordsFrom` as the path of a [redirect's target](../preferences/redirects.md#short-names-and-targets), without a query. A directory that is new in the list must be one the user may open (with the unlocks of the browser), otherwise saving is refused (400), with the same answer whether it is hidden, unreadable or missing. Whether another entry has the same keyword isn't checked and isn't told. Names and titles are put into a page as text only. A color is never put into a page as it was written, but as the number it was read as.
 
 ### Passwords of archives
 
@@ -119,12 +124,13 @@ The [password of an entry](../administration/passwords.md) is typed in two place
 - **In the configuration editor**, as `password`: checked with the rest of the text (not empty, no control characters, at most 72 bytes of UTF-8, which is what bcrypt reads; longer is refused, never cut off), and replaced by its hash before anything is written. The text the editor gets back has only the hash.
 - **To unlock**, in the body of `POST ?unlock` (JSON, at most 4 KB), or in the header `X-Notes-Password`, base64 of its UTF-8 (one per header value or comma-separated; at most 16 are decoded per request, each at most 288 characters, and what isn't valid base64 of UTF-8 is left out). Each wrong one counts towards the wait. Checked the same way before it is compared with the hash; it is not kept, logged or shown. The dialog forgets it once it is closed, and the field is one password managers may fill in (`autocomplete="current-password"`).
 
-## Contents of the notes
+## Contents of files
 
-A note is written by whoever may change it and read by everyone who may read it, so its contents are input for everyone who opens it.
+A file is written by whoever may change it and read by everyone who may read it, so its contents are input for everyone who opens it.
 
 - **Markdown** never becomes HTML that can run code: see "Rendered markdown can't run code" in the [security specification](security-specification.md#what-a-user-may-learn).
-- **Markdown that can't be rendered is shown as its source**, below why, so that it can still be read and repaired (`MarkdownPreviews`): a file larger than `Config:Limits:MaxRenderedMarkdownBytes`, one that is nested too deeply, and one that takes longer than 5 seconds (a small file can be written to take minutes). A code block is highlighted for about a second at most, all of those of a file together, and stays plain otherwise. Only so many files are rendered at once (half the processors); the rest wait. What took long is kept in memory for a minute, so that loading the page again doesn't render it again. Each rendering has a highlighter of its own: one that is shared writes the code of one note into the page of another.
+- **What a file mentions is read for who reads it** (see [References](security-specification.md#references)), and what it puts in place counts towards the limits of the file: together no larger and no longer to render than one file may be. What goes past 5 files inside each other, 100 in one or the largest text, or round in a circle, is a link; what takes too long together is shown as its source.
+- **Markdown that can't be rendered is shown as its source**, below why, so that it can still be read and repaired (`MarkdownPreviews`): a file larger than `Config:Limits:MaxRenderedMarkdownBytes`, one that is nested too deeply, and one that takes longer than 5 seconds to look through for references or to render (a small file can be written to take minutes). A code block is highlighted for about a second at most, all of those of a file together, and stays plain otherwise. Only so many files are rendered at once (half the processors); the rest wait. What took long is kept in memory for a minute, so that loading the page again doesn't render it again. Each rendering has a highlighter of its own: one that is shared writes the code of one file into the page of another.
 - **Text** is shown in the editor or rendered only up to `Config:Limits:MaxTextBytes`; a larger file is shown as one that can't be viewed, and can still be downloaded. A file whose start has a NUL byte or isn't UTF-8 is binary.
 - **Media** is sent with the type its extension names (never what its contents claim, never SVG, which can carry scripts) and `X-Content-Type-Options: nosniff`.
 - **Images the browser can't show** (HEIC, raw photos, …) are converted by ImageMagick, which only ever reads them as the format their extension names (so none of its other readers, such as scripts or URLs, can be reached). Files larger than `Config:Limits:MaxConvertedImageBytes`, or with more than `Config:Limits:MaxConvertedImagePixels` pixels or 30,000 on a side, aren't converted (they can be downloaded); ImageMagick refuses too many pixels before it reads them, as it may not keep an image on disk instead of in memory (`ResourceLimits.Disk`). The same goes for the thumbnails of images (`?thumbnail`), of every image format, which are read only as the format their extension names too; the one exception is an image the browser shows itself (JPEG, PNG, GIF, WebP, AVIF, BMP, ICO), whose first bytes may say it is another of these (a WebP named `.jpg`, as images saved from the web often are), never anything else. Only so many images are converted at once (half the processors), thumbnails included; the rest wait, and their files are only read into memory once it is their turn.
@@ -135,7 +141,7 @@ A note is written by whoever may change it and read by everyone who may read it,
 - The login cookie (`.notes.auth`) and the antiforgery cookie are protected by ASP.NET's data protection: one that was changed is no cookie.
 - The notice cookies (`.notes.notice`, `.notes.history-notice`) only carry a key; what is shown is the text the app has for that key, and any other value shows nothing.
 - `X-Forwarded-For` and `X-Forwarded-Proto` are trusted, as the app is only reachable through its reverse proxy (see [Deployment](../administration/deployment.md)). Running it reachable in another way would let anyone claim another address or HTTPS.
-- Every answer tells the browser (`SecurityHeaders`): no other site may show the app in a frame (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), so that nobody can make a user click its buttons unawares; never to guess a type (`nosniff`); no `<base>` that would send links elsewhere; to run only the app's own script files (`script-src 'self'`: no inline scripts or handlers, nothing from other sites), so that markup in a note that ever got past the Markdown renderer still couldn't run; and not to tell other sites which address of the notes a request came from (`Referrer-Policy: same-origin`).
+- Every answer tells the browser (`SecurityHeaders`): no other site may show the app in a frame (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), so that nobody can make a user click its buttons unawares; never to guess a type (`nosniff`); no `<base>` that would send links elsewhere; to run only the app's own script files (`script-src 'self'`: no inline scripts or handlers, nothing from other sites), so that markup in a file that ever got past the Markdown renderer still couldn't run; and not to tell other sites which address of an entry a request came from (`Referrer-Policy: same-origin`).
 
 ## Users
 
@@ -165,6 +171,9 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | The preferences of an entry | 64 KiB of text | |
 | A user's preferences | 1 MiB of text; 10,000 paths; a display name of 64 characters | |
 | Options | A title of 255 characters (of an entry or a redirect); 1,000 redirects in one block, a target of 2048 characters | |
+| Keywords | 255 characters with their prefix, a title of 255; 1,000 of one entry, 100 directories in `useKeywordsFrom` | |
+| Paths a file mentions | 1,000 different ones are looked up, the rest are ordinary text | `MarkdownPreviews` |
+| Files put in place in a file | 100, at most `Config:Limits:MaxInplaceDepth` (5) inside each other; all of it within the limits of rendered Markdown. Looking for references in all of them takes 5 seconds at most, otherwise the file is shown as its source | `InplaceFiles` |
 | An image that is converted | `Config:Limits:MaxConvertedImageBytes` (256 MiB), `MaxConvertedImagePixels` (200 million), 30,000 pixels on a side | `ImageForBrowser` |
 
 How much disk space all users together may take is not limited by the app: that is the job of the disk (or a quota of the server).
@@ -204,8 +213,8 @@ Requests run at the same time, and a check is only worth something if what it ch
 | The query, repeated parameters, one action per request | `src/Notes/Pages/Index.cshtml.cs`, `src/Notes/Features/EntryActions/EntryActions.cs` |
 | Headers of every answer | `src/Notes/Extensions/SecurityHeaders.cs` |
 | The options and password of an archive | `src/Notes/Features/Components/Archive/ArchiveOptions.cs`, `ArchiveHandler.cs` |
-| Options: their values, a block of them, redirects' keywords and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
-| Redirects where they are saved (a keyword that names an entry, a target above the root or at the app's addresses), and new entries named like a keyword | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
+| Options: their values, a block of them, redirects' short names and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
+| Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |

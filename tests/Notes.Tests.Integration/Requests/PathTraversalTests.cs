@@ -3,7 +3,7 @@ using System.Net;
 namespace Notes.Tests.Integration.Requests;
 
 /// <summary>
-/// Trying to get out of the notes directory, or into what is reserved in it. The paths are sent as they are (past the URL parsing of a client,
+/// Trying to get out of the data directory, or into what is reserved in it. The paths are sent as they are (past the URL parsing of a client,
 /// which would resolve them), so this is what the app itself does with them, whatever a proxy or the server lets through.
 /// </summary>
 public sealed class PathTraversalTests : IntegrationTest, IDisposable
@@ -12,7 +12,7 @@ public sealed class PathTraversalTests : IntegrationTest, IDisposable
 
     public PathTraversalTests(NotesAppFactory app) : base(app)
     {
-        // Next to the notes: what a way out would reach
+        // Next to the data directory: what a way out would reach
         _outside = Path.Combine(Path.GetDirectoryName(App.NotesDir)!, "outside-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_outside);
         File.WriteAllText(Path.Combine(_outside, "secret.txt"), "OUTSIDE SECRET");

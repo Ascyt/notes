@@ -64,7 +64,6 @@ public class ConfigTexts : OptionTexts
 
     public virtual string NotAFiletype(string where) => $"{where}: must be \"7z\" or \"zip\".";
     public virtual string NotACompressionLevel(string where, int max) => $"{where}: must be a whole number from 0 (none) to {max} (most).";
-    public virtual string NotSupportedYet(string where) => $"{where}: not supported yet. Must be false.";
 
     public virtual string EncryptionOffNeedsPassword
         => "archive.encrypted: to turn encryption off, type the folder's password into \"password\" (in place of \"passwordHash\"): the "

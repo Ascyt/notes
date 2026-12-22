@@ -1,0 +1,17 @@
+# Terminology
+
+What things are called, in the documents, the texts of the app, comments and code.
+
+| Term | What it is |
+|---|---|
+| **The app** | This project. Not "the notes": "Notes" is only its name for now, so it is written only where the name itself is meant (the title, namespaces, addresses, stored keys). Everything else has to stay true once the app has another name. |
+| **Entry** | Anything at a path: a directory or a file of any kind. |
+| **Directory** | An entry that holds others. Not "folder", which older code and some names still say. |
+| **File** | Mostly a Markdown file, which the app renders and edits. Another kind is named where it matters: a **media file** (image, video, audio), a **text file** (any other text), a **binary file**. |
+| **Data directory** | The directory on the server that holds the entries (`Config:Dir`). |
+| **Preview** | A Markdown file as it is shown rendered, rather than in an editor. |
+| **Peek** | The page of an entry opened over another one, by Shift and a click or a long tap (see [Peek](../usage/browsing.md#peek)). |
+| **Reference** | A keyword or a path in a Markdown file that mentions another entry (see [References in files](../usage/references.md)). |
+| **Keyword** | A name a reference can mention an entry by (see [Keywords](../administration/keywords.md)). |
+| **Card** | What opens next to a reference when it is pointed at. |
+| **Short name** | The name a [redirect](../preferences/redirects.md) is opened by. Not "keyword". |

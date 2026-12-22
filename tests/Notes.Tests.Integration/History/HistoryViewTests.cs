@@ -1,6 +1,6 @@
 namespace Notes.Tests.Integration.History;
 
-/// <summary>Seeing earlier states of the notes (docs/development/history-specification.md): who gets the way to them.</summary>
+/// <summary>Seeing earlier states of the entries (docs/development/history-specification.md): who gets the way to them.</summary>
 public sealed class HistoryViewTests(NotesAppFactory app) : IntegrationTest(app)
 {
     private const string Button = "id=\"history-button\"";

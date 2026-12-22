@@ -22,7 +22,7 @@ Every option there is, as the preferences page shows them with their defaults (s
   "newFileName": "{yyyy}-{MM}-{dd}_{HH}-{mm}.md", // text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}
 
   // Name of a new directory created in the directory.
-  "newFolderName": "{yyyy}-{MM}-{dd}_{HH}-{mm}", // text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}
+  "newDirectoryName": "{yyyy}-{MM}-{dd}_{HH}-{mm}", // text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}
 
   // Order of the listing. Directories, files and media are always listed apart, in that order.
   "ordering": {
@@ -54,8 +54,8 @@ Every option there is, as the preferences page shows them with their defaults (s
   // Light, dark, or midnight (dark on black).
   "theme": null, // null: as the system | "light" | "dark" | "midnight"
 
-  // Keywords in this directory that lead elsewhere. What is in the directory only.
-  "redirects": {} // { "keyword": "target" } | { "keyword": { "to": "target", "title": "text", "listed": true, "pinned": true } }
+  // Short names in this directory that lead elsewhere. What is in the directory only.
+  "redirects": {} // { "shortName": "target" } | { "shortName": { "to": "target", "title": "text", "listed": true, "pinned": true } }
 }
 ```
 
@@ -66,7 +66,7 @@ Every option there is, as the preferences page shows them with their defaults (s
 | `title` | Entry only | Yes | No | No | Yes | The Markdown title of a `.md` file |
 | `pinned` | Entry only | Yes | No | No | Yes | No |
 | `lock` | Passed on | Yes | Yes | No | Yes | No |
-| `newFileName`, `newFolderName` | Passed on | Yes | No | No | Yes | No |
+| `newFileName`, `newDirectoryName` | Passed on | Yes | No | No | Yes | No |
 | `ordering` | Passed on | Yes | Yes | No | Yes | No |
 | `recentlyOpened` | Passed on | Yes | Yes | No | Yes | No |
 | `downloadArchive` | Passed on | Yes | Yes | Yes (also the last choice of the download dialog) | Yes | No |
@@ -83,7 +83,7 @@ The user's own `displayName` and `color` are no options: they are about the user
 
 ## What each does
 
-- **`title`**, **`pinned`**, **`ordering`**, **`recentlyOpened`**, **`newFileName`** and **`newFolderName`**: see [The listing](listing.md).
+- **`title`**, **`pinned`**, **`ordering`**, **`recentlyOpened`**, **`newFileName`** and **`newDirectoryName`**: see [The listing](listing.md).
 - **`lock`**: see [Locks](locks.md).
 - **`redirects`**: see [Redirects](redirects.md).
 - **`downloadArchive`** is what the [download dialog](../usage/viewing-and-editing.md#downloading) has chosen when it opens; what is chosen there is saved as a local preference. The password is never an option.
@@ -102,6 +102,6 @@ A forced `downloadArchive` is what the dialog offers, not a rule of the server: 
 What each value may be is checked where it is saved (the configuration editor, the preferences page), and again where it is read; what doesn't fit is an error, never guessed at:
 
 - `title`: at most 255 characters, at least one that isn't a space, with no control or invisible formatting characters (the rules of [names of new entries](../development/user-input.md#names-of-new-entries) for those). It is always shown as text.
-- `newFileName`, `newFolderName`: the name it gives at the time it is checked has to be one a [new entry](../development/user-input.md#names-of-new-entries) may have. The placeholders are replaced with digits only; `{{` and `}}` are a brace.
-- `redirects`: see [Redirects](redirects.md#keywords-and-targets).
+- `newFileName`, `newDirectoryName`: the name it gives at the time it is checked has to be one a [new entry](../development/user-input.md#names-of-new-entries) may have. The placeholders are replaced with digits only; `{{` and `}}` are a brace.
+- `redirects`: see [Redirects](redirects.md#short-names-and-targets).
 - Every other value is one of those listed next to it.

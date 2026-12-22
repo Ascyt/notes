@@ -7,6 +7,8 @@ using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Editor;
+using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown;
@@ -23,6 +25,12 @@ public sealed record RenderedMarkdown(string Html, bool HasMath, bool HasDiagram
     /// blocks that changed (<see cref="Preview.Live.PreviewChange.Between"/>).
     /// </summary>
     public IReadOnlyList<string> Blocks { get; init; } = [];
+
+    /// <summary>
+    /// The version of what is shown, by which an open page tells whether it has the same (<see cref="Preview.Live.LivePreviews"/>). Not that of
+    /// the text: what is shown also changes with the files put in place in it, and with where its references lead.
+    /// </summary>
+    public uint Version => FileVersions.Of(Html);
 }
 
 /// <summary>
@@ -64,23 +72,42 @@ public static class MarkdownRenderer
         .Use<HighlightedCode>()
         .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
         .Use<MarkdownMedia>() // an image that is a video or audio file gets a player
+        .Use<ReferenceExtension>() // (before what else starts with "<")
         .UseGenericAttributes() // last, as Markdig asks
+        .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
         .Use<RenderingTime.Extension>() // (asked before all other parsers, so added once they are there)
         .Build();
 
     /// <param name="markdown">The text of the file.</param>
+    /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenPath, ReferenceTarget?}?)"/>
+    public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
+        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references = null)
+        => Render(new MarkdownSource(markdown), siteHost, rawQuery, mostTime, references);
+
+    /// <param name="source">The text of the file, with what is put in place in it.</param>
     /// <param name="siteHost">The host the page is served from: links to it stay in the tab, links elsewhere open a new one.</param>
     /// <param name="rawQuery">What an image of the entries gets as its query, to load its bytes (of the state that is shown).</param>
     /// <param name="mostTime">How long it may take, or null for as long as it takes.</param>
+    /// <param name="references">Where the paths of the references lead (by the path as it is written, and the directory of the file it is written in), null for nowhere. One that isn't among
+    /// them is ordinary text.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
     /// <remarks>For a text someone else wrote, <see cref="MarkdownPreviews"/> is asked instead, which limits all that can go wrong here.</remarks>
-    public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null)
+    public static RenderedMarkdown Render(MarkdownSource source, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
+        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references = null)
     {
+        string markdown = source.Text;
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
         MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline, time.ToParserContext());
         MarkdownLists.SplitAtBlankLines(document, markdown);
-        SourcePositions positions = new(markdown);
+        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document))
+        {
+            ReferenceTarget? target = null;
+            reference.IsLookedUp = references?.TryGetValue(
+                new WrittenPath(source.PartAt(reference.PathPosition).File.Directory, reference.Reference.Path), out target) == true;
+            reference.Target = target;
+        }
+        SourcePositions positions = new(source);
         bool hasMath = false, hasDiagrams = false, hasAbbreviations = false;
         foreach (MarkdownObject node in document.Descendants())
         {
@@ -91,6 +118,8 @@ public static class MarkdownRenderer
             switch (node)
             {
                 case LinkInline link:
+                    // (Written where the link is, or in its definition)
+                    link.Url = MarkdownLinks.FromFile(link.Url, source.PartAt(link.Reference?.Span.Start ?? link.Span.Start).File);
                     link.Url = MarkdownLinks.SafeUrl(link.Url, link.IsImage, rawQuery);
                     if (!link.IsImage)
                         MarkdownLinks.MarkIfExternal(link, link.Url, siteHost);
@@ -119,6 +148,27 @@ public static class MarkdownRenderer
 
         IReadOnlyList<string> blocks = RenderBlocks(document, time);
         return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
+    }
+
+    /// <summary>The references in the text, in order.</summary>
+    /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
+    /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
+    public static IReadOnlyList<FoundReference> ReferencesIn(string markdown, TimeSpan mostTime)
+    {
+        RenderingTime time = new(mostTime);
+        MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline, time.ToParserContext());
+        return [.. ReferenceParser.ReferencesOf(document).Select(reference => new FoundReference(reference.Reference, reference.PathPosition,
+            reference.Span.Start, reference.Span.End + 1, !reference.IsInLink && IsWrittenAt(reference, markdown)))];
+    }
+
+    /// <summary>Whether the reference is where it says to be. It always should: this is so that no mistake there cuts up a text.</summary>
+    private static bool IsWrittenAt(ReferenceInline reference, string markdown)
+    {
+        int start = reference.Span.Start, length = reference.Span.Length;
+        if (start < 0 || length <= 0 || start + length > markdown.Length)
+            return false;
+        ReadOnlySpan<char> there = markdown.AsSpan(start, length);
+        return reference.Written is { } written ? there.SequenceEqual(written) : there[0] == '[' && there[^1] is ')' or ']';
     }
 
     /// <summary>

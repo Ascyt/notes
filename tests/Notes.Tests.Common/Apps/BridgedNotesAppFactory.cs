@@ -3,7 +3,7 @@
 namespace Notes.Tests.Common.Apps;
 
 /// <summary>
-/// The app with bridges (docs/administration/bridges.md): virtual directories kept in physical directories of their own, outside of the notes.
+/// The app with bridges (docs/administration/bridges.md): virtual directories kept in physical directories of their own, outside of the app.
 /// <code>
 /// /hdd              → <see cref="HddDir"/>
 /// /hdd/archive      → <see cref="ArchiveDir"/>   (a bridge inside a bridge)
@@ -47,7 +47,7 @@ public sealed class BridgedNotesAppFactory : NotesAppFactory
         builder.UseSetting("Config:Bridges:2:Physical", DeepDir);
     }
 
-    /// <summary>Empties the notes and the physical directories of the bridges (also the app's data in them).</summary>
+    /// <summary>Empties the entries and the physical directories of the bridges (also the app's data in them).</summary>
     public void ResetBridgedNotes()
     {
         ResetNotes();

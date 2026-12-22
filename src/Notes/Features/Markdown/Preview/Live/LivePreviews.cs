@@ -18,7 +18,7 @@ namespace Notes.Features.Markdown.Preview.Live;
 /// Each page is sent what changed since what it was sent last, which is kept for it. Who may no longer read the file is sent nothing more.
 /// </remarks>
 public sealed class LivePreviews(LiveConnections connections, LiveDocuments documents, MarkdownPreviews previews, FileContentsWriter writer, IPathService paths,
-    AccessTree tree, PasswordLocks locks, Config config, TimeProvider time, ILogger<LivePreviews> logger)
+    AccessTree tree, PasswordLocks locks, TimeProvider time, ILogger<LivePreviews> logger)
     : IHostedService
 {
     /// <summary>What changed in the preview: <c>{ from, remove, insert, shift, version }</c> (see <see cref="PreviewChange"/>).</summary>
@@ -28,11 +28,10 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
     public static readonly TimeSpan UpdateEvery = TimeSpan.FromMilliseconds(500);
 
     // A page that watches a preview: what it was sent last (its gate keeps the sends to it in order)
-    private sealed class Watcher(LiveConnection connection, string physicalPath, string siteHost)
+    private sealed class Watcher(LiveConnection connection, MarkdownPage page)
     {
         public LiveConnection Connection { get; } = connection;
-        public string PhysicalPath { get; } = physicalPath;
-        public string SiteHost { get; } = siteHost;
+        public MarkdownPage Page { get; } = page;
         public IReadOnlyList<string> Blocks { get; set; } = [];
         public SemaphoreSlim Gate { get; } = new(1, 1);
     }
@@ -70,8 +69,8 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
     }
 
     /// <summary>
-    /// The page of the connection shows the preview of the file it has open, made of the text of <paramref name="version"/>
-    /// (<see cref="FileVersions.Of"/>), and is kept up to date from now on. Answers <c>{ ok }</c>, and if the text is another by now (the page
+    /// The page of the connection shows the preview of the file it has open, as <paramref name="version"/>
+    /// (<see cref="RenderedMarkdown.Version"/>), and is kept up to date from now on. Answers <c>{ ok }</c>, and if it is another by now (the page
     /// was loaded before a change, or its connection was lost meanwhile) also <c>{ blocks, version }</c>, all of the preview as it is now.
     /// </summary>
     public async Task<object> WatchAsync(LiveConnection connection, string siteHost, uint version)
@@ -80,16 +79,16 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
             || !MarkdownTitles.IsMarkdown(physicalPath) || !MayRead(connection, physicalPath))
             return new { ok = false };
 
-        Watcher watcher = new(connection, physicalPath, siteHost);
+        Watcher watcher = new(connection, new MarkdownPage(physicalPath, connection.User, siteHost));
         await watcher.Gate.WaitAsync();
         try
         {
             _watchers[connection.Id] = watcher;
-            if (await TextOfAsync(physicalPath) is not { } text)
+            if (await documents.CurrentTextOfAsync(physicalPath) is not { } text)
                 return new { ok = false };
-            watcher.Blocks = (await previews.RenderAsync(text, siteHost)).Blocks;
-            uint current = FileVersions.Of(text);
-            return current == version ? new { ok = true } : new { ok = true, blocks = watcher.Blocks, version = current };
+            RenderedMarkdown current = await RenderForAsync(watcher, text);
+            watcher.Blocks = current.Blocks;
+            return current.Version == version ? new { ok = true } : new { ok = true, blocks = current.Blocks, version = current.Version };
         }
         finally
         {
@@ -108,19 +107,11 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
             return tree.CanOpen(connection.User, physicalPath);
     }
 
-    /// <summary>The text as the page of the file reads it: as it is edited live, otherwise on disk. Null if it is gone or no text.</summary>
-    private async Task<string?> TextOfAsync(string physicalPath)
+    /// <summary>The text as the page of the watcher shows it: what its references lead to depends on who reads it, and what they have unlocked.</summary>
+    private async Task<RenderedMarkdown> RenderForAsync(Watcher watcher, string text)
     {
-        if (await documents.TextOfAsync(physicalPath) is { } live)
-            return live;
-        try
-        {
-            return File.Exists(physicalPath) ? await FileVersions.ReadTextAsync(physicalPath, config.Limits.MaxTextBytes) : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        using (locks.WithUnlocks(watcher.Connection.Unlocks))
+            return await previews.RenderAsync(text, watcher.Page);
     }
 
     // ---- Changes
@@ -131,7 +122,7 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
     /// </summary>
     private void Changed(string physicalPath)
     {
-        if (!_watchers.Values.Any(watcher => watcher.PhysicalPath == physicalPath))
+        if (!_watchers.Values.Any(watcher => watcher.Page.PhysicalPath == physicalPath))
             return;
         lock (_pacing)
         {
@@ -169,22 +160,17 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
     {
         try
         {
-            List<Watcher> watching = [.. _watchers.Values.Where(watcher => watcher.PhysicalPath == physicalPath)];
+            List<Watcher> watching = [.. _watchers.Values.Where(watcher => watcher.Page.PhysicalPath == physicalPath)];
             if (watching.Count == 0)
             {
                 Forget(physicalPath);
                 return;
             }
-            if (await TextOfAsync(physicalPath) is not { } text)
+            if (await documents.CurrentTextOfAsync(physicalPath) is not { } text)
                 return;
-            uint version = FileVersions.Of(text);
-            // (Links to the page's own host stay in the tab: rendered for each host the pages were opened at, which is mostly one)
-            foreach (IGrouping<string, Watcher> byHost in watching.GroupBy(watcher => watcher.SiteHost, StringComparer.OrdinalIgnoreCase))
-            {
-                IReadOnlyList<string> blocks = (await previews.RenderAsync(text, byHost.Key)).Blocks;
-                foreach (Watcher watcher in byHost)
-                    await SendAsync(watcher, blocks, version);
-            }
+            // Rendered for each page, as what it shows depends on who reads it. All at once: pages that show the same share one rendering
+            await Task.WhenAll(watching.Select(async watcher =>
+                await SendAsync(watcher, await RenderForAsync(watcher, text))));
         }
         catch (Exception e)
         {
@@ -192,20 +178,20 @@ public sealed class LivePreviews(LiveConnections connections, LiveDocuments docu
         }
     }
 
-    private async Task SendAsync(Watcher watcher, IReadOnlyList<string> blocks, uint version)
+    private async Task SendAsync(Watcher watcher, RenderedMarkdown rendered)
     {
         await watcher.Gate.WaitAsync();
         try
         {
             // (Gone meanwhile, or watching anew: what the page has is another rendering)
             if (!_watchers.TryGetValue(watcher.Connection.Id, out Watcher? current) || current != watcher
-                || !MayRead(watcher.Connection, watcher.PhysicalPath))
+                || !MayRead(watcher.Connection, watcher.Page.PhysicalPath))
                 return;
-            if (PreviewChange.Between(watcher.Blocks, blocks) is not { } change)
+            if (PreviewChange.Between(watcher.Blocks, rendered.Blocks) is not { } change)
                 return;
-            watcher.Blocks = blocks;
+            watcher.Blocks = rendered.Blocks;
             await connections.SendAsync(watcher.Connection, MessageName,
-                new { from = change.From, remove = change.Remove, insert = change.Insert, shift = change.Shift, version });
+                new { from = change.From, remove = change.Remove, insert = change.Insert, shift = change.Shift, version = rendered.Version });
         }
         catch (Exception e)
         {

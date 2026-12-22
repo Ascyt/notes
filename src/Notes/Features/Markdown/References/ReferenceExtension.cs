@@ -1,0 +1,67 @@
+using System.Text.RegularExpressions;
+using Markdig;
+using Markdig.Renderers;
+using Markdig.Renderers.Html;
+using Markdig.Syntax.Inlines;
+
+namespace Notes.Features.Markdown.References;
+
+/// <summary>References to other entries in the rendered markdown: found by <see cref="ReferenceParser"/>, shown as links.</summary>
+internal sealed partial class ReferenceExtension : IMarkdownExtension
+{
+    public void Setup(MarkdownPipelineBuilder pipeline) => pipeline.InlineParsers.Insert(0, new ReferenceParser());
+
+    public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
+    {
+        if (renderer is HtmlRenderer htmlRenderer)
+            htmlRenderer.ObjectRenderers.Insert(0, new Renderer());
+    }
+
+    /// <summary>The end of an HTML element, which is written as a path in angle brackets is.</summary>
+    [GeneratedRegex("^</[A-Za-z][A-Za-z0-9-]*>$")]
+    private static partial Regex ClosingTag();
+
+    private sealed class Renderer : HtmlObjectRenderer<ReferenceInline>
+    {
+        protected override void Write(HtmlRenderer renderer, ReferenceInline reference)
+        {
+            // HTML is shown as the text it is, rather than as a path that leads nowhere
+            bool isOrdinaryText = !reference.IsLookedUp
+                || (reference.Target is null && reference.Written is { } written && ClosingTag().IsMatch(written));
+            // (The description of an image has no elements, and a link can't have another link in it)
+            if (!renderer.EnableHtmlForInline || isOrdinaryText || reference.IsInLink)
+            {
+                if (reference.Target is null)
+                    WriteAsWritten(renderer, reference);
+                else
+                    renderer.WriteChildren(reference);
+                return;
+            }
+
+            if (reference.Target is not { } target)
+            {
+                _ = renderer.Write("<span class=\"reference-not-found\">");
+                WriteAsWritten(renderer, reference);
+                _ = renderer.Write("</span>");
+                return;
+            }
+
+            _ = renderer.Write("<a href=\"").WriteEscapeUrl(target.Address).Write('"');
+            if (target.ShownFile is not null && reference.Reference.Type is null or ReferenceType.Default)
+                reference.GetAttributes().AddClass("reference");
+            if (!string.IsNullOrEmpty(reference.Title))
+                _ = renderer.Write(" title=\"").WriteEscape(reference.Title).Write('"');
+            _ = renderer.WriteAttributes(reference).Write('>');
+            renderer.WriteChildren(reference);
+            _ = renderer.Write("</a>");
+        }
+
+        private static void WriteAsWritten(HtmlRenderer renderer, ReferenceInline reference)
+        {
+            if (reference.Written is { } written)
+                _ = renderer.WriteEscape(written);
+            else
+                renderer.WriteChildren(reference);
+        }
+    }
+}

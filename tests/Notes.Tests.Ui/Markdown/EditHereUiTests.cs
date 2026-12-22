@@ -71,6 +71,25 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
     }
 
     [Fact]
+    public async Task A_part_from_a_file_put_in_place_is_edited_in_that_file()
+    {
+        _ = Tree.File("docs/nested/part.md", "intro\n\n## Part\n");
+        _ = Tree.File("docs/edit-here.md", "First.\n\n./nested/part.md:inplace\n\nLast.\n");
+
+        await OpenAsync("/docs/edit-here.md");
+        await Page.Locator("#markdown-preview h2").HoverAsync();
+        await Expect(EditHereButton).ToHaveAttributeAsync("href", "/docs/nested/part.md?edit#line=3&column=1");
+        await Page.GetByText("Last.").HoverAsync();
+        await Expect(EditHereButton).ToHaveAttributeAsync("href", "?edit#line=5&column=1");
+
+        await Page.Locator("#markdown-preview h2").HoverAsync();
+        await EditHereButton.ClickAsync();
+        await WaitForEditorAsync();
+        _ = await Page.WaitForFunctionAsync("() => window.editor.getPosition().lineNumber === 3");
+        Assert.Contains("/docs/nested/part.md", Page.Url);
+    }
+
+    [Fact]
     public async Task Between_the_items_of_a_list_the_button_stays_with_the_item_above()
     {
         // Items apart by blank lines are lists of their own (MarkdownLists): the gap between two items is the margin of the list above

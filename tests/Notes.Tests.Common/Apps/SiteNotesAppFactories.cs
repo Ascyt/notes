@@ -11,7 +11,7 @@ namespace Notes.Tests.Common.Apps;
 
 /// <summary>
 /// The app as part of a site with views of its own (the views in Pages of this project): a <c>_ViewStart</c> and a <c>_Layout</c> for its own
-/// pages, as nearly every site has them, and a layout it made for the notes. With the defaults, the notes keep their own layout.
+/// pages, as nearly every site has them, and a layout it made for the app. With the defaults, the app keeps its own layout.
 /// </summary>
 public class SiteNotesAppFactory : NotesAppFactory
 {
@@ -41,7 +41,7 @@ public sealed class BreadcrumbParentsNotesAppFactory : NotesAppFactory
     }
 }
 
-/// <summary>The site of <see cref="SiteNotesAppFactory"/>, which shows the notes in the layout it made for them (<see cref="NotesSetup.Layout"/>).</summary>
+/// <summary>The site of <see cref="SiteNotesAppFactory"/>, which shows the app in the layout it made for it (<see cref="NotesSetup.Layout"/>).</summary>
 public sealed class SiteLayoutNotesAppFactory : SiteNotesAppFactory
 {
     public const string Layout = "/Pages/Shared/_SiteLayout.cshtml";
