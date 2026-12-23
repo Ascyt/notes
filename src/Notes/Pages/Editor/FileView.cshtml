@@ -144,14 +144,15 @@
                read-only for whoever can't change the file *@
             @if (Model.CanWrite)
             {
-                <a id="edit-here-button" class="markdown-edit-here text-body" href="?edit" aria-label="@MarkdownTexts.EditHere" title="@MarkdownTexts.EditHere" hidden>
+                <a id="edit-here-button" class="markdown-edit-here text-body" href="?edit" aria-label="@MarkdownTexts.EditHere" title="@MarkdownTexts.EditHere"
+                    data-peek="hold" hidden>
                     <i class="fa-solid fa-pencil"></i>
                 </a>
             }
             else
             {
                 <a id="view-source-here-button" class="markdown-edit-here text-body" href="?edit" aria-label="@MarkdownTexts.ViewSourceHere"
-                    title="@MarkdownTexts.ViewSourceHere" hidden>
+                    title="@MarkdownTexts.ViewSourceHere" data-peek="hold" hidden>
                     <i class="fa-regular fa-file-code"></i>
                 </a>
             }

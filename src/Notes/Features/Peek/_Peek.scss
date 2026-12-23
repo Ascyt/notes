@@ -1,5 +1,12 @@
 // The peek (peek.ts): its dialog, and what its page leaves out
 
+@use 'layers';
+
+// The page in it has messages of its own, and those of the page behind would cover its address
+body:has(> #peek-modal) .floating-cards {
+  z-index: layers.$floating-cards-under-peek;
+}
+
 // As large as the screen allows, with a little of the page behind it to show that it is only over it
 #peek-modal {
   .modal-dialog {

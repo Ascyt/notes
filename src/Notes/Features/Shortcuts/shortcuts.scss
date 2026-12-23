@@ -15,6 +15,11 @@
   cursor: default;
 }
 
+// What is only there while the tooltips are
+html:not(.key-hints-shown) .shown-with-key-hints {
+  display: none;
+}
+
 // Hovered: larger, with the keys written out, above the others
 .key-hint-expanded {
   z-index: layers.$key-hint-expanded;

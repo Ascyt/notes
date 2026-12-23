@@ -250,6 +250,8 @@ interface OpenDialogOptions {
 
 /** Whether this page is shown in a peek over another one (peek.ts). */
 declare var isInPeek: boolean;
+/** Opens the page a link leads to in a peek, as Shift and a click on it does; in a peek, in place of what it shows. */
+declare var openPeek: (link: HTMLAnchorElement) => void;
 /**
  * In the editor of a markdown file: its text rendered by the server, where it has changes that aren't saved, otherwise null. What isn't saved is
  * kept in the browser by then, so that an editor opened next starts with it.

@@ -309,6 +309,58 @@ public sealed class PeekUiTests(UiFixture fixture) : UiTest(fixture), IClassFixt
         await Expect(Page.Locator("#up-button")).ToHaveAttributeAsync("aria-disabled", "true");
     }
 
+    [Theory]
+    [InlineData("perms")]
+    [InlineData("config")]
+    [InlineData("preferences")]
+    public async Task Backspace_leads_from_the_pages_about_a_file_back_to_it(string page)
+    {
+        await using IBrowserContext admin = await NewContextAsync(Users.Admin);
+        IPage adminPage = await admin.NewPageAsync();
+        _ = await adminPage.GotoAsync($"/docs/nested/b.md?{page}");
+        await Assertions.Expect(adminPage.Locator("#back-button[aria-keyshortcuts='Backspace']")).ToBeVisibleAsync();
+        // (The editor takes the focus once it is there, and Backspace with it)
+        await Assertions.Expect(adminPage.Locator(".monaco-editor .view-lines").First).ToBeVisibleAsync();
+        await adminPage.EvaluateAsync("() => document.activeElement.blur()");
+
+        await adminPage.Keyboard.PressAsync("Backspace");
+
+        await Assertions.Expect(adminPage).ToHaveURLAsync(new Regex("/docs/nested/b.md$"));
+    }
+
+    [Fact]
+    public async Task The_messages_of_the_page_behind_are_under_it()
+    {
+        await OpenAsync("/docs");
+        await OpenPeekAsync(LinkTo("/docs/a.md"), "/docs/a.md");
+        await Page.EvaluateAsync("() => notify('Behind', 'info', { sticky: true })");
+
+        const string isCovered = """
+            () => {
+                const card = document.querySelector('#floating-cards .toast-card');
+                const box = card.getBoundingClientRect();
+                const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                return !card.contains(top);
+            }
+            """;
+        Assert.True(await Page.EvaluateAsync<bool>(isCovered));
+
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(Dialog).ToHaveCountAsync(0);
+        Assert.False(await Page.EvaluateAsync<bool>(isCovered));
+    }
+
+    [Fact]
+    public async Task What_opens_it_is_said_at_the_bottom_only_while_the_shortcuts_are_shown()
+    {
+        await OpenAsync("/docs");
+        await Expect(Page.Locator("#peek-hint")).ToBeHiddenAsync();
+        await Page.Keyboard.DownAsync("ControlRight");
+        await Expect(Page.Locator("#peek-hint")).ToBeVisibleAsync();
+        await Page.Keyboard.UpAsync("ControlRight");
+        await Expect(Page.Locator("#peek-hint")).ToBeHiddenAsync();
+    }
+
     /// <summary>The page with that way up is there, and so are its shortcuts (shortcuts.ts describes them once it has run).</summary>
     private async Task ExpectUpToLeadToAsync(string address)
         => await Expect(Page.Locator($"#up-button[href='{address}'][aria-keyshortcuts]")).ToBeVisibleAsync();

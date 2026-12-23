@@ -31,7 +31,7 @@
 // one, add `key-anchor` with a CSS selector, searched within the element's parent first, then the document:
 //   <td><i class="icon"></i> <a href=".." key="^1" key-anchor=".icon">Notes</a></td>   shows over the icon
 // Hovering a tooltip shows it larger, with the keys written out ("Alt+ArrowUp"). An element with `key-held-text`
-// shows that text in place of its own while the tooltips are shown.
+// shows that text in place of its own while the tooltips are shown, and one with the class `shown-with-key-hints` is only there then.
 (function () {
     type ModifierName = 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
 
@@ -179,6 +179,9 @@
 
     function showHints(): void {
         hideHints();
+        // For what shows more while the hints are (the names of the others' cursors in an editor, `shown-with-key-hints`). First, as it may move
+        // what the hints are placed on.
+        document.documentElement.classList.add('key-hints-shown');
         for (const el of activeElements()) {
             const anchor = anchorOf(el);
             if (!isRendered(anchor))
@@ -209,8 +212,6 @@
             hints.push(hint);
         }
         swapHeldTexts(true);
-        // For what shows more while the hints are (the names of the others' cursors in an editor)
-        document.documentElement.classList.add('key-hints-shown');
         document.dispatchEvent(new CustomEvent('notes:key-hints', { detail: true }));
     }
 

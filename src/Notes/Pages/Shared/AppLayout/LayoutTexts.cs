@@ -21,6 +21,7 @@ public class LayoutTexts
     /// <summary>In place of <see cref="ShortcutsHint"/> while the shortcuts are shown.</summary>
     public virtual string ShortcutsShownHint => "Hovering over a shortcut shows it in full.";
 
+    /// <summary>Only shown while the shortcuts are.</summary>
     public virtual string PeekHint => "Shift-clicking or long-tapping a link to an entry, or the edit, preview, permissions, configuration or preferences button, opens it in a peek over the page.";
 
     /// <summary>

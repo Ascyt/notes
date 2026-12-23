@@ -170,6 +170,45 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
     }
 
     [Fact]
+    public async Task With_shift_the_editor_opens_at_that_place_in_a_peek()
+    {
+        _ = Tree.File("docs/edit-here.md", EditHereNote);
+        await OpenAsync("/docs/edit-here.md");
+        ILocator dialog = Page.Locator("#peek-modal");
+
+        // The button in the gutter
+        await Page.Locator("#markdown-preview li").Nth(1).HoverAsync();
+        await EditHereButton.ClickAsync(new LocatorClickOptions { Modifiers = [KeyboardModifier.Shift] });
+        await ExpectPeekEditorAtAsync(line: 6, column: 1);
+        await Page.Locator("#peek-modal .btn-close").ClickAsync();
+        await Expect(dialog).ToHaveCountAsync(0);
+
+        // The text, with Alt
+        (float x, float y) = await StartOfTextAsync("paragraph");
+        await Page.Keyboard.DownAsync("Shift");
+        await Page.Keyboard.DownAsync("Alt");
+        await Page.Mouse.MoveAsync(x, y);
+        await Page.Mouse.ClickAsync(x, y);
+        await Page.Keyboard.UpAsync("Alt");
+        await Page.Keyboard.UpAsync("Shift");
+        await ExpectPeekEditorAtAsync(line: 3, column: "First ".Length + 1);
+
+        Assert.EndsWith("/docs/edit-here.md", Page.Url);
+        _ = Assert.Single(Context.Pages);
+    }
+
+    private async Task ExpectPeekEditorAtAsync(int line, int column)
+    {
+        await Expect(Page.Locator("#peek-address")).ToHaveTextAsync("/docs/edit-here.md?edit");
+        _ = await Page.WaitForFunctionAsync("""
+            ([line, column]) => {
+                const place = document.getElementById('peek-frame')?.contentWindow.editor?.getPosition?.();
+                return place?.lineNumber === line && place.column === column;
+            }
+            """, new[] { line, column });
+    }
+
+    [Fact]
     public async Task On_a_phone_tapping_the_text_shows_the_button_over_it_which_leads_to_the_character_tapped()
     {
         _ = Tree.File("docs/edit-here.md", EditHereNote);

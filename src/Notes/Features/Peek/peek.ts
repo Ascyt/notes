@@ -51,6 +51,8 @@
         });
     }
 
+    window.openPeek = open;
+
     document.addEventListener('click', function (e) {
         const link = peekLinkOf(e.target, false);
         if (!link || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)

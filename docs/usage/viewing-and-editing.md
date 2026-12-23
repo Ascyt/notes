@@ -59,7 +59,7 @@ Pointing anywhere on the line of a part of the rendered text (a paragraph, a lis
 
 On a narrow screen, such as a phone, there is no room left of the text: tapping a part of it shows the pencil over the text, right above where it was tapped, and the editor opens with the cursor at that very character. Tapping the same part again, or anywhere else, takes it away. Tapping a [reference](references.md) shows its card instead.
 
-Holding Alt shows the pencil right where the mouse is, as long as it is over text; clicking then opens the editor with the cursor at that character. The character is found again in the text by the rendered words before it, so behind markup that shows something other than what is written (math, emoji) it may be a little off.
+Holding Alt shows the pencil right where the mouse is, as long as it is over text; clicking then opens the editor with the cursor at that character. With Shift, a click on the pencil, or on the text while Alt is held too, opens the editor at that place in a [peek](browsing.md#peek) instead; so does holding a finger on the pencil. The character is found again in the text by the rendered words before it, so behind markup that shows something other than what is written (math, emoji) it may be a little off.
 
 ## The editors
 

@@ -38,6 +38,14 @@ public class _Breadcrumb : PageModel
     /// </summary>
     public bool HasUpButton { get; init; }
 
+    /// <summary>
+    /// Whether the toolbar of the page has the way back to the entry (<see cref="Toolbar.ToolbarButtons.BackToEntry"/>), which Backspace is for then.
+    /// </summary>
+    public bool HasBackButton { get; init; }
+
+    /// <summary>The keys of the link to the directory above: those that no button of the toolbar has.</summary>
+    public string? ParentKey => HasUpButton ? null : HasBackButton ? "!ArrowUp" : "!ArrowUp Backspace";
+
     /// <summary>Why the current entry can't be renamed, or null if it can (see <see cref="Rename._RenameInput.DisabledReason"/>).</summary>
     public string? RenameDisabledReason { get; init; }
 

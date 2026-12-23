@@ -1,7 +1,8 @@
 // The button that opens the editor where the part of the rendered markdown next to it is written. It shows for the innermost block
 // (paragraph, list item, heading, …) that MarkdownRenderer marked with where it starts:
 //   - With a mouse, in the gutter left of the text, for the block on the line the pointer is on, anywhere across the page.
-//   - While Alt is held, right where the mouse is over text; a click there opens the editor at that very character.
+//   - While Alt is held, right where the mouse is over text; a click there opens the editor at that very character,
+//     with Shift too in a peek (peek.ts), as Shift and a click on the button does.
 //   - On a narrow screen there is no gutter: a tap on a block shows it over the text, where it was tapped, and leads to that character.
 //     Another tap on the same block, or anywhere else, takes it away.
 //   - Otherwise (a tap on a wide screen, the keyboard) for the block that is tapped or focused, in the gutter.
@@ -233,7 +234,15 @@
             return;
         e.preventDefault();
         e.stopPropagation();
-        window.location.assign(button.href);
+        if (e.shiftKey)
+            openPeek(button);
+        else
+            window.location.assign(button.href);
+    }, true);
+    // (Shift and a click would select the text up to there)
+    document.addEventListener('mousedown', function (e) {
+        if (e.altKey && e.shiftKey && e.button === 0 && button.classList.contains('is-at-pointer'))
+            e.preventDefault();
     }, true);
 
     // ---- Touch and keyboard: what is tapped or focused ----

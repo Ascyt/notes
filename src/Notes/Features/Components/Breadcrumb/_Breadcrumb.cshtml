@@ -46,7 +46,7 @@
     }
     else
     {
-        string? rootKey = !Model.HasUpButton && Model.ParentVirtualPath == Model.RootVirtualPath ? "!ArrowUp Backspace" : null;
+        string? rootKey = Model.ParentVirtualPath == Model.RootVirtualPath ? Model.ParentKey : null;
         @* A directory without history is shown like such an entry of a listing (see _UnopenableEntry): low-emphasis, with a crossed-out
            calendar, and a link to it as it is now (the history card keeps the time on it, and the page says why it can't be seen as it was),
            unless it is gone. Each kind has its own element, as Razor writes a data- attribute even when its value is null. *@
@@ -72,7 +72,7 @@
         </span>
         @foreach ((string name, string virtualPath) in Model.Parents)
         {
-            string? key = !Model.HasUpButton && virtualPath == Model.ParentVirtualPath ? "!ArrowUp Backspace" : null;
+            string? key = virtualPath == Model.ParentVirtualPath ? Model.ParentKey : null;
             string address = VirtualPaths.ToAddress(virtualPath);
             @* The name, or in its place a dot (_Breadcrumb.ts), which has the name as its tooltip *@
             Func<object?, object> dot = @<i class="fa-solid fa-circle breadcrumb-dot" title="@name" aria-label="@name" hidden></i>;

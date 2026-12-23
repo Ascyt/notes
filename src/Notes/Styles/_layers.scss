@@ -7,13 +7,15 @@ $breadcrumb: 1019;
 $commit-sidebar: 1030;
 // The card of a reference in a text: over everything of the page, under what opens over it
 $reference-card: 1045;
+// The messages of a page that has a peek over it: under the peek and what darkens the page behind it (Bootstrap's, 1050)
+$floating-cards-under-peek: 1049;
 // The runner and its hint: over the navbar and its menus, under modals
 $runner: 1050;
 // Over modals, under the messages, which say how it went
 $busy-overlay: 1080;
 // Over what covers the page while something runs, as what runs may be what needs the password; under the messages
 $password-modal: 1085;
-// The messages: over modals
+// The messages: over modals, except for the peek
 $floating-cards: 1090;
 $upload-drop-overlay: 1900;
 // A tab closed from another one: over everything of the page, under the hints of the keys
