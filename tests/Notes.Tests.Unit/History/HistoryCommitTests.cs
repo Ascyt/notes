@@ -141,4 +141,55 @@ public sealed class HistoryCommitTests : HistoryTest
         Assert.Equal(Users.Alice.Name, latest.Author);
         Assert.Equal(Lines(30), latest.Files["big.md"]);
     }
+
+    [Theory]
+    [InlineData("", 2)]
+    [InlineData("one more\n", 2)]
+    // (12 lines more than there were)
+    [InlineData("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n", 3)]
+    public void Only_the_edited_lines_of_a_moved_file_count(string added, int commits)
+    {
+        Notes.Files.File("a.md", Lines(100));
+        HistoryService history = History();
+        history.CommitPending(CommitReason.Startup);
+
+        string[] changed = [Notes.P("a.md"), Notes.P("moved/b.md")];
+        history.BeforeChange(Alice, changed);
+        File.Delete(changed[0]);
+        Notes.Files.File("moved/b.md", Lines(100) + added);
+        history.AfterChange(Alice, changed, HistoryChangeKind.Change);
+
+        Assert.Equal(commits, Commits(history).Count);
+    }
+
+    [Fact]
+    public void All_lines_of_a_copy_count()
+    {
+        Notes.Files.File("a.md", Lines(30));
+        HistoryService history = History();
+        history.CommitPending(CommitReason.Startup);
+
+        // (Edited too: git only takes the original of a copy from what changed)
+        Notes.Files.File("a.md", Lines(31));
+        Notes.Files.File("copy.md", Lines(30));
+        history.AfterChange(Alice, [Notes.P("a.md"), Notes.P("copy.md")], HistoryChangeKind.Change);
+
+        Assert.Equal("#threshold", Commits(history)[0].Message);
+    }
+
+    [Fact]
+    public void Lines_that_are_pending_still_count_with_later_changes()
+    {
+        HistoryService history = History();
+        history.CommitPending(CommitReason.Startup);
+
+        foreach (string name in new[] { "a.md", "b.md", "c.md" })
+        {
+            Assert.Equal(2, Commits(history).Count);
+            Notes.Files.File(name, Lines(4, name));
+            history.AfterChange(Alice, [Notes.P(name)], HistoryChangeKind.Change);
+        }
+
+        Assert.Equal("#threshold", Commits(history)[0].Message);
+    }
 }

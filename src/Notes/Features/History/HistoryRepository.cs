@@ -25,6 +25,8 @@ public sealed class HistoryRepository(HistoryPaths paths, KeptFiles kept, TimePr
         DetectRenamesInWorkDir = false
     };
 
+    private readonly PendingChanges _pending = new();
+
     private Repository? _repository;
 
     /// <summary>Where the repository is (physical).</summary>
@@ -67,20 +69,11 @@ public sealed class HistoryRepository(HistoryPaths paths, KeptFiles kept, TimePr
         repository.Index.Write();
     }
 
-    /// <summary>What is staged and differs from the last commit (git paths).</summary>
-    public List<string> PendingPaths()
-    {
-        Repository repository = Open();
-        return [.. repository.Diff.Compare<TreeChanges>(repository.Head.Tip.Tree, DiffTargets.Index).Select(change => change.Path)];
-    }
+    /// <inheritdoc cref="PendingChanges.Paths"/>
+    public List<string> PendingPaths() => PendingChanges.Paths(Open());
 
-    /// <summary>The lines of what is staged that differ from the last commit.</summary>
-    public List<LineChanges> PendingLines()
-    {
-        Repository repository = Open();
-        return [.. repository.Diff.Compare<Patch>(repository.Head.Tip.Tree, DiffTargets.Index).Select(change => new LineChanges(change.Path,
-            change.LinesAdded, change.LinesDeleted))];
-    }
+    /// <inheritdoc cref="PendingChanges.Lines"/>
+    public List<LineChanges> PendingLines() => _pending.Lines(Open());
 
     /// <summary>How the file would differ from its last commit with the new contents.</summary>
     public LineChanges LinesOfSave(string path, string newContents)

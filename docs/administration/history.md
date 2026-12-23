@@ -24,13 +24,13 @@ Git refuses a repository whose folders belong to another user than the one it ru
 Changes are collected and committed when:
 
 - **Nothing was changed in the app for a while:** `Config:History:IdleMinutes` (10 by default). A background job looks every minute.
-- **Many lines changed** since the last commit: when the added lines plus the removed lines times `Config:History:RemovedLineWeight` (2 by default: what is removed is gone from the entries) reach `Config:History:LineThreshold` (200 by default).
+- **Many lines changed** since the last commit: when the added lines plus the removed lines times `Config:History:RemovedLineWeight` (2 by default: what is removed is gone from the entries) reach `Config:History:LineThreshold` (50 by default).
 - **Something outside the app** changed what a user is about to change: that is committed first (by `_`), so that it isn't taken for the user's. Users who change the same files in the app don't commit each other's changes: they are all [authors](#who-commits) of the next commit.
 - **A binary file that is in the history is deleted.** Binary files have no lines, so they would otherwise wait for the next commit.
 - **A configuration changes what the history keeps** (`gitignore`, see [What it keeps](#what-it-keeps)).
 - **The app starts**, and something changed while it didn't run. When the app has brought the [configuration files](configuration.md#versions-and-migrations) up to date, that is a commit of its own.
 
-Looking through all of the entries can take seconds (a folder mounted into a container answers slowly), so an operation in the app only looks at the files it changes. A file changed outside the app is found by the next commit, which looks at everything, or when a user changes it in the app. Until then, its lines don't count towards the threshold.
+Looking through all of the entries can take seconds (a folder mounted into a container answers slowly), so an operation in the app only looks at the files it changes. A file changed outside the app is found by the next commit, which looks at everything, or when a user changes it in the app. Until then, its lines don't count towards the threshold. What is pending is compared with the last commit without reading what is in the files again: a file that was only moved is recognized by its contents' id, and the changed lines of a file are counted once for each version of it. Only when a file is gone and another is new does git look into them, as it may have been moved and edited.
 
 When a file is **saved**, this is decided before it is written: if the save would reach the threshold, or the file was changed outside the app, what was there before is committed, and the save comes into the next commit. Everything else (creating, uploading, renaming, copying, moving, deleting) is committed with the operation when it reaches the threshold, as what it brings can't be told before.
 
@@ -77,7 +77,7 @@ In `appsettings.json` (or the environment, e.g. `Config__History__IdleMinutes`):
 |---|---|---|
 | `Config:History:Enabled` | `true` | Whether the data directory has a history at all. A [bridge](bridges.md#its-history) has a setting of its own. |
 | `Config:History:IdleMinutes` | `10` | Minutes without a change after which what is pending is committed. |
-| `Config:History:LineThreshold` | `200` | Changed lines after which what is pending is committed at once. |
+| `Config:History:LineThreshold` | `50` | Changed lines after which what is pending is committed at once. |
 | `Config:History:RemovedLineWeight` | `2` | How much a removed line counts, compared to an added one. |
 | `Config:History:MaxFileMegabytes` | `50` | Files larger than this are left out of the history (see [What it keeps](#what-it-keeps)). `null` keeps every file. |
 
