@@ -2,6 +2,8 @@
 // rendered by the server (Markdig); this is a small reading of the same syntax, for the part of the text the cursor is in.
 //
 //   markdownStructure.blockAt(text, offset)       the code or math block the place is in, or null
+//   markdownStructure.blocksOf(text)              all of these blocks
+//   markdownStructure.outlineOf(text)             the headings and the lines (---) of the text, outside of lists and quotes
 //   markdownStructure.paragraphs(text, from, to)  the pieces of text that marks can go around, from the one `from` is in to that of `to`:
 //                                                 paragraphs, and each heading, list item and table row, without what is before their text
 //   markdownStructure.spansIn(text, piece)        the bold, linked, … texts in such a piece
@@ -9,8 +11,8 @@
 //
 // All places are offsets in a text whose line breaks are \n.
 (function () {
-    const BLOCK_START = /^(?:[ \t]|>)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*|(\$\$)[ \t]*)$/;
-    const LINE_START = /^((?:[ \t]*>)*[ \t]?)([ \t]*)(#{1,6}(?:[ \t]+|$)|(?:[-*+]|\d{1,9}[.)])(?:[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?|$))?/;
+    const BLOCK_START = /^(?:[ \t]|>)*(?:(?:[-*+]|\d{1,9}[.)]|\.)[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*|(\$\$)[ \t]*)$/;
+    const LINE_START = /^((?:[ \t]*>)*[ \t]?)([ \t]*)(#{1,6}(?:[ \t]+|$)|(?:[-*+]|\d{1,9}[.)])(?:[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?|$)|\.[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?)?/;
     const DIVIDER = /^[ \t>]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*)$/;
     const AUTOLINK = /<[^\s<>][^<>\n]*>/y;
     const MATH = /\$(?![\s$])[^$\n]*(?<!\s)\$(?!\d)/y;
@@ -66,6 +68,45 @@
         const [, quote, indent, marker = ''] = LINE_START.exec(line)!;
         // (The space after a quote mark belongs to it; without a quote it is indent)
         return quote.includes('>') ? { quote, indent, marker } : { quote: '', indent: quote + indent, marker };
+    }
+
+    // (Lines are counted from 0)
+    function outlineOf(text: string): MarkdownOutline {
+        const headings: MarkdownHeading[] = [], dividers: number[] = [];
+        const blocks = blocksOf(text);
+        let nextBlock = 0, from = 0;
+        let paragraph: number | null = null; // the line it starts at, which === or --- below makes a heading
+        let isInOther = false;               // in an item or a quote, whose text is no such paragraph
+        text.split('\n').forEach(function (line, i) {
+            const at = from;
+            from += line.length + 1;
+            while (nextBlock < blocks.length && blocks[nextBlock].to < at)
+                nextBlock++;
+            const isInBlock = nextBlock < blocks.length && blocks[nextBlock].from <= at;
+            if (isInBlock || line.trim() === '' || /^ {0,3}:{3}/.test(line)) {
+                paragraph = null;
+                isInOther = false;
+                return;
+            }
+
+            const { quote, indent, marker } = splitLine(line);
+            const isOutermost = quote === '' && /^ {0,3}$/.test(indent);
+            const underline = isOutermost && paragraph !== null ? /^ {0,3}(?:-+|(=+))[ \t]*$/.exec(line) : null;
+            if (underline)
+                headings.push({ line: paragraph!, level: underline[1] ? 1 : 2 });
+            else if (isOutermost && DIVIDER.test(line) && !line.includes('='))
+                dividers.push(i);
+            else if (isOutermost && marker.startsWith('#'))
+                headings.push({ line: i, level: marker.trimEnd().length });
+            else {
+                isInOther ||= quote !== '' || marker !== '';
+                paragraph = isInOther ? null : paragraph ?? (isOutermost ? i : null);
+                return;
+            }
+            paragraph = null;
+            isInOther = false;
+        });
+        return { headings, dividers };
     }
 
     function paragraphs(text: string, from: number, to: number): TextPiece[] {
@@ -243,5 +284,5 @@
         return [...spans, ...pairRuns(runs)];
     }
 
-    window.markdownStructure = { blockAt, paragraphs, spansIn, splitLine };
+    window.markdownStructure = { blockAt, blocksOf, outlineOf, paragraphs, spansIn, splitLine };
 })();

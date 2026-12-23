@@ -52,6 +52,8 @@ interface MonacoModel {
     getFullModelRange(): MonacoRange;
     /** 1: with line breaks as LF, whatever the text has. */
     getValue(endOfLine?: number): string;
+    getValueInRange(range: MonacoRange): string;
+    getEOL(): string;
     getValueLength(): number;
     getVersionId(): number;
     getPositionAt(offset: number): MonacoPosition;
@@ -106,7 +108,22 @@ interface MonacoEdit {
     forceMoveMarkers?: boolean;
 }
 
+/** Monaco's snippets (its SnippetController2): a text with places that Tab goes through. */
+interface MonacoSnippetController {
+    /** At the selection. In a place of another snippet, that one goes on after it. */
+    insert(snippet: string, options?: { adjustWhitespace?: boolean }): void;
+    next(): void;
+    cancel(): void;
+    isInSnippet(): boolean;
+}
+
+/** Monaco's folding (its FoldingController), as far as it tells what is folded. */
+interface MonacoFoldingController {
+    getFoldingModel(): Promise<{ regions: { length: number; isCollapsed(index: number): boolean } } | null> | null;
+}
+
 interface MonacoCodeEditor {
+    getContribution<T>(id: string): T | null;
     addCommand(keybinding: number, handler: () => void, context?: string): string | null;
     getOption(option: number): unknown;
     updateOptions(options: MonacoEditorOptions): void;
@@ -155,7 +172,7 @@ interface MonacoDiffEditor {
 }
 
 interface MonacoApi {
-    KeyCode: { Escape: number; Enter: number; KeyZ: number; Tab: number; KeyG: number; LeftArrow: number; RightArrow: number };
+    KeyCode: { Escape: number; Enter: number; KeyZ: number; Tab: number; KeyG: number; Comma: number; LeftArrow: number; RightArrow: number };
     KeyMod: { Alt: number; CtrlCmd: number };
     Range: new (startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) => MonacoRange;
     Selection: new (startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) => MonacoSelection;
@@ -172,6 +189,7 @@ interface MonacoApi {
         createModel(value: string, language?: string, uri?: unknown): MonacoModel;
     };
     languages: {
+        registerFoldingRangeProvider(language: string, provider: { provideFoldingRanges(model: MonacoModel): TextLines[] }): unknown;
         json: { jsonDefaults: { setDiagnosticsOptions(options: object): void } };
     };
 }

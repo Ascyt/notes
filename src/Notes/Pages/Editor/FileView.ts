@@ -338,8 +338,13 @@
                 editorCursorHistory.bind(editor);
                 editorGoToLine.bind(editor, { goToLine: texts.goToLine, goToLineHint: texts.goToLineHint });
                 monacoScroller = sourceScrollers.ofMonaco(editor, monacoElement);
-                if (continuesLists)
+                if (continuesLists) {
                     markdownLists.bindToMonaco(editor);
+                    markdownBoxes.bind(editor);
+                }
+                editorFolding.bind(editor);
+                if (options.language === 'markdown')
+                    markdownFolding.register();
                 editorToolbar.bindToMonaco(editor);
                 return editor;
             });
@@ -657,9 +662,19 @@
     onClickOf('indent-button', () => window.indentSimpleView(false));
     onClickOf('outdent-button', () => window.indentSimpleView(true));
 
+    // ---- Folding, which only the code editor can ----
+
+    const foldAllButton = document.getElementById('fold-all-button');
+    onClickOf('fold-all-button', async function () {
+        if (monacoEditor && !useSimple)
+            await editorFolding.toggleAll(monacoEditor);
+    });
+
     // The button leads to the other view, so its icon is that of the other view
     function updateViewButton(): void {
         updateIndentButtons();
+        if (foldAllButton)
+            foldAllButton.hidden = useSimple;
         const icon = viewButton.querySelector('.btn-icon')!;
         icon.classList.remove('fa-solid', 'fa-regular', 'fa-mobile-screen-button', 'fa-keyboard');
         icon.classList.add(...(useSimple ? ['fa-regular', 'fa-keyboard'] : ['fa-solid', 'fa-mobile-screen-button']));

@@ -26,5 +26,8 @@ public class _MarkdownToolMenu : PageModel
     public required string Id { get; init; }
     public required string Icon { get; init; }
     public required string Label { get; init; }
+
+    /// <summary>The shortcut that opens it, with the focus in it.</summary>
+    public required string Key { get; init; }
     public required IReadOnlyList<MarkdownTool> Tools { get; init; }
 }

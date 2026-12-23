@@ -187,7 +187,7 @@
     {
         HasMarkdown = writesMarkdown,
         InsertMedia = writesMarkdown ? Buttons.InsertMedia(Model.InsertMediaDeniedReason) : null,
-        Buttons = [.. indentButtons, Buttons.ZoomOut(), Buttons.ZoomIn(), Buttons.SimpleView()]
+        Buttons = [.. indentButtons, Buttons.ZoomOut(), Buttons.ZoomIn(), Buttons.SimpleView(), Buttons.FoldAll()]
     }"/>
 <div id="editor" key="Enter"></div>
 @* The simple view: a plain text field, for phones, where Monaco is awkward to use. Only one of the two is shown. *@
@@ -215,12 +215,18 @@
 <script component-asset="@EditorAssets.TextOperation"></script>
 <script component-asset="@EditorAssets.LiveEditing"></script>
 <script component-asset="@EditorAssets.RemoteCursors"></script>
-@if (writesMarkdown)
+<script component-asset="@EditorAssets.Folding"></script>
+@if (Model.IsMarkdown)
 {
     <script component-asset="@EditorAssets.MarkdownStructure"></script>
+    <script component-asset="@EditorAssets.MarkdownFolding"></script>
+}
+@if (writesMarkdown)
+{
     <script component-asset="@EditorAssets.MarkdownMarks"></script>
     <script component-asset="@EditorAssets.MarkdownLines"></script>
     <script component-asset="@EditorAssets.MarkdownInsert"></script>
+    <script component-asset="@EditorAssets.MarkdownBoxes"></script>
 }
 <script component-asset="@EditorAssets.ShownEditor"></script>
 <script-texts id="editor-toolbar-texts" texts="@EditorToolbarTexts"/>

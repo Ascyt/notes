@@ -48,6 +48,13 @@
   }
 }
 
+// Marks one is typing between, for the first time (markdown-boxes.ts). The place that Monaco colors is only what is between them.
+.markdown-box {
+  border: 1px solid var(--bs-success);
+  border-radius: 0.2rem;
+  background: rgba(var(--bs-success-rgb), 0.12);
+}
+
 // The card of the others who edit the file live (FileView.ts)
 .document-editors {
   .document-editor-dot {

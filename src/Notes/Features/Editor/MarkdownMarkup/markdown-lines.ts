@@ -42,7 +42,7 @@
             return `heading-${marker.trimEnd().length}` as MarkdownLineKind;
         if (marker.includes('['))
             return 'task-list';
-        return /^\d/.test(marker) ? 'numbered-list' : 'bullet-list';
+        return /^[\d.]/.test(marker) ? 'numbered-list' : 'bullet-list';
     }
 
     function activeAt(text: string, selection: TextSelection): Set<MarkdownLineKind> {
@@ -64,37 +64,21 @@
 
     // ---- Headings and lists ----
 
-    // The number an item that comes next has: one more than the item above it, if that is one of the same list
-    function numberAfter(text: string, line: Line): number {
-        if (line.from === 0)
-            return 1;
-        const above = text.slice(text.lastIndexOf('\n', line.from - 2) + 1, line.from - 1);
-        const { quote, indent, marker } = splitLine(above);
-        const isSameList = quote.trim() === line.start.quote.trim() && indent === line.start.indent && /^\d/.test(marker);
-        return isSameList ? parseInt(marker, 10) + 1 : 1;
+    function markerOf(kind: MarkdownLineKind): string {
+        if (kind.startsWith('heading-'))
+            return '#'.repeat(Number(kind.slice('heading-'.length))) + ' ';
+        // (A numbered item counts by itself)
+        return kind === 'numbered-list' ? '. ' : kind === 'task-list' ? '- [ ] ' : '- ';
     }
 
     function toggleMarker(text: string, selection: TextSelection, kind: MarkdownLineKind): TextChange {
         const lines = withText(selectedLines(text, selection)).filter(line => !blockAt(text, line.from));
         const isOn = lines.every(line => kindOf(line) === kind);
-        // The items of each level count on their own, and those of a deeper one start again below each item
-        const numbers = new Map<string, number>();
-        const edits = lines.map(line => {
-            const { quote, indent, marker } = line.start;
-            const from = line.from + quote.length + indent.length;
-            let newMarker = '';
-            if (!isOn && kind.startsWith('heading-'))
-                newMarker = '#'.repeat(Number(kind.slice('heading-'.length))) + ' ';
-            else if (!isOn && kind === 'numbered-list') {
-                for (const deeper of [...numbers.keys()].filter(other => other.length > indent.length))
-                    numbers.delete(deeper);
-                const number = numbers.get(indent) ?? numberAfter(text, line);
-                numbers.set(indent, number + 1);
-                newMarker = number + '. ';
-            } else if (!isOn)
-                newMarker = kind === 'task-list' ? '- [ ] ' : '- ';
-            return { from, to: from + marker.length, text: newMarker };
-        }).filter(edit => edit.from < edit.to || edit.text !== '');
+        // (What is one already stays as it is written: with its number, or its tick)
+        const edits = lines.filter(line => isOn || kindOf(line) !== kind).map(({ from: lineFrom, start: { quote, indent, marker } }) => {
+            const from = lineFrom + quote.length + indent.length;
+            return { from, to: from + marker.length, text: isOn ? '' : markerOf(kind) };
+        });
         return applied(edits, selection);
     }
 

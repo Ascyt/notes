@@ -326,4 +326,44 @@ public sealed class MarkdownRendererTests
     [Fact]
     public void A_link_can_not_set_its_own_target()
         => Assert.DoesNotContain("target=", Render("[x](a.md){target=_blank}"));
+
+    // The numbers a browser shows: from the start of each list on
+    private static string NumbersOf(string markdown)
+        => string.Join(" | ", System.Text.RegularExpressions.Regex.Matches(Render(markdown), "<ol[^>]*?(?: start=\"(\\d+)\")?[^>]*>(.*?)</ol>",
+                System.Text.RegularExpressions.RegexOptions.Singleline)
+            .Select(list => (System.Text.RegularExpressions.Regex.Match(list.Value, "^<ol[^>]* start=\"(\\d+)\"") is { Success: true } start
+                ? start.Groups[1].Value : "1") + "x" + System.Text.RegularExpressions.Regex.Count(list.Value, "<li")));
+
+    [Theory]
+    [InlineData(". a\n. b\n. c", "1x3")]
+    [InlineData("5. a\n. b\n. c", "5x3")]
+    [InlineData("5. a\n. b\n\n. c\n. d\n\n. e", "5x2 | 7x2 | 9x1")]
+    [InlineData(". a\r\n\r\n. b", "1x1 | 2x1")]
+    [InlineData("text\n. a", "1x1")]
+    [InlineData(". a\n\ntext\n\n. b", "1x1 | 1x1")]
+    [InlineData("> . a\n> . b", "1x2")]
+    [InlineData("- a\n    . b\n    . c", "1x2")]
+    public void An_item_without_a_number_counts_on(string markdown, string expected) => Assert.Equal(expected, NumbersOf(markdown));
+
+    [Theory]
+    [InlineData(".gitignore")]
+    [InlineData("... and so on")]
+    [InlineData(".")]
+    [InlineData("one . two")]
+    public void A_dot_that_is_no_item_stays_text(string markdown)
+    {
+        string html = Render(markdown);
+
+        Assert.DoesNotContain("<ol", html);
+        Assert.Contains(markdown, html);
+    }
+
+    [Fact]
+    public void An_item_without_a_number_can_be_a_task_and_hold_a_list()
+    {
+        string html = Render(". [ ] a\n. b\n    - c");
+
+        Assert.Contains("type=\"checkbox\"", html);
+        Assert.Matches("(?s)<ol.*<li[^>]*>b.*<ul.*c.*</ul>.*</li>.*</ol>", html);
+    }
 }

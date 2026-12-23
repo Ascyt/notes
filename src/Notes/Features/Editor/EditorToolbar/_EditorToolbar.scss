@@ -31,6 +31,10 @@
 
 // The help of the editor (_EditorHelpModal.cshtml): the shortcuts below each other, at the right
 .editor-help-table {
+  kbd {
+    @include key-look;
+  }
+
   td:last-child {
     width: 1%;
     text-align: right;

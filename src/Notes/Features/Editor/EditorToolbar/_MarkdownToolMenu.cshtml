@@ -2,7 +2,7 @@
 
 @* (Placed on the screen rather than in the row, which would cut the menu off as it scrolls sideways) *@
 <div class="dropdown">
-    <button id="@Model.Id" type="button" class="toolbar-button toolbar-menu-button dropdown-toggle text-body" action-label="@Model.Label" icon-only
+    <button id="@Model.Id" type="button" class="toolbar-button toolbar-menu-button dropdown-toggle text-body" key="@Model.Key" action-label="@Model.Label" icon-only
         data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
         <button-icon icon="@Model.Icon"/>
     </button>

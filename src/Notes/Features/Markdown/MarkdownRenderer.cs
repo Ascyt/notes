@@ -82,6 +82,7 @@ public static class MarkdownRenderer
         .UseFootnotes()
         .UseGridTables()
         .UseListExtras()
+        .Use<CountingLists>()
         .UseMathematics()
         .UsePipeTables()
         .UseSoftlineBreakAsHardlineBreak() // a line break in the text is one in the preview, as such text is written line by line
@@ -118,6 +119,7 @@ public static class MarkdownRenderer
         KeywordsInText? keywords = KeywordsInText.Among(references, source);
         MarkdownPipeline pipeline = PipelineFor(keywords);
         MarkdownDocument document = Parse(markdown, pipeline, keywords, time);
+        CountingLists.Count(document, markdown);
         MarkdownLists.SplitAtBlankLines(document, markdown);
         MarkdownSections.MakeNamesUnique(document);
         foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))

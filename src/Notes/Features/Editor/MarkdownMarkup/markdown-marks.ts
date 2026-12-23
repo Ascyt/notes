@@ -238,7 +238,11 @@
             return { edits, selection: { start: at, end: at } };
         }
         const at = cursor + mark.length;
-        return { edits: [{ from: cursor, to: cursor, text: mark + mark }], selection: { start: at, end: at } };
+        return {
+            edits: [{ from: cursor, to: cursor, text: mark + mark }],
+            selection: { start: at, end: at },
+            places: { offsets: [mark.length], isFramed: true, removesWhenEmpty: true }
+        };
     }
 
     window.markdownMarks = {

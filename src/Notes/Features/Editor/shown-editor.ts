@@ -3,7 +3,8 @@
 //   shownEditor.isSimple()       whether it is the simple view
 //   shownEditor.read()           its text (line breaks as \n) and what is selected in it (of the last cursor, where there are several); null
 //                                while the code editor is still loading
-//   shownEditor.apply(change)    makes the edits, as one step that Ctrl+Z takes back, selects what the change says, and focuses the editor
+//   shownEditor.apply(change)    makes the edits, as one step that Ctrl+Z takes back, selects what the change says, and focuses the editor (in the
+//                                code editor, what is left to fill in is a box: markdown-boxes.ts)
 //   shownEditor.focus()
 (function () {
     const LF = 1; // Monaco's EndOfLinePreference
@@ -58,19 +59,22 @@
         return parts.join('') + text.slice(at, to);
     };
 
-    function applyToMonaco(editor: MonacoCodeEditor, { edits, selection }: TextChange): void {
+    function applyToMonaco(editor: MonacoCodeEditor, { edits, selection, places }: TextChange): void {
         const { text, lineStarts } = textOf(editor.getModel()!);
         const newStarts = edits.length === 0 ? lineStarts : lineStartsOf(withEdits(text, 0, text.length, edits));
         const start = positionAt(newStarts, selection.start), end = positionAt(newStarts, selection.end);
         const selected = new monaco.Selection(start.lineNumber, start.column, end.lineNumber, end.column);
+        const rangeOf = (edit: TextEdit) => {
+            const from = positionAt(lineStarts, edit.from), to = positionAt(lineStarts, edit.to);
+            return new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column);
+        };
         if (edits.length === 0)
             editor.setSelection(selected);
+        else if (places)
+            markdownBoxes.insert(editor, rangeOf(edits[0]), edits[0].text, places);
         else {
             editor.pushUndoStop();
-            editor.executeEdits('markdown-markup', edits.map(edit => {
-                const from = positionAt(lineStarts, edit.from), to = positionAt(lineStarts, edit.to);
-                return { range: new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column), text: edit.text };
-            }), [selected]);
+            editor.executeEdits('markdown-markup', edits.map(edit => ({ range: rangeOf(edit), text: edit.text })), [selected]);
             editor.pushUndoStop();
         }
         editor.revealPosition(end);

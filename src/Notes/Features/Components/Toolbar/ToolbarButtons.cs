@@ -77,6 +77,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton SimpleView()
         => new(Id: "simple-view-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-mobile-screen-button", Label: texts.SimpleView, Key: "!+E");
     
+    /// <summary>Folds everything in the code editor, or unfolds it. The page's script shows it only there.</summary>
+    public ToolbarButton FoldAll()
+        => new(Id: "fold-all-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-down-left-and-up-right-to-center", Label: texts.FoldAll, Key: "!.",
+            IsHidden: true);
+
     /// <summary>
     /// Makes the text of the editor larger (see editorZoom in editor.ts, which keeps the zoom). Plus is typed with Shift on some layouts.
     /// </summary>

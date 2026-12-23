@@ -40,8 +40,10 @@ public class EditorHelpTexts
             new(HelpFor.BothEditors | HelpFor.Writing | HelpFor.Markdown, "Go on with a list; on an empty item, end it", "Enter"),
             new(HelpFor.BothEditors | HelpFor.Writing | HelpFor.Markdown, "Line break without a new item", "Shift+Enter"),
             new(HelpFor.BothEditors | HelpFor.Writing | HelpFor.Markdown, "Indent a list item, or take its indent back", "Tab", "Shift+Tab"),
+            new(HelpFor.CodeEditor | HelpFor.Writing | HelpFor.Markdown, "Leave a box, or go on to the next part to fill in", "Tab"),
             new(HelpFor.BothEditors | HelpFor.Writing, "Indent the lines, or take their indent back", "Ctrl+]", "Ctrl+["),
             new(HelpFor.CodeEditor | HelpFor.Writing, "Cut or copy the line, with nothing selected", "Ctrl+X", "Ctrl+C"),
+            new(HelpFor.CodeEditor | HelpFor.Writing, "Move the line up or down", "Alt+↑", "Alt+↓"),
             new(HelpFor.CodeEditor | HelpFor.Writing, "Copy the line up or down", "Alt+Shift+↑", "Alt+Shift+↓"),
             new(HelpFor.CodeEditor | HelpFor.Writing, "Delete the line", "Ctrl+Shift+K"),
             new(HelpFor.CodeEditor | HelpFor.Writing, "New line below or above", "Ctrl+Enter", "Ctrl+Shift+Enter"),
@@ -78,7 +80,8 @@ public class EditorHelpTexts
         ]),
         new("Folding",
         [
-            new(HelpFor.CodeEditor, "Fold or unfold where the cursor is", "Ctrl+Shift+[", "Ctrl+Shift+]")
+            new(HelpFor.CodeEditor, "Fold or unfold what the cursor is in", "Alt+,"),
+            new(HelpFor.CodeEditor, "Fold everything, or unfold it", "Alt+.")
         ]),
         new("View",
         [

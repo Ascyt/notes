@@ -89,7 +89,22 @@ interface StartPlace extends TextPlace {
 
 /** What Enter does in a list (see markdown-lists.ts): put this text in place of the line break, or take the empty item's marker away (what is
  *  after its indent). */
-type EnterAction = { endsList: true; indent: string } | { endsList?: false; text: string };
+type EnterAction = { endsList: true; indent: string } | { endsList?: false; text: string; numbered: NumberedItem | null };
+
+/** An item of a list with written numbers. */
+interface NumberedItem {
+    indent: string;
+    number: number;
+    delimiter: string;
+}
+
+/** A change in one of the lines below the cursor (0 is the next one), from and to a place in that line. */
+interface LineEdit {
+    line: number;
+    from: number;
+    to: number;
+    text: string;
+}
 
 // ---- Uploads ----
 
@@ -206,6 +221,7 @@ interface MarkdownLists {
     isInList(field: HTMLTextAreaElement): boolean;
     bindToTextArea(field: HTMLTextAreaElement): void;
     bindToMonaco(editor: MonacoCodeEditor): void;
+    onTabInMonaco(editor: MonacoCodeEditor): void;
 }
 
 // ---- Markup of a Markdown file (Features/Editor/MarkdownMarkup): places are offsets in a text whose line breaks are \n ----
@@ -226,6 +242,17 @@ interface TextEdit {
 interface TextChange {
     edits: TextEdit[];
     selection: TextSelection;
+    /** What is left to fill in of the text, where that is a single edit. The code editor goes through it with Tab. */
+    places?: TextPlaces;
+}
+
+interface TextPlaces {
+    /** Where they are in the text of the edit, in order. */
+    offsets: number[];
+    /** Shown with a frame around the text of the edit. */
+    isFramed: boolean;
+    /** The text of the edit goes again if nothing is filled in. */
+    removesWhenEmpty: boolean;
 }
 
 /** A part of the text, without its end. */
@@ -263,7 +290,20 @@ interface MarkdownLineStart {
     marker: string;
 }
 
+/** Lines are counted from 0. */
+interface MarkdownHeading {
+    line: number;
+    level: number;
+}
+
+interface MarkdownOutline {
+    headings: MarkdownHeading[];
+    dividers: number[];
+}
+
 interface MarkdownStructure {
+    blocksOf(text: string): MarkdownBlock[];
+    outlineOf(text: string): MarkdownOutline;
     blockAt(text: string, offset: number): MarkdownBlock | null;
     paragraphs(text: string, from: number, to: number): TextPiece[];
     spansIn(text: string, piece: TextPiece): MarkdownSpan[];
@@ -291,6 +331,34 @@ declare var markdownStructure: MarkdownStructure;
 declare var markdownMarks: MarkdownMarks;
 declare var markdownLines: MarkdownLines;
 declare var markdownInsert: MarkdownInsert;
+
+/** What is left to fill in of written markup, in the code editor (markdown-boxes.ts). */
+interface MarkdownBoxes {
+    bind(editor: MonacoCodeEditor): void;
+    insert(editor: MonacoCodeEditor, range: MonacoRange, text: string, places: TextPlaces): void;
+}
+
+declare var markdownBoxes: MarkdownBoxes;
+
+/** The first and the last line of a part of the text, counted from 1. */
+interface TextLines {
+    start: number;
+    end: number;
+}
+
+interface MarkdownFolding {
+    rangesOf(text: string): TextLines[];
+    register(): void;
+}
+
+declare var markdownFolding: MarkdownFolding;
+
+interface EditorFolding {
+    bind(editor: MonacoCodeEditor): void;
+    toggleAll(editor: MonacoCodeEditor): Promise<void>;
+}
+
+declare var editorFolding: EditorFolding;
 
 /** The editor of a file that is shown, code or simple (shown-editor.ts). */
 interface ShownEditor {
@@ -604,6 +672,7 @@ declare var htmx: {
 };
 
 declare var bootstrap: {
+    Dropdown: { getOrCreateInstance(element: Element): { show(): void; hide(): void } };
     Modal: {
         getOrCreateInstance(element: Element): BootstrapModal;
         getInstance(element: Element): BootstrapModal | null;

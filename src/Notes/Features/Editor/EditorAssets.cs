@@ -33,6 +33,15 @@ public static class EditorAssets
     /// <summary>Links, and what the Insert menu writes.</summary>
     public const string MarkdownInsert = "Features/Editor/MarkdownMarkup/markdown-insert.js";
 
+    /// <summary>The boxes of the code editor: what is left to fill in of written markup.</summary>
+    public const string MarkdownBoxes = "Features/Editor/MarkdownMarkup/markdown-boxes.js";
+
+    /// <summary>What folds in a Markdown file.</summary>
+    public const string MarkdownFolding = "Features/Editor/MarkdownMarkup/markdown-folding.js";
+
+    /// <summary>Folding in the code editor: the part the cursor is in, or everything.</summary>
+    public const string Folding = "Features/Editor/editor-folding.js";
+
     /// <summary>Back and forward through the places the cursor of the code editor was at (Alt+Left/Right, the mouse's side buttons).</summary>
     public const string CursorHistory = "Features/Editor/editor-cursor-history.js";
 

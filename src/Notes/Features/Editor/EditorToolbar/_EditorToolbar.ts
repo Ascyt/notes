@@ -30,24 +30,82 @@
             : markdownInsert.insert(text, selection, tool as MarkdownInsertion));
     }
 
+    // Something else is typed in (the name of the file), which the shortcuts of the editor aren't for
+    function isTypingElsewhere(): boolean {
+        const focused = document.activeElement;
+        return focused !== null && focused.matches('input, textarea, select') && focused !== simpleElement && !focused.closest('.monaco-editor');
+    }
+
     for (const button of toolButtons) {
         button.addEventListener('click', () => use(button.dataset.markdownTool!));
-        // Not into the editor while something else is typed in (the name of the file)
         button.addEventListener('shortcut', function (e) {
-            const focused = document.activeElement;
-            if (focused?.matches('input, textarea, select') && focused !== simpleElement && !focused.closest('.monaco-editor'))
+            if (isTypingElsewhere())
                 e.preventDefault();
         });
+    }
+
+    // ---- The menus, with the keyboard ----
+
+    const itemsOf = (menuButton: HTMLElement) => toolButtons.filter(button => menuButton.parentElement!.contains(button));
+
+    // With the focus in it, from where Bootstrap has the arrow keys
+    function openMenu(menuButton: HTMLElement, item: HTMLElement): void {
+        bootstrap.Dropdown.getOrCreateInstance(menuButton).show();
+        item.focus();
+    }
+
+    // A heading stops being one. Elsewhere the menu opens at the level of the section the cursor is in.
+    function useHeadingShortcut(menuButton: HTMLElement): void {
+        const shown = shownEditor.read();
+        if (!shown)
+            return;
+        const { text, selection } = shown;
+        const current = [...markdownLines.activeAt(text, selection)].find(kind => kind.startsWith('heading-'));
+        if (current) {
+            use(current);
+            return;
+        }
+        const line = text.slice(0, selection.start).split('\n').length - 1;
+        const level = markdownStructure.outlineOf(text).headings.filter(heading => heading.line <= line).at(-1)?.level ?? 1;
+        openMenu(menuButton, itemsOf(menuButton).find(item => item.dataset.markdownTool === `heading-${level}`)!);
+    }
+
+    for (const menuButton of menuButtons) {
+        menuButton.addEventListener('shortcut', function (e) {
+            e.preventDefault();
+            if (isTypingElsewhere())
+                return;
+            if (menuButton.id === 'headings-menu-button')
+                useHeadingShortcut(menuButton);
+            else
+                openMenu(menuButton, itemsOf(menuButton).find(item => item.getAttribute('aria-disabled') !== 'true')!);
+        });
+        // Back to the text, rather than to the button
+        menuButton.parentElement!.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || !menuButton.classList.contains('show'))
+                return;
+            e.preventDefault();
+            e.stopPropagation();
+            bootstrap.Dropdown.getOrCreateInstance(menuButton).hide();
+            shownEditor.focus();
+        }, true);
     }
 
     // The shortcut of a button that is disabled where the cursor is does nothing, rather than what the browser or the code editor has it for.
     // (On the window, so that it comes before shortcuts.ts, which goes by whether the button is disabled: that has to be up to date)
     window.addEventListener('keydown', function (e) {
-        if (!(e.target instanceof Element && e.target.closest('#editor, #simple-editor')))
+        if (!(e.target instanceof Element && e.target.closest('#editor, #simple-editor, #editor-toolbar')))
             return;
         if (isUpdating)
             showWhereTheCursorIs();
-        if (toolButtons.some(button => button.getAttribute('aria-disabled') === 'true' && matchesShortcutOf(button, e))) {
+        // (While writing, the headings have their shortcut before the page's menu, where it leads to Hangfire)
+        const menuButton = menuButtons.find(button => matchesShortcutOf(button, e));
+        if (menuButton) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat && menuButton.getAttribute('aria-disabled') !== 'true')
+                menuButton.dispatchEvent(new CustomEvent('shortcut', { cancelable: true }));
+        } else if (toolButtons.some(button => button.getAttribute('aria-disabled') === 'true' && matchesShortcutOf(button, e))) {
             e.preventDefault();
             e.stopPropagation();
         }
@@ -90,7 +148,7 @@
         }
         // A menu is what its items are
         for (const menuButton of menuButtons) {
-            const items = toolButtons.filter(button => menuButton.parentElement!.contains(button));
+            const items = itemsOf(menuButton);
             show(menuButton, items.some(item => item.getAttribute('aria-pressed') === 'true'),
                 items.every(item => item.dataset.disabledReason) ? items[0].dataset.disabledReason! : null);
         }

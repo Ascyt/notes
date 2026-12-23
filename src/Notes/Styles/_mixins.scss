@@ -28,6 +28,16 @@ $phone-max-width: 767.98px;
   }
 }
 
+// A key to press, as the tooltips of the shortcuts and the help of the editor show it
+@mixin key-look {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 0.75rem;
+}
+
 // A row of icons across the whole width of the page, which stays at the top of the screen while the page scrolls under it
 @mixin sticky-icon-row($top, $layer, $room-for-focus) {
   position: sticky;

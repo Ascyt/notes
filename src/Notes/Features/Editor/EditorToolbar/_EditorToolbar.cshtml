@@ -13,7 +13,7 @@
                 <partial name="/Features/Editor/EditorToolbar/_MarkdownToolButton.cshtml" model="tool"/>
             }
             <partial name="/Features/Editor/EditorToolbar/_MarkdownToolMenu.cshtml" model='new _MarkdownToolMenu
-                { Id = "headings-menu-button", Icon = "fa-solid fa-heading", Label = Texts.Headings, Tools = Tools.Headings }'/>
+                { Id = "headings-menu-button", Icon = "fa-solid fa-heading", Label = Texts.Headings, Key = "^+h", Tools = Tools.Headings }'/>
             @foreach (MarkdownTool tool in Tools.Lines.Append(Tools.Link))
             {
                 <partial name="/Features/Editor/EditorToolbar/_MarkdownToolButton.cshtml" model="tool"/>
@@ -23,7 +23,7 @@
                 <partial name="/Features/Components/Toolbar/_ToolbarButton.cshtml" model="insertMedia"/>
             }
             <partial name="/Features/Editor/EditorToolbar/_MarkdownToolMenu.cshtml" model='new _MarkdownToolMenu
-                { Id = "insert-menu-button", Icon = "fa-solid fa-plus", Label = Texts.Insert, Tools = Tools.Insertions }'/>
+                { Id = "insert-menu-button", Icon = "fa-solid fa-plus", Label = Texts.Insert, Key = "!+i", Tools = Tools.Insertions }'/>
         </div>
     }
     <div class="toolbar-group" role="group">

@@ -26,6 +26,9 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     [InlineData("* item", "* item\n* next")]
     [InlineData("9. item", "9. item\n10. next")]
     [InlineData("1) item", "1) item\n2) next")]
+    [InlineData(". item", ". item\n. next")]
+    [InlineData(". [x] done", ". [x] done\n. [ ] next")]
+    [InlineData(".gitignore", ".gitignore\nnext")]
     [InlineData("- [x] done", "- [x] done\n- [ ] next")]
     public async Task Enter_in_a_list_starts_the_next_item(string line, string expected)
     {
@@ -163,5 +166,47 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         await Page.Keyboard.PressAsync("Tab");
 
         Assert.Equal("- one\n    - two", (await Page.EvaluateAsync<string>("() => window.editor.getValue()")).ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>In the texts, "|" is the cursor.</summary>
+    public static TheoryData<string, string> ItemsPutIn => new()
+    {
+        { "1. a|\n2. b\n3. c\n\ntext", "1. a\n2. |\n3. b\n4. c\n\ntext" },
+        { "1. a|b\n2. c", "1. a\n2. |b\n3. c" },
+        // Across a blank line, past what is in the items, and only those of the same level
+        { "1. a|\n    1. x\n\n2. b", "1. a\n2. |\n    1. x\n\n3. b" },
+        { "- p\n    1. a|\n    2. b\n- q\n    3. c", "- p\n    1. a\n    2. |\n    3. b\n- q\n    3. c" },
+        // What is in an item whose number gets longer stays in it
+        { "8. a|\n9. b\n   - x\n10. c", "8. a\n9. |\n10. b\n    - x\n11. c" },
+        // Lists that don't count up one by one, and other lists
+        { "1. a|\n1. b\n1. c", "1. a\n2. |\n1. b\n1. c" },
+        { "1. a|\n2. b\n7. c", "1. a\n2. |\n3. b\n7. c" },
+        { "1. a|\n\ntext\n\n2. b", "1. a\n2. |\n\ntext\n\n2. b" },
+        { "1. a|\n2) b", "1. a\n2. |\n2) b" },
+        { "1. a|\n# h\n2. b", "1. a\n2. |\n# h\n2. b" },
+        { ". a|\n. b", ". a\n. |\n. b" }
+    };
+
+    [Theory]
+    [MemberData(nameof(ItemsPutIn))]
+    public async Task An_item_put_in_makes_the_numbers_below_count_on_in_one_step(string before, string after)
+    {
+        foreach (string editor in new[] { "simple", "code" })
+        {
+            string path = NewPath();
+            _ = Tree.File(path, before.Replace("|", ""));
+            await OpenAsync($"/{path}?edit&editor={editor}");
+            if (editor == "code")
+                await WaitForEditorAsync();
+            _ = await Page.EvaluateAsync("at => { shownEditor.apply({ edits: [], selection: { start: at, end: at } }); shownEditor.focus(); }",
+                before.IndexOf('|'));
+
+            await Page.Keyboard.PressAsync("Enter");
+            Assert.Equal(after, await Page.EvaluateAsync<string>(
+                "() => { const { text, selection } = shownEditor.read(); return text.slice(0, selection.start) + '|' + text.slice(selection.start); }"));
+
+            await Page.Keyboard.PressAsync("Control+z");
+            Assert.Equal(before.Replace("|", ""), await Page.EvaluateAsync<string>("() => shownEditor.read().text"));
+        }
     }
 }

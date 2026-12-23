@@ -19,23 +19,29 @@
         caption: '^^^\n![]({1})\n^^^ {2}'
     };
 
-    // Puts the selected text into {1} (each of its lines behind what the line of the template starts with), and finds where the cursor goes
-    function fillIn(template: string, selected: string): { text: string; cursor: number | null } {
+    // Puts the selected text into {1} (each of its lines behind what the line of the template starts with), and finds the places left to fill in
+    function fillIn(template: string, selected: string): { text: string; places: number[] } {
         const prefix = /^> /.test(template) ? '> ' : '';
         const filled = selected === '' ? template : template.replace('{1}', () => selected.replaceAll('\n', '\n' + prefix));
-        const next = filled.search(/\{\d\}/);
-        return { text: filled.replace(/\{\d\}/g, ''), cursor: next === -1 ? null : next };
+        const parts = filled.split(/\{\d\}/);
+        let at = 0;
+        return { text: parts.join(''), places: parts.slice(0, -1).map(part => at += part.length) };
     }
 
     function insertBlock(text: string, { start, end }: TextSelection, template: string): TextChange {
-        const { text: written, cursor } = fillIn(template, text.slice(start, end));
+        const { text: written, places } = fillIn(template, text.slice(start, end));
         const before = text.slice(0, start), after = text.slice(end);
         const gapBefore = before.trim() === '' || /\n[ \t]*\n$/.test(before) ? '' : /\n$/.test(before) ? '\n' : '\n\n';
         // (Text right below an alert would still be a part of it)
-        const gapAfter = after.trim() === '' ? (cursor === null ? '\n\n' : '\n') : /^\n[ \t]*\n/.test(after) ? '' : /^\n/.test(after) ? '\n' : '\n\n';
+        const gapAfter = after.trim() === '' ? (places.length === 0 ? '\n\n' : '\n') : /^\n[ \t]*\n/.test(after) ? '' : /^\n/.test(after) ? '\n' : '\n\n';
         // Without anything to fill in, the text goes on below it
-        const at = start + gapBefore.length + (cursor ?? written.length + (gapAfter === '' ? 2 : gapAfter.length));
-        return { edits: [{ from: start, to: end, text: gapBefore + written + gapAfter }], selection: { start: at, end: at } };
+        const at = start + gapBefore.length + (places[0] ?? written.length + (gapAfter === '' ? 2 : gapAfter.length));
+        return {
+            edits: [{ from: start, to: end, text: gapBefore + written + gapAfter }],
+            selection: { start: at, end: at },
+            places: places.length === 0 ? undefined
+                : { offsets: places.map(place => gapBefore.length + place), isFramed: false, removesWhenEmpty: false }
+        };
     }
 
     // A definition goes to the end of the file, where it is out of the way
@@ -56,13 +62,22 @@
         const word = text.slice(start, end).trim();
         const edit = definitionAtEnd(text, `*[${word}]: `);
         const at = text.length + edit.text.length - (word === '' ? ']: '.length : 0);
-        return { edits: [edit], selection: { start: at, end: at } };
+        return {
+            edits: [edit],
+            selection: { start: at, end: at },
+            places: word === '' ? { offsets: [at - text.length], isFramed: false, removesWhenEmpty: true } : undefined
+        };
     }
 
     function insertInPlace(text: string, { start, end }: TextSelection): TextChange {
-        const path = text.slice(start, end).trim() || './';
+        const selected = text.slice(start, end).trim();
+        const path = selected || './';
         const at = start + 1 + path.length;
-        return { edits: [{ from: start, to: end, text: `<${path}:inplace>` }], selection: { start: at, end: at } };
+        return {
+            edits: [{ from: start, to: end, text: `<${path}:inplace>` }],
+            selection: { start: at, end: at },
+            places: { offsets: [at - start], isFramed: true, removesWhenEmpty: selected === '' }
+        };
     }
 
     // ---- Links ----
@@ -98,7 +113,12 @@
         const at = linked === '' || isAddress ? from + 1 : from + linked.length + '[]('.length;
         return {
             edits: [{ from, to, text: isAddress ? `[](${linked})` : `[${linked}]()` }],
-            selection: { start: at, end: at }
+            selection: { start: at, end: at },
+            places: {
+                offsets: linked === '' ? ['['.length, '[]('.length] : [at - from],
+                isFramed: true,
+                removesWhenEmpty: linked === ''
+            }
         };
     }
 

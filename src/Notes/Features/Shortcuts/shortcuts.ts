@@ -23,7 +23,8 @@
 // (a sidebar's Escape over the page's), then one that is visible. While a modal is open, only its shortcuts work.
 // A shortcut without Ctrl/Alt/Meta is ignored while typing in a field (not while a checkbox or radio button has the focus) and while a video
 // or audio player has the focus, and Enter and Space without them are left to a focused button or link (Shift+Enter isn't).
-// Shortcuts are captured before the page (and Monaco) sees them, so they take precedence over those.
+// Shortcuts are captured before the page (and Monaco) sees them, so they take precedence over those. The exception is LEFT_TO_MONACO, while the
+// code editor has the focus.
 // Escape in a form field (except Monaco) also unfocuses it.
 //
 // While any of HINT_KEYS is held, a tooltip with its shortcut is shown on every visible element that has one,
@@ -44,6 +45,7 @@
 
     const HINT_KEYS = ['ControlRight']; // KeyboardEvent.code values
     const heldHintKeys = new Set<string>();
+    const LEFT_TO_MONACO = '!ArrowUp'; // moves the line up there, and leads to the directory above elsewhere
 
     const MODIFIER_NAMES_IN_ORDER: ModifierName[] = ['ctrlKey', 'altKey', 'shiftKey', 'metaKey'];
 
@@ -271,6 +273,9 @@
             || (((e.key === 'Enter' && !e.shiftKey) || e.key === ' ') && e.target instanceof Element
                 && e.target.closest('button, a[href], summary, input'))
             || (e.target instanceof Element && e.target.closest('video, audio'))))
+            return;
+
+        if (matches(parse(LEFT_TO_MONACO), e) && e.target instanceof Element && e.target.closest('.monaco-editor'))
             return;
 
         // The same key may be set on several elements (e.g. Enter confirms whichever dialog or form
