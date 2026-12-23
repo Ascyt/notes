@@ -1,4 +1,5 @@
 @use 'layers';
+@use 'mixins' as *;
 
 // The row of icons under the breadcrumb (_Toolbar.cshtml)
 
@@ -8,19 +9,7 @@ $room-for-focus: 0.25rem;
 // Stays at the top of the screen while the page scrolls under it, right below the navbar and the breadcrumb (if the page has one), whose heights
 // site.ts keeps up to date
 .toolbar {
-  position: sticky;
-  top: calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px));
-  z-index: layers.$toolbar;
-  min-height: 1.5rem;
-  // Across the whole width like the breadcrumb, over the side padding of the page
-  margin: 0 calc(var(--bs-gutter-x, 1.5rem) * -0.5);
-  padding: $room-for-focus calc(var(--bs-gutter-x, 1.5rem) * 0.5) 0.5rem;
-  background: var(--bs-body-bg);
-  box-sizing: content-box; // its min-height is that of the icons
-  // Always one line: where the icons don't fit (a phone), it scrolls sideways
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
+  @include sticky-icon-row(calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px)), layers.$toolbar, $room-for-focus);
 }
 
 // Below a breadcrumb, the two are one block: the line between it and the page is the toolbar's

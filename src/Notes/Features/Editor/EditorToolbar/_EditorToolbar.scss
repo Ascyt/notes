@@ -1,0 +1,45 @@
+@use 'layers';
+@use 'mixins' as *;
+
+// The row of icons directly above the editor of a file (_EditorToolbar.cshtml). Its buttons and groups are those of the page's toolbar
+// (_Toolbar.scss), below which it stays while the page scrolls.
+.editor-toolbar {
+  @include sticky-icon-row(calc(var(--site-header-height, 0px) + var(--breadcrumb-height, 0px) + var(--toolbar-height, 0px)), layers.$editor-toolbar,
+    0.25rem);
+}
+
+// With the arrow that says that it opens a menu
+.toolbar-menu-button {
+  width: auto;
+  padding: 0 0.25rem;
+
+  &::after {
+    margin-left: 0.2rem;
+    font-size: 0.6rem;
+  }
+}
+
+.editor-toolbar .dropdown-menu {
+  max-height: 60vh;
+  overflow-y: auto;
+
+  .is-disabled {
+    color: var(--bs-secondary-color);
+    opacity: 0.6;
+  }
+}
+
+// The help of the editor (_EditorHelpModal.cshtml): the shortcuts below each other, at the right
+.editor-help-table {
+  td:last-child {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  @include on-phone {
+    td:last-child {
+      white-space: normal;
+    }
+  }
+}

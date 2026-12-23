@@ -5,6 +5,10 @@ namespace Notes.Tests.Ui.Editor;
 /// <summary>What helps typing in the editor of a file: the indent buttons of the simple view (text-area-indent.ts), and the code editor's suggestions.</summary>
 public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
+    // A file of its own for each test: the app keeps one that was edited live for a while after its page is gone, so a test could be shown the
+    // text of the one before
+    private readonly string _path = "docs/indent-" + Guid.NewGuid().ToString("N") + ".md";
+
     private ILocator SimpleEditor => Page.Locator("#simple-editor");
     private ILocator IndentButton => Page.Locator("#indent-button");
     private ILocator OutdentButton => Page.Locator("#outdent-button");
@@ -18,8 +22,8 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
     [Fact]
     public async Task The_indent_buttons_are_only_there_in_the_simple_view()
     {
-        _ = Tree.File("docs/indent.md", "text\n");
-        await OpenAsync("/docs/indent.md?edit");
+        _ = Tree.File(_path, "text\n");
+        await OpenAsync($"/{_path}?edit");
         await WaitForEditorAsync();
         await Expect(IndentButton).ToBeHiddenAsync();
         await Expect(OutdentButton).ToBeHiddenAsync();
@@ -32,8 +36,8 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
     [Fact]
     public async Task Indenting_at_the_cursor_goes_to_the_next_tab_stop_and_keeps_the_focus()
     {
-        _ = Tree.File("docs/indent.md", "ab\n");
-        await OpenAsync("/docs/indent.md?edit");
+        _ = Tree.File(_path, "ab\n");
+        await OpenAsync($"/{_path}?edit");
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
         await SimpleEditor.FocusAsync();
         await SelectAsync(1, 1);
@@ -55,9 +59,9 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
     [Fact]
     public async Task Indenting_a_selection_over_several_lines_indents_each_of_them()
     {
-        _ = Tree.File("docs/indent.md", "one\ntwo\n\nthree\n");
+        _ = Tree.File(_path, "one\ntwo\n\nthree\n");
         // (With auto-save, Save is hidden)
-        await OpenAsync("/docs/indent.md?edit&autosave=false");
+        await OpenAsync($"/{_path}?edit&autosave=false");
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
         await SimpleEditor.FocusAsync();
         await SelectAsync(1, "one\ntwo\n\nth".Length);
@@ -74,8 +78,8 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
     [Fact]
     public async Task A_text_indented_with_tabs_is_indented_with_tabs()
     {
-        _ = Tree.File("docs/indent.md", "\tone\ntwo\n");
-        await OpenAsync("/docs/indent.md?edit");
+        _ = Tree.File(_path, "\tone\ntwo\n");
+        await OpenAsync($"/{_path}?edit");
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
         await SimpleEditor.FocusAsync();
         await SelectAsync("\tone\n".Length, "\tone\n".Length);

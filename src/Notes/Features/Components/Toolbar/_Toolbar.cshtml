@@ -12,30 +12,7 @@
         <div class="toolbar-group" role="group">
             @foreach (ToolbarButton button in group)
             {
-                string tone = button.Tone switch
-                {
-                    ToolbarTone.Primary => "text-primary",
-                    ToolbarTone.Warning => "text-warning",
-                    ToolbarTone.Secondary => "text-secondary",
-                    ToolbarTone.Success => "text-success",
-                    _ => "text-body"
-                };
-                @* action-label and disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
-                if (button.Href is not null)
-                {
-                    <a id="@button.Id" href="@button.Href" download="@(button.IsDownload ? "" : null)" class="toolbar-button @tone" key="@button.Key"
-                        action-label="@button.Label" disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden"
-                        data-peek="@(button.HasPeek ? "hold" : "no")">
-                        <button-icon icon="@button.Icon"/>
-                    </a>
-                }
-                else
-                {
-                    <button id="@button.Id" type="button" class="toolbar-button @tone" key="@button.Key" action-label="@button.Label"
-                        disabled-reason="@button.DisabledReason" icon-only hidden="@button.IsHidden">
-                        <button-icon icon="@button.Icon"/>
-                    </button>
-                }
+                <partial name="/Features/Components/Toolbar/_ToolbarButton.cshtml" model="button"/>
             }
         </div>
     }

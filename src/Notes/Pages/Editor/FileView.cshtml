@@ -9,10 +9,12 @@
 @inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
 @inject Notes.Features.Components.Breadcrumb.BreadcrumbStarts BreadcrumbStarts
 @inject Notes.Features.Editor.EditorTexts Texts
+@inject Notes.Features.Editor.EditorToolbar.EditorToolbarTexts EditorToolbarTexts
 @inject Notes.Features.HistoryViewing.HistoryTexts HistoryTexts
 @inject Notes.Features.Markdown.Preview.MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 @using Notes.Features.Editor
+@using Notes.Features.Editor.EditorToolbar
 @using Notes.Features.Editor.InsertMedia
 @using Notes.Features.Markdown.Preview
 
@@ -54,20 +56,6 @@
     // Auto-save goes through the live connection, which only logged-in users have; there is nothing to save without write access
     if (isEditing && Model.CanWrite && User.Identity?.IsAuthenticated == true)
         toolbarButtons.Add(Buttons.AutoSave());
-    if (isEditing)
-    {
-        // Only in the simple view, which has no Tab key on a phone (FileView.ts shows them), and only where there is something to change
-        if (Model.CanWrite)
-        {
-            if (Model.IsMarkdown)
-                toolbarButtons.Add(Buttons.InsertMedia(Model.InsertMediaDeniedReason));
-            toolbarButtons.Add(Buttons.Indent());
-            toolbarButtons.Add(Buttons.Outdent());
-        }
-        toolbarButtons.Add(Buttons.ZoomOut());
-        toolbarButtons.Add(Buttons.ZoomIn());
-        toolbarButtons.Add(Buttons.SimpleView());
-    }
     // The permissions and the configuration (only there for admins, and for those who may open it), then the history (its changes, then the choice of a time), left of the other views
     // and the download
     if (Model.IsAdmin)
@@ -190,6 +178,17 @@
 }
 
 @Html.AntiForgeryToken()
+@{
+    bool writesMarkdown = Model.IsMarkdown && Model.CanWrite;
+    // Indenting is only for the simple view, which has no Tab key on a phone (FileView.ts shows them), and where there is something to change
+    ToolbarButton[] indentButtons = Model.CanWrite ? [Buttons.Indent(), Buttons.Outdent()] : [];
+}
+<partial name="/Features/Editor/EditorToolbar/_EditorToolbar.cshtml" model="new _EditorToolbar
+    {
+        HasMarkdown = writesMarkdown,
+        InsertMedia = writesMarkdown ? Buttons.InsertMedia(Model.InsertMediaDeniedReason) : null,
+        Buttons = [.. indentButtons, Buttons.ZoomOut(), Buttons.ZoomIn(), Buttons.SimpleView()]
+    }"/>
 <div id="editor" key="Enter"></div>
 @* The simple view: a plain text field, for phones, where Monaco is awkward to use. Only one of the two is shown. *@
 <textarea id="simple-editor" class="form-control font-monospace" spellcheck="false"
@@ -216,8 +215,18 @@
 <script component-asset="@EditorAssets.TextOperation"></script>
 <script component-asset="@EditorAssets.LiveEditing"></script>
 <script component-asset="@EditorAssets.RemoteCursors"></script>
+@if (writesMarkdown)
+{
+    <script component-asset="@EditorAssets.MarkdownStructure"></script>
+    <script component-asset="@EditorAssets.MarkdownMarks"></script>
+    <script component-asset="@EditorAssets.MarkdownLines"></script>
+    <script component-asset="@EditorAssets.MarkdownInsert"></script>
+}
+<script component-asset="@EditorAssets.ShownEditor"></script>
+<script-texts id="editor-toolbar-texts" texts="@EditorToolbarTexts"/>
+<script component-asset="@_EditorToolbar.Script"></script>
 <script component-asset="@FileView.Script"></script>
-@if (Model.IsMarkdown && Model.CanWrite)
+@if (writesMarkdown)
 {
     <partial name="/Features/Editor/InsertMedia/_InsertMedia.cshtml" model="new _InsertMedia()"/>
 }

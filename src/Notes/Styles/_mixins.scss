@@ -28,6 +28,23 @@ $phone-max-width: 767.98px;
   }
 }
 
+// A row of icons across the whole width of the page, which stays at the top of the screen while the page scrolls under it
+@mixin sticky-icon-row($top, $layer, $room-for-focus) {
+  position: sticky;
+  top: $top;
+  z-index: $layer;
+  min-height: 1.5rem;
+  // Like the breadcrumb, over the side padding of the page
+  margin: 0 calc(var(--bs-gutter-x, 1.5rem) * -0.5);
+  padding: $room-for-focus calc(var(--bs-gutter-x, 1.5rem) * 0.5) 0.5rem;
+  background: var(--bs-body-bg);
+  box-sizing: content-box; // its min-height is that of the icons
+  // Always one line: where the icons don't fit (a phone), it scrolls sideways
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
 // The bar of a page that waits for something, which starts empty
 @mixin waiting-progress {
   width: 18rem;

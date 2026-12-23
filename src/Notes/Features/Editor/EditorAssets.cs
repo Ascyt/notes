@@ -18,6 +18,21 @@ public static class EditorAssets
     /// <summary>Lists in Markdown carried on with Enter.</summary>
     public const string MarkdownLists = "Features/Editor/markdown-lists.js";
 
+    /// <summary>The editor of a file that is shown (code or simple), for what changes the text of both in the same way.</summary>
+    public const string ShownEditor = "Features/Editor/shown-editor.js";
+
+    /// <summary>What is where in the text of a Markdown file, for the scripts that change its markup (in this order).</summary>
+    public const string MarkdownStructure = "Features/Editor/MarkdownMarkup/markdown-structure.js";
+
+    /// <summary>Bold, italic and the other marks around text, switched on and off.</summary>
+    public const string MarkdownMarks = "Features/Editor/MarkdownMarkup/markdown-marks.js";
+
+    /// <summary>Headings, lists, quotes and code blocks, switched on and off.</summary>
+    public const string MarkdownLines = "Features/Editor/MarkdownMarkup/markdown-lines.js";
+
+    /// <summary>Links, and what the Insert menu writes.</summary>
+    public const string MarkdownInsert = "Features/Editor/MarkdownMarkup/markdown-insert.js";
+
     /// <summary>Back and forward through the places the cursor of the code editor was at (Alt+Left/Right, the mouse's side buttons).</summary>
     public const string CursorHistory = "Features/Editor/editor-cursor-history.js";
 

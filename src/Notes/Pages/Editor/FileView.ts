@@ -340,6 +340,7 @@
                 monacoScroller = sourceScrollers.ofMonaco(editor, monacoElement);
                 if (continuesLists)
                     markdownLists.bindToMonaco(editor);
+                editorToolbar.bindToMonaco(editor);
                 return editor;
             });
 
@@ -360,6 +361,7 @@
             fileScrollMemory.track(monacoScroller!, restoresMonacoScroll);
         }
         editor.focus();
+        editorToolbar.update();
         sendCursors();
     }
 
@@ -370,6 +372,7 @@
         monacoElement.hidden = true;
         simpleElement.hidden = false;
         fitEditorAboveKeyboard();
+        editorToolbar.update();
     }
 
     // ---- Auto-save ----

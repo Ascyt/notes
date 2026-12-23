@@ -38,6 +38,19 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 
 Not built yet: the colors, which are `previewColor` in the rendered file, and references [in the editors](../usage/references.md#in-the-editors) with `editorColor`. They come last: a plain text field can't color parts of its text, so the simple editor may have to become another one first.
 
+### Writing Markdown, and information about entries
+
+Specified in [Writing Markdown](../usage/writing-markdown.md), [Markdown for elsewhere](../usage/commonmark.md) and [Information about an entry](../usage/information.md). Built so far: the [editor toolbar](../usage/writing-markdown.md#the-editor-toolbar), with switching markup on and off and the [help of the editor](../usage/writing-markdown.md#the-help-of-the-editor).
+
+Not built yet, in the order it is planned:
+
+1. **Boxes** ([Boxes](../usage/writing-markdown.md#boxes)), with the code editor's own snippets. Tried out: nesting them, leaving them with Tab, and changes by others before and in a box all work. Two things the snippets don't do by themselves: take away the marks of an empty box, and end when the box is undone (they stay active without their marks, so that Tab would be caught). Until then, the code editor writes marks without a box, as the simple editor does.
+2. **Lists and folding** ([Lists](../usage/writing-markdown.md#lists), [Folding](../usage/writing-markdown.md#folding)): `. ` as a numbered list, in the preview and the editors, and counting on after an item was put in. The numbered list button writes `1. ` until then, and the button that folds or unfolds all isn't there yet.
+3. **Markdown for elsewhere** ([Markdown for elsewhere](../usage/commonmark.md)).
+4. **Information about files**, and about directories without sizes ([Information about an entry](../usage/information.md)).
+
+Not planned yet: **the sizes of directories** ([Information about a directory](../usage/information.md#a-directory)), how many entries are further down in them, and what takes up the room.
+
 ### Storage operations
 
 Specified in [Storage operations](storage-operations.md). All of it is built.

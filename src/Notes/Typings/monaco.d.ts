@@ -50,7 +50,8 @@ interface MonacoModel {
     getLineCount(): number;
     getAlternativeVersionId(): number;
     getFullModelRange(): MonacoRange;
-    getValue(): string;
+    /** 1: with line breaks as LF, whatever the text has. */
+    getValue(endOfLine?: number): string;
     getValueLength(): number;
     getVersionId(): number;
     getPositionAt(offset: number): MonacoPosition;
@@ -120,6 +121,7 @@ interface MonacoCodeEditor {
     revealPositionInCenter(position: MonacoPosition): void;
     revealPositionInCenterIfOutsideViewport(position: MonacoPosition): void;
     getSelection(): MonacoSelection | null;
+    setSelection(selection: MonacoRange): void;
     getSelections(): MonacoSelection[] | null;
     getModel(): MonacoModel | null;
     trigger(source: string, handlerId: string, payload: unknown): void;

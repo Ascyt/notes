@@ -59,6 +59,26 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
     }
 
     [Fact]
+    public async Task The_help_of_the_editor_has_only_what_that_editor_can_do_with_the_file()
+    {
+        string code = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=editor-help&editor=code")));
+        Assert.Contains("Ctrl+Z<", code);
+        Assert.Contains("Ctrl+G<", code);
+
+        string simple = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=editor-help&editor=simple")));
+        Assert.Contains("Ctrl+Z<", simple);
+        Assert.DoesNotContain("Ctrl+G<", simple);
+
+        // Bob may only read it
+        string readOnly = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Bob, "/docs/a.md?fragment=editor-help&editor=code")));
+        Assert.DoesNotContain("Ctrl+Z<", readOnly);
+        Assert.Contains("Ctrl+G<", readOnly);
+
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs?fragment=editor-help"));
+        Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Alice, "/vault/secret.md?fragment=editor-help")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_fragment_of_an_entry_the_user_may_not_open_is_answered_like_its_page()
         => await AssertStatus((await Client.GetAsync(Users.Alice, "/vault")).StatusCode, await Client.GetAsync(Users.Alice, "/vault?fragment=archive"));
 }

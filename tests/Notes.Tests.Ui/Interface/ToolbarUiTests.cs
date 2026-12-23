@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace Notes.Tests.Ui.Interface;
 
-/// <summary>The toolbar where its icons don't fit: it scrolls sideways, also with the keyboard.</summary>
+/// <summary>A toolbar (here that of the editor) where its icons don't fit: it scrolls sideways, also with the keyboard.</summary>
 public sealed class ToolbarUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     [Fact]
@@ -10,8 +10,8 @@ public sealed class ToolbarUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     {
         await Page.SetViewportSizeAsync(200, 800);
         await OpenAsync("/docs/a.md?edit");
-        ILocator lastButton = Page.Locator("#select-entry-button");
-        ILocator itsHint = Page.Locator(".key-hint").GetByText("X", new LocatorGetByTextOptions { Exact = true });
+        ILocator lastButton = Page.Locator("#editor-help-button");
+        ILocator itsHint = Page.Locator(".key-hint").GetByText("⎈F1", new LocatorGetByTextOptions { Exact = true });
         await Expect(lastButton).Not.ToBeInViewportAsync();
 
         await Page.Keyboard.DownAsync("ControlRight");

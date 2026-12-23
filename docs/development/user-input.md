@@ -60,7 +60,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
-| `edit`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
+| `edit`, `commonMark`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
 | `card` | Nothing, or the name of a section | 404 for an entry that has no card; a section the file doesn't have shows it from its start |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |

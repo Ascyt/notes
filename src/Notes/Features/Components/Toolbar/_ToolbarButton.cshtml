@@ -1,0 +1,29 @@
+@model ToolbarButton
+
+@* An icon of a toolbar: that of the page (_Toolbar) or of the editor (_EditorToolbar) *@
+@{
+    string tone = Model.Tone switch
+    {
+        ToolbarTone.Primary => "text-primary",
+        ToolbarTone.Warning => "text-warning",
+        ToolbarTone.Secondary => "text-secondary",
+        ToolbarTone.Success => "text-success",
+        _ => "text-body"
+    };
+}
+@* action-label and disabled-reason are all the state site.ts needs: it makes the tooltip and the disabled look from them *@
+@if (Model.Href is not null)
+{
+    <a id="@Model.Id" href="@Model.Href" download="@(Model.IsDownload ? "" : null)" class="toolbar-button @tone" key="@Model.Key"
+        action-label="@Model.Label" disabled-reason="@Model.DisabledReason" icon-only hidden="@Model.IsHidden"
+        data-peek="@(Model.HasPeek ? "hold" : "no")">
+        <button-icon icon="@Model.Icon"/>
+    </a>
+}
+else
+{
+    <button id="@Model.Id" type="button" class="toolbar-button @tone" key="@Model.Key" action-label="@Model.Label"
+        disabled-reason="@Model.DisabledReason" icon-only hidden="@Model.IsHidden">
+        <button-icon icon="@Model.Icon"/>
+    </button>
+}

@@ -172,7 +172,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `ListingTexts` | The directory listing (headings, empty states, the media grid) |
 | `CreateTexts`, `RenameTexts`, `SelectionTexts`, `UploadTexts`, `TransferTexts`, `ArchiveTexts` | The components of those names (the archive's is the dialog that asks how to make one), and what their handlers answer |
 | `BusyTexts` | What covers the page while something long runs (`_BusyOverlay`, see `whileBusy` in `site.ts`) |
-| `EditorTexts`, `InsertMediaTexts`, `MarkdownTexts`, `MediaTexts` | The editors and the dialog that puts a file into a Markdown file, the preview, what is shown of media |
+| `EditorTexts`, `EditorToolbarTexts`, `EditorHelpTexts`, `InsertMediaTexts`, `MarkdownTexts`, `MediaTexts` | The editors with their toolbar and help, and the dialog that puts a file into a Markdown file, the preview, what is shown of media |
 | `HistoryTexts` | The history views, and the description of a commit |
 | `ConfigEditorTexts`, `ConfigTexts` | The configuration editor, and what is said about a configuration (errors, the meaning of each setting) |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |

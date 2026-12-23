@@ -13,6 +13,7 @@ The rules for all of them:
 | Parameter | On | Does |
 |---|---|---|
 | `edit` | Markdown file | The editor instead of the rendered file (the source, read-only, where it may not be changed). |
+| `commonMark` | Markdown file, *action* | The page that shows it [as Markdown for elsewhere](../usage/commonmark.md), read-only. Works with `before` and `commit`. |
 | `autosave=true\|false` | File | The option `autoSave` for this page only (see [Options](#options) below). With `true` the page shows the file as it is, not a draft of its own kept in the browser: the link of "Unable to save…" opens the current state so. See [Saving by hand](live-connection.md#saving-by-hand). |
 | `draft=false` | File, *page* | The page shows the file as it is, not a draft of its own kept in the browser, and keeps none, without setting `autoSave`: what the link of "Unable to save…" has where a forced option or the address turns auto-save off. |
 | `new-directory`, `new-file` | Directory, *page* | The page makes a new directory or file in it at once and goes there. See [Creating by an address](#creating-by-an-address). |
@@ -21,7 +22,7 @@ The rules for all of them:
 | `card`, `card=<section>` | Markdown file, image or video, *action* | What the [card](../usage/references.md#the-card) of a reference to it (or to a section of it) shows, as HTML. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), and those a [lock](../preferences/locks.md) hides, marked. Admins only (403 otherwise). |
-| `fragment=<name>` | Any, *action* | A part of the page as HTML, without the page around it: a dialog (`upload`, `archive` with `of=selection`, `history` with `kind`, `open-tabs`, …) or an extra (`recently-opened` with `max`, `tab`). 404 for one that doesn't exist or isn't for the user. See [Fragments](components.md#fragments). |
+| `fragment=<name>` | Any, *action* | A part of the page as HTML, without the page around it: a dialog (`upload`, `archive` with `of=selection`, `history` with `kind`, `open-tabs`, `information`, `editor-help`, …) or an extra (`recently-opened` with `max`, `tab`). 404 for one that doesn't exist or isn't for the user. See [Fragments](components.md#fragments). |
 | `preferences` | Entry, *action* | Its [preferences](../preferences/editing.md): the page (`GET`), saving the user's own for its path (`POST`). |
 | `unzipping=<name>` | Directory | Whether the uploaded archive of that name is being unzipped (the page of a directory that waits for one). |
 | `runner=<query>` | Entry, *action* | Where a query of the [runner](../usage/browsing.md#the-runner) leads from the directory (or the file's folder), or 404 if it leads nowhere. Answered as HTML (`_RunnerResults`): links to what its last part matches, best first, at most 100, the first being where it leads. Each has its path (`data-path`) and what Tab puts in the field (`data-completion`: the path, with a `/` after a directory that can be gone into). Ending with `/`, the results are everything in the directory reached. Ending with `..` or `.`, or with `/` after an empty directory, the one result is the directory it goes to. The page lists them and goes there itself. |
@@ -40,6 +41,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 |---|---|---|
 | (none), `POST` | File | Saves the body as its text. The header `X-Notes-Version` names the version the text was made on; see [Saving by hand](live-connection.md#saving-by-hand). |
 | `render` (`POST`) | Markdown file, *action* | Renders the body, a text that isn't saved, as the page of the file would show it, as HTML. Saves nothing. For the [peek](components.md#the-peek) opened from the editor. |
+| `commonMark` (`POST`) | Markdown file, *action* | Translates the body, a text that isn't saved, as `?commonMark` does the file. Saves nothing. For the peek opened from the editor. |
 | (none), `DELETE` | Entry | Deletes it. |
 | `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). |
 | `rename=<name>` | Entry, *action* | Renames it. |

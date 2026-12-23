@@ -5,6 +5,7 @@
 //   textAreaIndent.indentLines(field)  an indent before each line of the selection, or before the cursor's line, wherever in it the cursor is
 //                                  (a list item, see markdown-lists.ts)
 //   textAreaIndent.outdent(field)  takes one indent away from the start of each line of the selection, or of the cursor's line
+//   textAreaIndent.replace(field, from, to, text, selectionStart, selectionEnd)   replaces part of the text and selects the range of the new one
 //
 // An indent is a tab if the text is indented with tabs, otherwise spaces up to the next multiple of TAB_SIZE (as Monaco does by
 // default). The change goes through the browser's own editing where it can, so that Ctrl+Z undoes it.
@@ -33,7 +34,8 @@
         field.focus({ preventScroll: true });
         field.setSelectionRange(from, to);
         // execCommand is the only way to change a text field that the browser's undo knows about; where it is gone, the change is made directly
-        if (!document.execCommand || !document.execCommand('insertText', false, text)) {
+        // (Nothing put in place of something is a deletion to it)
+        if (!document.execCommand || !(text === '' && from < to ? document.execCommand('delete') : document.execCommand('insertText', false, text))) {
             field.setRangeText(text, from, to, 'end');
             field.dispatchEvent(new Event('input', { bubbles: true }));
         }
@@ -77,6 +79,7 @@
         },
 
         indentLines,
+        replace,
 
         outdent(field) {
             const text = field.value;

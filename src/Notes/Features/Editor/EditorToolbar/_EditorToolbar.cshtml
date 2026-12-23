@@ -1,0 +1,38 @@
+@using Notes.Features.Components.Toolbar
+@model Notes.Features.Editor.EditorToolbar._EditorToolbar
+@inject Notes.Features.Editor.EditorToolbar.MarkdownTools Tools
+@inject Notes.Features.Editor.EditorToolbar.EditorToolbarTexts Texts
+
+@* The markup buttons say what they write in data-markdown-tool; _EditorToolbar.ts does it, in whichever editor is shown. *@
+<div id="editor-toolbar" class="editor-toolbar d-flex align-items-center gap-1" role="toolbar" aria-label="@Texts.Toolbar">
+    @if (Model.HasMarkdown)
+    {
+        <div class="toolbar-group" role="group">
+            @foreach (MarkdownTool tool in Tools.Marks)
+            {
+                <partial name="/Features/Editor/EditorToolbar/_MarkdownToolButton.cshtml" model="tool"/>
+            }
+            <partial name="/Features/Editor/EditorToolbar/_MarkdownToolMenu.cshtml" model='new _MarkdownToolMenu
+                { Id = "headings-menu-button", Icon = "fa-solid fa-heading", Label = Texts.Headings, Tools = Tools.Headings }'/>
+            @foreach (MarkdownTool tool in Tools.Lines.Append(Tools.Link))
+            {
+                <partial name="/Features/Editor/EditorToolbar/_MarkdownToolButton.cshtml" model="tool"/>
+            }
+            @if (Model.InsertMedia is { } insertMedia)
+            {
+                <partial name="/Features/Components/Toolbar/_ToolbarButton.cshtml" model="insertMedia"/>
+            }
+            <partial name="/Features/Editor/EditorToolbar/_MarkdownToolMenu.cshtml" model='new _MarkdownToolMenu
+                { Id = "insert-menu-button", Icon = "fa-solid fa-plus", Label = Texts.Insert, Tools = Tools.Insertions }'/>
+        </div>
+    }
+    <div class="toolbar-group" role="group">
+        @foreach (ToolbarButton button in Model.Buttons)
+        {
+            <partial name="/Features/Components/Toolbar/_ToolbarButton.cshtml" model="button"/>
+        }
+        <button id="editor-help-button" type="button" class="toolbar-button text-body" key="^F1" action-label="@Texts.Help" icon-only>
+            <button-icon icon="fa-regular fa-circle-question"/>
+        </button>
+    </div>
+</div>

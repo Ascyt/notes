@@ -10,6 +10,7 @@ What things are called, in the documents, the texts of the app, comments and cod
 | **File** | Mostly a Markdown file, which the app renders and edits. Another kind is named where it matters: a **media file** (image, video, audio), a **text file** (any other text), a **binary file**. |
 | **Data directory** | The directory on the server that holds the entries (`Config:Dir`). |
 | **Preview** | A Markdown file as it is shown rendered, rather than in an editor. |
+| **Editor toolbar** | The row of icons directly above an editor (see [The editor toolbar](../usage/writing-markdown.md#the-editor-toolbar)). "The toolbar" alone is the one of the page, under the breadcrumb. |
 | **Peek** | The page of an entry opened over another one, by Shift and a click or a long tap (see [Peek](../usage/browsing.md#peek)). |
 | **Reference** | A keyword or a path in a Markdown file that mentions another entry (see [References in files](../usage/references.md)). |
 | **Section** | A heading of a Markdown file with what is below it, by its name (see [Sections](../usage/viewing-and-editing.md#sections)). |

@@ -1,0 +1,30 @@
+@model Notes.Features.Editor.EditorHelp._EditorHelpModal
+@inject Notes.Features.Editor.EditorHelp.EditorHelpTexts Texts
+
+@* What the editor that is open can do, with its shortcuts. (The markup of Markdown is left to the buttons of the editor toolbar, which show it.) *@
+<modal id="editor-help-modal" title="@(Model.IsSimple ? Texts.SimpleEditorTitle : Texts.CodeEditorTitle)" title-icon="fa-regular fa-circle-question"
+    close-label="@Texts.Close" large scrollable>
+    <div class="modal-body">
+        @foreach (EditorHelpSection part in Model.SectionsOf(Texts))
+        {
+            <h2 class="h6">@part.Title</h2>
+            <table class="table table-sm editor-help-table">
+                <tbody>
+                    @foreach (EditorHelpEntry entry in part.Entries)
+                    {
+                        <tr>
+                            <td>@entry.Does</td>
+                            <td>
+                                @foreach (string keys in entry.Keys)
+                                {
+                                    <kbd>@keys</kbd>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>

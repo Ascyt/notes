@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
+using Notes.Features.Editor.EditorHelp;
+using Notes.Features.Editor.EditorToolbar;
 using Notes.Features.Editor.InsertMedia;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
@@ -17,14 +19,18 @@ public static class EditorServices
     {
         services.TryAddSingleton<EditorTexts>();
         services.TryAddSingleton<InsertMediaTexts>();
+        services.TryAddSingleton<EditorToolbarTexts>();
+        services.TryAddSingleton<EditorHelpTexts>();
+        _ = services.AddSingleton<MarkdownTools>();
         // Files edited live (auto-save), which write what is pending when the app stops
         _ = services.AddSingleton<FileContentsWriter>();
         _ = services.AddSingleton<Live.LiveDocuments>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Live.LiveDocuments>());
         _ = services.AddHostedService<Live.DocumentEditorsLiveUpdates>();
         return services
-            .AddComponentStyles(FileView.Styles, FileView.BinaryStyles, _InsertMedia.Styles)
+            .AddComponentStyles(FileView.Styles, FileView.BinaryStyles, _InsertMedia.Styles, _EditorToolbar.Styles)
             .AddEntryAction<SaveHandler>()
-            .AddFragment<InsertMediaDialog>();
+            .AddFragment<InsertMediaDialog>()
+            .AddFragment<EditorHelpDialog>();
     }
 }

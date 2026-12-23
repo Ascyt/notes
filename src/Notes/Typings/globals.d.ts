@@ -198,6 +198,7 @@ interface TextAreaIndent {
     indent(field: HTMLTextAreaElement): void;
     indentLines(field: HTMLTextAreaElement): void;
     outdent(field: HTMLTextAreaElement): void;
+    replace(field: HTMLTextAreaElement, from: number, to: number, text: string, selectionStart: number, selectionEnd: number): void;
 }
 
 interface MarkdownLists {
@@ -206,6 +207,107 @@ interface MarkdownLists {
     bindToTextArea(field: HTMLTextAreaElement): void;
     bindToMonaco(editor: MonacoCodeEditor): void;
 }
+
+// ---- Markup of a Markdown file (Features/Editor/MarkdownMarkup): places are offsets in a text whose line breaks are \n ----
+
+/** What is selected; the cursor where both are the same. */
+interface TextSelection {
+    start: number;
+    end: number;
+}
+
+interface TextEdit {
+    from: number;
+    to: number;
+    text: string;
+}
+
+/** The edits, sorted and not overlapping, all with the places of the text before them, and what is selected after them. */
+interface TextChange {
+    edits: TextEdit[];
+    selection: TextSelection;
+}
+
+/** A part of the text, without its end. */
+interface TextPiece {
+    from: number;
+    to: number;
+}
+
+type MarkdownMark = 'bold' | 'italic' | 'underline' | 'strikethrough' | 'highlight' | 'code' | 'subscript' | 'superscript';
+type MarkdownSpanType = MarkdownMark | 'math' | 'link' | 'image';
+type MarkdownLineKind = `heading-${1 | 2 | 3 | 4 | 5 | 6}` | 'numbered-list' | 'bullet-list' | 'task-list' | 'quote' | 'code-block';
+type MarkdownInsertion = 'table' | 'line' | 'alert' | 'box' | 'math' | 'diagram' | 'footnote' | 'caption' | 'abbreviation' | 'in-place';
+
+/** A text between marks, with where its marks are. */
+interface MarkdownSpan {
+    type: MarkdownSpanType;
+    openFrom: number;
+    openTo: number;
+    closeFrom: number;
+    closeTo: number;
+}
+
+/** A block of code or math, with the lines of its fences. */
+interface MarkdownBlock extends TextPiece {
+    kind: 'code' | 'math';
+    opening: TextPiece;
+    /** Null for one that goes on to the end of the file. */
+    closing: TextPiece | null;
+}
+
+/** What is before the text of a line. */
+interface MarkdownLineStart {
+    quote: string;
+    indent: string;
+    marker: string;
+}
+
+interface MarkdownStructure {
+    blockAt(text: string, offset: number): MarkdownBlock | null;
+    paragraphs(text: string, from: number, to: number): TextPiece[];
+    spansIn(text: string, piece: TextPiece): MarkdownSpan[];
+    splitLine(line: string): MarkdownLineStart;
+}
+
+interface MarkdownMarks {
+    activeAt(text: string, selection: TextSelection): Set<MarkdownSpanType>;
+    toggle(text: string, selection: TextSelection, type: MarkdownMark): TextChange;
+    /** Where a place is after the edits; text put in right at it comes before it if `goesPast`. */
+    mapOffset(edits: TextEdit[], offset: number, goesPast: boolean): number;
+}
+
+interface MarkdownLines {
+    activeAt(text: string, selection: TextSelection): Set<MarkdownLineKind>;
+    toggle(text: string, selection: TextSelection, kind: MarkdownLineKind): TextChange;
+}
+
+interface MarkdownInsert {
+    link(text: string, selection: TextSelection): TextChange;
+    insert(text: string, selection: TextSelection, what: MarkdownInsertion): TextChange;
+}
+
+declare var markdownStructure: MarkdownStructure;
+declare var markdownMarks: MarkdownMarks;
+declare var markdownLines: MarkdownLines;
+declare var markdownInsert: MarkdownInsert;
+
+/** The editor of a file that is shown, code or simple (shown-editor.ts). */
+interface ShownEditor {
+    isSimple(): boolean;
+    /** Null while the code editor is still loading. */
+    read(): { text: string; selection: TextSelection } | null;
+    apply(change: TextChange): void;
+    focus(): void;
+}
+
+interface EditorToolbar {
+    bindToMonaco(editor: MonacoCodeEditor): void;
+    update(): void;
+}
+
+declare var shownEditor: ShownEditor;
+declare var editorToolbar: EditorToolbar;
 
 interface EditorStartPosition {
     read(): StartPlace | null;
