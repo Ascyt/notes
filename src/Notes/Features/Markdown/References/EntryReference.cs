@@ -5,13 +5,18 @@ namespace Notes.Features.Markdown.References;
 /// <summary>What a reference shows (docs/usage/references.md, The three types).</summary>
 public enum ReferenceType { Default, Link, Inplace }
 
-/// <summary>A reference to an entry by its path, as it is written in a markdown file.</summary>
-/// <param name="Path">The path, with its <c>#heading</c> if it has one, without the type.</param>
+/// <summary>A reference to an entry, by its path or by a keyword it has, as it is written in a markdown file.</summary>
+/// <param name="Text">The path or the keyword, with its <c>#section</c> if it has one, without the type.</param>
 /// <param name="Type">The type that is written after it, or null.</param>
-public sealed partial record PathReference(string Path, ReferenceType? Type)
+/// <param name="IsKeyword">Whether it is a keyword rather than a path.</param>
+/// <param name="IsInBrackets">Whether a keyword is written in angle brackets, which some need. (For a path it makes no difference, and isn't said.)</param>
+public sealed partial record EntryReference(string Text, ReferenceType? Type, bool IsKeyword = false, bool IsInBrackets = false)
 {
-    private static readonly (string Suffix, ReferenceType Type)[] Types =
-        [(":default", ReferenceType.Default), (":link", ReferenceType.Link), (":inplace", ReferenceType.Inplace)];
+    /// <summary>The types as they are written: after a reference (with a <c>:</c> before it), and in a configuration.</summary>
+    public static IReadOnlyDictionary<string, ReferenceType> Types { get; } = new Dictionary<string, ReferenceType>(StringComparer.Ordinal)
+    {
+        ["default"] = ReferenceType.Default, ["link"] = ReferenceType.Link, ["inplace"] = ReferenceType.Inplace
+    };
 
     /// <summary>
     /// Characters that an address can't have as they are, and that mean something in markdown: what has one is no reference, so that
@@ -21,21 +26,23 @@ public sealed partial record PathReference(string Path, ReferenceType? Type)
 
     public static bool MayContain(char c) => !char.IsWhiteSpace(c) && c != '\0' && !NeverInPath.Contains(c);
 
-    /// <summary>The reference that the text is (all of it), or null if it is none.</summary>
-    public static PathReference? Parse(string text)
-    {
-        ReferenceType? type = null;
-        foreach ((string suffix, ReferenceType named) in Types)
-            if (text.EndsWith(suffix, StringComparison.Ordinal))
-            {
-                type = named;
-                text = text[..^suffix.Length];
-                break;
-            }
+    /// <summary>What the reference is written as in a file of the directory.</summary>
+    public WrittenReference In(string directory) => new(directory, Text, IsKeyword, IsInBrackets);
 
+    /// <summary>The type written after a path or a keyword (null for none), and what is before it.</summary>
+    public static (string Text, ReferenceType? Type) SplitType(string text)
+    {
+        int colon = text.LastIndexOf(':');
+        return colon >= 0 && Types.TryGetValue(text[(colon + 1)..], out ReferenceType named) ? (text[..colon], named) : (text, null);
+    }
+
+    /// <summary>The reference to a path that the text is (all of it), or null if it is none.</summary>
+    public static EntryReference? ParsePath(string written)
+    {
+        (string text, ReferenceType? type) = SplitType(written);
         bool isPath = text.StartsWith("./", StringComparison.Ordinal) || text.StartsWith("../", StringComparison.Ordinal)
             || (text.Length > 1 && text[0] == '/' && text[1] != '/');
-        return isPath ? new PathReference(text, type) : null;
+        return isPath ? new EntryReference(text, type) : null;
     }
 
     /// <summary>
@@ -59,9 +66,9 @@ public sealed partial record PathReference(string Path, ReferenceType? Type)
     }
 
     /// <summary>
-    /// Whether the text may have references: false only if it has none. Quick, so that most texts needn't be parsed to find out.
+    /// Whether the text may have references to paths: false only if it has none. Quick, so that most texts needn't be parsed to find out.
     /// </summary>
-    public static bool MayBeIn(string markdown) => Candidate().IsMatch(markdown);
+    public static bool MayPathsBeIn(string markdown) => Candidate().IsMatch(markdown);
 
     /// <summary>
     /// Where a path starts that isn't in the middle of a word, an address, or the parentheses of a link; and the types, which make a link to a
@@ -73,6 +80,16 @@ public sealed partial record PathReference(string Path, ReferenceType? Type)
     /// <summary>The path without its heading, and the heading with its <c>#</c> ("" without one).</summary>
     public static (string Path, string Fragment) SplitFragment(string path)
         => path.IndexOf('#') is >= 0 and int at ? (path[..at], path[at..]) : (path, "");
+
+    /// <summary>The section that a path (or what is after its <c>#</c>) names, or null for none.</summary>
+    public static string? SectionOf(string path)
+    {
+        string name = Uri.UnescapeDataString(SplitFragment(path).Fragment.TrimStart('#'));
+        // (Also as the id is in the page, which an address may have)
+        if (name.StartsWith(MarkdownAttributes.IdPrefix, StringComparison.Ordinal))
+            name = name[MarkdownAttributes.IdPrefix.Length..];
+        return name == "" ? null : name;
+    }
 
     /// <summary>
     /// The names from the root to what the path leads to from a directory, or null if it leads above the root or has a name that can't be one.

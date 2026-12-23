@@ -7,9 +7,10 @@ using Markdig.Syntax.Inlines;
 namespace Notes.Features.Markdown.References;
 
 /// <summary>References to other entries in the rendered markdown: found by <see cref="ReferenceParser"/>, shown as links.</summary>
-internal sealed partial class ReferenceExtension : IMarkdownExtension
+/// <param name="firstCharacters">What the keywords start with that may be in the text (Markdig only asks at characters that are known before).</param>
+internal sealed partial class ReferenceExtension(IEnumerable<char> firstCharacters) : IMarkdownExtension
 {
-    public void Setup(MarkdownPipelineBuilder pipeline) => pipeline.InlineParsers.Insert(0, new ReferenceParser());
+    public void Setup(MarkdownPipelineBuilder pipeline) => pipeline.InlineParsers.Insert(0, new ReferenceParser(firstCharacters));
 
     public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
     {
@@ -47,7 +48,7 @@ internal sealed partial class ReferenceExtension : IMarkdownExtension
             }
 
             _ = renderer.Write("<a href=\"").WriteEscapeUrl(target.Address).Write('"');
-            if (target.ShownFile is not null && reference.Reference.Type is null or ReferenceType.Default)
+            if (target.HasCard && reference.Type == ReferenceType.Default)
                 reference.GetAttributes().AddClass("reference");
             if (!string.IsNullOrEmpty(reference.Title))
                 _ = renderer.Write(" title=\"").WriteEscape(reference.Title).Write('"');

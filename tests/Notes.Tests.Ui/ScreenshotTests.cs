@@ -111,6 +111,42 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
     }
 
     [Fact]
+    public Task Card_of_a_reference()
+    {
+        _ = Tree.File("docs/people/john.md", """
+            # John Doe
+
+            Looks after the garden, and knows where everything is.
+
+            - **Phone:** 555 0142
+            - **Days:** Tuesday and Friday
+
+            > Best asked before noon.
+            """);
+        _ = Tree.File("docs/people/price.md", "12 €");
+        Tree.Config("docs/people", $$"""
+            { "version": "{{Cfg.Version}}", "gitignore": false, "keywordDefault": { "namePrefix": "@" },
+              "files": [{ "name": "john.md", "keywords": [{ "name": "johndoe" }] }, { "name": "price.md", "keywords": [{ "name": "price", "type": "inplace" }] }] }
+            """);
+        Tree.Config("docs", $$"""{ "version": "{{Cfg.Version}}", "gitignore": false, "useKeywordsFrom": [{ "path": "./people" }], "files": [] }""");
+        _ = Tree.File("docs/garden.md", """
+            # The garden
+
+            Ask @johndoe before Friday, the plan is in ./a.md:link.
+
+            ## To buy
+
+            - Soil, @price a bag
+            - Seeds
+            """);
+        return CaptureAsync("reference-card", Users.Alice, "/docs/garden.md", async page =>
+        {
+            await page.Locator("a.reference").HoverAsync();
+            await Assertions.Expect(page.Locator("#reference-card")).ToContainTextAsync("Best asked");
+        });
+    }
+
+    [Fact]
     public Task Code_editor()
     {
         _ = Tree.File("docs/meeting.md", Guide);

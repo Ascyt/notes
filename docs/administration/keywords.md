@@ -29,7 +29,7 @@ They are settings of the configuration, not [options](../preferences.md): a file
 | `inherit` | `false` leaves out everything `keywordDefault` sets, the prefix included | `true` |
 | `type` | How it is [shown](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"default"` |
 | `title` | The text it is shown as, or `null` for the keyword as it is written in the file. Does nothing for `inplace` | `null` |
-| `includeWhitespace` | `false` takes away the whitespace directly before and after it when it is shown | `true` |
+| `includeWhitespace` | `false` takes away the spaces directly before and after it, on its line, when it is shown | `true` |
 | `requireExplicitTag` | `true`: it only counts in [angle brackets](../usage/references.md#angle-brackets) (`<@johndoe>`) | `false` |
 | `editorColor` | Its color in the editors, `"#rrggbb"` | Green |
 | `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`) | `null` |
@@ -41,10 +41,10 @@ Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) n
 A keyword, its prefix included:
 
 1. is at most 255 characters long, without whitespace, control or invisible characters;
-2. has none of `/` `\` `*` `:` `|` `[` `]` `(` `)` and no backtick;
-3. doesn't start with `$`, `<` or `>`, nor end with `<` or `>`.
+2. has none of `/` `\` `*` `:` `|` `[` `]` `(` `)` `<` `>` and no backtick;
+3. doesn't start with `$`.
 
-A prefix and a name are checked on their own when they are saved, and together where they are used: one that breaks a rule only together with its prefix doesn't count. Case matters: `Go` isn't `go`, so that a keyword can be told from an ordinary word. There is no `/` in a keyword, so it is never mistaken for a path, which always has one.
+A prefix and a name are checked on their own when they are saved, and together where they are used: one that breaks a rule only together with its prefix doesn't count. Case matters: `Go` isn't `go`, so that a keyword can be told from an ordinary word. One that ends with punctuation (`Yahoo!`) only counts in [angle brackets](../usage/references.md#angle-brackets), as [punctuation at the end](../usage/references.md#how-a-reference-is-written) isn't a part of a reference otherwise. There is no `/` in a keyword, so it is never mistaken for a path, which always has one.
 
 One entry can't have the same keyword twice. Two entries can: see [The same keyword twice](#the-same-keyword-twice).
 
@@ -109,11 +109,11 @@ Nothing has to be written into the directories below for this. For example:
 
 ### The empty lists
 
-So that a file's entry says that it can have keywords, the app writes `"keywords": []` into the entries of the files a `keywordDefault` reaches, when it is saved and when a file is added. When it no longer reaches them, empty lists are taken out again; a list with keywords in it always stays. This only touches a `.config.json` that is there already: none is created for it, as a new one would set other things for its directory too (`gitignore`, for instance). It is the app's doing, so it needs no permission for the configurations below.
+So that a file's entry says that it can have keywords, the app writes `"keywords": []` into the entries of the files a `keywordDefault` reaches, when it is saved, when a file is added, and when a directory is moved to where another one reaches it. When it no longer reaches them, empty lists are taken out again; a list with keywords or a comment in it always stays. This only touches a `.config.json` that is there already: none is created for it, as a new one would set other things for its directory too (`gitignore`, for instance). It is the app's doing, so it needs no permission for the configurations below. Those inside a zipped [archived directory](archived-directories.md) are in its archive, and follow when they are next saved.
 
 ## Copying, moving, archiving
 
-- A keyword is kept when its entry is renamed or moved. (What applies from the directories above is then that of the new place: the prefix may be another.)
-- A copy has no keywords, as they would be there twice.
-- The keywords of an [archived directory](archived-directories.md) and of the files directly in it count while it is zipped, as its configuration is next to its archive. Those further inside count once it is unzipped. Showing a file never unzips anything: what it mentions in a zipped directory is shown as a link.
+- A keyword is kept when its entry is renamed or moved, also by someone who may not see the configuration it is in. If the new place has no configuration to put it in, it gets one. (What applies from the directories above is then that of the new place: the prefix may be another.)
+- A copy has no keywords, as they would be there twice. The exception is what is further inside an [archived directory](archived-directories.md): its archive is copied as it is, so those keywords are there twice once the copy is unzipped.
+- The keywords of an [archived directory](archived-directories.md) and of the files directly in it count while it is zipped, as its configuration is next to its archive. Those further inside count once it is unzipped. Showing a file never unzips anything: what it mentions in a zipped directory is shown as a link, with the keyword as it is written instead of its `title`.
 - A configuration changed on the server by hand counts once the app has found it (see [Background jobs](jobs.md)).

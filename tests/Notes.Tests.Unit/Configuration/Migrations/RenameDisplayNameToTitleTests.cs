@@ -36,7 +36,8 @@ public sealed class RenameDisplayNameToTitleTests
         MigrationResult result = Migrator.Migrate(Old);
 
         Assert.Null(result.Error);
-        Assert.Equal(ConfigText.RemovePerms(New), result.Text);
+        // (What later migrations add comes on top)
+        Assert.Equal(ConfigText.AddNoKeywords(ConfigText.RemovePerms(New)!), result.Text);
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
     }

@@ -1,0 +1,67 @@
+using Notes.Features.Configuration;
+using Notes.Features.Markdown.References;
+using Notes.Features.Preferences.Options;
+
+namespace Notes.Features.Keywords;
+
+/// <summary>The part of the schema of a configuration that is about keywords (<see cref="ConfigSchema"/>).</summary>
+internal static class KeywordsSchema
+{
+    public static Dictionary<string, object> Keywords(ConfigTexts texts)
+    {
+        Dictionary<string, object> properties = Style(texts);
+        properties[ConfigParser.NameKey] = Name(texts.SchemaKeywordName, minLength: 1);
+        properties[KeywordsParser.InheritKey] = Boolean(texts.SchemaKeywordInherit);
+        return ListOf(properties, ConfigParser.NameKey, KeywordsParser.MaxPerEntry, "array", texts.SchemaKeywords);
+    }
+
+    public static Dictionary<string, object> UseFrom(ConfigTexts texts)
+        => ListOf(new()
+        {
+            [KeywordsParser.PathKey] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = 1, ["description"] = texts.SchemaKeywordSourcePath },
+            [KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordSourceRecursive)
+        }, KeywordsParser.PathKey, KeywordsParser.MaxSources, new[] { "array", "null" }, texts.SchemaUseKeywordsFrom);
+
+    public static Dictionary<string, object> Default(ConfigTexts texts)
+    {
+        Dictionary<string, object> properties = Style(texts);
+        properties[KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordDefaultRecursive);
+        properties[KeywordsParser.NamePrefixKey] = Name(texts.SchemaKeywordNamePrefix, minLength: 0);
+        return new()
+        {
+            ["type"] = new[] { "object", "null" }, ["description"] = texts.SchemaKeywordDefault, ["additionalProperties"] = false, ["properties"] = properties
+        };
+    }
+
+    private static Dictionary<string, object> Style(ConfigTexts texts) => new()
+    {
+        [KeywordsParser.TypeKey] = new Dictionary<string, object> { ["enum"] = EntryReference.Types.Keys.ToArray(), ["description"] = texts.SchemaKeywordType },
+        [KeywordsParser.TitleKey] = new Dictionary<string, object>
+        {
+            ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxTitleLength, ["description"] = texts.SchemaKeywordTitle
+        },
+        [KeywordsParser.IncludeWhitespaceKey] = Boolean(texts.SchemaKeywordIncludeWhitespace),
+        [KeywordsParser.RequireExplicitTagKey] = Boolean(texts.SchemaKeywordRequireExplicitTag),
+        [KeywordsParser.EditorColorKey] = Color("string", texts.SchemaKeywordEditorColor),
+        [KeywordsParser.PreviewColorKey] = Color(new[] { "string", "null" }, texts.SchemaKeywordPreviewColor)
+    };
+
+    private static Dictionary<string, object> ListOf(Dictionary<string, object> properties, string required, int max, object type, string description)
+        => new()
+        {
+            ["type"] = type, ["description"] = description, ["maxItems"] = max,
+            ["items"] = new Dictionary<string, object>
+            {
+                ["type"] = "object", ["additionalProperties"] = false, ["required"] = new[] { required }, ["properties"] = properties
+            }
+        };
+
+    // (Which characters it may have is checked when it is saved)
+    private static Dictionary<string, object> Name(string description, int minLength)
+        => new() { ["type"] = "string", ["minLength"] = minLength, ["maxLength"] = KeywordNames.MaxLength, ["description"] = description };
+
+    private static Dictionary<string, object> Boolean(string description) => new() { ["type"] = "boolean", ["description"] = description };
+
+    private static Dictionary<string, object> Color(object type, string description)
+        => new() { ["type"] = type, ["pattern"] = "^#[0-9A-Fa-f]{6}$", ["description"] = description };
+}

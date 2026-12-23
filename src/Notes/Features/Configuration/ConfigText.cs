@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Notes.Features.Keywords;
 using Semver;
 
 namespace Notes.Features.Configuration;
@@ -53,6 +54,14 @@ public static partial class ConfigText
                         {{NoOptions}},
                         // {{ForcedOptionsComment}}
                         {{NoForcedOptions}},
+                        // {{UseKeywordsFromComment[0]}}
+                        // {{UseKeywordsFromComment[1]}}
+                        {{NoUseKeywordsFrom}},
+                        // {{KeywordDefaultComment}}
+                        {{NoKeywordDefault}},
+                        // {{KeywordsComment[0]}}
+                        // {{KeywordsComment[1]}}
+                        {{NoKeywords}},
                         // {{FilesComment}}
                         "files": [
                     """);
@@ -300,6 +309,35 @@ public static partial class ConfigText
         => InsertBeforeFiles(text, [ConfigParser.OptionsKey], OptionsComment, NoOptions) is { } withOptions
             ? InsertBeforeFiles(withOptions, [ConfigParser.ForcedOptionsKey], [ForcedOptionsComment], NoForcedOptions)
             : null;
+
+    /// <summary>
+    /// The text with the settings of keywords added before <c>files</c>, with their comments and nothing set, as in <see cref="Default"/>. Each is
+    /// left as it is if it is there already. Unchanged without <c>files</c>.
+    /// </summary>
+    public static string? AddNoKeywords(string text)
+        => InsertBeforeFiles(text, [KeywordsParser.UseFromKey], UseKeywordsFromComment, NoUseKeywordsFrom) is { } withSources
+            && InsertBeforeFiles(withSources, [KeywordsParser.DefaultKey], [KeywordDefaultComment], NoKeywordDefault) is { } withDefault
+                ? InsertBeforeFiles(withDefault, [KeywordsParser.KeywordsKey], KeywordsComment, NoKeywords)
+                : null;
+
+    private const string NoUseKeywordsFrom = "\"" + KeywordsParser.UseFromKey + "\": null";
+    private const string NoKeywordDefault = "\"" + KeywordsParser.DefaultKey + "\": null";
+    private const string NoKeywords = "\"" + KeywordsParser.KeywordsKey + "\": []";
+
+    private static readonly string[] UseKeywordsFromComment =
+    [
+        "Whose keywords the files here and below can use: [{ \"path\": \"/people\", \"recursive\": true }]. null is as the folder above says;",
+        "where none says anything, files can use the keywords of their own folder."
+    ];
+
+    private const string KeywordDefaultComment
+        = "What the keywords of what is in this folder have in common, such as { \"namePrefix\": \"@\", \"type\": \"link\" }.";
+
+    private static readonly string[] KeywordsComment =
+    [
+        "Names that Markdown files can mention this folder by: [{ \"name\": \"@team\" }].",
+        "The entry of a file can have \"keywords\" too."
+    ];
 
     private const string NoOptions = "\"" + ConfigParser.OptionsKey + "\": {}";
     private const string NoForcedOptions = "\"" + ConfigParser.ForcedOptionsKey + "\": {}";
@@ -744,6 +782,10 @@ public static partial class ConfigText
 
     private static bool HoldsOnlySpace(byte[] bytes, int from, int to)
         => bytes[from..to].All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n');
+
+    /// <summary>Whether the text is an object with nothing in it, not even a comment.</summary>
+    public static bool IsEmptyObject(string text)
+        => text.Trim() is ['{', .. string inside, '}'] && string.IsNullOrWhiteSpace(inside);
 
     /// <summary>Whether the object (its text) has any property; what isn't an object has none.</summary>
     private static bool HasProperties(string objectText)

@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Markdig;
 using Markdig.Extensions.Abbreviations;
 using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.Mathematics;
+using Markdig.Helpers;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
@@ -49,7 +51,22 @@ public static class MarkdownRenderer
     /// <summary>The language of a fenced code block that is a diagram.</summary>
     private const string DiagramLanguage = "mermaid";
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    /// <summary>How many of <see cref="Pipelines"/> are kept, so that keywords that start with anything don't fill the memory.</summary>
+    private const int MostPipelines = 100;
+
+    /// <summary>What parses the texts, by the characters that keywords in them may start with. Most sites have one or two of them.</summary>
+    private static readonly ConcurrentDictionary<string, MarkdownPipeline> Pipelines = new(StringComparer.Ordinal);
+
+    private static MarkdownPipeline PipelineFor(KeywordsInText? keywords)
+    {
+        string firstCharacters = string.Concat((keywords?.FirstCharacters ?? []).Distinct().Order());
+        if (Pipelines.TryGetValue(firstCharacters, out MarkdownPipeline? known))
+            return known;
+        MarkdownPipeline made = MakePipeline(firstCharacters);
+        return Pipelines.Count < MostPipelines ? Pipelines.GetOrAdd(firstCharacters, made) : made;
+    }
+
+    private static MarkdownPipeline MakePipeline(string keywordStarts) => new MarkdownPipelineBuilder()
         .DisableHtml()
         .UseAbbreviations()
         .UseAlertBlocks()
@@ -72,40 +89,48 @@ public static class MarkdownRenderer
         .Use<HighlightedCode>()
         .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
         .Use<MarkdownMedia>() // an image that is a video or audio file gets a player
-        .Use<ReferenceExtension>() // (before what else starts with "<")
+        .Use(new ReferenceExtension(keywordStarts)) // (before what else starts with "<")
         .UseGenericAttributes() // last, as Markdig asks
         .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
         .Use<RenderingTime.Extension>() // (asked before all other parsers, so added once they are there)
         .Build();
 
     /// <param name="markdown">The text of the file.</param>
-    /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenPath, ReferenceTarget?}?)"/>
+    /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenReference, ReferenceTarget?}?)"/>
     public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
-        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references = null)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
         => Render(new MarkdownSource(markdown), siteHost, rawQuery, mostTime, references);
 
     /// <param name="source">The text of the file, with what is put in place in it.</param>
     /// <param name="siteHost">The host the page is served from: links to it stay in the tab, links elsewhere open a new one.</param>
     /// <param name="rawQuery">What an image of the entries gets as its query, to load its bytes (of the state that is shown).</param>
     /// <param name="mostTime">How long it may take, or null for as long as it takes.</param>
-    /// <param name="references">Where the paths of the references lead (by the path as it is written, and the directory of the file it is written in), null for nowhere. One that isn't among
-    /// them is ordinary text.</param>
+    /// <param name="references">Where the references lead (as each is written, and in which directory), null for nowhere. One that isn't among them is
+    /// ordinary text.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
     /// <remarks>For a text someone else wrote, <see cref="MarkdownPreviews"/> is asked instead, which limits all that can go wrong here.</remarks>
     public static RenderedMarkdown Render(MarkdownSource source, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
-        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references = null)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
     {
         string markdown = source.Text;
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
-        MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline, time.ToParserContext());
+        KeywordsInText? keywords = KeywordsInText.Among(references, source);
+        MarkdownPipeline pipeline = PipelineFor(keywords);
+        MarkdownDocument document = Parse(markdown, pipeline, keywords, time);
         MarkdownLists.SplitAtBlankLines(document, markdown);
-        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document))
+        MarkdownSections.MakeNamesUnique(document);
+        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
         {
             ReferenceTarget? target = null;
             reference.IsLookedUp = references?.TryGetValue(
-                new WrittenPath(source.PartAt(reference.PathPosition).File.Directory, reference.Reference.Path), out target) == true;
+                reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory), out target) == true;
             reference.Target = target;
+            // (A link leads to the file in any case, but there is nothing to put in place)
+            if (target is { LacksSection: true } && reference.Type == ReferenceType.Inplace)
+                reference.Target = null;
+            if (reference.Target?.Keyword is { } keyword)
+                ShowKeyword(reference, keyword);
         }
         SourcePositions positions = new(source);
         bool hasMath = false, hasDiagrams = false, hasAbbreviations = false;
@@ -146,19 +171,43 @@ public static class MarkdownRenderer
                 positions.Mark(block);
         }
 
-        IReadOnlyList<string> blocks = RenderBlocks(document, time);
+        IReadOnlyList<string> blocks = RenderBlocks(document, pipeline, time);
         return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
     }
 
-    /// <summary>The references in the text, in order.</summary>
+    private static MarkdownDocument Parse(string markdown, MarkdownPipeline pipeline, KeywordsInText? keywords, RenderingTime time)
+    {
+        MarkdownParserContext context = time.ToParserContext();
+        ReferenceParser.SetKeywords(context, keywords);
+        return Markdig.Markdown.Parse(markdown, pipeline, context);
+    }
+
+    /// <summary>Shows the keyword as its configuration says.</summary>
+    private static void ShowKeyword(ReferenceInline reference, KeywordDisplay keyword)
+    {
+        // (One with a text of its own, as a link has it, keeps that)
+        if (keyword.Title is { } title && reference.Written is not null && reference.FirstChild is LiteralInline shown)
+            shown.Content = new StringSlice(title);
+        if (!keyword.IncludeWhitespace)
+            SurroundingWhitespace.Remove(reference);
+    }
+
+    /// <summary>The references and the sections of the text.</summary>
+    /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
-    public static IReadOnlyList<FoundReference> ReferencesIn(string markdown, TimeSpan mostTime)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, SectionExtent> Sections) ReferencesIn(
+        string markdown, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
-        MarkdownDocument document = Markdig.Markdown.Parse(markdown, Pipeline, time.ToParserContext());
-        return [.. ReferenceParser.ReferencesOf(document).Select(reference => new FoundReference(reference.Reference, reference.PathPosition,
-            reference.Span.Start, reference.Span.End + 1, !reference.IsInLink && IsWrittenAt(reference, markdown)))];
+        MarkdownDocument document = Parse(markdown, PipelineFor(keywords), keywords, time);
+        MarkdownSections.MakeNamesUnique(document);
+        return ([.. ReferenceParser.ReferencesOf(document, keywords).Select(reference =>
+        {
+            (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
+            return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
+                !reference.IsInLink && IsWrittenAt(reference, markdown));
+        })], MarkdownSections.Of(document, markdown));
     }
 
     /// <summary>Whether the reference is where it says to be. It always should: this is so that no mistake there cuts up a text.</summary>
@@ -175,11 +224,11 @@ public static class MarkdownRenderer
     /// The HTML of each block at the top, one after the other with the same renderer, which is what rendering the whole document does. Blocks
     /// that show nothing (the definitions of links) are left out.
     /// </summary>
-    private static List<string> RenderBlocks(MarkdownDocument document, RenderingTime time)
+    private static List<string> RenderBlocks(MarkdownDocument document, MarkdownPipeline pipeline, RenderingTime time)
     {
         using StringWriter writer = new();
         HtmlRenderer renderer = new(writer);
-        Pipeline.Setup(renderer);
+        pipeline.Setup(renderer);
         List<string> blocks = [];
         foreach (Block block in document)
         {

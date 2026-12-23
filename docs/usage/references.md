@@ -2,7 +2,7 @@
 
 A Markdown file can mention another entry, and show what is in it. There are two ways to name the entry:
 
-- **a keyword** that was given to it: `@johndoe` (see [Keywords](../administration/keywords.md));
+- **a keyword** that was given to it: `@johndoe` (see [Keywords](../administration/keywords.md)), also with a [section](viewing-and-editing.md#sections), `@johndoe#phone`;
 - **its path**: `./john.md`, `/people/john.md`.
 
 ```markdown
@@ -29,7 +29,7 @@ A path always has a `/`, which a keyword never has, so the two can't be mistaken
 | `./tutorial.md` | From the directory of this file |
 | `../tutorial.md`, `../../tutorial.md` | From the directory above, and further up |
 
-It is written as in an address: a space is `%20`. `#heading` may follow, to lead to a heading. A `/` alone, and one that starts with `//`, is ordinary text, and so is a path with a character that means something in Markdown and that an address can't have as it is (`*`, `|`, `[`, `]`, `{`, `}`, `^`, `"`, `` ` ``, `\`, `<`, `>`): "`**see ./a.md**`" stays bold text.
+It is written as in an address: a space is `%20`. The name of a [section](viewing-and-editing.md#sections) may follow, `./shop.md#prices`, to lead to it. A `/` alone, and one that starts with `//`, is ordinary text, and so is a path with a character that means something in Markdown and that an address can't have as it is (`*`, `|`, `[`, `]`, `{`, `}`, `^`, `"`, `` ` ``, `\`, `<`, `>`): "`**see ./a.md**`" stays bold text.
 
 The path may have the short name of a [redirect](../preferences/redirects.md) in it, and then is a reference to its target. One that leads to another site is a link.
 
@@ -43,7 +43,7 @@ The path may have the short name of a [redirect](../preferences/redirects.md) in
 
 A path is of the type `default`, a keyword of the type its configuration says. `:` and a type after a reference choose another one for this time: `@johndoe:link`, `./prices.md:inplace`.
 
-What can't be shown as its type says is shown as a link: a directory, a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. In the text of a link, a reference is only text.
+What can't be shown as its type says is shown as a link: a directory, a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. An audio file has no card either, as there is nothing to see: with `default` it is a link. In the text of a link, a reference is only text.
 
 ### Angle brackets
 
@@ -73,24 +73,40 @@ A backslash before it makes a reference ordinary text: `\@johndoe` shows "@johnd
 |---|---|
 | A keyword that isn't one here, or whose entry may not be read | The text as it is written, like any other |
 | A keyword that [two entries have](../administration/keywords.md#the-same-keyword-twice) | The text as it is written, in red |
+| `inplace` of a section that the file doesn't have | The text as it is written, in red. (`default` and `link` lead to the file) |
 | A path that leads nowhere, or to an entry that may not be read | The text as it is written, in red (of `[some text](./x.md:link)`, the "some text") |
 | An entry that needs a [password](../administration/passwords.md) | A link, which asks for the password |
 
-The end of an HTML element, such as `</b>`, is written like a path in angle brackets, but stays ordinary text where it leads nowhere. At most 1,000 different paths of one file are looked up; the rest are ordinary text.
+The end of an HTML element, such as `</b>`, is written like a path in angle brackets, but stays ordinary text where it leads nowhere. At most 1,000 different paths and keywords of one file are looked up; the rest are ordinary text.
 
 So the same file can look different to two readers. Nobody is told that something is there that they may not see.
 
 ## The card
 
-Pointing at a reference of the type `default`, or moving the focus onto it, opens a card next to it with what is in the entry: the rendered file, or the image, video or audio file. It scrolls where there is more than fits, and stays open while the mouse is over it. Moving away or Escape closes it. References inside a card are links.
+Pointing at a reference of the type `default` opens a card with what is in the entry: the rendered file, or the image or video (which plays without sound). It stands at the bottom right of the mouse and follows it; where there isn't enough room, it stands at the left of the mouse, above it, or both. It is as large as fits there comfortably. What doesn't fit isn't shown: the card is for a look, not for reading, so it doesn't scroll and nothing in it can be clicked. Moving away from the reference or Escape closes it. Moving the focus onto a reference with the keyboard opens the card too, below or above the reference.
 
-Clicking the reference, or Enter, opens the entry itself. On a touch screen, a tap opens the card, a second one right after it the entry, and tapping elsewhere closes the card. Shift and a click, and holding a finger, open the [peek](browsing.md#peek), as on any link to an entry.
+With a [section](viewing-and-editing.md#sections), `./shop.md#prices`, the card shows that section only. If the file has no such section, it shows the file from its start.
+
+| | Mouse and keyboard | Touch screen |
+|---|---|---|
+| The card | Pointing at the reference, or moving the focus onto it | A tap |
+| The entry itself | A click, or Enter | A double tap, or another tap while the card is open |
+| The [peek](browsing.md#peek) | Shift and a click | Holding a finger on it |
+| Closing the card | Moving away, or Escape | A tap somewhere else, or scrolling |
+
+| Desktop, light | Phone, dark |
+|---|---|
+| ![The card of a reference](../screenshots/reference-card-desktop.png) | ![The card of a reference on a phone](../screenshots/reference-card-phone.png) |
+
+A card never asks for anything: if the entry can't be shown any more (it was deleted, locked or zipped since the page was loaded), it says so. Clicking the reference then does what it always does. In a [peek](browsing.md#peek), Escape closes an open card first, and then the peek. A card is never printed.
 
 ## In place
 
 With `inplace`, the text of the other file takes the place of the reference before anything is rendered: the page is shown as if that text had always been written there. With "12 €" in `price.md`, "It costs <./price.md:inplace>." shows "It costs 12 €.", and half of a table can come from another file.
 
-An image, video or audio file is put in as `![…](…)`, which shows it. Anything else is a link. All of the file is put in, also where a `#heading` follows the path. What is edited live in the other file and not saved yet counts, as on its own page.
+An image, video or audio file is put in as `![…](…)`, which shows it. Anything else is a link. What is edited live in the other file and not saved yet counts, as on its own page.
+
+With a [section](viewing-and-editing.md#sections), only what is in it is put in, without its heading: `./shop.md#prices:inplace`. Link definitions, abbreviations and footnotes that are written elsewhere in that file don't come along. Where the file has no such section, the reference is shown in red.
 
 Line breaks at the start and the end of the text that is put in are left out, so that it fits into a line; what is around the reference stays ([angle brackets](#angle-brackets) and `includeWhitespace` say how much whitespace there is). Being put in changes nothing else about the text, which has consequences both ways:
 
@@ -99,9 +115,9 @@ Line breaks at the start and the end of the text that is put in are left out, so
 - Only its first line is indented as the reference is. In a list, text of several lines ends the item.
 - Link definitions, abbreviations and footnotes are shared by all of the text.
 
-Only where things lead is kept from the file they were written in: the links, images, paths and keywords of the text that is put in are those of its own directory (a link to a `#heading` stays one within the page, which has the headings of both). So is the [pencil](viewing-and-editing.md#markdown): next to a part that starts in the other file, it opens the editor of that file.
+Only where things lead is kept from the file they were written in: the links, images, paths and keywords of the text that is put in are those of its own directory (a link to a `#section` stays one within the page, which has the headings of both). So is the [pencil](viewing-and-editing.md#markdown): next to a part that starts in the other file, it opens the editor of that file.
 
-A text that is put in can have references `inplace` of its own, up to 5 deep (an admin can change that, see [Limits](../administration/limits.md)). One that would put in a file that is being put in already (one that puts in itself, or two that put in each other) is shown as a link, and so is whatever is more than 100 in one file or makes it larger than may be [rendered](../administration/limits.md). So it always ends.
+A text that is put in can have references `inplace` of its own, up to 5 deep (an admin can change that, see [Limits](../administration/limits.md)). One that would put in what it is in itself (a file that puts in itself, or two that put in each other) is shown as a link; a file can put in another section of its own. A link, too, is whatever is more than 100 in one file or makes it larger than may be [rendered](../administration/limits.md). So it always ends.
 
 While a file is open, its own changes show at once, as always. A change of what is put in shows once the page is loaded again, its connection was lost for a moment, or the file itself changes.
 

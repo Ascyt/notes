@@ -90,6 +90,9 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
                 return asksProgress ? new ArchiveGateAnswer(new JsonResult(new { done = true }), null) : ArchiveGateAnswer.GoOn;
             }
             uses.Dispose();
+            // Pointing at a reference unzips nothing: what is in there has no card for now
+            if (HttpMethods.IsGet(request.Method) && request.Query.ContainsKey(Markdown.Cards.ReferenceCardHandler.CardParameter))
+                return ArchiveGateAnswer.GoOn;
 
             // Not to be unzipped by whoever may not see what is in it: for them it stays as it is (and the password is asked for first)
             if (!tree.CanOpen(context.User, zipped) || passwordLocks.FirstLocked(zipped) is not null)

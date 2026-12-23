@@ -340,6 +340,8 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
         {
             _ = Directory.CreateDirectory(Path.GetDirectoryName(step.Staged)!);
             CopyEntry(step, writeThrough: kind == TransferKind.Move, files, work);
+            if (kind == TransferKind.Copy)
+                TakeKeywordsOut(step);
             if (kind == TransferKind.Move && step.Item.IsDirectory)
                 DurableFiles.FlushDirectories(step.Staged);
         }
@@ -380,6 +382,22 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 _ = Directory.CreateDirectory(entryDestination);
             else
                 CopyFile(entry.Path, entryDestination, Path.Combine(item.Name, entry.RelativePath).Replace('\\', '/'));
+        }
+    }
+
+    /// <summary>
+    /// A copy has no keywords, as they would be there twice (docs/administration/keywords.md). Taken out while it is staged, so that they never
+    /// are. A configuration that isn't valid JSON is left as it is: nothing in it counts.
+    /// </summary>
+    private static void TakeKeywordsOut(Step step)
+    {
+        foreach (InsideEntry entry in step.Item.Contents.Where(entry => !entry.IsDirectory
+                     && string.Equals(Path.GetFileName(entry.RelativePath), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            string copy = Path.Combine(step.Staged, entry.RelativePath);
+            string text = File.ReadAllText(copy);
+            if (Configuration.ConfigText.WithoutKeywords(text) is { } without && without != text)
+                File.WriteAllText(copy, without);
         }
     }
 

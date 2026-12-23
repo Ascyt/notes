@@ -1,3 +1,4 @@
+using Markdig;
 using Markdig.Helpers;
 using Markdig.Parsers;
 using Markdig.Renderers.Html;
@@ -12,37 +13,33 @@ namespace Notes.Features.Markdown.References;
 /// </summary>
 internal sealed class ReferenceParser : InlineParser
 {
-    public ReferenceParser() => OpeningCharacters = ['/', '.', '<'];
+    /// <summary>What is longer (up to the next whitespace) isn't looked at for a keyword, so that no text can make that slow.</summary>
+    private const int MostKeywordCharacters = 1000;
+
+    /// <param name="firstCharacters">What the keywords start with that may be in the text.</param>
+    public ReferenceParser(IEnumerable<char> firstCharacters) => OpeningCharacters = [.. firstCharacters.Union(['/', '.', '<'])];
+
+    /// <summary>What the parser of a text is given, so that the keywords that count in it are found.</summary>
+    public static void SetKeywords(MarkdownParserContext context, KeywordsInText? keywords)
+    {
+        if (keywords is not null)
+            context.Properties[typeof(KeywordsInText)] = keywords;
+    }
+
+    private static KeywordsInText? KeywordsOf(MarkdownParserContext? context)
+        => context?.Properties.GetValueOrDefault(typeof(KeywordsInText)) as KeywordsInText;
 
     public override bool Match(InlineProcessor processor, ref StringSlice slice)
     {
         string text = slice.Text;
         bool isInBrackets = slice.CurrentChar == '<';
-        int pathStart = slice.Start;
+        int start = slice.Start;
         if (isInBrackets)
-            pathStart = SkipWhiteSpace(text, pathStart + 1, slice.End);
+            start = SkipWhiteSpace(text, start + 1, slice.End);
         else if (!StandsAtStart(processor, slice))
             return false;
 
-        int pathEnd = pathStart; // (the first character after it)
-        while (pathEnd <= slice.End && PathReference.MayContain(text[pathEnd]))
-            pathEnd++;
-
-        int end = pathEnd;
-        if (isInBrackets)
-        {
-            end = SkipWhiteSpace(text, end, slice.End);
-            if (end > slice.End || text[end] != '>')
-                return false;
-            end++;
-        }
-        else if (pathEnd <= slice.End && !char.IsWhiteSpace(text[pathEnd]))
-            return false;
-        else
-            end = pathEnd = pathStart + PathReference.LengthWithoutPunctuation(text.AsSpan(pathStart, pathEnd - pathStart));
-
-        string path = text[pathStart..pathEnd];
-        if (PathReference.Parse(path) is not { } reference)
+        if ((FindPath(text, start, slice.End, isInBrackets) ?? FindKeyword(processor, text, slice, start, isInBrackets)) is not var (reference, end))
             return false;
 
         int sourceStart = processor.GetSourcePosition(slice.Start, out int line, out int column);
@@ -55,19 +52,64 @@ internal sealed class ReferenceParser : InlineParser
             Column = column,
             IsClosed = true
         };
-        _ = inline.AppendChild(new LiteralInline(reference.Path));
+        _ = inline.AppendChild(new LiteralInline(reference.Text));
         processor.Inline = inline;
         slice.Start = end;
         return true;
     }
 
+    /// <summary>The path that starts at the place, and where all of the reference ends (the first character after it); null for none.</summary>
+    private static (EntryReference, int End)? FindPath(string text, int start, int last, bool isInBrackets)
+    {
+        int end = start;
+        while (end <= last && EntryReference.MayContain(text[end]))
+            end++;
+
+        if (isInBrackets)
+            return AfterBracket(text, end, last) is { } after && EntryReference.ParsePath(text[start..end]) is { } inBrackets ? (inBrackets, after) : null;
+        if (end <= last && !char.IsWhiteSpace(text[end]))
+            return null;
+        end = start + EntryReference.LengthWithoutPunctuation(text.AsSpan(start, end - start));
+        return EntryReference.ParsePath(text[start..end]) is { } path ? (path, end) : null;
+    }
+
+    /// <summary>The same for a keyword that counts there.</summary>
+    private static (EntryReference, int End)? FindKeyword(InlineProcessor processor, string text, StringSlice slice, int start, bool isInBrackets)
+    {
+        if (KeywordsOf(processor.Context) is not { } keywords || start > slice.End || !keywords.FirstCharacters.Contains(text[start]))
+            return null;
+        int end = start;
+        while (end <= slice.End && !char.IsWhiteSpace(text[end]) && !(isInBrackets && text[end] == '>'))
+            if (++end - start > MostKeywordCharacters)
+                return null;
+
+        int after;
+        if (!isInBrackets)
+            after = end = start + EntryReference.LengthWithoutPunctuation(text.AsSpan(start, end - start));
+        else if (AfterBracket(text, end, slice.End) is { } afterBracket)
+            after = afterBracket;
+        else
+            return null;
+
+        (string keyword, ReferenceType? type) = EntryReference.SplitType(text[start..end]);
+        return keyword != "" && keywords.Counts(processor.GetSourcePosition(slice.Start), keyword, isInBrackets)
+            ? (new EntryReference(keyword, type, IsKeyword: true, isInBrackets), after) : null;
+    }
+
+    /// <summary>The first character after the closing bracket, if nothing but whitespace is before it.</summary>
+    private static int? AfterBracket(string text, int from, int last)
+    {
+        int end = SkipWhiteSpace(text, from, last);
+        return end <= last && text[end] == '>' ? end + 1 : null;
+    }
+
     /// <summary>
-    /// Whether only whitespace, or nothing, is before the path. A backslash there was escaped itself (the path would have been made ordinary
+    /// Whether only whitespace, or nothing, is before the reference. A backslash there was escaped itself (it would have been made ordinary
     /// text by it otherwise), so it is text that may be right before a reference.
     /// </summary>
     private static bool StandsAtStart(InlineProcessor processor, StringSlice slice)
     {
-        // (The text may be a part of a longer one: what is before its start, such as the ">" of a quote, isn't before the path)
+        // (The text may be a part of a longer one: what is before its start, such as the ">" of a quote, isn't before it)
         if (processor.Root?.FirstChild is null)
             return true;
         int before = slice.Start - 1;
@@ -83,8 +125,8 @@ internal sealed class ReferenceParser : InlineParser
         return from;
     }
 
-    /// <summary>All references of the text, in order. The links to a path that have a type are made references here.</summary>
-    public static List<ReferenceInline> ReferencesOf(MarkdownDocument document)
+    /// <summary>All references of the text, in order. Links to a path that have a type, and links to a keyword, are made references here.</summary>
+    public static List<ReferenceInline> ReferencesOf(MarkdownDocument document, KeywordsInText? keywords)
     {
         List<ReferenceInline> references = [];
         // (Listed first, as links are replaced)
@@ -92,7 +134,7 @@ internal sealed class ReferenceParser : InlineParser
         {
             if (inline is ReferenceInline reference)
                 references.Add(reference);
-            else if (inline is LinkInline { IsImage: false, Url: { } url } link && PathReference.Parse(url) is { Type: not null } written)
+            else if (inline is LinkInline { IsImage: false, IsAutoLink: false } link && ReferenceOf(link, keywords) is { } written)
             {
                 ReferenceInline replacement = new()
                 {
@@ -107,5 +149,16 @@ internal sealed class ReferenceParser : InlineParser
             }
         }
         return references;
+    }
+
+    private static EntryReference? ReferenceOf(LinkInline link, KeywordsInText? keywords)
+    {
+        if (string.IsNullOrEmpty(link.Url))
+            return null;
+        if (EntryReference.ParsePath(link.Url) is { } path)
+            return path.Type is null ? null : path; // (a link as any other)
+        (string keyword, ReferenceType? type) = EntryReference.SplitType(link.Url);
+        return keyword != "" && keywords?.Counts(link.Reference?.Span.Start ?? link.Span.Start, keyword, false) == true
+            ? new EntryReference(keyword, type, IsKeyword: true) : null;
     }
 }

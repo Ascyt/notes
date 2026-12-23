@@ -26,7 +26,7 @@ public sealed class PathReferenceAccessTests(NotesAppFactory app) : PasswordTest
 
     [Theory]
     [InlineData("./a.md", "/docs/a.md")]
-    [InlineData("./NESTED/B.md#part", "/docs/nested/b.md#user-content-part")]
+    [InlineData("./NESTED/B.md#part", "/docs/nested/b.md#part")]
     [InlineData("./a.md#user-content-part", "/docs/a.md#user-content-part")]
     [InlineData("../team/plan.md", "/team/plan.md")]
     [InlineData("/readme.md", "/readme.md")]

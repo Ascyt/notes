@@ -9,10 +9,10 @@ public sealed class PathReferenceTests
     /// <summary>Every path leads to an entry that has a card, but for those with "missing" in them.</summary>
     private static string Render(string markdown)
         => MarkdownRenderer.Render(markdown, "notes.example", references: PathsIn(markdown).Distinct()
-            .ToDictionary(path => new WrittenPath("", path), path => path.Contains("missing") ? null : new ReferenceTarget("/to" + path.TrimStart('.'), "shown"))).Html;
+            .ToDictionary(path => new WrittenReference("", path), path => path.Contains("missing") ? null : new ReferenceTarget("/to" + path.TrimStart('.'), "shown.md"))).Html;
 
     private static IEnumerable<string> PathsIn(string markdown)
-        => MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).Select(found => found.Reference.Path);
+        => MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).References.Select(found => found.Reference.Text);
 
     private static string Card(string path) => $"<a href=\"/to{path.TrimStart('.')}\" class=\"reference\">{path}</a>";
 
@@ -100,7 +100,7 @@ public sealed class PathReferenceTests
     [Fact]
     public void The_end_of_an_html_element_stays_text()
         => Assert.Contains("&lt;b&gt;x&lt;/b&gt;", MarkdownRenderer.Render("<b>x</b>", "notes.example",
-            references: new Dictionary<WrittenPath, ReferenceTarget?> { [new("", "/b")] = null }).Html);
+            references: new Dictionary<WrittenReference, ReferenceTarget?> { [new("", "/b")] = null }).Html);
 
     [Fact]
     public void A_reference_that_was_not_looked_up_is_text()
@@ -117,7 +117,7 @@ public sealed class PathReferenceTests
     public void Nothing_in_an_address_can_leave_its_attribute()
     {
         string html = MarkdownRenderer.Render("./a", "notes.example",
-            references: new Dictionary<WrittenPath, ReferenceTarget?> { [new("", "./a")] = new("/\"onclick=\"x") }).Html;
+            references: new Dictionary<WrittenReference, ReferenceTarget?> { [new("", "./a")] = new("/\"onclick=\"x") }).Html;
 
         Assert.DoesNotContain("\"onclick", html);
     }
@@ -134,7 +134,7 @@ public sealed class PathReferenceTests
     [InlineData("./a%2Fb", "", null)]
     [InlineData("./a%5Cb", "", null)]
     public void Paths_lead_from_the_directory_of_the_file_and_never_out_of_the_root(string path, string directory, string? expected)
-        => Assert.Equal(expected, PathReference.NamesOf(path, directory) is { } names ? string.Join('/', names) : null);
+        => Assert.Equal(expected, EntryReference.NamesOf(path, directory) is { } names ? string.Join('/', names) : null);
 
     [Theory]
     [InlineData("- a ./b")]
@@ -142,11 +142,11 @@ public sealed class PathReferenceTests
     [InlineData(">./a")]
     [InlineData("[a](x/y:link)")]
     [InlineData("\\\\/a")]
-    public void The_quick_look_misses_no_text_with_references(string markdown) => Assert.True(PathReference.MayBeIn(markdown));
+    public void The_quick_look_misses_no_text_with_references(string markdown) => Assert.True(EntryReference.MayPathsBeIn(markdown));
 
     [Fact]
     public void The_quick_look_leaves_out_ordinary_texts()
-        => Assert.False(PathReference.MayBeIn("and/or, [a](./b.md), [c](../d.md#e), ![f](/g.png), https://example.com/h and h:i"));
+        => Assert.False(EntryReference.MayPathsBeIn("and/or, [a](./b.md), [c](../d.md#e), ![f](/g.png), https://example.com/h and h:i"));
 
     [Theory]
     [InlineData("see ./a.md, then", "./a.md", ",")]
@@ -183,7 +183,7 @@ public sealed class PathReferenceTests
     [InlineData("a \\\\./b.md:inplace", "./b.md:inplace")]
     public void It_is_known_where_a_reference_is_in_the_text(string markdown, string written)
     {
-        FoundReference found = Assert.Single(MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)));
+        FoundReference found = Assert.Single(MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).References);
 
         Assert.True(found.CanBeReplaced);
         Assert.Equal(written, markdown[found.Start..found.End]);
@@ -191,6 +191,6 @@ public sealed class PathReferenceTests
 
     [Fact]
     public void Nothing_can_be_put_in_a_link_or_the_description_of_an_image()
-        => Assert.All(MarkdownRenderer.ReferencesIn("[a ./b.md:inplace c](d) ![a ./b.md:inplace c](d)", TimeSpan.FromSeconds(5)),
+        => Assert.All(MarkdownRenderer.ReferencesIn("[a ./b.md:inplace c](d) ![a ./b.md:inplace c](d)", TimeSpan.FromSeconds(5)).References,
             found => Assert.False(found.CanBeReplaced));
 }

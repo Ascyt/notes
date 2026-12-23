@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
+using Notes.Features.Keywords;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
@@ -12,27 +13,106 @@ using Notes.Features.ZippedFolders;
 namespace Notes.Features.Markdown.References;
 
 /// <summary>
-/// Finds where the paths in a markdown file lead, for who reads it (docs/development/security-specification.md, References): a path that
-/// leads nowhere and one to an entry the reader may not open are the same here.
+/// Finds where the references in a markdown file lead, for who reads it (docs/development/security-specification.md, References): a path that
+/// leads nowhere and one to an entry the reader may not open are the same here, and so are a keyword of such an entry and any other word.
 /// </summary>
 /// <remarks>Asks for the permissions of the reader and the passwords their browser has unlocked, so it is to be asked in their request.</remarks>
 public sealed class ReferenceResolver(IPathService paths, EntryLocations locations, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    RedirectFollower redirects)
+    RedirectFollower redirects, KeywordIndex keywords)
 {
-    /// <summary>Where each of the paths leads, null for nowhere.</summary>
-    public IReadOnlyDictionary<WrittenPath, ReferenceTarget?> Resolve(IReadOnlyList<WrittenPath> writtenPaths, MarkdownPage page)
+    /// <summary>
+    /// The keywords that may be meant in the text, whoever reads it, and what tells them apart from others (for a cache); null if there are none.
+    /// </summary>
+    public (KeywordsInText Keywords, string Version)? KeywordsIn(MarkdownSource source)
     {
-        List<(WrittenPath Written, string? VirtualPath, string Fragment)> wanted = [.. writtenPaths.Select(written =>
+        Dictionary<string, KeywordSet> sets = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string directory in source.Parts.Select(part => part.File.Directory).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (keywords.UsableIn(directory) is var usable && usable.MayBeIn(source.Text))
+                sets[directory] = usable;
+        if (sets.Count == 0)
+            return null;
+        return (new KeywordsInText([.. sets.Values.SelectMany(set => set.FirstCharacters).Distinct()], (position, text, isInBrackets)
+                => sets.TryGetValue(source.PartAt(position).File.Directory, out KeywordSet? set) && set.MeaningsOf(text, isInBrackets).Any()),
+            string.Join(',', sets.Select(set => $"{set.Key}:{set.Value.Version}")));
+    }
+
+    /// <summary>Whether the reference may be one that a file is put in the place of, as far as can be told without knowing who reads it.</summary>
+    public bool MayBeInplace(string directory, EntryReference reference)
+        => reference.Type is { } type ? type == ReferenceType.Inplace
+            : reference.IsKeyword && keywords.UsableIn(directory).MeaningsOf(reference.Text, reference.IsInBrackets)
+                .Any(meaning => meaning.Keywords.Any(keyword => keyword.Type == ReferenceType.Inplace));
+
+    /// <summary>
+    /// Where each of the references leads, null for nowhere (or for a keyword that several entries have). A keyword that isn't one for the reader
+    /// is left out: it is ordinary text.
+    /// </summary>
+    public IReadOnlyDictionary<WrittenReference, ReferenceTarget?> Resolve(IReadOnlyList<WrittenReference> references, MarkdownPage page)
+    {
+        Dictionary<WrittenReference, ReferenceTarget?> targets = ResolvePaths([.. references.Where(written => !written.IsKeyword)], page);
+        foreach (WrittenReference written in references.Where(written => written.IsKeyword))
+            foreach (KeywordMeaning meaning in keywords.UsableIn(written.Directory).MeaningsOf(written.Text, written.IsInBrackets))
+            {
+                List<ReferenceTarget> readable = [.. TargetsOf(meaning, page).Take(2)];
+                if (readable.Count == 0)
+                    continue;
+                targets[written] = readable.Count == 1 ? readable[0] : null;
+                break;
+            }
+        return targets;
+    }
+
+    /// <summary>
+    /// What the keyword leads to, of the entries with it that the reader may open. One that only a password locks is a link that says nothing
+    /// else of it.
+    /// </summary>
+    private IEnumerable<ReferenceTarget> TargetsOf(KeywordMeaning meaning, MarkdownPage page)
+    {
+        IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. meaning.Keywords.Select(keyword => keyword.VirtualPath)]);
+        foreach ((EntryKeyword keyword, FileSystemInfo? entry) in meaning.Keywords.Zip(found))
         {
-            (string path, string fragment) = PathReference.SplitFragment(written.Path);
-            return (written, PathReference.NamesOf(path, written.Directory) is { } names ? string.Join('/', names) : null, fragment);
+            KeywordDisplay display = new(keyword.Type, keyword.Title, keyword.IncludeWhitespace);
+            if (entry is not null && tree.CanOpen(page.Reader, entry))
+                yield return (page.IsEarlierState ? LinkTo(keyword.VirtualPath, meaning.Fragment)
+                    : TargetOf(page.Reader, entry, keyword.VirtualPath, meaning.Fragment)!) with { Keyword = display };
+            else if (entry is not null ? IsOnlyLocked(page.Reader, entry) : IsInZipped(page.Reader, keyword.VirtualPath))
+                yield return LinkTo(keyword.VirtualPath, meaning.Fragment) with { Keyword = display with { Title = null } };
+        }
+    }
+
+    /// <summary>Whether the reader may open the entry itself, once they have unlocked what a password locks.</summary>
+    private bool IsOnlyLocked(ClaimsPrincipal reader, FileSystemInfo entry)
+    {
+        using (locks.IgnoringLocks())
+            return tree.CanOpen(reader, entry);
+    }
+
+    /// <summary>
+    /// Whether the entry is a file directly in a zipped directory, whose configuration (which is next to the archive) says that the reader may
+    /// open it. Whether it really is in there isn't looked up.
+    /// </summary>
+    private bool IsInZipped(ClaimsPrincipal reader, string virtualPath)
+    {
+        int end = virtualPath.LastIndexOf('/');
+        if (end < 0 || paths.ToPhysicalPath(virtualPath[..end]) is not { } directory || !archives.IsZipped(directory))
+            return false;
+        using (locks.IgnoringLocks())
+            return tree.CanOpen(reader, directory)
+                && tree.GetAccess(reader, Path.Combine(directory, virtualPath[(end + 1)..]), isDirectory: false).CanRead;
+    }
+
+    private Dictionary<WrittenReference, ReferenceTarget?> ResolvePaths(IReadOnlyList<WrittenReference> writtenPaths, MarkdownPage page)
+    {
+        List<(WrittenReference Written, string? VirtualPath, string Fragment)> wanted = [.. writtenPaths.Select(written =>
+        {
+            (string path, string fragment) = EntryReference.SplitFragment(written.Text);
+            return (written, EntryReference.NamesOf(path, written.Directory) is { } names ? string.Join('/', names) : null, fragment);
         })];
 
-        Dictionary<WrittenPath, ReferenceTarget?> targets = [];
+        Dictionary<WrittenReference, ReferenceTarget?> targets = [];
         if (page.IsEarlierState)
         {
             // What was there then is found out by opening it
-            foreach ((WrittenPath written, string? virtualPath, string fragment) in wanted)
+            foreach ((WrittenReference written, string? virtualPath, string fragment) in wanted)
                 targets[written] = virtualPath is null ? null : LinkTo(virtualPath, fragment);
             return targets;
         }
@@ -41,7 +121,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. wanted.Select(path => path.VirtualPath ?? "")]);
         for (int i = 0; i < wanted.Count; i++)
         {
-            (WrittenPath written, string? virtualPath, string fragment) = wanted[i];
+            (WrittenReference written, string? virtualPath, string fragment) = wanted[i];
             targets[written] = virtualPath is null ? null
                 : found[i] is { } entry ? TargetOf(page.Reader, entry, virtualPath, fragment)
                 : TargetOfMissing(page.Reader, virtualPath, fragment) ?? TargetOfRedirect(page.Reader, virtualPath, fragment);
@@ -63,19 +143,14 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
 
     /// <summary>A link that says nothing of what is there: its address is the path as it is written.</summary>
     private static ReferenceTarget LinkTo(string virtualPath, string fragment)
-        => new(VirtualPaths.ToAddress(virtualPath) + FragmentIn(virtualPath, fragment));
-
-    /// <summary>The heading as the address of the file needs it: the ids of a markdown file have a prefix (see <see cref="MarkdownAttributes"/>).</summary>
-    private static string FragmentIn(string name, string fragment)
-        => fragment.Length > 1 && MarkdownTitles.IsMarkdown(name) && !fragment.StartsWith("#" + MarkdownAttributes.IdPrefix, StringComparison.Ordinal)
-            ? "#" + MarkdownAttributes.IdPrefix + fragment[1..]
-            : fragment;
+        => new(VirtualPaths.ToAddress(virtualPath) + fragment) { Section = EntryReference.SectionOf(fragment) };
 
     private ReferenceTarget? TargetOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, string fragment)
     {
         if (tree.CanOpen(reader, entry))
-            return new ReferenceTarget(VirtualPaths.ToAddress(paths.ToVirtualPath(entry.FullName)) + FragmentIn(entry.Name, fragment),
-                entry is FileInfo && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) != MediaKind.None) ? entry.FullName : null);
+            return new ReferenceTarget(VirtualPaths.ToAddress(paths.ToVirtualPath(entry.FullName)) + fragment,
+                entry is FileInfo && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf)) ? entry.FullName : null)
+                { Section = EntryReference.SectionOf(fragment) };
         return OnlyPasswordLocks(reader, entry.FullName) ? LinkTo(virtualPath, fragment) : null;
     }
 
@@ -108,8 +183,8 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         ReferenceTarget? target = paths.FindEntries([followed.VirtualPath])[0] is { } entry
             ? TargetOf(reader, entry, followed.VirtualPath, "")
             : TargetOfMissing(reader, followed.VirtualPath, "");
-        return target is null ? null : new ReferenceTarget(target.Address + followed.Query + FragmentIn(followed.VirtualPath, fragment),
-            followed.Query == "" ? target.ShownFile : null);
+        return target is null ? null : new ReferenceTarget(target.Address + followed.Query + fragment,
+            followed.Query == "" ? target.ShownFile : null) { Section = EntryReference.SectionOf(fragment) };
     }
 
     /// <summary>

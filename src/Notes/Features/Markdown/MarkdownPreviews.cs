@@ -32,7 +32,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     private const long MostKeptCharacters = 16 * 1024 * 1024;
 
     /// <summary>
-    /// How many different paths of one text are looked up. Far more than any file mentions that isn't made to keep the disk busy.
+    /// How many different paths and keywords of one text are looked up. Far more than any file mentions that isn't made to keep the disk busy.
     /// </summary>
     public const int MostPaths = 1000;
 
@@ -43,13 +43,13 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     private readonly Lock _recentLock = new();
 
     /// <summary>
-    /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, and where its references lead for the reader. Readers for whom
-    /// any of them leads elsewhere never share one.
+    /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, and where its references lead
+    /// for the reader. Readers for whom any of them leads elsewhere never share one.
     /// </summary>
     private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References);
 
-    /// <summary>For <see cref="ReferencesIn"/>, which depends on the text alone.</summary>
-    private sealed record ReferencesKey(string TextHash);
+    /// <summary>For <see cref="ReferencesIn"/>, which depends on the text, and where there are keywords on which count in which part of it.</summary>
+    private sealed record ReferencesKey(string TextHash, string Keywords);
 
     /// <summary>
     /// <see cref="MarkdownRenderer.Render"/>, or the source of the text where it can't be rendered. Asked in the request of the reader (or with
@@ -61,24 +61,27 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             return AsSource(markdown, "too-large", texts.TooLargeToRender(ByteSizes.Format(limits.MaxRenderedMarkdownBytes)));
 
         MarkdownSource source = new(markdown, resolver?.DirectoryOf(page.PhysicalPath) ?? "");
-        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references = null;
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null;
+        IReadOnlySet<WrittenReference> withoutSection = new HashSet<WrittenReference>();
         if (resolver is not null)
         {
-            ReferencesFound found = await FindReferencesAsync(markdown);
+            ReferencesFound found = await FindReferencesAsync(source);
             if (inplace is not null && !page.IsEarlierState && !found.TookTooLong
-                && found.References.Any(reference => reference.Reference.Type == ReferenceType.Inplace && reference.CanBeReplaced))
+                && found.References.Any(reference => reference.CanBeReplaced && resolver.MayBeInplace(source.Parts[0].File.Directory, reference.Reference)))
             {
-                if (await inplace.PutInAsync(source, page, FindReferencesAsync) is not { } withFiles)
+                if (await inplace.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)
                     return TooSlow(markdown);
-                source = withFiles;
-                found = await FindReferencesAsync(source.Text);
+                (source, withoutSection) = (stitched.Source, stitched.WithoutSection);
+                found = await FindReferencesAsync(source);
             }
             if (found.TookTooLong)
                 return TooSlow(markdown);
             if (found.References.Count > 0)
                 references = resolver.Resolve([.. found.References
-                    .Select(reference => new WrittenPath(source.PartAt(reference.PathPosition).File.Directory, reference.Reference.Path))
-                    .Distinct().Take(MostPaths)], page);
+                    .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory))
+                    .Distinct().Take(MostPaths)], page)
+                    .ToDictionary(found => found.Key, found => withoutSection.Contains(found.Key) && found.Value is not null
+                        ? found.Value with { LacksSection = true } : found.Value);
         }
 
         Key key = new(HashOf((source.Text, source.Parts)), page.SiteHost.ToLowerInvariant(), page.RawQuery, references is null ? "" : HashOf(references.ToList()));
@@ -91,9 +94,16 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
 
     private static readonly JsonSerializerOptions HashedJson = new() { IncludeFields = true }; // (tuples have fields)
 
-    private Task<ReferencesFound> FindReferencesAsync(string text)
-        => PathReference.MayBeIn(text) ? DoOnceAsync(new ReferencesKey(HashOf(text)), text.Length, () => ReferencesIn(text))
-            : Task.FromResult(new ReferencesFound([], TimeSpan.Zero));
+    private Task<ReferencesFound> FindReferencesAsync(MarkdownSource source)
+        => EntryReference.MayPathsBeIn(source.Text) || resolver?.KeywordsIn(source) is not null ? FindReferencesAndSectionsAsync(source)
+            : Task.FromResult(ReferencesFound.Nothing(TimeSpan.Zero));
+
+    private Task<ReferencesFound> FindReferencesAndSectionsAsync(MarkdownSource source)
+    {
+        (KeywordsInText Keywords, string Version)? keywords = resolver?.KeywordsIn(source);
+        ReferencesKey key = new(HashOf(source.Text), keywords is null ? "" : HashOf((keywords.Value.Version, source.Parts)));
+        return DoOnceAsync(key, source.Text.Length, () => ReferencesIn(source.Text, keywords?.Keywords));
+    }
 
     /// <summary>
     /// What the work makes of a text, done off the request and only so many at once. Who asks for the same while it is being done waits for
@@ -127,27 +137,27 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         }
     }
 
-    private static ReferencesFound ReferencesIn(string markdown)
+    private static ReferencesFound ReferencesIn(string markdown, KeywordsInText? keywords)
     {
         long started = Stopwatch.GetTimestamp();
         try
         {
-            IReadOnlyList<FoundReference> found = MarkdownRenderer.ReferencesIn(markdown, MostTime);
-            return new ReferencesFound(found, Stopwatch.GetElapsedTime(started));
+            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, SectionExtent> sections) = MarkdownRenderer.ReferencesIn(markdown, MostTime, keywords);
+            return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started));
         }
         catch (RenderingTookTooLongException)
         {
-            return new ReferencesFound([], Stopwatch.GetElapsedTime(started), TookTooLong: true);
+            return ReferencesFound.Nothing(Stopwatch.GetElapsedTime(started), tookTooLong: true);
         }
         catch (Exception)
         {
-            return new ReferencesFound([], Stopwatch.GetElapsedTime(started)); // (rendering it fails the same way, and says so)
+            return ReferencesFound.Nothing(Stopwatch.GetElapsedTime(started)); // (rendering it fails the same way, and says so)
         }
     }
 
     /// <param name="markdown">The text of the file itself, which is shown if the whole can't be rendered.</param>
     private RenderedMarkdown Render(string markdown, MarkdownSource source, MarkdownPage page,
-        IReadOnlyDictionary<WrittenPath, ReferenceTarget?>? references)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references)
     {
         try
         {

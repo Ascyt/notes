@@ -796,4 +796,52 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
 
     private void EntryLocationGitDirectory(out string gitDirectory)
         => gitDirectory = Path.Combine(Archives.MountedAt(Outer)!.DataDirectory, "history");
+
+    [Fact]
+    public async Task The_card_of_a_reference_does_not_unzip_it()
+    {
+        await ArchiveVaultAsync();
+        Assert.True(await FolderZipper.ZipAsync(Outer));
+
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/vault/note.md?card"));
+
+        Assert.False(File.Exists(Tree.Physical("docs/vault/note.md")));
+    }
+
+    [Fact]
+    public async Task Keywords_of_what_is_directly_in_it_count_while_it_is_zipped_and_those_further_inside_do_not()
+    {
+        await ArchiveVaultAsync();
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?config", $$"""
+            {
+                "version": "{{Cfg.Version}}",
+                "gitignore": false,
+                "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 1 },
+                "keywords": [{ "name": "thevault" }],
+                "files": [{ "name": "note.md", "keywords": [{ "name": "thenote", "title": "The note" }] }]
+            }
+            """));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault/deeper?config", $$"""
+            { "version": "{{Cfg.Version}}", "gitignore": false, "files": [{ "name": "more.md", "keywords": [{ "name": "themore" }] }] }
+            """));
+        Tree.Config("docs", $$"""
+            { "version": "{{Cfg.Version}}", "gitignore": false, "useKeywordsFrom": [{ "path": "vault", "recursive": true }], "files": [] }
+            """);
+        _ = Tree.File("docs/keywords.md", "thevault, thenote, <thenote:inplace> and themore.");
+
+        string unzipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md"));
+        Assert.Contains("<a href=\"/docs/vault\">thevault</a>, <a href=\"/docs/vault/note.md\" class=\"reference\">The note</a>, inside and "
+            + "<a href=\"/docs/vault/deeper/more.md\" class=\"reference\">themore</a>.", unzipped);
+
+        Assert.True(await FolderZipper.ZipAsync(Outer));
+        string zipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md"));
+        // (Its title isn't told, as with a password: nothing but the way there is known)
+        Assert.Contains("<a href=\"/docs/vault\">thevault</a>, <a href=\"/docs/vault/note.md\">thenote</a>, <a href=\"/docs/vault/note.md\">thenote</a> "
+            + "and themore.", zipped);
+        Assert.True(Archives.IsZipped(Outer));
+
+        // Following the link unzips it, and all of them count again
+        Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
+        Assert.Contains("class=\"reference\">themore</a>", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md")));
+    }
 }

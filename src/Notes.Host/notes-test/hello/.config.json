@@ -1,5 +1,5 @@
 {
-    "version": "2.4.0",
+    "version": "2.5.0",
     "gitignore": false,
     // A password protects this folder and everything in it, admins included. null for none; saving replaces a password with its hash (passwordHash).
     // The entry of a file can have a "password" too.
@@ -13,6 +13,14 @@
     "options": {},
     // As options, but nobody can set otherwise, admins included.
     "forcedOptions": {},
+    // Whose keywords the files here and below can use: [{ "path": "/people", "recursive": true }]. null is as the folder above says;
+    // where none says anything, files can use the keywords of their own folder.
+    "useKeywordsFrom": null,
+    // What the keywords of what is in this folder have in common, such as { "namePrefix": "@", "type": "link" }.
+    "keywordDefault": null,
+    // Names that Markdown files can mention this folder by: [{ "name": "@team" }].
+    // The entry of a file can have "keywords" too.
+    "keywords": [],
     "files": [
         {
             "name": "markdown-cheat-sheet.md"

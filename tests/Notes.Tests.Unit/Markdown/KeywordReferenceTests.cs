@@ -1,0 +1,118 @@
+using System.Diagnostics;
+using Notes.Features.Markdown;
+using Notes.Features.Markdown.References;
+
+namespace Notes.Tests.Unit.Markdown;
+
+/// <summary>How keywords are written in a markdown file, and how they are shown (docs/usage/references.md).</summary>
+public sealed class KeywordReferenceTests
+{
+    private static readonly string[] Known = ["@john", "word", "_under_", "C#", "&co", "👍", "twice", "john.md", "www.x.com", "red"];
+
+    private static readonly KeywordsInText Keywords = new([.. Known.Select(name => name[0]).Distinct()], (_, text, _) => Known.Any(name => text == name || text.StartsWith(name + "#")));
+
+    private static List<EntryReference> In(string markdown, KeywordsInText? keywords = null)
+        => [.. MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), keywords ?? Keywords).References.Select(found => found.Reference)];
+
+    private static string Render(string markdown, KeywordDisplay? display = null)
+        => MarkdownRenderer.Render(markdown, "notes.example", references: In(markdown).Distinct().ToDictionary(reference => reference.In(""),
+            reference => reference.Text == "red" ? null
+                : new ReferenceTarget("/to", "shown.md") { Keyword = reference.IsKeyword ? display ?? new KeywordDisplay(ReferenceType.Default, null, true) : null })).Html.Trim();
+
+    private static string Card(string text) => $"<a href=\"/to\" class=\"reference\">{text}</a>";
+
+    [Theory]
+    [InlineData("Ask @john about it", "Ask {@john} about it")]
+    [InlineData("@john", "{@john}")]
+    [InlineData("Ask @john.", "Ask {@john}.")]
+    [InlineData("Ask @john, or @john!", "Ask {@john}, or {@john}!")]
+    [InlineData("(see @john)", "(see {@john})")]
+    [InlineData("(<@john>)", "({@john})")]
+    [InlineData("< @john >s", "{@john}s")]
+    [InlineData("a word in it", "a {word} in it")]
+    [InlineData("_under_ too", "{_under_} too")]
+    [InlineData("in C# and C##part", "in {C#} and {C##part}")]
+    [InlineData("&co 👍", "{&amp;co} {👍}")]
+    [InlineData("www.x.com", "{www.x.com}")]
+    [InlineData("\\\\@john", "\\{@john}")]
+    [InlineData("[some text](@john)", "{some text}")]
+    [InlineData("[some text](john.md)", "{some text}")]
+    [InlineData("[some text][j]\n\n[j]: @john", "{some text}")]
+    public void A_keyword_on_its_own_is_a_reference(string markdown, string expected)
+        => Assert.Equal("<p data-source-line=\"1\" data-source-column=\"1\">" + System.Text.RegularExpressions.Regex.Replace(expected, "\\{(.*?)\\}", match => Card(match.Groups[1].Value)) + "</p>",
+            Render(markdown));
+
+    [Theory]
+    [InlineData("x@john")]
+    [InlineData("@johnny @John")]
+    [InlineData("(@john)")]
+    [InlineData("**@john**")]
+    [InlineData("\\@john")]
+    [InlineData("`@john` and\n\n    @john")]
+    [InlineData("```\n@john\n```")]
+    [InlineData("$ @john $")]
+    [InlineData("![x](@john)")]
+    [InlineData("words sword")]
+    [InlineData("[x](/@john)")]
+    public void Anything_else_is_not(string markdown) => Assert.Empty(In(markdown));
+
+    [Fact]
+    public void It_is_found_wherever_text_is()
+        => Assert.Equal(6, In("# @john\n\n- @john\n- [ ] @john\n\n> @john\n\n| a | b |\n|---|---|\n| @john | @john |").Count);
+
+    [Fact]
+    public void A_type_can_follow_it()
+    {
+        Assert.Equal([new EntryReference("@john", ReferenceType.Link, true), new EntryReference("@john", ReferenceType.Inplace, true, true), new EntryReference("@john", ReferenceType.Default, true)],
+            In("@john:link, <@john:inplace> [x](@john:default)"));
+        Assert.Equal("<a href=\"/to\">@john</a>", Between(Render("@john:link")));
+        Assert.Equal("<a href=\"/to\">@john</a>", Between(Render("@john", new KeywordDisplay(ReferenceType.Link, null, true))));
+        Assert.Equal(Card("@john"), Between(Render("@john:default", new KeywordDisplay(ReferenceType.Link, null, true))));
+    }
+
+    private static string Between(string paragraph) => paragraph[(paragraph.IndexOf('>') + 1)..^"</p>".Length];
+
+    [Fact]
+    public void One_that_is_not_known_changes_nothing_about_the_text()
+    {
+        const string Markdown = "_under_ @john [x](john.md) <@john> www.x.com **bold**\n\n# _under_";
+
+        Assert.Equal(MarkdownRenderer.Render(Markdown, "h").Html, MarkdownRenderer.Render(Markdown, "h", references: new Dictionary<WrittenReference, ReferenceTarget?>
+            { [new WrittenReference("", "other", true)] = null }).Html);
+        Assert.Contains("<em>under</em>", MarkdownRenderer.Render(Markdown, "h").Html);
+    }
+
+    [Fact]
+    public void One_that_several_entries_have_is_red()
+        => Assert.Equal("a <span class=\"reference-not-found\">red</span> b <span class=\"reference-not-found\">text</span>", Between(Render("a red b [text](red)")));
+
+    [Fact]
+    public void A_title_is_shown_in_its_place_but_not_in_that_of_other_text()
+    {
+        KeywordDisplay titled = new(ReferenceType.Link, "John <Doe>", true);
+
+        Assert.Equal("<a href=\"/to\">John &lt;Doe&gt;</a> <a href=\"/to\">he</a>", Between(Render("@john [he](@john)", titled)));
+        // The name of the section stays the same, whatever it is shown as
+        Assert.Contains("id=\"user-content-john\"", Render("# @john", titled));
+    }
+
+    [Fact]
+    public void The_spaces_around_it_can_be_left_out()
+    {
+        KeywordDisplay joined = new(ReferenceType.Link, null, false);
+
+        Assert.Equal("a<a href=\"/to\">@john</a>b", Between(Render("a  @john b", joined)));
+        Assert.Equal("a<a href=\"/to\">@john</a><a href=\"/to\">word</a>b", Between(Render("a @john word b", joined)));
+        Assert.Equal("a<br />\n<a href=\"/to\">@john</a><br />\nb", Between(Render("a\n@john\nb", joined)));
+    }
+
+    [Fact]
+    public void Texts_made_to_be_slow_are_not()
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        foreach (string markdown in new[] { new string('@', 200_000), string.Concat(Enumerable.Repeat("<@", 100_000)), string.Concat(Enumerable.Repeat("@john\n", 30_000)),
+                     string.Concat(Enumerable.Repeat("@x ", 100_000)), "@" + new string('#', 200_000) })
+            _ = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(20), Keywords);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+    }
+}

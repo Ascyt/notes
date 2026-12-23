@@ -31,6 +31,9 @@ public sealed class ConfigIndex(EntryLocations locations)
     /// <summary>Whether the directory has a file with settings, as far as the index knows (see <see cref="Knows"/>).</summary>
     public bool Has(string directory) => _withConfig.ContainsKey(directory);
 
+    /// <summary>All the directories it knows to have one.</summary>
+    public IReadOnlyCollection<string> All => [.. _withConfig.Keys];
+
     public void Add(string directory)
     {
         _withConfig[directory] = 0;

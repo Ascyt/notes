@@ -1,0 +1,22 @@
+@using Notes.Features.Editor
+@using Notes.Features.Markdown.Preview
+@using Notes.Features.Media
+@model Notes.Features.Markdown.Cards._ReferenceCard
+@inject EditorTexts Texts
+@* The addresses lead from the entry, which the script resolves them against (reference-cards.ts) *@
+@if (Model.Media == MediaKind.Image)
+{
+    <img src="?raw" alt="@Model.Name"/>
+}
+else if (Model.Media == MediaKind.Video)
+{
+    <video src="?raw" aria-label="@Model.Name" muted loop playsinline preload="metadata"></video>
+}
+else if (Model.Blocks.Count == 0)
+{
+    <p class="text-secondary">@Texts.FileIsEmpty</p>
+}
+else
+{
+    <partial name="/Features/Markdown/Preview/_MarkdownBlocks.cshtml" model="new _MarkdownBlocks { Blocks = Model.Blocks }"/>
+}

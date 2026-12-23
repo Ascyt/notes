@@ -194,7 +194,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
         string group = Regex.Match(listing, "<table id=\"redirects-group\".*?</table>", RegexOptions.Singleline).Value;
 
-        Assert.Contains("href=\"/team\" title=\"Leads to /team\">Up</a>", group);
+        Assert.Contains("href=\"/team\" title=\"Leads to /team\" data-peek=\"hold\">Up</a>", group);
         Assert.Contains("href=\"https://example.com/v\" title=\"Leads to https://example.com/v\" target=\"_blank\" rel=\"noopener noreferrer\">video</a>",
             group);
         Assert.True(group.IndexOf(">Up<", StringComparison.Ordinal) < group.IndexOf(">video<", StringComparison.Ordinal));
@@ -216,7 +216,7 @@ public sealed class RedirectTests(NotesAppFactory app) : IntegrationTest(app)
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
         string group = Regex.Match(listing, "<table id=\"redirects-group\".*?</table>", RegexOptions.Singleline).Value;
 
-        Assert.Contains("title=\"a leads to /team\" key-held-text=\"a\">Zebra</a>", group);
+        Assert.Contains("title=\"a leads to /team\" data-peek=\"hold\" key-held-text=\"a\">Zebra</a>", group);
         Assert.Contains("rel=\"noopener noreferrer\" key-held-text=\"video\">A &lt;b&gt;film&lt;/b&gt;</a>", group);
         // In the order of the short names
         Assert.True(group.IndexOf("Zebra", StringComparison.Ordinal) < group.IndexOf("film", StringComparison.Ordinal));

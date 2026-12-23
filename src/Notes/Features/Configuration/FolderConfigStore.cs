@@ -75,6 +75,23 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         return state;
     }
 
+    /// <summary>
+    /// Goes up whenever what the settings of any folder say may have changed (after it did), so that what is made of all of them (the keywords)
+    /// knows when to look again.
+    /// </summary>
+    public long SettingsVersion => Interlocked.Read(ref _settingsVersion);
+
+    private long _settingsVersion;
+
+    /// <summary>The folders (physical) that have a file with settings, of the locations that could be walked.</summary>
+    public IReadOnlyCollection<string> DirectoriesWithSettings() => _index.All;
+
+    private void SettingsChanged()
+    {
+        _ = Interlocked.Increment(ref _settingsVersion);
+        RequestLookups.Changed();
+    }
+
     /// <summary>How many times the settings of a folder were looked at on disk (for the tests that check a request reads each once).</summary>
     public long DiskReads => Interlocked.Read(ref _diskReads);
 
@@ -189,7 +206,12 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
     /// </summary>
     /// <returns>How many files were rewritten.</returns>
     public int MigrateAll()
-        => locations.All.Sum(location => MigrateAllIn(location));
+    {
+        int migrated = locations.All.Sum(location => MigrateAllIn(location));
+        ReadAhead();
+        SettingsChanged();
+        return migrated;
+    }
 
     /// <summary><see cref="MigrateAll"/> for one location (the root, a bridge, an unzipped archived folder).</summary>
     private int MigrateAllIn(EntryLocation location)
@@ -290,6 +312,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             _index.Replace(path, Directory.Exists(path)
                 ? [.. ConfigIndex.Walk(path, isLocationRoot: false).Select(file => file.DirectoryName!)]
                 : []);
+            SettingsChanged();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -315,6 +338,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             _index.Forget(from);
             Reindex(to);
         }
+        SettingsChanged(); // (only now does the index have them where they are)
     }
 
     /// <summary>An archived folder's unzipped copy was mounted (as a location of its own): it is walked for the index.</summary>
@@ -323,6 +347,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         ForgetCachedBelow(location.PhysicalPath);
         EntriesChanged?.Invoke(location.PhysicalPath);
         _ = WalkLocation(location);
+        SettingsChanged();
     }
 
     /// <summary>An archived folder's unzipped copy was unmounted: nothing is known of it any more.</summary>
@@ -332,6 +357,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         EntriesChanged?.Invoke(location.PhysicalPath);
         _index.Forget(location.PhysicalPath);
         _index.SetWalked(location.PhysicalPath, walked: false);
+        SettingsChanged();
     }
 
     private void ForgetCachedBelow(string path)
@@ -340,7 +366,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             if (string.Equals(directory, path, StringComparison.OrdinalIgnoreCase)
                 || directory.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 _ = _cache.TryRemove(directory, out _);
-        RequestLookups.Changed();
+        SettingsChanged();
     }
 
     /// <summary>
@@ -369,7 +395,19 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             foreach (string gone in before.Except(found.Select(file => file.DirectoryName!), StringComparer.OrdinalIgnoreCase))
                 ForgetCachedBelow(gone);
         }
-        RequestLookups.Changed();
+        ReadAhead();
+        SettingsChanged();
+    }
+
+    /// <summary>
+    /// Reads the settings of every folder that aren't in memory yet, so that no request has to: the keywords are made of all of them
+    /// (<see cref="Keywords.KeywordIndex"/>). Part of what looks through every folder anyway.
+    /// </summary>
+    private void ReadAhead()
+    {
+        // (What the index isn't sure of is looked at on disk each time in any case)
+        foreach (string directory in _index.All.Where(_index.Knows))
+            _ = Read(directory);
     }
 
     /// <summary>
@@ -420,12 +458,12 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         // (After the file is in place: a read that began before it may have read the old one)
         _ = Interlocked.Increment(ref _writes);
         _index.Add(Path.GetDirectoryName(path)!);
-        RequestLookups.Changed();
         // Also what was read of it under another path: an archived folder's unzipped copy has the configuration next to its archive
         foreach (string directory in _cache.Keys)
             if (string.Equals(locations.ConfigDirectoryOf(directory), Path.GetDirectoryName(path), StringComparison.OrdinalIgnoreCase))
                 _ = _cache.TryRemove(directory, out _);
         _ = _cache.TryRemove(Path.TrimEndingDirectorySeparator(physicalDirectory), out _);
+        SettingsChanged();
     }
 
     /// <summary>

@@ -61,7 +61,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
 | `edit`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
-| `card` | Only whether it is there counts | 404 for an entry that has no card |
+| `card` | Nothing, or the name of a section | 404 for an entry that has no card; a section the file doesn't have shows it from its start |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
 | `upload` | `start`, or an id the server made (a GUID) | 400 |
@@ -215,9 +215,11 @@ Requests run at the same time, and a check is only worth something if what it ch
 | The options and password of an archive | `src/Notes/Features/Components/Archive/ArchiveOptions.cs`, `ArchiveHandler.cs` |
 | Options: their values, a block of them, redirects' short names and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
 | Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
+| Keywords in a configuration, their names, the directories of `useKeywordsFrom` | `src/Notes/Features/Keywords/*` (`KeywordsParser`, `KeywordNames`, `KeywordSources`) |
+| References in a file, and the files put in place in it | `src/Notes/Features/Markdown/References/*` (`EntryReference`, `ReferenceParser`, `InplaceFiles`) |
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |
 | The local preferences | `src/Notes/Pages/Preferences/PreferencesView.ts` |
 | Names in any case | `EntryLocations.IsFree` (`src/Notes/Features/Bridges/EntryLocations.cs`) |
-| The tests | In `tests/Notes.Tests.Integration`: `Requests/*`, `Entries/NewNameTests.cs`, and `AddressOptionsTests.cs`, `PreferencesPageTests.cs` and `RedirectTests.cs` of `Preferences`; in `tests/Notes.Tests.Unit/Preferences`: `OptionsParserTests.cs`, `UserPreferencesTests.cs` |
+| The tests | In `tests/Notes.Tests.Integration`: `Requests/*`, `Entries/NewNameTests.cs`, and `AddressOptionsTests.cs`, `PreferencesPageTests.cs` and `RedirectTests.cs` of `Preferences`; in `tests/Notes.Tests.Unit`: `OptionsParserTests.cs` and `UserPreferencesTests.cs` of `Preferences`, `Keywords/KeywordsParserTests.cs`, and `PathReferenceTests.cs` and `KeywordReferenceTests.cs` of `Markdown` |

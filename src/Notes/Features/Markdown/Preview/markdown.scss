@@ -1,6 +1,7 @@
 @use 'sass:list';
 @use 'sass:map';
 @use 'mixins' as *;
+@use '../Cards/ReferenceCard';
 
 // The rendered markdown of a file (see MarkdownRenderer). Bootstrap's reboot styles the text; this is what it leaves out.
 
@@ -97,6 +98,23 @@ $code-colors: (
 html.has-edit-here-at-pointer,
 html.has-edit-here-at-pointer * {
   cursor: pointer !important;
+}
+
+// The link to a section, after its heading (markdown-sections.ts)
+.markdown-section-link {
+  margin-left: 0.5rem;
+  font-size: 0.6em;
+  color: var(--bs-secondary-color);
+  opacity: 0;
+
+  :is(h1, h2, h3, h4, h5, h6):is(:hover, .is-tapped) > &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover {
+    color: var(--bs-link-color);
+  }
 }
 
 .markdown-body {
@@ -299,7 +317,8 @@ html.has-edit-here-at-pointer * {
 
   body > :not(.container-fluid:has(.markdown-frame)),
   main > :not(.markdown-frame),
-  .markdown-edit-here {
+  .markdown-edit-here,
+  .markdown-section-link {
     display: none !important;
   }
 

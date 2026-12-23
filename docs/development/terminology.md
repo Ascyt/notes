@@ -12,6 +12,7 @@ What things are called, in the documents, the texts of the app, comments and cod
 | **Preview** | A Markdown file as it is shown rendered, rather than in an editor. |
 | **Peek** | The page of an entry opened over another one, by Shift and a click or a long tap (see [Peek](../usage/browsing.md#peek)). |
 | **Reference** | A keyword or a path in a Markdown file that mentions another entry (see [References in files](../usage/references.md)). |
+| **Section** | A heading of a Markdown file with what is below it, by its name (see [Sections](../usage/viewing-and-editing.md#sections)). |
 | **Keyword** | A name a reference can mention an entry by (see [Keywords](../administration/keywords.md)). |
-| **Card** | What opens next to a reference when it is pointed at. |
+| **Card** | What opens next to a reference when it is pointed at (see [The card](../usage/references.md#the-card)). |
 | **Short name** | The name a [redirect](../preferences/redirects.md) is opened by. Not "keyword". |

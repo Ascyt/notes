@@ -6,6 +6,10 @@ using Notes.Features.Markdown.Titles;
 
 namespace Notes.Features.Markdown.References;
 
+/// <summary>A text with the files in it that its references put there.</summary>
+/// <param name="WithoutSection">The references to a section that the file they lead to doesn't have.</param>
+public sealed record StitchedText(MarkdownSource Source, IReadOnlySet<WrittenReference> WithoutSection);
+
 /// <summary>
 /// Puts the files that a text has references of the type <c>inplace</c> to into it, before it is rendered (docs/usage/references.md, In
 /// place). What isn't put in (it leads nowhere, puts in itself, is too much) stays as it is written, and is rendered as a link or in red.
@@ -16,14 +20,14 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
     /// <summary>How many files are put into one text, together with those inside of others.</summary>
     public const int MostFiles = 100;
 
-    /// <param name="find">Finds the references of a text.</param>
+    /// <param name="find">Finds the references and sections of a text.</param>
     /// <returns>The text with the files in it, or null if looking for references takes too long.</returns>
-    public async Task<MarkdownSource?> PutInAsync(MarkdownSource source, MarkdownPage page, Func<string, Task<ReferencesFound>> find)
+    public async Task<StitchedText?> PutInAsync(MarkdownSource source, MarkdownPage page, Func<MarkdownSource, Task<ReferencesFound>> find)
     {
         Stitching stitching = new(resolver, limits, ReadAsync, page, find, Encoding.UTF8.GetByteCount(source.Text));
-        if (!await stitching.AddAsync(source.Text, source.Parts[0].File, [page.PhysicalPath]))
+        if (!await stitching.AddPageAsync(source))
             return null;
-        return stitching.HasFiles ? stitching.ToSource(source.Parts[0].File) : source;
+        return new StitchedText(stitching.HasFiles ? stitching.ToSource(source.Parts[0].File) : source, stitching.WithoutSection);
     }
 
     /// <summary>The text of the file as its own page shows it, or null if it can't be put in.</summary>
@@ -42,92 +46,163 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         }
     }
 
+    /// <summary>How much is read of all files for one text: as much as may be rendered, this many times.</summary>
+    private const int MostReadFactor = 4;
+
+    /// <summary>A reference that something is being put in the place of: the file it is in, and where in it.</summary>
+    private sealed record Opened(string PhysicalPath, int Position);
+
     /// <summary>One text that is being put together.</summary>
     /// <param name="bytes">How large the text of the page's file is.</param>
     private sealed class Stitching(ReferenceResolver resolver, LimitsConfig limits, Func<string, long, Task<string?>> readAsync, MarkdownPage page,
-        Func<string, Task<ReferencesFound>> find, long bytes)
+        Func<MarkdownSource, Task<ReferencesFound>> find, long bytes)
     {
         private readonly StringBuilder _text = new();
         private readonly List<SourcePart> _parts = [];
-        private readonly Dictionary<string, string?> _texts = new(StringComparer.Ordinal);
-        private readonly Dictionary<WrittenPath, ReferenceTarget?> _targets = [];
+        private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
+        private readonly Dictionary<WrittenReference, ReferenceTarget?> _targets = [];
         private long _bytes = bytes;
-        private int _filesIn;
+        private readonly Dictionary<string, ReferencesFound> _found = new(StringComparer.Ordinal);
+        private readonly HashSet<WrittenReference> _withoutSection = [];
+        private long _charactersRead;
+        private int _filesIn, _tried;
         private TimeSpan _took = TimeSpan.Zero;
 
         public bool HasFiles => _filesIn > 0;
+        public IReadOnlySet<WrittenReference> WithoutSection => _withoutSection;
 
         public MarkdownSource ToSource(SourceFile file)
             => new(_text.ToString(), _parts.Count > 0 ? _parts : [new SourcePart(0, file, 1, 1)]);
 
-        /// <summary>Adds the text of a file, with what is put in place in it. False if finding that takes too long.</summary>
-        /// <param name="chain">The files that are being put in, from that of the page to this one.</param>
-        public async Task<bool> AddAsync(string text, SourceFile file, IReadOnlyList<string> chain)
+        /// <summary>Adds the text of the page's file, with what is put in place in it. False if finding that takes too long.</summary>
+        public Task<bool> AddPageAsync(MarkdownSource source)
         {
-            // Line breaks at the start and the end of what is put in are left out
-            bool isPutIn = chain.Count > 1;
-            int from = isPutIn ? text.Length - text.TrimStart('\r', '\n').Length : 0;
-            int to = isPutIn ? Math.Max(from, text.TrimEnd('\r', '\n').Length) : text.Length;
+            _texts[page.PhysicalPath] = source.Text;
+            return AddAsync(page.PhysicalPath, source.Text, source.Parts[0].File, new SectionExtent(0, source.Text.Length), []);
+        }
 
-            ReferencesFound found = await find(text);
-            _took += found.Took;
-            if (found.TookTooLong || _took > MarkdownPreviews.MostTime)
+        /// <summary>Adds a part of the text of a file, with what is put in place in it. False if finding that takes too long.</summary>
+        /// <param name="around">The references that this is being put in the place of, one inside the other.</param>
+        private async Task<bool> AddAsync(string physicalPath, string text, SourceFile file, SectionExtent extent, IReadOnlyList<Opened> around)
+        {
+            if (await FindInAsync(physicalPath, text, file) is not { } found)
                 return false;
-
             List<FoundReference> wanted = [.. found.References
-                .Where(reference => reference.CanBeReplaced && reference.Reference.Type == ReferenceType.Inplace
-                    && reference.Start >= from && reference.End <= to)
+                .Where(reference => reference.CanBeReplaced && resolver.MayBeInplace(file.Directory, reference.Reference)
+                    && reference.Start >= extent.Start && reference.End <= extent.End)
                 .OrderBy(reference => reference.Start)];
             LookUp(wanted, file);
 
             PartAdder adder = new(_text, _parts, text, file);
-            adder.Skip(from);
+            adder.Skip(extent.Start);
             foreach (FoundReference reference in wanted)
             {
-                if (reference.Start < adder.Position
-                    || _targets.GetValueOrDefault(new WrittenPath(file.Directory, reference.Reference.Path)) is not { ShownFile: { } shownFile } target
-                    || _filesIn >= MostFiles || chain.Count > limits.MaxInplaceDepth || chain.Contains(shownFile))
+                WrittenReference written = reference.Reference.In(file.Directory);
+                IReadOnlyList<Opened> opened = [.. around, new Opened(physicalPath, reference.Start)];
+                if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile } target
+                    || (reference.Reference.Type ?? target.Keyword?.Type) != ReferenceType.Inplace
+                    || _filesIn >= MostFiles || opened.Count > limits.MaxInplaceDepth || ++_tried > MarkdownPreviews.MostPaths)
                     continue;
 
+                (int start, int end) = target.Keyword is { IncludeWhitespace: false }
+                    ? (reference.Start - reference.SpaceBefore, reference.End + reference.SpaceAfter) : (reference.Start, reference.End);
                 int referenceBytes = Encoding.UTF8.GetByteCount(text.AsSpan(reference.Start, reference.End - reference.Start));
                 long room = limits.MaxRenderedMarkdownBytes - _bytes + referenceBytes;
-                bool isMarkdown = MarkdownTitles.IsMarkdown(shownFile);
-                string? content = isMarkdown ? await TextOfAsync(shownFile, room) : ImageOf(target, shownFile);
-                if (content is null)
+                if (!MarkdownTitles.IsMarkdown(shownFile))
+                {
+                    string image = ImageOf(target, shownFile);
+                    if (Encoding.UTF8.GetByteCount(image) > room)
+                        continue;
+                    Take(Encoding.UTF8.GetByteCount(image) - referenceBytes);
+                    adder.AddUpTo(start);
+                    adder.AddInstead(image);
+                    adder.Skip(end);
                     continue;
-                int contentBytes = Encoding.UTF8.GetByteCount(isMarkdown ? content.AsSpan().Trim("\r\n") : content);
+                }
+
+                SourceFile shownSource = resolver.SourceFileOf(shownFile);
+                string? section = target.Section;
+                // (Of a section, only its own size counts, which isn't known before)
+                if (await TextOfAsync(shownFile, section is null ? room : limits.MaxRenderedMarkdownBytes) is not { } content)
+                    continue;
+                SectionExtent? contentExtent = new(0, content.Length);
+                if (section is not null)
+                {
+                    if (await FindInAsync(shownFile, content, shownSource) is not { } inContent)
+                        return false;
+                    if (!inContent.Sections.TryGetValue(section, out contentExtent))
+                    {
+                        _ = _withoutSection.Add(written);
+                        continue;
+                    }
+                }
+                // What a reference is in itself can't be put in its place: it would never end
+                if (opened.Any(open => open.PhysicalPath == shownFile && (section is null
+                        || (open.Position >= contentExtent.Start && open.Position < contentExtent.End))))
+                    continue;
+                contentExtent = WithoutLineBreaksAround(content, contentExtent);
+                int contentBytes = Encoding.UTF8.GetByteCount(content.AsSpan(contentExtent.Start, contentExtent.End - contentExtent.Start));
                 if (contentBytes > room)
                     continue;
 
-                _filesIn++;
-                _bytes += contentBytes - referenceBytes;
-                adder.AddUpTo(reference.Start);
-                if (!isMarkdown)
-                    adder.AddInstead(content);
-                else if (!await AddAsync(content, resolver.SourceFileOf(shownFile), [.. chain, shownFile]))
+                Take(contentBytes - referenceBytes);
+                adder.AddUpTo(start);
+                if (!await AddAsync(shownFile, content, shownSource, contentExtent, opened))
                     return false;
-                adder.Skip(reference.End);
+                adder.Skip(end);
             }
-            adder.AddUpTo(to);
+            adder.AddUpTo(extent.End);
             return true;
+        }
+
+        private void Take(int bytes)
+        {
+            _filesIn++;
+            _bytes += bytes;
+        }
+
+        /// <summary>What is in the text of a file, or null if finding it (with that of the others) takes too long.</summary>
+        private async Task<ReferencesFound?> FindInAsync(string physicalPath, string text, SourceFile file)
+        {
+            if (_found.TryGetValue(physicalPath, out ReferencesFound? known))
+                return known;
+            ReferencesFound found = _found[physicalPath] = await find(new MarkdownSource(text, file.Directory));
+            _took += found.Took;
+            return found.TookTooLong || _took > MarkdownPreviews.MostTime ? null : found;
+        }
+
+        /// <summary>Line breaks at the start and the end of what is put in are left out, so that it fits into a line.</summary>
+        private static SectionExtent WithoutLineBreaksAround(string text, SectionExtent extent)
+        {
+            (int start, int end) = (extent.Start, extent.End);
+            while (start < end && text[start] is '\r' or '\n')
+                start++;
+            while (end > start && text[end - 1] is '\r' or '\n')
+                end--;
+            return new SectionExtent(start, end);
         }
 
         /// <summary>Finds where the references lead, as many as are looked up of one text (<see cref="MarkdownPreviews.MostPaths"/>).</summary>
         private void LookUp(IReadOnlyList<FoundReference> references, SourceFile file)
         {
-            List<WrittenPath> paths = [.. references.Select(reference => new WrittenPath(file.Directory, reference.Reference.Path)).Distinct()
+            List<WrittenReference> paths = [.. references.Select(reference => reference.Reference.In(file.Directory)).Distinct()
                 .Where(path => !_targets.ContainsKey(path)).Take(MarkdownPreviews.MostPaths - _targets.Count)];
             if (paths.Count == 0)
                 return;
-            foreach ((WrittenPath path, ReferenceTarget? target) in resolver.Resolve(paths, page))
+            foreach ((WrittenReference path, ReferenceTarget? target) in resolver.Resolve(paths, page))
                 _targets[path] = target;
         }
 
         private async Task<string?> TextOfAsync(string physicalPath, long mostBytes)
         {
-            if (!_texts.TryGetValue(physicalPath, out string? text) && await readAsync(physicalPath, mostBytes) is { } read)
-                _texts[physicalPath] = text = read;
-            return text;
+            if (_texts.TryGetValue(physicalPath, out string? known))
+                return known;
+            // (Large files may be read for small sections of them, but not any number)
+            long most = Math.Min(mostBytes, MostReadFactor * (long)limits.MaxRenderedMarkdownBytes - _charactersRead);
+            if (await readAsync(physicalPath, most) is not { } text)
+                return null;
+            _charactersRead += text.Length;
+            return _texts[physicalPath] = text;
         }
 
         /// <summary>The markdown that shows an image, video or audio file, described by its name.</summary>

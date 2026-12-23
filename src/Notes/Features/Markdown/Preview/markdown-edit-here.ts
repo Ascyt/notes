@@ -250,6 +250,11 @@
             showInGutter(blockAt(e.target));
             return;
         }
+        // A tap on a reference opens its card (reference-cards.ts), and the button would be where the second tap opens the entry
+        if (e.target instanceof Element && e.target.closest('a.reference')) {
+            hide();
+            return;
+        }
         // On a narrow screen a tap toggles it, at the character tapped (or the start of the block, if it wasn't on any text)
         const block = blockAt(e.target);
         if (!block || block === currentBlock) {

@@ -100,6 +100,31 @@ public class ConfigTexts : OptionTexts
     public virtual string EncryptedNeedsPassword(string where, string passwordKey)
         => $"{where}: the archive is encrypted with the folder's password, and it has none. Set \"{passwordKey}\" too.";
 
+    // What is wrong with keywords
+
+    public virtual string NotAKeyword(string where, int maxLength)
+        => $"{where}: must be a text of at most {maxLength} characters without spaces, control or invisible characters and / \\ * : | [ ] ( ) < > `, "
+           + "and must not start with $.";
+
+    public virtual string NotAKeywordPrefix(string where, int maxLength)
+        => NotAKeyword(where, maxLength) + " \"\" for no prefix.";
+
+    public virtual string KeywordTwice(string where, string name) => $"{where}: '{name}' is a keyword of this entry already.";
+
+    public virtual string NotAKeywordType(string where, IEnumerable<string> types)
+        => $"{where}: must be one of {string.Join(", ", types.Select(type => $"\"{type}\""))}.";
+
+    public virtual string NotAColor(string where, bool orNull)
+        => $"{where}: must be a color as \"#rrggbb\" (\"#1a7f37\")" + (orNull ? ", or null." : ".");
+
+    public virtual string TooManyItems(string where, int max) => $"{where}: has more than {max} items.";
+
+    public virtual string NotAKeywordSource(string where)
+        => $"{where}: must be the path of a directory, from the root (\"/people\") or from this one (\".\", \"./terms\", \"../people\").";
+
+    /// <summary>The same for a directory that is there but that the user may not open.</summary>
+    public virtual string KeywordSourceNotFound(string where, string path) => $"{where}: there is no directory '{path}' that you may open.";
+
     // What is wrong with a principal (u:alice, g:team, …)
 
     public virtual string NotAPrincipal(string text)
@@ -240,6 +265,34 @@ public class ConfigTexts : OptionTexts
            + "(P) shows every option, its value and what it means.";
 
     public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
+
+    public virtual string SchemaUseKeywordsFrom
+        => "The directories whose keywords the files here and below can use, instead of those the folder above says. null: as the folder above; []: none. "
+           + "Where no folder says anything, files can use the keywords of their own folder.";
+
+    public virtual string SchemaKeywordSourcePath => "A directory: from the root (/people), or from this one (., ./terms, ../people).";
+    public virtual string SchemaKeywordSourceRecursive => "Whether the keywords of everything below it count too. Default false.";
+
+    public virtual string SchemaKeywordDefault
+        => "What the keywords of the entries in this folder have in common, where they don't say otherwise. Not for the folder's own keywords.";
+
+    public virtual string SchemaKeywordDefaultRecursive => "Whether it is for everything below, not only what is directly in this folder. Default false.";
+
+    public virtual string SchemaKeywordNamePrefix
+        => "Put before the name of every keyword: with \"@\", the name johndoe is the keyword @johndoe. Those of several folders are put together, the outermost first.";
+
+    public virtual string SchemaKeywords => "Names that Markdown files can mention this entry by, such as @johndoe.";
+    public virtual string SchemaKeywordName => "The keyword, without the prefix that a keywordDefault above puts before it. Case matters.";
+    public virtual string SchemaKeywordInherit => "false leaves out everything that a keywordDefault above sets, the prefix included. Default true.";
+
+    public virtual string SchemaKeywordType
+        => "How it is shown: default (a card with what is in the entry), link, or inplace (what is in the entry takes its place). Default \"default\".";
+
+    public virtual string SchemaKeywordTitle => "The text it is shown as; null for the keyword as it is written.";
+    public virtual string SchemaKeywordIncludeWhitespace => "false takes away the spaces directly before and after it when it is shown. Default true.";
+    public virtual string SchemaKeywordRequireExplicitTag => "true: it only counts in angle brackets (<@johndoe>). Default false.";
+    public virtual string SchemaKeywordEditorColor => "Its color in the editors, as \"#rrggbb\". Default green.";
+    public virtual string SchemaKeywordPreviewColor => "Its color in the rendered file, as \"#rrggbb\"; null for that of the text around it.";
 
     public virtual string SchemaFiles => "The files of this folder, kept up to date automatically. A file without an entry has the settings of the folder.";
 

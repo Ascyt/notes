@@ -1,9 +1,27 @@
 namespace Notes.Features.Markdown.References;
 
+/// <summary>What the configuration says about how a keyword is shown.</summary>
+/// <param name="Title">What it is shown as, or null for what is written.</param>
+/// <param name="IncludeWhitespace">Whether the spaces around it stay.</param>
+public sealed record KeywordDisplay(ReferenceType Type, string? Title, bool IncludeWhitespace);
+
 /// <summary>Where a reference leads, for who reads it.</summary>
 /// <param name="Address">The address it is a link to.</param>
 /// <param name="ShownFile">
-/// The physical path of what can be shown in a card or in place (a markdown or media file the reader may open). Null for anything else, which
-/// is only a link.
+/// The physical path of what can be shown in place, and mostly in a card (a markdown file, image, video or audio file the reader may open). Null
+/// for anything else, which is only a link.
 /// </param>
-public sealed record ReferenceTarget(string Address, string? ShownFile = null);
+public sealed record ReferenceTarget(string Address, string? ShownFile = null)
+{
+    /// <summary>Whether there is something to see in a card.</summary>
+    public bool HasCard => ShownFile is not null && Cards.ReferenceCardHandler.HasCard(ShownFile);
+
+    /// <summary>For a reference by a keyword.</summary>
+    public KeywordDisplay? Keyword { get; init; }
+
+    /// <summary>The section it names, or null for none.</summary>
+    public string? Section { get; init; }
+
+    /// <summary>Whether it names a section that the file was found not to have (looked for only to put it in place).</summary>
+    public bool LacksSection { get; init; }
+}

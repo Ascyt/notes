@@ -21,6 +21,6 @@ public static class MarkdownServices
         _ = services.AddScoped<Titles.RescanMarkdownTitlesJob>();
         _ = services.AddSingleton<Preview.Live.LivePreviews>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Preview.Live.LivePreviews>());
-        return services.AddEntryAction<RenderUnsavedHandler>();
+        return services.AddEntryAction<RenderUnsavedHandler>().AddEntryAction<Cards.ReferenceCardHandler>();
     }
 }

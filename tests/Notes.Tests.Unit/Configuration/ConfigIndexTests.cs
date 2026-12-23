@@ -22,15 +22,18 @@ public sealed class ConfigIndexTests : IDisposable
     }
 
     [Fact]
-    public void Once_walked_a_folder_without_a_file_is_not_looked_at_and_one_with_a_file_once()
+    public void Once_walked_no_folder_is_looked_at_until_the_app_changes_it()
     {
         _notes.Files.Dir("plain/below");
         _notes.Files.Config("own", Cfg.Folder(Cfg.Perms(rwAllow: ["g:a"])));
         _ = Store.MigrateAll();
 
         Assert.Equal(0, ReadsOf(() => Assert.Null(Store.Get(_notes.P("plain/below")).Config)));
-        Assert.Equal(1, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
         Assert.Equal(0, ReadsOf(() => Assert.Contains("g:a", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
+
+        Store.WritePermsText(_notes.P("own"), Cfg.PermsText(Cfg.Perms(rwAllow: ["g:b"])));
+        Assert.Equal(1, ReadsOf(() => Assert.Contains("g:b", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
+        Assert.Equal(0, ReadsOf(() => Assert.Contains("g:b", Store.Get(_notes.P("own")).Perms!.Perms.RwAllow)));
     }
 
     [Fact]

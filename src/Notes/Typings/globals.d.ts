@@ -407,6 +407,7 @@ interface SourceScrollers {
     ofMonaco(editor: MonacoCodeEditor, element: HTMLElement): SourceScroller;
     ofTextArea(field: HTMLTextAreaElement): SourceScroller;
     ofPreview(preview: HTMLElement): SourceScroller;
+    coveredHeight(): number;
 }
 
 declare var sourceScrollers: SourceScrollers;
@@ -458,6 +459,7 @@ declare var beforeRename: (() => boolean | undefined) | undefined;
 // Markdown (markdown.ts, markdown-print.ts)
 declare var markdownDiagramsRendered: Promise<void> | undefined;
 /** Renders math, diagrams and abbreviations in the elements (markdown.ts), for blocks the live preview puts in (markdown-live.ts). */
+declare var markdownSections: { addLinks(headings: HTMLElement[]): void; ofAddress(): HTMLElement | null; goTo(section: HTMLElement): void };
 declare var markdownRendering: { render(elements: Element[]): Promise<void> };
 declare var printMarkdown: () => Promise<void>;
 
@@ -469,6 +471,8 @@ declare var matchesShortcutOf: (el: Element, e: KeyboardEvent) => boolean;
 /** Shows or hides the shortcuts on the elements, as holding Right Ctrl does. */
 declare var showKeyHints: (shown: boolean) => void;
 /** Whether Escape would do something in this page now. */
+/** As fetch, but the password of what one locks isn't asked for: the answer is the refusal (_PasswordModal.ts). */
+declare var fetchWithoutAsking: typeof fetch;
 declare var isEscapeTaken: () => boolean;
 
 // Archives and passwords

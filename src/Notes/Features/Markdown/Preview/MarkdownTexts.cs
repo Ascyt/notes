@@ -21,6 +21,12 @@ public class MarkdownTexts
 
     // The scripts'
 
+    /// <summary>Of the link after a heading.</summary>
+    public virtual string LinkToSection => "Put a link to this section into the address bar";
+
+    /// <summary>In the card of a reference to something that isn't there or can't be opened any more.</summary>
+    public virtual string CardNotShown => "This can't be shown right now.";
+
     public virtual string DiagramNotDrawn => "This diagram could not be drawn: {error}";
 
     public virtual string UnsavedNotShown => "The unsaved changes could not be shown: this is the file as it was saved last.";

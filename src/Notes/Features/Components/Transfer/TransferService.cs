@@ -36,7 +36,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
     FolderConfigStore configs, HistoryService history, PasswordLocks passwordLocks, EntryLocations locations, IPathService paths,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivedFolders archives, ZippedFolders.FolderUnzipper unzipper,
     ZippedFolders.FolderUses folderUses, ZippedFolders.ZippedContentsReader zippedContents, ZippedFolders.ArchivingReconciler reconciler, ZippedFolders.FolderZipper zipper, AccessTree tree,
-    EntryTexts entryTexts, ProblemsForUsers problems, ILogger<TransferService> logger, Operations.StorageOperations? operations = null) : ITransferService
+    EntryTexts entryTexts, ProblemsForUsers problems, Keywords.TransferredKeywords keywords, ILogger<TransferService> logger, Operations.StorageOperations? operations = null) : ITransferService
 {
     public async Task<TransferResult> RunAsync(ClaimsPrincipal user, TransferKind kind, string physicalTarget,
         IReadOnlyList<string> virtualPaths, Action<WorkProgress>? began = null, Guid? operationId = null)
@@ -295,6 +295,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             history.BeforeChange(user, changed);
             // (Found before: a move takes the originals, and their entries, away)
             List<CarriedPassword> passwords = kind == TransferKind.Delete ? [] : PasswordsOf(physicalTarget, plan.Items);
+            Keywords.TransferredKeywords.Before keywordsBefore = keywords.Find(kind, physicalTarget, plan.Items);
             TransferException? notUndone = null;
             try
             {
@@ -312,6 +313,8 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             }
             KeepFileEntriesInStep(kind, physicalTarget, plan.Items);
             CarryPasswords(notUndone is null ? passwords : [.. passwords.Where(password => Path.Exists(password.Destination))]);
+            if (kind != TransferKind.Delete)
+                keywords.KeepInStep(keywordsBefore, physicalTarget, plan.Items);
             history.AfterChange(user, changed, kind == TransferKind.Delete ? HistoryChangeKind.Delete : HistoryChangeKind.Change);
             if (notUndone is not null)
                 throw notUndone;

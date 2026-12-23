@@ -241,7 +241,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
         File.WriteAllBytes(Tree.Physical("docs/later.zip"), await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A")));
         Tree.Config("docs", Cfg.Folder());
         string config = Tree.ReadConfig("docs")!;
-        File.WriteAllText(Tree.Physical("docs/.config.json"), Notes.Features.Configuration.ConfigText.SetFileProperty(config, "later.zip",
+        Tree.Config("docs", Notes.Features.Configuration.ConfigText.SetFileProperty(config, "later.zip",
             Notes.Features.Configuration.ConfigParser.UnzipPendingKey, "true")!);
 
         string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));

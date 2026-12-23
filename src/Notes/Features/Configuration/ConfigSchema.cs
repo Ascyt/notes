@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
 using Notes.Features.Preferences.Options;
 using Semver;
 
@@ -31,6 +32,7 @@ public sealed class ConfigSchema(ConfigTexts texts)
             ["passwordHash"] = PasswordHash()
         };
         AddOptions(properties, forFile ? OptionsPlace.File : OptionsPlace.Directory);
+        properties[KeywordsParser.KeywordsKey] = KeywordsSchema.Keywords(texts);
         if (forFile)
             AddUnzip(properties);
 
@@ -64,6 +66,8 @@ public sealed class ConfigSchema(ConfigTexts texts)
                         { ["type"] = "boolean", ["description"] = texts.SchemaArchiveOnLowestLevel }
                 }
             };
+            properties[KeywordsParser.UseFromKey] = KeywordsSchema.UseFrom(texts);
+            properties[KeywordsParser.DefaultKey] = KeywordsSchema.Default(texts);
             properties["files"] = new Dictionary<string, object>
             {
                 ["description"] = texts.SchemaFiles,
@@ -81,7 +85,8 @@ public sealed class ConfigSchema(ConfigTexts texts)
                         [ConfigParser.UnzipPendingKey] = UnzipPending(),
                         [ConfigParser.UnzipErrorKey] = UnzipError(),
                         [ConfigParser.OptionsKey] = OptionsSchema.Of(OptionsPlace.File, texts, texts.SchemaOptions),
-                        [ConfigParser.ForcedOptionsKey] = OptionsSchema.Of(OptionsPlace.File, texts, texts.SchemaForcedOptions)
+                        [ConfigParser.ForcedOptionsKey] = OptionsSchema.Of(OptionsPlace.File, texts, texts.SchemaForcedOptions),
+                        [KeywordsParser.KeywordsKey] = KeywordsSchema.Keywords(texts)
                     }
                 }
             };

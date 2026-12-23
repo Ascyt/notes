@@ -177,6 +177,7 @@
         return response;
     };
 
+    window.fetchWithoutAsking = originalFetch;
     window.passwordPrompt = { ask };
 
     // ---- The page of a locked entry

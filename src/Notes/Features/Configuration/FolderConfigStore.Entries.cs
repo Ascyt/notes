@@ -23,7 +23,9 @@ public sealed partial class FolderConfigStore
     public void FileAdded(string physicalDirectory, string name)
     {
         EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
-        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name));
+        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name) is { } added
+            ? WithEmptyKeywordLists(physicalDirectory, added, Get(physicalDirectory).Config?.Keywords.Default)
+            : null);
         UpdatePerms(physicalDirectory, "add", text => ConfigText.AddFilePerms(text, name));
     }
 
@@ -132,7 +134,8 @@ public sealed partial class FolderConfigStore
             return true;
         try
         {
-            WriteText(physicalDirectory, ConfigText.Default(FileNamesOf(physicalDirectory), reader.ConfigMigrator.Current, IsLeftOutOfHistory(physicalDirectory)));
+            string text = ConfigText.Default(FileNamesOf(physicalDirectory), reader.ConfigMigrator.Current, IsLeftOutOfHistory(physicalDirectory));
+            WriteText(physicalDirectory, WithEmptyKeywordLists(physicalDirectory, text, own: null));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

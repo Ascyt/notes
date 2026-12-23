@@ -320,4 +320,25 @@ public sealed class PeekUiTests(UiFixture fixture) : UiTest(fixture), IClassFixt
         string[] ids = await Page.Locator(".toolbar-group :is(a, button)").EvaluateAllAsync<string[]>("buttons => buttons.map(button => button.id)");
         Assert.Equal(["up-button", "preview-button", "save-button", "autosave-button"], ids.Take(4));
     }
+
+    [Fact]
+    public async Task A_reference_that_is_not_saved_has_its_card_in_it_and_escape_closes_the_card_first()
+    {
+        Tree.File("docs/john.md", "# John\n\nGardener");
+        await TypeUnsavedAsync("Ask ./john.md now ");
+        await OpenPeekAsync(Page.Locator("#preview-button"), "/docs/a.md");
+        ILocator card = Peek.Locator("#reference-card");
+
+        await Peek.Locator("a.reference").HoverAsync();
+        await Expect(card).ToContainTextAsync("Gardener");
+        // Inside the frame, which is smaller than the page
+        LocatorBoundingBoxResult box = (await card.BoundingBoxAsync())!, frame = (await Page.Locator("#peek-frame").BoundingBoxAsync())!;
+        Assert.True(box.X >= frame.X && box.Y >= frame.Y && box.X + box.Width <= frame.X + frame.Width && box.Y + box.Height <= frame.Y + frame.Height);
+
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(card).ToHaveCountAsync(0);
+        await Expect(Dialog).ToBeVisibleAsync();
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
 }

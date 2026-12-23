@@ -1,6 +1,6 @@
 {
     // The version of this file's format. The app keeps it up to date: don't change it.
-    "version": "2.4.0",
+    "version": "2.5.0",
     // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
     // A subfolder with a configuration of its own decides for itself.
     "gitignore": false,
@@ -16,6 +16,14 @@
     "options": {},
     // As options, but nobody can set otherwise, admins included.
     "forcedOptions": {},
+    // Whose keywords the files here and below can use: [{ "path": "/people", "recursive": true }]. null is as the folder above says;
+    // where none says anything, files can use the keywords of their own folder.
+    "useKeywordsFrom": null,
+    // What the keywords of what is in this folder have in common, such as { "namePrefix": "@", "type": "link" }.
+    "keywordDefault": null,
+    // Names that Markdown files can mention this folder by: [{ "name": "@team" }].
+    // The entry of a file can have "keywords" too.
+    "keywords": [],
     // The files of this folder, kept up to date automatically.
     "files": [
         { "name": "administration.md" },

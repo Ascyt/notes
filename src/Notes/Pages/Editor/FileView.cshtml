@@ -157,8 +157,9 @@
             }
         </div>
     </div>
-    @* The scripts that render math and diagrams are large, so they are only loaded for a file that has some (and markdown.ts only
-       for a file that has anything for it to do, or may get something once it changes). Otherwise markdown.ts loads them once needed. *@
+    <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
+    @* The scripts that render math and diagrams are large, so they are only loaded for a file that has some. Otherwise markdown.ts loads
+       them once needed. *@
     @if (Model.Preview.HasMath)
     {
         <link rel="stylesheet" href="~/_content/Notes/lib/katex/dist/katex.min.css"/>
@@ -168,15 +169,13 @@
     {
         <script src="~/_content/Notes/lib/mermaid/dist/mermaid.min.js"></script>
     }
-    @if (Model.Preview.HasMath || Model.Preview.HasDiagrams || Model.Preview.HasAbbreviations || updatesLive || showsUnsaved)
-    {
-        <script component-asset="@MarkdownAssets.Rendering"></script>
-    }
+    <script component-asset="@MarkdownAssets.Sections"></script>
+    <script component-asset="@MarkdownAssets.Rendering"></script>
+    <script component-asset="@MarkdownAssets.ReferenceCards"></script>
     @if (updatesLive)
     {
         <script component-asset="@MarkdownAssets.Live"></script>
     }
-    <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
     <script component-asset="@MarkdownAssets.Print"></script>
     <script component-asset="@MarkdownAssets.EditHere"></script>
     <script component-asset="@FileView.SourceScrollersScript"></script>

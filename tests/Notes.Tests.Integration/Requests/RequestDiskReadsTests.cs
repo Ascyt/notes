@@ -5,8 +5,7 @@ namespace Notes.Tests.Integration.Requests;
 
 /// <summary>
 /// A request looks at no configuration on disk that the app knows already (principles.md, 22): which folders have one is in the index, and
-/// what each says is read once, until the app changes it. A configuration it doesn't know yet is read once per request, however many checks
-/// ask about it.
+/// what each says is read when the app starts or finds it (the rescan), and once more after the app changed it, however many checks ask about it.
 /// </summary>
 public sealed class RequestDiskReadsTests(NotesAppFactory app) : IntegrationTest(app)
 {
@@ -20,20 +19,23 @@ public sealed class RequestDiskReadsTests(NotesAppFactory app) : IntegrationTest
     }
 
     [Fact]
-    public async Task A_file_five_directories_down_reads_each_configuration_on_its_way_once_and_then_none()
+    public async Task A_file_five_directories_down_reads_only_the_configurations_that_changed()
     {
         Tree.File("a/b/c/d/e/note.md", "deep");
         foreach (string folder in new[] { "a", "a/b", "a/b/c", "a/b/c/d", "a/b/c/d/e" })
             Tree.Config(folder, Cfg.Folder());
 
-        // The root's was read before (by the test's own requests or not); the five below it are new to the app
-        Assert.InRange(await ConfigReadsOf(Users.Alice, "/a/b/c/d/e/note.md"), 5, 6);
+        // Found by the rescan, which read them; keywords, which are made of all configurations, need no other either
+        Assert.Equal(0, await ConfigReadsOf(Users.Alice, "/a/b/c/d/e/note.md"));
+
+        Configs.WriteText(Tree.Physical("a/b"), Configs.ReadText(Tree.Physical("a/b"))!);
+        Assert.Equal(1, await ConfigReadsOf(Users.Alice, "/a/b/c/d/e/note.md"));
         Assert.Equal(0, await ConfigReadsOf(Users.Alice, "/a/b/c/d/e/note.md"));
         Assert.Equal(0, await ConfigReadsOf(Users.Admin, "/a/b/c/d/e/note.md"));
     }
 
     [Fact]
-    public async Task A_directory_reads_those_of_the_directories_it_lists_once_and_then_none()
+    public async Task A_directory_reads_only_those_that_changed_of_the_directories_it_lists()
     {
         foreach (string folder in new[] { "a/b/x", "a/b/y", "a/b/z" })
         {
@@ -43,7 +45,12 @@ public sealed class RequestDiskReadsTests(NotesAppFactory app) : IntegrationTest
         // One without a configuration of its own is never looked at
         Tree.File("a/b/plain/one.md", "p");
 
-        Assert.InRange(await ConfigReadsOf(Users.Alice, "/a/b"), 3, 4);
+        Assert.Equal(0, await ConfigReadsOf(Users.Alice, "/a/b"));
+
+        // Moved by the app: what is in it is read again where it is now
+        Directory.Move(Tree.Physical("a/b/x"), Tree.Physical("a/b/w"));
+        Configs.TreeMoved(Tree.Physical("a/b/x"), Tree.Physical("a/b/w"));
+        Assert.Equal(1, await ConfigReadsOf(Users.Alice, "/a/b"));
         Assert.Equal(0, await ConfigReadsOf(Users.Alice, "/a/b"));
         Assert.Equal(0, await ConfigReadsOf(Users.Admin, "/a/b"));
     }

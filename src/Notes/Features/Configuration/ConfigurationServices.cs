@@ -25,6 +25,9 @@ public static class ConfigurationServices
             provider.GetRequiredService<ILogger<ConfigMigrator>>(), provider.GetRequiredService<ConfigTexts>()));
         _ = services.AddSingleton<FolderSettingsReader>();
         _ = services.AddSingleton<ConfigForUsers>();
+        _ = services.AddSingleton<Keywords.KeywordSources>();
+        _ = services.AddSingleton<Keywords.KeywordIndex>()
+            .AddSingleton<Keywords.TransferredKeywords>();
         _ = services.AddSingleton<SettingsSaving>();
         _ = services.AddSingleton<PermsSchema>();
         _ = services.AddSingleton<FolderConfigStore>();

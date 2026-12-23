@@ -88,6 +88,48 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task Of_a_section_only_what_is_in_it_is_put_in()
+    {
+        _ = Tree.File("docs/shop.md", "# Shop\n\nintro\n\n## Rake {#rake}\n\n12 €\n\n### Used\n\n7 €\n\n## Spade\n\n10 € [map](m.md)\n");
+
+        Assert.Contains("<p>It costs 10 € <a href=\"m.md\">map</a>.</p>", (await ShownWithoutPlacesAsync("It costs <./shop.md#spade:inplace>.")).Replace("/docs/m.md", "m.md"));
+        string rake = await ShownAsync("./shop.md#rake:inplace");
+        Assert.Matches("<p data-inplace-file=\"/docs/shop.md\" data-inplace-line=\"7\" data-inplace-column=\"1\">12 €</p>\\s*(<!--block-->)?<h3[^>]*>Used</h3>", rake);
+        Assert.DoesNotContain("10 €", rake);
+        Assert.DoesNotContain("Rake", rake);
+        Assert.DoesNotContain("intro", rake);
+        // (As the id is in the page)
+        Assert.Contains("12 €", await ShownAsync("./shop.md#user-content-rake:inplace"));
+        // All of it, without an end of its own
+        Assert.Contains("intro", await ShownAsync("./shop.md#shop:inplace"));
+    }
+
+    [Fact]
+    public async Task A_section_that_is_not_there_is_red_in_place_and_a_link_otherwise()
+    {
+        _ = Tree.File("docs/shop.md", "# Shop");
+
+        string shown = await ShownAsync("./shop.md#rake:inplace ./shop.md#rake:link ./shop.md#shop:inplace");
+
+        Assert.Contains("<span class=\"reference-not-found\">./shop.md#rake:inplace</span> " + Link("/docs/shop.md#rake", "./shop.md#rake"), shown);
+        // (An empty one is there)
+        Assert.DoesNotContain("#shop", shown);
+    }
+
+    [Fact]
+    public async Task A_file_can_put_in_another_section_of_its_own_but_not_the_one_the_reference_is_in()
+    {
+        string shown = await ShownAsync("costs ./page.md#price:inplace\n\n# Price\n\n12 €\n\n# Loop\n\nin ./page.md#loop:inplace");
+
+        Assert.Contains("costs 12 €", shown);
+        Assert.Contains("in " + Link("/docs/page.md#loop", "./page.md#loop"), shown);
+
+        // Through another file
+        _ = Tree.File("docs/other.md", "other ./page.md#loop:inplace");
+        Assert.Contains("in other " + Link("/docs/page.md#loop", "./page.md#loop"), await ShownAsync("# Loop\n\nin ./other.md:inplace"));
+    }
+
+    [Fact]
     public async Task What_puts_in_itself_ends_with_a_link()
     {
         Assert.Contains("me " + Link("/docs/page.md", "./page.md"), await ShownAsync("me ./page.md:inplace"));

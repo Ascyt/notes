@@ -1,6 +1,6 @@
 // Renders what the server leaves to the browser in the preview of a markdown file (see MarkdownRenderer): math with KaTeX,
-// mermaid code blocks as diagrams, and what abbreviations stand for. The page loads KaTeX and mermaid if the file has math or diagrams, and
-// this script after them. Blocks that the live preview puts in later (markdown-live.ts) are rendered the same way:
+// mermaid code blocks as diagrams, what abbreviations stand for, and the links to sections (markdown-sections.ts). The page loads KaTeX and
+// mermaid if the file has math or diagrams, and this script after them. Blocks that the live preview puts in later (markdown-live.ts) are rendered the same way:
 //
 //   markdownRendering.render(elements)   renders what is in the elements (loading KaTeX or mermaid first if the page doesn't have it yet)
 (function () {
@@ -127,6 +127,7 @@
     // ---- All of it ----
 
     function render(elements: Element[]): Promise<void> {
+        markdownSections.addLinks(all<HTMLElement>(elements, 'h1, h2, h3, h4, h5, h6'));
         // (Bootstrap's script comes at the end of the page, after this one)
         if (typeof bootstrap === 'undefined')
             document.addEventListener('DOMContentLoaded', () => renderAbbreviations(elements), { once: true });

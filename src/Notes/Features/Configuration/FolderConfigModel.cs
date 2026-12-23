@@ -1,4 +1,5 @@
 using Notes.Features.Components.Archive;
+using Notes.Features.Keywords;
 using Notes.Features.Permissions;
 using Notes.Features.Preferences.Options;
 
@@ -21,6 +22,9 @@ public sealed record FileEntry(string Name, string? PasswordHash = null)
 
     /// <summary>The file's own <c>forcedOptions</c>; <c>{}</c> where it has none.</summary>
     public OptionsBlock ForcedOptions { get; init; } = OptionsBlock.Empty;
+
+    /// <summary>The names that markdown files can mention the file by (docs/administration/keywords.md).</summary>
+    public IReadOnlyList<Keyword> Keywords { get; init; } = [];
 }
 
 /// <summary>
@@ -51,9 +55,13 @@ public sealed record ArchiveSettings(bool Enabled, ArchiveFormat Format, Archive
 /// </param>
 /// <param name="Options">The folder's <c>options</c> (docs/preferences/layers.md); <c>{}</c> where it has none.</param>
 /// <param name="ForcedOptions">The folder's <c>forcedOptions</c>; <c>{}</c> where it has none.</param>
+/// <param name="Keywords">What the folder says about keywords (docs/administration/keywords.md).</param>
 public sealed class FolderConfig(bool gitignore, IReadOnlyList<FileEntry> files, string? passwordHash = null,
-    ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null)
+    ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null,
+    DirectoryKeywords? keywords = null)
 {
+    public DirectoryKeywords Keywords { get; } = keywords ?? DirectoryKeywords.None;
+
     public OptionsBlock Options { get; } = options ?? OptionsBlock.Empty;
 
     public OptionsBlock ForcedOptions { get; } = forcedOptions ?? OptionsBlock.Empty;

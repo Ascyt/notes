@@ -23,6 +23,24 @@ Besides what Markdown always has:
 
 A file can also mention other entries by a keyword (`@johndoe`) or their path (`./prices.md`), show what is in them in a card, or put them in place (`./prices.md:inplace`): see [References in files](references.md).
 
+### Sections
+
+Every heading starts a section, which has a name: `my-title` for "## My title". The name is made from the text of the heading, so it changes with it. One that stays is set after the heading, and isn't shown:
+
+```markdown
+## My title {#prices}
+```
+
+- **Opening it:** `#prices` at the end of the address of the file opens it at that section, as does a link to it: `[the prices](#prices)` in the same file, `[the prices](./shop.md#prices)` in another. An address with a section wins over where the file was scrolled to; going back to a page does not.
+- **The link icon** after a heading, shown while the heading is pointed at, tapped or focused, puts the section into the address bar, to be copied from there. Every heading has it, with a name of its own or without.
+- **What belongs to it:** everything below the heading, up to the next one of the same or a higher level.
+- **Two with the same name:** the name leads to the first one. The others get a number (`prices-1`).
+- A name of its own has at least two characters, without spaces. In a name made from the text, letters that aren't Latin are left out; where nothing remains it is `section`.
+
+A section can also be [put in place](references.md#in-place) in another file.
+
+### Links and large files
+
 A link to another site opens in a new tab; a link to the entries stays in the same one.
 
 A file that can't be rendered (very large, nested very deeply, or taking too long) is shown as its source instead, with the reason above it.
@@ -39,7 +57,7 @@ The PDF icon (or Ctrl+P) saves the rendered file as a PDF: it opens the browser'
 
 Pointing anywhere on the line of a part of the rendered text (a paragraph, a list item, a heading, a code block, …), tapping it, or moving the focus into it shows a small pencil to its left. It opens the editor with the cursor where that part is written, scrolled to the middle of the editor. Where the file can't be changed it is the code icon, and the editor is read-only.
 
-On a narrow screen, such as a phone, there is no room left of the text: tapping a part of it shows the pencil over the text, right above where it was tapped, and the editor opens with the cursor at that very character. Tapping the same part again, or anywhere else, takes it away.
+On a narrow screen, such as a phone, there is no room left of the text: tapping a part of it shows the pencil over the text, right above where it was tapped, and the editor opens with the cursor at that very character. Tapping the same part again, or anywhere else, takes it away. Tapping a [reference](references.md) shows its card instead.
 
 Holding Alt shows the pencil right where the mouse is, as long as it is over text; clicking then opens the editor with the cursor at that character. The character is found again in the text by the rendered words before it, so behind markup that shows something other than what is written (math, emoji) it may be a little off.
 
@@ -60,7 +78,7 @@ In a Markdown file, the image icon (or Alt+I) puts an image, a video or any othe
 
 In the code editor, Ctrl+G goes to a line: `42`, `42:7` (with the column), or `+5` and `-5` for five lines below or above the cursor; while the field starts with `+` or `-`, the line numbers count from the cursor's line. Alt+Left and the mouse's back button go back to where the cursor was before it jumped (by a click, Ctrl+G, a search), Alt+Right and the forward button forward again.
 
-A file opens where it was scrolled to the last time it was left, as it is kept in the browser: the rendered view, the code editor and the simple editor share it, kept as the line of the text at the top, so each of them opens at the same part of the text whichever was scrolled last. Switching between the two editors keeps it too. Reloading the page starts at the top again.
+A file opens where it was scrolled to the last time it was left (unless its address names a [section](#sections)), as it is kept in the browser: the rendered view, the code editor and the simple editor share it, kept as the line of the text at the top, so each of them opens at the same part of the text whichever was scrolled last. Switching between the two editors keeps it too. Reloading the page starts at the top again.
 
 The magnifying glass icons (or Alt+Plus and Alt+Minus) make the text of the editor larger and smaller; inside the editor, Ctrl+Plus, Ctrl+Minus and Ctrl+scrolling do the same, and Ctrl+0 goes back to the usual size. Both editors share the zoom, and it is kept in the browser, as a local preference (the option `zoom`, see [The options](../preferences/options.md)).
 

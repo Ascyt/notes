@@ -4,6 +4,8 @@
 //   sourceScrollers.ofMonaco(editor, element)   the code editor, by the top of each of its lines
 //   sourceScrollers.ofTextArea(field)           the simple editor, by the top of each line as the field wraps it
 //   sourceScrollers.ofPreview(preview)          the rendered markdown, by its blocks, which say the line they start at (data-source-line)
+//   sourceScrollers.coveredHeight()             how much of the top of the screen the parts that stay there cover: the navbar, the
+//                                               breadcrumb and the toolbar (site.scss)
 //
 // Each view gives the tops of some lines of the text (px, in what it scrolls), in order. Between two of them the place is worked out as if the
 // lines in between were of the same height.
@@ -43,6 +45,11 @@
     }
 
     window.sourceScrollers = {
+        // Measured rather than taken from the page's scroll-padding-top, which site.ts only sets once the page has loaded (until then, they
+        // would stick under the navbar).
+        coveredHeight: () => Array.from(document.querySelectorAll('#site-header, .sticky-breadcrumb, .toolbar'),
+            part => part.getBoundingClientRect().height).reduce((sum, height) => sum + height, 0),
+
         ofMonaco(editor, element) {
             // Every line, as Monaco lays them out (wrapped lines are higher)
             function tops(): LineTop[] {
@@ -102,11 +109,7 @@
         },
 
         ofPreview(preview) {
-            // How much of the top of the screen the parts that stay there cover: the navbar, the breadcrumb and the toolbar (site.scss). Measured
-            // rather than taken from the page's scroll-padding-top, which site.ts only sets once the page has loaded (until then, they
-            // would stick under the navbar).
-            const covered = () => Array.from(document.querySelectorAll('#site-header, .sticky-breadcrumb, .toolbar'),
-                part => part.getBoundingClientRect().height).reduce((sum, height) => sum + height, 0);
+            const covered = window.sourceScrollers.coveredHeight;
             // The blocks in the order of the text, each where its first line is. Hidden ones have no place, and only blocks that start further
             // down the text than the one before count (one inside another starts on the same line or later). Above the first is line 1.
             function tops(): LineTop[] {

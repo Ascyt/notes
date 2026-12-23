@@ -8,17 +8,17 @@ namespace Notes.Features.Markdown.References;
 /// </summary>
 public sealed class ReferenceInline : ContainerInline
 {
-    public required PathReference Reference { get; init; }
+    public required EntryReference Reference { get; init; }
 
     /// <summary>All of it as it is written, or null for one that was written as a link (<c>[text](./a.md:default)</c>).</summary>
     public string? Written { get; init; }
 
     public string? Title { get; init; }
 
-    /// <summary>Where its path is written in the text, if that is elsewhere (the definition of a link).</summary>
+    /// <summary>Where its path or keyword is written in the text, if that is elsewhere (the definition of a link).</summary>
     public int? DefinedAt { get; init; }
 
-    public int PathPosition => DefinedAt ?? Span.Start;
+    public int TextPosition => DefinedAt ?? Span.Start;
 
     /// <summary>Whether it is in the text of a link or the description of an image, where it is only text.</summary>
     public bool IsInLink
@@ -34,6 +34,9 @@ public sealed class ReferenceInline : ContainerInline
 
     /// <summary>Whether it was looked up. One that wasn't (a text with too many) is ordinary text.</summary>
     public bool IsLookedUp { get; set; }
+
+    /// <summary>What it shows: the type written after it, otherwise that of its keyword.</summary>
+    public ReferenceType Type => Reference.Type ?? Target?.Keyword?.Type ?? ReferenceType.Default;
 
     /// <summary>Where it leads for who reads it, or null if nowhere.</summary>
     public ReferenceTarget? Target { get; set; }

@@ -5,8 +5,14 @@ public static class MarkdownAssets
 {
     public const string Styles = "Features/Markdown/Preview/markdown.css";
 
-    /// <summary>Math, diagrams and abbreviations, for a file that has any.</summary>
+    /// <summary>Math, diagrams, abbreviations and the links to sections.</summary>
     public const string Rendering = "Features/Markdown/Preview/markdown.js";
+
+    /// <summary>The links to the sections of a file, and going to the one the address names.</summary>
+    public const string Sections = "Features/Markdown/Preview/markdown-sections.js";
+
+    /// <summary>What is in an entry that the text mentions, in a card next to the mouse.</summary>
+    public const string ReferenceCards = "Features/Markdown/Cards/reference-cards.js";
 
     /// <summary>Saving as PDF through the print dialog.</summary>
     public const string Print = "Features/Markdown/Preview/markdown-print.js";

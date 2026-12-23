@@ -31,15 +31,12 @@ Also:
 Specified in [References in files](../usage/references.md), [Keywords](../administration/keywords.md) and the [security specification](security-specification.md#references). Built so far:
 
 - Paths (`./a.md`, `/docs/a.md`), in angle brackets, with a type, and as the target of a link with a type: found, looked up for who reads the file, and shown as a link or in red.
-- Files put in place (`./a.md:inplace`).
+- [Keywords](../administration/keywords.md) with all of their settings, but for the colors: these are read and checked, and change nothing.
+- What the app does for keywords by itself: the [empty lists](../administration/keywords.md#the-empty-lists), and keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
+- Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
+- The [card](../usage/references.md#the-card) of a reference.
 
-Not built yet, in the order they are planned:
-
-1. Keywords, and their settings in the configuration. `@johndoe` is ordinary text.
-2. The card: a reference of the type `default` has its dotted line, but opens nothing when it is pointed at.
-3. The colors in the editors.
-
-The colors (`editorColor`, `previewColor`, and references in the editors) come last: a plain text field can't color parts of its text, so the simple editor may have to become another one first.
+Not built yet: the colors, which are `previewColor` in the rendered file, and references [in the editors](../usage/references.md#in-the-editors) with `editorColor`. They come last: a plain text field can't color parts of its text, so the simple editor may have to become another one first.
 
 ### Storage operations
 
