@@ -44,7 +44,7 @@ A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes aft
 | `name` | The name (the default) |
 | `title` | What is shown: the title (set, or of the Markdown file), or the name |
 | `modified` | When it was last changed |
-| `created` | When it was made (where the file system doesn't know, when it was last changed) |
+| `created` | When it was made (where the file system doesn't know, when it was last changed; on Linux, saving a file in the app counts as making it) |
 | `size` | The size of a file. Directories, which have no size of their own (it would mean adding up all that is in them), by their name |
 | `type` | The extension, then the name. Directories by their name |
 

@@ -136,6 +136,7 @@ interface MonacoCodeEditor {
     setPosition(position: MonacoPosition): void;
     revealPosition(position: MonacoPosition): void;
     revealPositionInCenter(position: MonacoPosition): void;
+    getVisibleRanges(): Array<{ startLineNumber: number; endLineNumber: number }>;
     revealPositionInCenterIfOutsideViewport(position: MonacoPosition): void;
     getSelection(): MonacoSelection | null;
     setSelection(selection: MonacoRange): void;
@@ -171,6 +172,11 @@ interface MonacoDiffEditor {
     updateOptions(options: MonacoEditorOptions): void;
 }
 
+/** How a language is colored (Monaco's IMonarchLanguage), as far as it is added to here. */
+interface MonacoMonarchLanguage {
+    tokenizer: { root: unknown[]; [state: string]: unknown[] };
+}
+
 interface MonacoApi {
     KeyCode: { Escape: number; Enter: number; KeyZ: number; Tab: number; KeyG: number; Comma: number; LeftArrow: number; RightArrow: number };
     KeyMod: { Alt: number; CtrlCmd: number };
@@ -189,6 +195,9 @@ interface MonacoApi {
         createModel(value: string, language?: string, uri?: unknown): MonacoModel;
     };
     languages: {
+        /** The loader isn't in Monaco's own typings: it gives what colors the language. */
+        getLanguages(): Array<{ id: string; loader?: () => Promise<{ language: MonacoMonarchLanguage }> }>;
+        setMonarchTokensProvider(language: string, provider: MonacoMonarchLanguage): unknown;
         registerFoldingRangeProvider(language: string, provider: { provideFoldingRanges(model: MonacoModel): TextLines[] }): unknown;
         json: { jsonDefaults: { setDiagnosticsOptions(options: object): void } };
     };

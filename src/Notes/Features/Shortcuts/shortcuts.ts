@@ -266,10 +266,11 @@
             return;
 
         const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+        // (F1 types nothing, so it works there too, where Monaco has a list of commands on it.)
         // A plain shortcut must not hijack typing, nor Enter/Space on a focused button, link or box. Shift+Enter may be one: on a link it
         // would only open a new window, and a page that gives it a meaning means that instead.
         // Nor the keys of a focused video or audio player, which seeks and changes the volume with the arrows.
-        if (plain && (isEditable(e.target)
+        if (plain && e.key !== 'F1' && (isEditable(e.target)
             || (((e.key === 'Enter' && !e.shiftKey) || e.key === ' ') && e.target instanceof Element
                 && e.target.closest('button, a[href], summary, input'))
             || (e.target instanceof Element && e.target.closest('video, audio'))))

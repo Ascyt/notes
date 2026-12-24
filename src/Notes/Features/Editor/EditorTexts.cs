@@ -59,6 +59,12 @@ public class EditorTexts
 
     // The scripts'
 
+    public virtual string Copied => "Copied.";
+    public virtual string NotCopied => "The browser didn't allow copying. The text is selected: copy it with Ctrl+C.";
+
+    /// <summary>In a peek opened from the editor, on the page of the file as Markdown for elsewhere, where the server says nothing about why.</summary>
+    public virtual string UnsavedNotTranslated => "The unsaved changes could not be shown: this is the file as it was saved last.";
+
     public virtual string NothingToSave => "There is nothing to save.";
 
     /// <summary>Where the server says nothing about why.</summary>

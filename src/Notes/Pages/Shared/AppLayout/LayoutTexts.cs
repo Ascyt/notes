@@ -44,6 +44,8 @@ public class LayoutTexts
     /// <summary>The source of a markdown file, read-only, where it may not be changed.</summary>
     public virtual string SourceState => "Source";
 
+    /// <summary>A markdown file as Markdown for elsewhere.</summary>
+    public virtual string CommonMarkState => "For other apps";
     public virtual string ConfigurationState => "Configuration";
     public virtual string PermissionsState => "Permissions";
     public virtual string PasswordState => "Locked";

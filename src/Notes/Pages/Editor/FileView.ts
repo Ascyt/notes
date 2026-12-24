@@ -16,6 +16,7 @@
         readOnlyMessage: string;
         suggestsWords: boolean;
         version: number;
+        isTranslation: boolean;
     }
 
     // A file's changes that aren't saved yet, kept in the browser: the text they were made on (and its version), and the text with them
@@ -151,27 +152,46 @@
     // ---- In a peek over this page (peek.ts)
 
     if (canWrite && options.language === 'markdown') {
-        window.renderUnsaved = function () {
+        window.renderUnsaved = function (as) {
             writeDraft();
             const unsaved = liveSession ? null : unsavedDraft(); // (with auto-save the server has it)
             if (!unsaved)
                 return null;
-            const rendering = renderOnServer(unsaved.text);
+            const rendering = renderOnServer(unsaved.text, as);
             rendering.catch(() => { }); // (the page in the peek says so)
             return rendering;
         };
     }
 
-    async function renderOnServer(text: string): Promise<string> {
+    async function renderOnServer(text: string, as: 'render' | 'commonMark'): Promise<string> {
         const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
-        const response = await fetch(window.location.pathname + '?render', {
+        const response = await fetch(window.location.pathname + '?' + as, {
             method: 'POST',
             headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8' },
             body: text
         });
         if (!response.ok)
-            throw new Error(String(response.status));
+            throw new Error(as === 'commonMark' && response.status === 422 ? await response.text() : '');
         return response.text();
+    }
+
+    // The file as Markdown for elsewhere, opened from its editor: with what isn't saved there. Not the saved text first, which would be taken
+    // for what is in the editor.
+    async function showUnsavedTranslation(answer: Promise<string>): Promise<void> {
+        const elements = [simpleElement, monacoElement];
+        for (const element of elements)
+            element.style.visibility = 'hidden';
+        try {
+            const text = await answer;
+            savedValue = normalize(text); // (nothing that leaving the page would lose)
+            simpleElement.value = text; // (the code editor takes it from there if it isn't made yet)
+            monacoEditor?.setValue(text);
+        } catch (e) {
+            notify((e as Error).message || texts.unsavedNotTranslated, 'danger', { sticky: true });
+        } finally {
+            for (const element of elements)
+                element.style.visibility = '';
+        }
     }
 
     // The editor in the peek started from the draft of this one, and left its own (or saved it): that is what this page goes on with, rather
@@ -188,6 +208,32 @@
         window.location.reload();
         return true;
     };
+
+    // ---- Copying all of it
+
+    onClickOf('copy-all-button', async function () {
+        const text = currentValue();
+        try {
+            await navigator.clipboard.writeText(text);
+            notify(texts.copied, 'success');
+        } catch {
+            // (Only there on https, and where the browser allows it)
+            selectAll();
+            notify(texts.notCopied, 'warning');
+        }
+    });
+
+    function selectAll(): void {
+        if (useSimple || !monacoEditor) {
+            simpleElement.focus();
+            simpleElement.select();
+            return;
+        }
+        const model = monacoEditor.getModel()!;
+        const end = model.getPositionAt(model.getValueLength());
+        monacoEditor.focus();
+        monacoEditor.setSelection(new monaco.Range(1, 1, end.lineNumber, end.column));
+    }
 
     // The contents of whichever view is shown
     function currentValue(): string {
@@ -343,8 +389,10 @@
                     markdownBoxes.bind(editor);
                 }
                 editorFolding.bind(editor);
-                if (options.language === 'markdown')
+                if (options.language === 'markdown') {
                     markdownFolding.register();
+                    void markdownHighlighting.register();
+                }
                 editorToolbar.bindToMonaco(editor);
                 return editor;
             });
@@ -361,7 +409,8 @@
         }
         // Where the file was scrolled to when it was left, if the page opened with it (file-scroll-memory.ts). Once its text is in place, as
         // setting it scrolls to the top.
-        if (!tracksMonacoScroll) {
+        // (A translation has other lines than the file)
+        if (!tracksMonacoScroll && !options.isTranslation) {
             tracksMonacoScroll = true;
             fileScrollMemory.track(monacoScroller!, restoresMonacoScroll);
         }
@@ -726,15 +775,19 @@
         const top = shown.getBoundingClientRect().top + window.scrollY;
         const room = viewport.height - top - BOTTOM_GAP;
         const isCramped = room < window.innerHeight * NORMAL_HEIGHT;
+        // (Not one that is out of sight anyway: the file was scrolled away from it, or opened where it was left)
+        const cursor = useSimple ? null : monacoEditor?.getPosition();
+        const wasCursorInView = !!cursor && monacoEditor!.getVisibleRanges().some(range =>
+            range.startLineNumber <= cursor.lineNumber && cursor.lineNumber <= range.endLineNumber);
         for (const element of [simpleElement, monacoElement])
             element.style.height = isCramped ? Math.max(MIN_HEIGHT, room) + 'px' : '';
 
         if (isCramped && shown.contains(document.activeElement)) {
             window.scrollTo(0, 0);
             // The cursor may now be under the new bottom of the editor
-            if (!useSimple && monacoEditor && monacoEditor.getPosition()) {
-                monacoEditor.layout();
-                monacoEditor.revealPositionInCenterIfOutsideViewport(monacoEditor.getPosition()!);
+            if (wasCursorInView) {
+                monacoEditor!.layout();
+                monacoEditor!.revealPositionInCenterIfOutsideViewport(cursor);
             }
         }
     }
@@ -785,7 +838,10 @@
         if (startPosition)
             editorStartPosition.goToInTextArea(simpleElement, startPosition);
     }
-    fileScrollMemory.track(simpleScroller, useSimple && !startPosition);
+    if (!options.isTranslation)
+        fileScrollMemory.track(simpleScroller, useSimple && !startPosition);
+    if (options.isTranslation && window.unsavedAnswer)
+        void showUnsavedTranslation(window.unsavedAnswer);
     if (!useSimple) {
         void showMonaco().then(function () {
             if (startPosition && !useSimple)

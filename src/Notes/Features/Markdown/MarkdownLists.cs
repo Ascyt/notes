@@ -1,5 +1,6 @@
 using System.Globalization;
 using Markdig.Syntax;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown;
 
@@ -17,40 +18,42 @@ namespace Notes.Features.Markdown;
 internal static class MarkdownLists
 {
     /// <param name="markdown">The text the document was parsed from, where the blank lines are.</param>
-    public static void SplitAtBlankLines(MarkdownDocument document, string markdown)
+    public static void SplitAtBlankLines(MarkdownDocument document, string markdown, RenderingTime time)
     {
         // (A list taken apart here gets new lists next to it, which need nothing more)
         foreach (ListBlock list in document.Descendants<ListBlock>().ToList())
+        {
+            time.ThrowIfOver();
             Split(list, markdown);
+        }
     }
 
     private static void Split(ListBlock list, string markdown)
     {
-        ContainerBlock parent = list.Parent!;
-        ListBlock current = list;
-        // The items after a blank line move into a list of their own, right after the one before
-        for (int i = 1; i < current.Count; i++)
+        // The items after a blank line go into a list of their own, right after the one before. (All at once: moving the rest of them on for each
+        // blank line would take forever in a long list)
+        Block[] items = [.. list];
+        int[] starts = [0, .. Enumerable.Range(1, Math.Max(0, items.Length - 1)).Where(i => HasBlankLineBetween(markdown, items[i - 1], items[i]))];
+        if (starts.Length > 1)
         {
-            if (!HasBlankLineBetween(markdown, current[i - 1], current[i]))
-                continue;
-
-            ListBlock next = NewListLike(current, (ListItemBlock)current[i]);
-            while (current.Count > i)
+            ContainerBlock parent = list.Parent!;
+            int index = parent.IndexOf(list);
+            list.Clear();
+            for (int part = 0; part < starts.Length; part++)
             {
-                Block item = current[i];
-                current.RemoveAt(i);
-                next.Add(item);
+                Block[] itemsOfPart = items[starts[part]..(part + 1 < starts.Length ? starts[part + 1] : items.Length)];
+                ListBlock current = part == 0 ? list : NewListLike(list, (ListItemBlock)itemsOfPart[0]);
+                foreach (Block item in itemsOfPart)
+                    current.Add(item);
+                current.Span = new SourceSpan(part == 0 ? list.Span.Start : itemsOfPart[0].Span.Start, itemsOfPart[^1].Span.End);
+                current.IsLoose = HasLooseItem(current, markdown);
+                if (part > 0)
+                    parent.Insert(index + part, current);
             }
-
-            current.Span = new SourceSpan(current.Span.Start, current[^1].Span.End);
-            next.Span = new SourceSpan(next[0].Span.Start, next[^1].Span.End);
-            parent.Insert(parent.IndexOf(current) + 1, next);
-            current.IsLoose = HasLooseItem(current, markdown);
-            current = next;
-            i = 0;
+            return;
         }
 
-        current.IsLoose = HasLooseItem(current, markdown);
+        list.IsLoose = HasLooseItem(list, markdown);
     }
 
     /// <summary>An empty list of the same kind, whose numbers go on from the item it starts with.</summary>
@@ -71,13 +74,13 @@ internal static class MarkdownLists
         => list.OfType<ListItemBlock>().Any(item => Enumerable.Range(1, Math.Max(0, item.Count - 1))
             .Any(i => HasBlankLineBetween(markdown, item[i - 1], item[i])));
 
-    /// <summary>Whether a line with nothing but spaces lies between the end of what is written in one block and the start of the next.</summary>
+    /// <summary>Whether a line with nothing but spaces (and the ">" of a quote around the list) lies between the end of what is written in one block and the start of the next.</summary>
     private static bool HasBlankLineBetween(string markdown, Block before, Block after)
     {
         int from = Math.Clamp(EndOfContent(before) + 1, 0, markdown.Length);
         int to = Math.Clamp(after.Span.Start, from, markdown.Length);
 
-        // A blank line is one that starts after a line break and ends at the next, with only whitespace (or \r) in between
+        // A blank line is one that starts after a line break and ends at the next, with only whitespace (or \r) and ">" in between
         bool afterLineBreak = false, onlyWhitespace = true;
         for (int i = from; i < to; i++)
         {
@@ -89,7 +92,7 @@ internal static class MarkdownLists
                 afterLineBreak = true;
                 onlyWhitespace = true;
             }
-            else if (!char.IsWhiteSpace(character))
+            else if (!char.IsWhiteSpace(character) && character != '>')
                 onlyWhitespace = false;
         }
 

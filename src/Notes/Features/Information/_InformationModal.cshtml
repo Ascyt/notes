@@ -1,0 +1,52 @@
+@using Notes.Features.Helpers
+@model Notes.Features.Information._InformationModal
+@inject Notes.Features.Information.InformationTexts Texts
+
+@* What there is to know about the entry (docs/usage/information.md). The script writes the times as the browser has them (information.ts). *@
+<modal id="information-modal" title="@Texts.Title(Model.IsDirectory)" title-icon="fa-solid fa-file-circle-question" close-label="@Texts.Close" scrollable>
+    <div class="modal-body">
+        <table class="table table-sm align-middle mb-0" id="information-table">
+            <tbody>
+                @if (Model.Name is not null)
+                {
+                    <tr><th scope="row">@Texts.Name</th><td class="text-break">@Model.Name</td></tr>
+                }
+                <tr><th scope="row">@Texts.Path</th><td class="text-break">@Model.Path</td></tr>
+                @if (!Model.IsDirectory)
+                {
+                    <tr><th scope="row">@Texts.Kind</th><td>@Texts.KindOf(Model.Media, Model.IsMarkdown, Model.IsText, Model.Extension)</td></tr>
+                    <tr><th scope="row">@Texts.Size</th><td>@Texts.SizeOf(ByteSizes.Format(Model.Size), Model.Size)</td></tr>
+                }
+                @if (Model.Dimensions is { } dimensions)
+                {
+                    <tr><th scope="row">@Texts.Dimensions</th><td>@Texts.Pixels(dimensions.Width, dimensions.Height)</td></tr>
+                }
+                @if (Model.Text is { } text)
+                {
+                    <tr><th scope="row">@Texts.Lines</th><td>@Texts.Number(text.Lines)</td></tr>
+                    <tr><th scope="row">@Texts.Words</th><td>@Texts.Number(text.Words)</td></tr>
+                    <tr><th scope="row">@Texts.Characters</th><td>@Texts.Number(text.Characters)</td></tr>
+                }
+                @if (Model.ReadingMinutes is { } minutes)
+                {
+                    <tr><th scope="row">@Texts.ReadingTime</th><td>@Texts.Minutes(minutes)</td></tr>
+                }
+                @if (Model.IsDirectory)
+                {
+                    <tr><th scope="row">@Texts.Directories</th><td>@Texts.Number(Model.Directories)</td></tr>
+                    <tr><th scope="row">@Texts.Files</th><td>@Texts.Number(Model.Files)</td></tr>
+                }
+                <tr><th scope="row">@Texts.LastChange</th><td><time datetime="@Model.LastChange.ToString("O")"></time></td></tr>
+                @if (Model.Created is { } created)
+                {
+                    <tr><th scope="row">@Texts.Created</th><td><time datetime="@created.ToString("O")"></time></td></tr>
+                }
+            </tbody>
+        </table>
+        @if (Model.IsDirectory)
+        {
+            <p class="small text-secondary mt-3 mb-0">@Texts.OnlyWhatCanBeOpened</p>
+        }
+    </div>
+    <modal-footer cancel-label="@Texts.Close"></modal-footer>
+</modal>

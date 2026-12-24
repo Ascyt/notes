@@ -8,7 +8,7 @@
 // (markdown.ts: math, diagrams, abbreviations).
 (function () {
     // (What isn't saved is shown as it is in the editor, markdown-unsaved.ts)
-    if (window.unsavedHtml)
+    if (window.unsavedAnswer)
         return;
     const preview = document.getElementById('markdown-preview')!;
     const emptyFile = document.getElementById('empty-file');

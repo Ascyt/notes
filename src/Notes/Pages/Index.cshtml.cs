@@ -12,6 +12,7 @@ using Notes.Features.HistoryViewing;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
 using Notes.Features.Preferences.OnPage;
@@ -178,13 +179,14 @@ public sealed class IndexModel(Config config,
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
-        // The configuration, the permissions and the preferences are other views of the entry, not actions, but no more than one of them is
-        // asked for either
+        // The configuration, the permissions, the preferences and a file as Markdown for elsewhere are other views of the entry, not actions, but
+        // no more than one of them is asked for either
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
         bool asksForPerms = Request.Query.ContainsKey(PermsHandler.PermsParameter);
         bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
-        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0);
+        bool asksForTranslation = Request.Query.ContainsKey(MarkdownTranslation.Parameter);
+        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0) + (asksForTranslation ? 1 : 0);
         if (choice.NamesSeveral || views > 1 || (views == 1 && choice.Action is not null))
             return BadRequest();
 
@@ -345,8 +347,10 @@ public sealed class IndexModel(Config config,
                     locations, tree, path, arranger) : null,
                 HistoryButton = historyButton,
                 EditRequested = Request.Query.ContainsKey("edit"),
+                TranslationRequested = Request.Query.ContainsKey(MarkdownTranslation.Parameter),
                 LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
                 SiteHost = Request.Host.Host,
+                SiteAddress = $"{Request.Scheme}://{Request.Host}",
                 DeleteDeniedReason = deleteDeniedReason,
                 InsertMediaDeniedReason = tree.CreateDeniedReason(User, locations.ParentOf(PhysicalPath)!),
                 RenameDeniedReason = tree.RenameDeniedReason(User, PhysicalPath, deleteDeniedReason),
@@ -359,8 +363,11 @@ public sealed class IndexModel(Config config,
             await File.InitAsync(markdownPreviews, User);
         }
 
-        return Page();
+        return IsWithoutTranslation ? NotFound() : Page();
     }
+
+    /// <summary>Whether Markdown for elsewhere was asked for of something that is no Markdown file.</summary>
+    private bool IsWithoutTranslation => Request.Query.ContainsKey(MarkdownTranslation.Parameter) && File?.CanBeTranslated != true;
 
     /// <summary>Takes the options of the address for the entry (physical path); the answer if they can't be used, or null.</summary>
     private IActionResult? TakeAddressOptions(string physicalPath)

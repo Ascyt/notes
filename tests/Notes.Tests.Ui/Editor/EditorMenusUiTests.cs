@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace Notes.Tests.Ui.Editor;
 
 /// <summary>The menus of the editor toolbar with the keyboard only (_EditorToolbar.ts).</summary>

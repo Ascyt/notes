@@ -22,6 +22,10 @@ public class ToolbarTexts
     public virtual string ViewSource => "View the source of this file";
     public virtual string Preview => "Preview this file";
 
+    public virtual string Information(bool isFile) => isFile ? "About this file" : "About this directory";
+    public virtual string CommonMark => "Show as Markdown for other apps";
+    public virtual string CopyAll => "Copy all of it";
+
     /// <summary>The editor's script (FileView.ts) changes it to the label of the view it leads to.</summary>
     public virtual string SimpleView => "Switch to the simple editor (for phones)";
 

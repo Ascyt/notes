@@ -352,6 +352,7 @@ interface MarkdownFolding {
 }
 
 declare var markdownFolding: MarkdownFolding;
+declare var markdownHighlighting: { register(): Promise<void> };
 
 interface EditorFolding {
     bind(editor: MonacoCodeEditor): void;
@@ -423,16 +424,17 @@ declare var isInPeek: boolean;
 /** Opens the page a link leads to in a peek, as Shift and a click on it does; in a peek, in place of what it shows. */
 declare var openPeek: (link: HTMLAnchorElement) => void;
 /**
- * In the editor of a markdown file: its text rendered by the server, where it has changes that aren't saved, otherwise null. What isn't saved is
+ * In the editor of a markdown file: its text rendered by the server (as HTML), or translated by it to Markdown for elsewhere, where it has
+ * changes that aren't saved, otherwise null. What isn't saved is
  * kept in the browser by then, so that an editor opened next starts with it.
  */
-declare var renderUnsaved: (() => Promise<string> | null) | undefined;
+declare var renderUnsaved: ((as: 'render' | 'commonMark') => Promise<string> | null) | undefined;
 /** In the editor of a file that was also edited in a peek over the page: loads the page again if the text is another there. Whether it does. */
 declare var continueFromPeek: (() => boolean) | undefined;
 /** What renderUnsaved gave, on its way to the page of the file that a peek opens next. */
-declare var unsavedForPeek: { pathname: string; html: Promise<string> } | undefined;
+declare var unsavedForPeek: { pathname: string; search: string; answer: Promise<string> } | undefined;
 /** On that page, in the peek. */
-declare var unsavedHtml: Promise<string> | undefined;
+declare var unsavedAnswer: Promise<string> | undefined;
 
 /** Whether Escape would close the peek this page is shown in, as it does nothing else in it; only there. */
 declare var wouldEscapeClosePeek: (() => boolean) | undefined;

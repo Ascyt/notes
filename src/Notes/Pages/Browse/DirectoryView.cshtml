@@ -48,7 +48,10 @@
     if (Model.ConfigAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.Config(isFile: false, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
+    {
         toolbarButtons.Add(Buttons.Preferences());
+        toolbarButtons.Add(Buttons.Information(isFile: false));
+    }
     // (Only an admin may ask for what isn't listed, and only where there is some)
     if (Model.IsAdmin && Model.HasUnlisted && !Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.ShowUnlisted(Model.ShowsUnlisted));
@@ -71,6 +74,10 @@
 
 <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="breadcrumb"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
+@if (!Model.ShowsEarlierState)
+{
+    <script component-asset="@Notes.Features.Information._InformationModal.Script"></script>
+}
 @if (Model.HistoryButton.CanBeUsed)
 {
     <partial name="/Features/HistoryViewing/Views/_HistoryDialogScript.cshtml" model='new _HistoryDialogScript { Kind = "directory" }'/>

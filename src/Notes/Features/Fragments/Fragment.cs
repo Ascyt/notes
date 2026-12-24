@@ -32,6 +32,9 @@ public interface IAppFragment : IFragment
 /// </summary>
 public interface IEntryFragment : IFragment
 {
-    /// <summary>Null for whoever doesn't get it.</summary>
-    FragmentView? ViewFor(EntryRequest request);
+    /// <summary>Null for whoever doesn't get it. A fragment that has to wait for something implements <see cref="ViewForAsync"/> instead.</summary>
+    FragmentView? ViewFor(EntryRequest request) => null;
+
+    /// <summary>What is asked for; by default <see cref="ViewFor"/>.</summary>
+    Task<FragmentView?> ViewForAsync(EntryRequest request) => Task.FromResult(ViewFor(request));
 }

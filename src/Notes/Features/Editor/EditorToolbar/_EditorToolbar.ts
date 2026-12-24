@@ -80,15 +80,6 @@
             else
                 openMenu(menuButton, itemsOf(menuButton).find(item => item.getAttribute('aria-disabled') !== 'true')!);
         });
-        // Back to the text, rather than to the button
-        menuButton.parentElement!.addEventListener('keydown', function (e) {
-            if (e.key !== 'Escape' || !menuButton.classList.contains('show'))
-                return;
-            e.preventDefault();
-            e.stopPropagation();
-            bootstrap.Dropdown.getOrCreateInstance(menuButton).hide();
-            shownEditor.focus();
-        }, true);
     }
 
     // The shortcut of a button that is disabled where the cursor is does nothing, rather than what the browser or the code editor has it for.
@@ -96,6 +87,15 @@
     window.addEventListener('keydown', function (e) {
         if (!(e.target instanceof Element && e.target.closest('#editor, #simple-editor, #editor-toolbar')))
             return;
+        // Escape in a menu leads back to the text, where Bootstrap would lead to the menu's button
+        const openMenuButton = menuButtons.find(button => button.classList.contains('show'));
+        if (e.key === 'Escape' && openMenuButton) {
+            e.preventDefault();
+            e.stopPropagation();
+            bootstrap.Dropdown.getOrCreateInstance(openMenuButton).hide();
+            shownEditor.focus();
+            return;
+        }
         if (isUpdating)
             showWhereTheCursorIs();
         // (While writing, the headings have their shortcut before the page's menu, where it leads to Hangfire)

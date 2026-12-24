@@ -40,13 +40,7 @@ Not built yet: the colors, which are `previewColor` in the rendered file, and re
 
 ### Writing Markdown, and information about entries
 
-Specified in [Writing Markdown](../usage/writing-markdown.md), [Markdown for elsewhere](../usage/commonmark.md) and [Information about an entry](../usage/information.md). Built so far: the [editor toolbar](../usage/writing-markdown.md#the-editor-toolbar), with switching markup on and off, the [help of the editor](../usage/writing-markdown.md#the-help-of-the-editor), and the [boxes](../usage/writing-markdown.md#boxes) of the code editor.
-
-Not built yet, in the order it is planned:
-
-1. **Lists and folding** ([Lists](../usage/writing-markdown.md#lists), [Folding](../usage/writing-markdown.md#folding)): `. ` as a numbered list, in the preview and the editors, and counting on after an item was put in. The numbered list button writes `1. ` until then, and the button that folds or unfolds all isn't there yet.
-2. **Markdown for elsewhere** ([Markdown for elsewhere](../usage/commonmark.md)).
-3. **Information about files**, and about directories without sizes ([Information about an entry](../usage/information.md)).
+Specified in [Writing Markdown](../usage/writing-markdown.md), [Markdown for elsewhere](../usage/commonmark.md) and [Information about an entry](../usage/information.md). Built so far: the [editor toolbar](../usage/writing-markdown.md#the-editor-toolbar), with switching markup on and off, the [help of the editor](../usage/writing-markdown.md#the-help-of-the-editor), the [boxes](../usage/writing-markdown.md#boxes) of the code editor, [lists](../usage/writing-markdown.md#lists) that count by themselves, [folding](../usage/writing-markdown.md#folding), [Markdown for elsewhere](../usage/commonmark.md), and the [information about an entry](../usage/information.md), for a directory only its times and how many entries are directly in it.
 
 Not planned yet: **the sizes of directories** ([Information about a directory](../usage/information.md#a-directory)), how many entries are further down in them, and what takes up the room.
 

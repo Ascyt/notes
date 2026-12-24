@@ -4,7 +4,7 @@ The app has Markdown of its own, where that makes more sense than the standard: 
 
 The Markdown icon in the toolbar of a Markdown file (or `m`), both in the preview and in the editor, opens it (`?commonMark`). As every such link, it also opens in a [peek](browsing.md#peek), with Shift and a click.
 
-It shows the translated text in the editor, read-only. The copy icon in the toolbar puts all of it on the clipboard. The file itself is never changed. Opened from the editor in a peek, it has what isn't saved yet, as the preview does. An earlier state of a file can be translated too.
+It shows the translated text in the editor, read-only. The copy icon in the toolbar (or Alt+C) puts all of it on the clipboard; where the browser doesn't allow that, it selects all of it, for Ctrl+C. The file itself is never changed. Opened from the editor in a peek, it has what isn't saved yet, as the preview does. Opened as a page, it is the file as it was saved. An earlier state of a file can be translated too.
 
 ## What it is translated to
 

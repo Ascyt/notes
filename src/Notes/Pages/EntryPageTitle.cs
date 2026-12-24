@@ -37,6 +37,8 @@ public static class EntryPageTitle
         // (In UTC as the address has it; the card of the earlier state puts it into the browser's time zone, _EarlierStateCard.ts)
         if (page.EarlierStateCard is { } earlier)
             return texts.EarlierState(EarlierStateTime.Format(earlier.Time), earlier.ShowsChanges);
+        if (page.File is { Translation: not null })
+            return texts.CommonMarkState;
         if (page.File is { IsBinary: false, ShowsPreview: false } file)
             return file.CanWrite ? texts.EditingState : file.IsMarkdown ? texts.SourceState : null;
         return null;

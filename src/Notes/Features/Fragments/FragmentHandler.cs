@@ -13,6 +13,6 @@ public sealed class FragmentHandler(IEnumerable<IEntryFragment> fragments, Fragm
     // (What more one needs is asked by the fragment itself)
     public AccessNeeded Needs => AccessNeeded.Readable;
 
-    public Task<IActionResult> GetAsync(EntryRequest request)
-        => Task.FromResult(answers.Of(request.Context, _byName.GetValueOrDefault(request.Value)?.ViewFor(request)));
+    public async Task<IActionResult> GetAsync(EntryRequest request)
+        => answers.Of(request.Context, _byName.GetValueOrDefault(request.Value) is { } fragment ? await fragment.ViewForAsync(request) : null);
 }

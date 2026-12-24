@@ -19,6 +19,16 @@ public class MarkdownTexts
     public virtual string TooSlowToRender => "Shown as source: rendering this file takes too long.";
     public virtual string CantBeRendered => "Shown as source: this file can't be rendered (its contents may be nested too deeply).";
 
+    // In place of the file as Markdown for elsewhere, where there is none
+
+    public virtual string TooLargeToTranslate(string most) => $"Files larger than {most} can't be shown as Markdown for other apps.";
+    public virtual string TranslationTooLarge(string most) => $"As Markdown for other apps, this file would be larger than {most}, which is the most that can be shown.";
+    public virtual string TooSlowToTranslate => "This file can't be shown as Markdown for other apps: it takes too long.";
+    public virtual string CantBeTranslated => "This file can't be shown as Markdown for other apps (its contents may be nested too deeply).";
+
+    /// <summary>What the editor says when typing into it.</summary>
+    public virtual string TranslationCantBeChanged => "This is the file as Markdown for other apps, which can only be copied.";
+
     // The scripts'
 
     /// <summary>Of the link after a heading.</summary>

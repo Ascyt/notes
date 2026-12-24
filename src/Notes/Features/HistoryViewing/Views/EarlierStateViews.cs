@@ -51,7 +51,7 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
 
     /// <param name="addressOfNow">The address of the entry as it is now, which the view of a commit leads back to.</param>
     public async Task<FileView> CreateFileViewAsync(ClaimsPrincipal user, string virtualPath, ShowEntryAsItWas shown, string addressOfNow,
-        bool editRequested, string siteHost)
+        IQueryCollection query, string siteHost, string siteAddress)
     {
         LibGit2Sharp.Blob blob = shown.Entry.Blob!;
         FileView file = new()
@@ -65,8 +65,10 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
             CommitSidebar = CommitViewSidebar(user, shown.State, shown.PhysicalPath, shown.Shown, "file", addressOfNow),
             CommitChangesButton = WayToChanges(user, shown, "file"),
             ParentsWithoutHistory = ParentsWithoutHistory(user, shown.State, shown.PhysicalPath),
-            EditRequested = editRequested,
+            EditRequested = query.ContainsKey("edit"),
+            TranslationRequested = query.ContainsKey(Markdown.CommonMark.MarkdownTranslation.Parameter),
             SiteHost = siteHost,
+            SiteAddress = siteAddress,
             DeleteDeniedReason = texts.CantBeChanged,
             RenameDeniedReason = texts.CantBeChanged
         };

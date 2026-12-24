@@ -121,7 +121,7 @@ A fragment is a part of a page that the browser fetches on its own, as HTML: a d
 | `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the peek, the kill switch |
 | `IEntryFragment` | Like an action of the entry (`FragmentHandler`), for who may read it | What is about the entry: uploading, its history, downloading an archive |
 
-Each says itself who gets it (`ViewFor` gives null for everyone else), and is answered with 404 otherwise, like one that doesn't exist. Hiding the button is not enough.
+Each says itself who gets it (`ViewFor`, or `ViewForAsync` for one that has to wait for something, gives null for everyone else), and is answered with 404 otherwise, like one that doesn't exist. Hiding the button is not enough.
 
 An action of its own can answer with HTML in the same way (`FragmentAnswers`), where it has a query rather than a name: the results of the runner (`?runner=`, `_RunnerResults`).
 
@@ -173,6 +173,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `CreateTexts`, `RenameTexts`, `SelectionTexts`, `UploadTexts`, `TransferTexts`, `ArchiveTexts` | The components of those names (the archive's is the dialog that asks how to make one), and what their handlers answer |
 | `BusyTexts` | What covers the page while something long runs (`_BusyOverlay`, see `whileBusy` in `site.ts`) |
 | `EditorTexts`, `EditorToolbarTexts`, `EditorHelpTexts`, `InsertMediaTexts`, `MarkdownTexts`, `MediaTexts` | The editors with their toolbar and help, and the dialog that puts a file into a Markdown file, the preview, what is shown of media |
+| `InformationTexts` | The dialog with what there is to know about an entry |
 | `HistoryTexts` | The history views, and the description of a commit |
 | `ConfigEditorTexts`, `ConfigTexts` | The configuration editor, and what is said about a configuration (errors, the meaning of each setting) |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |

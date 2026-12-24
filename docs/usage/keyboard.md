@@ -10,6 +10,7 @@ How the shortcuts are made:
 - **What is done less often has a modifier**, such as Alt+PageDown to download or Alt+ArrowUp (or Backspace) to go to the parent directory. Home goes to the root. On the permissions, configuration and preferences of an entry, Backspace goes back to the entry, and Alt+ArrowUp to its parent directory. While the code editor has the focus, Alt+ArrowUp moves the line up instead; Escape leaves the editor.
 - **Shift and a click opens a [peek](browsing.md#peek)**, and so does Shift+Enter while an entry has the focus. While the peek is open, the shortcuts are its own, and Escape closes it where it does nothing else.
 - **While writing**, the usual shortcuts of a text editor work, such as Ctrl+B for bold text in a Markdown file: see [Writing Markdown](writing-markdown.md#the-editor-toolbar). Ctrl+F1 lists those of the editor itself, such as Ctrl+G to go to a line.
+- **Help is on F1**: F1 is for the [information about an entry](information.md), Ctrl+F1 for the help of the editor, Alt+F1 for the About page.
 - **What is rare or dangerous has several**, such as Ctrl+Alt+Shift+Delete for the kill switch.
 - **A group of rarely used links has one shortcut for all of them**, which moves the focus to the group; from there Tab goes through the links and Enter opens one. The links at the bottom of the page work like this (Alt+Shift+F).
 - **In a dialog**, Enter confirms and Escape cancels. One that is longer than the screen scrolls with the arrow keys up and down as soon as it opens.

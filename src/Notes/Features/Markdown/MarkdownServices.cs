@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.EntryActions;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Preview;
 
 namespace Notes.Features.Markdown;
@@ -16,11 +17,12 @@ public static class MarkdownServices
         _ = services.AddSingleton<References.ReferenceResolver>();
         _ = services.AddSingleton<References.InplaceFiles>();
         _ = services.AddSingleton<MarkdownPreviews>();
+        _ = services.AddSingleton<UnsavedMarkdown>();
         // The titles of the markdown files, read once and kept up to date (walked when the app starts, see NotesHosting)
         _ = services.AddSingleton<Titles.MarkdownTitleIndex>();
         _ = services.AddScoped<Titles.RescanMarkdownTitlesJob>();
         _ = services.AddSingleton<Preview.Live.LivePreviews>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Preview.Live.LivePreviews>());
-        return services.AddEntryAction<RenderUnsavedHandler>().AddEntryAction<Cards.ReferenceCardHandler>();
+        return services.AddEntryAction<RenderUnsavedHandler>().AddEntryAction<TranslateUnsavedHandler>().AddEntryAction<Cards.ReferenceCardHandler>();
     }
 }

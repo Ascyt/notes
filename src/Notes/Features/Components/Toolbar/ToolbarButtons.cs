@@ -51,6 +51,16 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "preview-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?",
             HasPeek: true);
 
+    /// <summary>From a markdown file, or its editor, to the file as Markdown for elsewhere (docs/usage/commonmark.md).</summary>
+    public ToolbarButton CommonMark()
+        => new(Id: "commonmark-button", Group: ToolbarGroup.Editing, Icon: "fa-brands fa-markdown", Label: texts.CommonMark, Key: "m",
+            Href: "?" + Markdown.CommonMark.MarkdownTranslation.Parameter, HasPeek: true);
+
+    /// <summary>Puts all of the text of the editor on the clipboard (FileView.ts).</summary>
+    public ToolbarButton CopyAll()
+        => new(Id: "copy-all-button", Group: ToolbarGroup.Editing, Icon: "fa-regular fa-copy", Label: texts.CopyAll, Key: "!c",
+            Tone: ToolbarTone.Primary);
+
     /// <summary>
     /// Uploads an image, video or any other file and writes a link to it into the markdown file where the cursor is (_InsertMedia).
     /// </summary>
@@ -169,6 +179,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton Preferences()
         => new(Id: "preferences-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-sliders",
             Label: texts.Preferences, Key: "p", Href: "?preferences", HasPeek: true);
+
+    /// <summary>Opens what there is to know about the entry (information.ts). Not in earlier states, which have no times and sizes of their own.</summary>
+    public ToolbarButton Information(bool isFile)
+        => new(Id: "information-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-file-circle-question", Label: texts.Information(isFile), Key: "F1");
 
     /// <summary>Puts <c>{}</c> into the editor of the preferences of an entry (it is only saved by Save).</summary>
     public ToolbarButton ResetPreferences()

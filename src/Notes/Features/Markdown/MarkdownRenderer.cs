@@ -10,6 +10,7 @@ using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Notes.Features.Editor;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
 
@@ -66,35 +67,44 @@ public static class MarkdownRenderer
         return Pipelines.Count < MostPipelines ? Pipelines.GetOrAdd(firstCharacters, made) : made;
     }
 
-    private static MarkdownPipeline MakePipeline(string keywordStarts) => new MarkdownPipelineBuilder()
-        .DisableHtml()
-        .UseAbbreviations()
-        .UseAlertBlocks()
-        .UseAutoIdentifiers()
-        .UseAutoLinks()
-        .UseCitations()
-        .UseCustomContainers()
-        .UseDefinitionLists()
-        .UseEmojiAndSmiley(enableSmileys: false) // :joy: becomes an emoji, but :) stays as written
-        .UseEmphasisExtras()
-        .UseFigures()
-        .UseFooters()
-        .UseFootnotes()
-        .UseGridTables()
-        .UseListExtras()
-        .Use<CountingLists>()
-        .UseMathematics()
-        .UsePipeTables()
-        .UseSoftlineBreakAsHardlineBreak() // a line break in the text is one in the preview, as such text is written line by line
-        .UseTaskLists()
-        .Use<HighlightedCode>()
-        .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
-        .Use<MarkdownMedia>() // an image that is a video or audio file gets a player
-        .Use(new ReferenceExtension(keywordStarts)) // (before what else starts with "<")
-        .UseGenericAttributes() // last, as Markdig asks
-        .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
-        .Use<RenderingTime.Extension>() // (asked before all other parsers, so added once they are there)
-        .Build();
+    /// <summary>What writes the HTML of a translation (<see cref="CommonMarkTranslator"/>): the same extensions, without what is only for the page.</summary>
+    private static readonly MarkdownPipeline PlainHtmlPipeline = MakePipeline("", forThePage: false);
+
+    private static MarkdownPipeline MakePipeline(string keywordStarts, bool forThePage = true)
+    {
+        MarkdownPipelineBuilder builder = new MarkdownPipelineBuilder()
+            .DisableHtml()
+            .UseAbbreviations()
+            .UseAlertBlocks()
+            .UseAutoIdentifiers()
+            .UseAutoLinks()
+            .UseCitations()
+            .UseCustomContainers()
+            .UseDefinitionLists()
+            .UseEmojiAndSmiley(enableSmileys: false) // :joy: becomes an emoji, but :) stays as written
+            .UseEmphasisExtras()
+            .UseFigures()
+            .UseFooters()
+            .UseFootnotes()
+            .UseGridTables()
+            .UseListExtras()
+            .Use<CountingLists>()
+            .UseMathematics()
+            .UsePipeTables()
+            .UseSoftlineBreakAsHardlineBreak() // a line break in the text is one in the preview, as such text is written line by line
+            .UseTaskLists();
+        if (forThePage)
+            _ = builder
+                .Use<HighlightedCode>()
+                .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
+                .Use<MarkdownMedia>(); // an image that is a video or audio file gets a player
+        return builder
+            .Use(new ReferenceExtension(keywordStarts)) // (before what else starts with "<")
+            .UseGenericAttributes() // last, as Markdig asks
+            .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
+            .Use<RenderingTime.Extension>() // (asked before all other parsers, so added once they are there)
+            .Build();
+    }
 
     /// <param name="markdown">The text of the file.</param>
     /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenReference, ReferenceTarget?}?)"/>
@@ -114,26 +124,8 @@ public static class MarkdownRenderer
     public static RenderedMarkdown Render(MarkdownSource source, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
     {
-        string markdown = source.Text;
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
-        KeywordsInText? keywords = KeywordsInText.Among(references, source);
-        MarkdownPipeline pipeline = PipelineFor(keywords);
-        MarkdownDocument document = Parse(markdown, pipeline, keywords, time);
-        CountingLists.Count(document, markdown);
-        MarkdownLists.SplitAtBlankLines(document, markdown);
-        MarkdownSections.MakeNamesUnique(document);
-        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
-        {
-            ReferenceTarget? target = null;
-            reference.IsLookedUp = references?.TryGetValue(
-                reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory), out target) == true;
-            reference.Target = target;
-            // (A link leads to the file in any case, but there is nothing to put in place)
-            if (target is { LacksSection: true } && reference.Type == ReferenceType.Inplace)
-                reference.Target = null;
-            if (reference.Target?.Keyword is { } keyword)
-                ShowKeyword(reference, keyword);
-        }
+        MarkdownDocument document = Read(source, references, time, out MarkdownPipeline pipeline);
         SourcePositions positions = new(source);
         bool hasMath = false, hasDiagrams = false, hasAbbreviations = false;
         foreach (MarkdownObject node in document.Descendants())
@@ -175,6 +167,48 @@ public static class MarkdownRenderer
 
         IReadOnlyList<string> blocks = RenderBlocks(document, pipeline, time);
         return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
+    }
+
+    /// <summary>
+    /// The text as Markdown for elsewhere (docs/usage/commonmark.md), read just as <see cref="Render(MarkdownSource, string, string, TimeSpan?,
+    /// IReadOnlyDictionary{WrittenReference, ReferenceTarget?}?)"/> reads it.
+    /// </summary>
+    /// <param name="mostCharacters">How long the translation may get.</param>
+    /// <returns>The translation, or null if it would be longer.</returns>
+    /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
+    /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
+    public static string? Translate(MarkdownSource source, FullAddresses addresses, TimeSpan mostTime, int mostCharacters,
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
+    {
+        RenderingTime time = new(mostTime);
+        MarkdownDocument document = Read(source, references, time, out _);
+        return new CommonMarkTranslator(source, document, addresses, PlainHtmlPipeline, time).Translate(mostCharacters);
+    }
+
+    /// <summary>Parses the text, and settles what depends on more than one place in it: the numbers of lists, the names of sections, the references.</summary>
+    private static MarkdownDocument Read(MarkdownSource source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references,
+        RenderingTime time, out MarkdownPipeline pipeline)
+    {
+        string markdown = source.Text;
+        KeywordsInText? keywords = KeywordsInText.Among(references, source);
+        pipeline = PipelineFor(keywords);
+        MarkdownDocument document = Parse(markdown, pipeline, keywords, time);
+        CountingLists.Count(document, markdown);
+        MarkdownLists.SplitAtBlankLines(document, markdown, time);
+        MarkdownSections.MakeNamesUnique(document);
+        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
+        {
+            ReferenceTarget? target = null;
+            reference.IsLookedUp = references?.TryGetValue(
+                reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory), out target) == true;
+            reference.Target = target;
+            // (A link leads to the file in any case, but there is nothing to put in place)
+            if (target is { LacksSection: true } && reference.Type == ReferenceType.Inplace)
+                reference.Target = null;
+            if (reference.Target?.Keyword is { } keyword)
+                ShowKeyword(reference, keyword);
+        }
+        return document;
     }
 
     private static MarkdownDocument Parse(string markdown, MarkdownPipeline pipeline, KeywordsInText? keywords, RenderingTime time)

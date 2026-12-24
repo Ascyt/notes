@@ -19,8 +19,8 @@
     if (window.isInPeek) {
         const unsaved = outer.unsavedForPeek;
         outer.unsavedForPeek = undefined;
-        if (unsaved?.pathname === window.location.pathname)
-            window.unsavedHtml = unsaved.html;
+        if (unsaved?.pathname === window.location.pathname && unsaved.search === window.location.search)
+            window.unsavedAnswer = unsaved.answer;
     }
 
     // ---- Opening it
@@ -37,9 +37,11 @@
     }
 
     function open(link: HTMLAnchorElement): void {
-        // From the editor of a Markdown file to the file: with what isn't saved
-        const html = link.pathname === window.location.pathname && link.search === '' ? window.renderUnsaved?.() : null;
-        outer.unsavedForPeek = html ? { pathname: link.pathname, html } : undefined;
+        // From the editor of a Markdown file to the file, or to it as Markdown for elsewhere: with what isn't saved
+        const { pathname, search } = link;
+        const shownAs = search === '' ? 'render' : search === '?commonMark' ? 'commonMark' : null;
+        const answer = shownAs && pathname === window.location.pathname ? window.renderUnsaved?.(shownAs) : null;
+        outer.unsavedForPeek = answer ? { pathname, search, answer } : undefined;
         if (window.isInPeek) {
             window.location.href = link.href;
             return;
@@ -173,7 +175,9 @@
                 showKeyHints(false);
             });
             shown.closePeek = close;
-            if (shown.location.pathname === window.location.pathname && shown.document.getElementById('file-editor-options'))
+            // (Not the file as Markdown for elsewhere, which is shown in the editor too)
+            if (shown.location.pathname === window.location.pathname && shown.document.getElementById('file-editor-options')
+                && !new URLSearchParams(shown.location.search).has('commonMark'))
                 hasEditedSameFile = true;
 
             // The shortcuts of the dialog are shown with those of the page: that of the X only while Escape is left to it
@@ -195,8 +199,8 @@
 
             const send = shown.fetch;
             shown.fetch = function (input, init) {
-                // (Rendering what isn't saved changes nothing)
-                if ((init?.method ?? 'GET').toUpperCase() !== 'GET' && !String(input).endsWith('?render'))
+                // (Rendering or translating what isn't saved changes nothing)
+                if ((init?.method ?? 'GET').toUpperCase() !== 'GET' && !/\?(render|commonMark)$/.test(String(input)))
                     hasChanged = true;
                 return send.call(shown, input, init);
             };

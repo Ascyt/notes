@@ -209,4 +209,26 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
             Assert.Equal(before.Replace("|", ""), await Page.EvaluateAsync<string>("() => shownEditor.read().text"));
         }
     }
+
+    [Fact]
+    public async Task An_item_without_a_number_has_the_color_of_one_with_a_number_also_further_in()
+    {
+        string path = NewPath();
+        _ = Tree.File(path, "1. a\n    1. b\n\n. a\n    . b");
+        await OpenAsync($"/{path}?edit&editor=code");
+        await WaitForEditorAsync();
+
+        // (The colors come a moment after the text)
+        _ = await Page.WaitForFunctionAsync("""
+            () => {
+                const colorOf = start => {
+                    const span = [...document.querySelectorAll('#editor .view-line span span')]
+                        .find(part => part.textContent.replaceAll('\u00a0', ' ').startsWith(start));
+                    return span && getComputedStyle(span).color;
+                };
+                return colorOf('1. ') && colorOf('1. ') === colorOf('. ') && colorOf('    1. ') === colorOf('    . ')
+                    && colorOf('1. ') !== colorOf('a');
+            }
+            """);
+    }
 }

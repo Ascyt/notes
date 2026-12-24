@@ -39,6 +39,9 @@ public static class EditorAssets
     /// <summary>What folds in a Markdown file.</summary>
     public const string MarkdownFolding = "Features/Editor/MarkdownMarkup/markdown-folding.js";
 
+    /// <summary>The colors of lists that count by themselves, in the code editor.</summary>
+    public const string MarkdownHighlighting = "Features/Editor/MarkdownMarkup/markdown-highlighting.js";
+
     /// <summary>Folding in the code editor: the part the cursor is in, or everything.</summary>
     public const string Folding = "Features/Editor/editor-folding.js";
 

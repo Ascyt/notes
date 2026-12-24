@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Notes.Features.Helpers;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Preview;
 using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
@@ -48,6 +49,16 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     /// </summary>
     private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References);
 
+    /// <summary>The same for a translation, in which the addresses are full ones.</summary>
+    private sealed record TranslationKey(string SourceHash, string PageAddress, string RawQuery, string References);
+
+    /// <summary>A text with the files put in place in it, and where its references lead for the reader (null if it has none).</summary>
+    private sealed record PreparedText(MarkdownSource Source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? References)
+    {
+        public string SourceHash => HashOf((Source.Text, Source.Parts));
+        public string ReferencesHash => References is null ? "" : HashOf(References.ToList());
+    }
+
     /// <summary>For <see cref="ReferencesIn"/>, which depends on the text, and where there are keywords on which count in which part of it.</summary>
     private sealed record ReferencesKey(string TextHash, string Keywords);
 
@@ -59,7 +70,33 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     {
         if (Encoding.UTF8.GetByteCount(markdown) > limits.MaxRenderedMarkdownBytes)
             return AsSource(markdown, "too-large", texts.TooLargeToRender(ByteSizes.Format(limits.MaxRenderedMarkdownBytes)));
+        if (await PrepareAsync(markdown, page) is not { } prepared)
+            return TooSlow(markdown);
 
+        Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash);
+        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References));
+    }
+
+    /// <summary>
+    /// The text as Markdown for elsewhere (docs/usage/commonmark.md), or why there is none. Asked in the request of the reader, as <see
+    /// cref="RenderAsync"/> is, and within the same limits.
+    /// </summary>
+    /// <param name="siteAddress">The full address of the site (<c>https://notes.example</c>), for the links.</param>
+    public async Task<MarkdownTranslation> TranslateAsync(string markdown, MarkdownPage page, string siteAddress)
+    {
+        if (Encoding.UTF8.GetByteCount(markdown) > limits.MaxRenderedMarkdownBytes)
+            return MarkdownTranslation.None(texts.TooLargeToTranslate(ByteSizes.Format(limits.MaxRenderedMarkdownBytes)));
+        if (await PrepareAsync(markdown, page) is not { } prepared)
+            return MarkdownTranslation.None(texts.TooSlowToTranslate);
+
+        Uri pageAddress = new(siteAddress + (resolver?.SourceFileOf(page.PhysicalPath).Address ?? "/"));
+        TranslationKey key = new(prepared.SourceHash, pageAddress.AbsoluteUri, page.RawQuery, prepared.ReferencesHash);
+        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Translate(prepared, new FullAddresses(pageAddress, page.RawQuery)));
+    }
+
+    /// <summary>What the text is made of for the reader, or null if finding that takes too long.</summary>
+    private async Task<PreparedText?> PrepareAsync(string markdown, MarkdownPage page)
+    {
         MarkdownSource source = new(markdown, resolver?.DirectoryOf(page.PhysicalPath) ?? "");
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null;
         IReadOnlySet<WrittenReference> withoutSection = new HashSet<WrittenReference>();
@@ -70,12 +107,12 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                 && found.References.Any(reference => reference.CanBeReplaced && resolver.MayBeInplace(source.Parts[0].File.Directory, reference.Reference)))
             {
                 if (await inplace.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)
-                    return TooSlow(markdown);
+                    return null;
                 (source, withoutSection) = (stitched.Source, stitched.WithoutSection);
                 found = await FindReferencesAsync(source);
             }
             if (found.TookTooLong)
-                return TooSlow(markdown);
+                return null;
             if (found.References.Count > 0)
                 references = resolver.Resolve([.. found.References
                     .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory))
@@ -83,9 +120,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                     .ToDictionary(found => found.Key, found => withoutSection.Contains(found.Key) && found.Value is not null
                         ? found.Value with { LacksSection = true } : found.Value);
         }
-
-        Key key = new(HashOf((source.Text, source.Parts)), page.SiteHost.ToLowerInvariant(), page.RawQuery, references is null ? "" : HashOf(references.ToList()));
-        return await DoOnceAsync(key, source.Text.Length, () => Render(markdown, source, page, references));
+        return new PreparedText(source, references);
     }
 
     /// <summary>The same for two that have the same in them.</summary>
@@ -171,6 +206,26 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         {
             logger.LogInformation(e, "A markdown file could not be rendered, and is shown as source");
             return AsSource(markdown, "not-renderable", texts.CantBeRendered);
+        }
+    }
+
+    private MarkdownTranslation Translate(PreparedText prepared, FullAddresses addresses)
+    {
+        try
+        {
+            // (More than that isn't shown in the editor either)
+            return MarkdownRenderer.Translate(prepared.Source, addresses, MostTime, limits.MaxTextBytes, prepared.References) is { } translated
+                ? new MarkdownTranslation(translated, null)
+                : MarkdownTranslation.None(texts.TranslationTooLarge(ByteSizes.Format(limits.MaxTextBytes)));
+        }
+        catch (RenderingTookTooLongException)
+        {
+            return MarkdownTranslation.None(texts.TooSlowToTranslate);
+        }
+        catch (Exception e)
+        {
+            logger.LogInformation(e, "A markdown file could not be translated to CommonMark");
+            return MarkdownTranslation.None(texts.CantBeTranslated);
         }
     }
 

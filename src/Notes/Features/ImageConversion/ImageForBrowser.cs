@@ -5,6 +5,9 @@ namespace Notes.Features.ImageConversion;
 /// <summary>An image converted for the browser, and its media type.</summary>
 public sealed record ConvertedImage(byte[] Contents, string ContentType);
 
+/// <summary>How large an image is shown, in pixels.</summary>
+public sealed record ImageDimensions(uint Width, uint Height);
+
 /// <summary>Converts images the browser can't show (see <see cref="ConvertedImageFormats"/>) into JPEG, or PNG where they are transparent.</summary>
 public static class ImageForBrowser
 {
@@ -76,6 +79,30 @@ public static class ImageForBrowser
         {
             byte[] contents = readContents();
             return MakeThumbnail(contents, formatOf(contents));
+        }, cancellation);
+
+    /// <summary>
+    /// How large the image is, from what its file says of itself: the picture isn't decoded. Read as <paramref name="format"/>, or as what its
+    /// contents are (<see cref="ConvertedImageFormats.BrowserFormatOfContents"/>).
+    /// </summary>
+    /// <exception cref="MagickException">The contents aren't an image of that format, or one that can be read.</exception>
+    public static Task<ImageDimensions> DimensionsAsync(string path, MagickFormat format, CancellationToken cancellation)
+        => InTurnAsync(() =>
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            byte[] start = new byte[16];
+            int length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            stream.Position = 0;
+            MagickReadSettings settings = new()
+            {
+                Format = ConvertedImageFormats.BrowserFormatOfContents(start.AsSpan(0, length), format), FrameIndex = 0, FrameCount = 1
+            };
+            using MagickImage image = new();
+            image.Ping(stream, settings);
+            // (Turned by the camera, it is shown on its side: 5 to 8 are those of EXIF)
+            return (int)image.Orientation >= 5
+                ? new ImageDimensions(image.Height, image.Width)
+                : new ImageDimensions(image.Width, image.Height);
         }, cancellation);
 
     private static ConvertedImage MakeThumbnail(byte[] contents, MagickFormat format)

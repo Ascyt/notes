@@ -9,6 +9,7 @@ using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Markdown;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
 
@@ -23,8 +24,9 @@ namespace Notes.Pages.Editor;
 /// The version of the text the page got (<see cref="Features.Editor.FileVersions"/>), which a save names, so that it doesn't overwrite what
 /// someone else saved meanwhile.
 /// </param>
+/// <param name="IsTranslation">Whether it is the file as Markdown for elsewhere instead (<see cref="FileView.Translation"/>).</param>
 public sealed record FileEditorOptions(bool CanWrite, string Contents, string Language, string MonacoPath, string ReadOnlyMessage,
-    bool SuggestsWords, uint Version);
+    bool SuggestsWords, uint Version, bool IsTranslation);
 
 /// <summary>A file as an earlier state has it (<c>?before=</c> or <c>?commit=</c>), shown instead of the one on disk.</summary>
 /// <param name="Shown">Which state it is, as the address has it.</param>
@@ -123,6 +125,9 @@ public class FileView : PageModel
     /// <summary>Whether the address asked for the editor (<c>?edit</c>). Only a markdown file has anything else to show.</summary>
     public bool EditRequested { get; init; }
 
+    /// <summary>Whether the address asked for the file as Markdown for elsewhere (<c>?commonMark</c>), which wins over <c>?edit</c>.</summary>
+    public bool TranslationRequested { get; init; }
+
     /// <summary>The largest text that is shown (<see cref="LimitsConfig.MaxTextBytes"/>).</summary>
     public int MaxTextBytes { get; init; } = new LimitsConfig().MaxTextBytes;
 
@@ -140,19 +145,36 @@ public class FileView : PageModel
     public bool IsTooLarge { get; private set; }
 
     /// <summary>Whether the file is markdown, which is shown rendered unless it is being edited.</summary>
-    public bool IsMarkdown => !IsBinary && Path.GetExtension(VirtualPath).Equals(".md", StringComparison.OrdinalIgnoreCase);
+    public bool IsMarkdown => !IsBinary && HasMarkdownName;
+
+    private bool HasMarkdownName => Path.GetExtension(VirtualPath).Equals(".md", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether there is a page of the file as Markdown for elsewhere. One that is too large has the page that says so.</summary>
+    public bool CanBeTranslated => IsMarkdown || (IsTooLarge && HasMarkdownName);
 
     /// <summary>
     /// Whether the page shows the rendered markdown instead of the editor. That is the default for a markdown file; asking for the editor
     /// shows its source, read-only for whoever may not change it (and in an earlier state). Any other text is only ever shown in the editor.
     /// </summary>
-    public bool ShowsPreview => IsMarkdown && !EditRequested;
+    public bool ShowsPreview => IsMarkdown && !EditRequested && !TranslationRequested;
+
+    /// <summary>The file as Markdown for elsewhere, shown read-only in the editor in place of its text; null unless it was asked for.</summary>
+    public MarkdownTranslation? Translation { get; private set; }
+
+    /// <summary>What the editor shows.</summary>
+    public string EditorText => Translation?.Text ?? Contents;
+
+    /// <summary>Whether the text in the editor may be changed.</summary>
+    public bool CanEdit => CanWrite && Translation is null;
 
     /// <summary>The title of a markdown file (its first top-level heading), which the listing shows in place of its name, or null.</summary>
     public string? Title => IsMarkdown ? MarkdownTitles.Of(Contents) : null;
 
     /// <summary>The host the page is served from, which links in the rendered markdown lead to without opening a new tab.</summary>
     public string SiteHost { get; init; } = "";
+
+    /// <summary>The full address of the site (<c>https://notes.example</c>), which the links in a translation have.</summary>
+    public string SiteAddress { get; init; } = "";
 
     /// <summary>The rendered markdown. Only made when <see cref="ShowsPreview"/>.</summary>
     public RenderedMarkdown Preview { get; private set; } = new("", HasMath: false, HasDiagrams: false, HasAbbreviations: false);
@@ -187,8 +209,11 @@ public class FileView : PageModel
             Contents = await reader.ReadToEndAsync();
         if (Earlier is null && LiveText is not null && await LiveText() is { } live)
             Contents = live;
+        MarkdownPage page = new(PhysicalPath, user, SiteHost, RawBytesQuery, ShowsEarlierState);
         if (ShowsPreview)
-            Preview = await previews.RenderAsync(Contents, new MarkdownPage(PhysicalPath, user, SiteHost, RawBytesQuery, ShowsEarlierState));
+            Preview = await previews.RenderAsync(Contents, page);
+        else if (IsMarkdown && TranslationRequested)
+            Translation = await previews.TranslateAsync(Contents, page, SiteAddress);
     }
 
     /// <summary>The contents of the file that is shown: as the earlier state has it, or on disk (which a save may replace meanwhile).</summary>

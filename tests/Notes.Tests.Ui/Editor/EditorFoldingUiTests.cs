@@ -82,7 +82,7 @@ public sealed class EditorFoldingUiTests(UiFixture fixture) : UiTest(fixture), I
     [Fact]
     public async Task The_button_is_only_there_in_the_code_editor()
     {
-        await OpenEditorAsync("# a\nb");
+        await OpenEditorAsync("# a\nb", "?edit"); // (which editor it is can't be changed where the address says it)
         await Expect(Page.Locator("#fold-all-button")).ToBeVisibleAsync();
 
         await Page.Keyboard.PressAsync("Alt+Shift+E");

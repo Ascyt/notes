@@ -10,6 +10,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.States;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Media;
 using Notes.Pages.Browse;
 using Notes.Pages.Editor;
@@ -81,8 +82,15 @@ public sealed class HistoryRequests(
             || query.ContainsKey(SelectionHandler.SelectionParameter)
             || (query.ContainsKey(EarlierStateParameter.Before) && query.ContainsKey(EarlierStateParameter.Commit)))
             return new(new BadRequestResult());
+        // The dialogs of an entry are about it as it is now (that of the history is asked for without a state)
+        if (query.ContainsKey(FragmentAnswers.Parameter))
+            return new(new NotFoundResult());
         // At most one of what can be read of a state, as for the entry as it is now
-        if (new[] { RawHandler.RawParameter, ThumbnailHandler.ThumbnailParameter, DownloadHandler.DownloadParameter }.Count(query.ContainsKey) > 1)
+        if (new[] { RawHandler.RawParameter, ThumbnailHandler.ThumbnailParameter, DownloadHandler.DownloadParameter, MarkdownTranslation.Parameter }
+                .Count(query.ContainsKey) > 1)
+            return new(new BadRequestResult());
+        // The changes are shown as they were made, not as anything else
+        if (query.ContainsKey(MarkdownTranslation.Parameter) && query.ContainsKey(CommitChangesRequests.ChangesParameter))
             return new(new BadRequestResult());
 
         // The changes of a commit (they are no state that could be downloaded)
@@ -157,13 +165,19 @@ public sealed class HistoryRequests(
         if (query.ContainsKey(DownloadHandler.DownloadParameter))
             return new(earlierStateRequests.DownloadAsItWas(context.User, virtualPath, shown));
 
-        // Otherwise its page, in which nothing can be changed (?edit shows the source of a markdown file, read-only)
+        FileView? file = null;
         string addressOfNow = AddressOfNow(context.Request);
+        if (!shown.Entry.IsDirectory)
+            file = await earlierStateViews.CreateFileViewAsync(context.User, virtualPath, shown, addressOfNow, query, context.Request.Host.Host,
+                $"{context.Request.Scheme}://{context.Request.Host}");
+        if (query.ContainsKey(MarkdownTranslation.Parameter) && file?.CanBeTranslated != true)
+            return new(new NotFoundResult());
+
+        // Otherwise its page, in which nothing can be changed (?edit shows the source of a markdown file, read-only)
         _EarlierStateCard card = earlierStateViews.CreateCard(context.User, shown.State, shown.Shown, addressOfNow);
         return new(null, shown.Entry.IsDirectory
             ? new EarlierStatePage(card, Directory: earlierStateViews.CreateDirectoryView(context.User, virtualPath, shown, addressOfNow))
-            : new EarlierStatePage(card, File: await earlierStateViews.CreateFileViewAsync(context.User, virtualPath, shown, addressOfNow,
-                query.ContainsKey("edit"), context.Request.Host.Host)));
+            : new EarlierStatePage(card, File: file));
     }
 
     /// <summary>

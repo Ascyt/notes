@@ -16,7 +16,7 @@ It has two parts, with a line between them. The first is only there for a Markdo
 | Strikethrough | `~~text~~` | Ctrl+Shift+X |
 | Highlight | `==text==` | Alt+Shift+H |
 | Code | `` `text` `` | Ctrl+E |
-| Heading (a menu of the six levels) | `# ` to `###### ` | Ctrl+Shift+1 to Ctrl+Shift+6 |
+| Heading (a menu of the six levels) | `# ` to `###### ` | Ctrl+Shift+1 to Ctrl+Shift+6, [Ctrl+Shift+H](#the-menus) for the menu |
 | Numbered list | `. ` | Ctrl+Shift+7 |
 | Bullet list | `- ` | Ctrl+Shift+8 |
 | Task list | `- [ ] ` | Ctrl+Shift+9 |
@@ -24,7 +24,7 @@ It has two parts, with a line between them. The first is only there for a Markdo
 | Code block | ` ``` ` on the lines before and after | Ctrl+Shift+E |
 | Link | `[text](address)` | Ctrl+K |
 | Image or another file | See [Images and other files](viewing-and-editing.md#the-editors) | Alt+I |
-| Insert (a menu) | A table, a line, an alert, a box, math, a diagram, a footnote, a caption, an abbreviation, subscript, superscript, a file in place | — |
+| Insert (a menu) | A table, a line, an alert, a box, math, a diagram, a footnote, a caption, an abbreviation, subscript, superscript, a file in place | [Alt+Shift+I](#the-menus) |
 
 The second is there for every text file:
 
@@ -37,6 +37,15 @@ The second is there for every text file:
 | Help (a question mark in a circle) | Opens [the help of the editor](#the-help-of-the-editor) | Ctrl+F1 |
 
 In a Markdown file, Ctrl+I and Ctrl+K take the place of what they do in the code editor otherwise: Ctrl+Space still shows suggestions, and the shortcuts of two steps that start with Ctrl+K are gone.
+
+### The menus
+
+Both menus can be used without a mouse. Their shortcuts open them with the focus in them: Tab and the arrow keys go through what is in them, Enter chooses, Escape goes back to the text. Holding the right Ctrl key while one is open shows the shortcuts of what is in it.
+
+- **Alt+Shift+I** opens the Insert menu at its first item.
+- **Ctrl+Shift+H** makes a heading an ordinary line again. Anywhere else, it opens the heading menu at the level of the heading above the cursor, or at the first level if there is none.
+
+While the focus is in the editor or its toolbar, Ctrl+Shift+H is always this one. Elsewhere on the page it leads admins to Hangfire.
 
 ### On and off
 
@@ -92,7 +101,7 @@ A dot without a space after it (`.gitignore`) is only text. Elsewhere, `. ` isn'
 
 ### Written numbers
 
-A list with written numbers works as in any Markdown. When Enter puts an item in the middle of one that counts up, the items after it count on, in the same step (one Ctrl+Z undoes both). Nothing else changes written numbers: not deleting an item, and not changing one by hand. A list that doesn't count up one by one (`1.` on every item, as some write it) is left alone.
+A list with written numbers works as in any Markdown. When Enter puts an item in the middle of one that counts up, the items after it count on, in the same step (one Ctrl+Z undoes both). Where a number gets longer by that (9 to 10), what is in its item moves in by one space, so that it stays in it. Nothing else changes written numbers: not deleting an item, and not changing one by hand. A list that doesn't count up one by one (`1.` on every item, as some write it) is left alone.
 
 ## Folding
 
