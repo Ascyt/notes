@@ -1,0 +1,104 @@
+# The definition of a list
+
+A [list](../usage/lists.md) is a directory with a definition: a file called `.listdef.json` in it, which says which [fields](../usage/fields.md) the Markdown files directly in the directory have. This page is about writing it.
+
+## Editing
+
+The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
+
+- **Making a list:** in a directory without a definition, the editor has an empty one, with a comment for each part. Saving it makes the directory a list. Its files stay as they are.
+- **Saving** checks the text completely, says what is wrong, and saves it exactly as written.
+- **Making it an ordinary directory again:** the bin icon deletes the definition, after asking. The items stay as they are, with their fields.
+
+Whoever may open the list may also open its definition, read-only, as most of it is seen in the table anyway. That includes the comments and the directories of `to`, so nothing belongs there that not every reader of the list may know. Changing it is changing how every item is shown and checked, so it needs what saving the [configuration](permissions.md#what-they-mean) of the directory needs (`configAllow`). In a directory that is no list, only who may make it one has the icon.
+
+## The file
+
+JSON, in which comments are allowed (`//` and `/* */`). Everything is checked strictly: an unknown or repeated property, or a value of the wrong type is an error.
+
+```jsonc
+{
+    "version": "1.0.0",
+    "fields": {
+        "born": { "type": "DateOnly", "title": "Birthday", "required": true },
+        "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
+        "phone": "line", // the same as { "type": "line" }
+        "pets": { "type": "reference", "to": ["/dogs", "/cats"], "many": true },
+        "about": { "type": "text" }
+    }
+}
+```
+
+- **`version`** is the version of the format of this file, counted apart from that of `.config.json` and kept up to date in the same way (see [Versions and migrations](configuration.md#versions-and-migrations)).
+- **`fields`** has the fields by their [names](../usage/fields.md#names), in the order they are shown and written into a new item. Two names that differ only in case are an error. A field that needs nothing but a type can be written as that type alone.
+
+The name of an item is no field: it is the title of the file, its `# Heading`.
+
+### A field
+
+| Property | Value | Where it isn't written |
+|---|---|---|
+| `type` | Its [type](#types) | Needed |
+| `title` | What it is called where it is shown | Its name |
+| `description` | What it is for, as the tooltip of its title | None |
+| `required` | `true`: an item without a value doesn't follow the definition | `false` |
+| `many` | `true`: it may have several values | `false` |
+| `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type | Empty |
+| `column` | Whether it is a column of the table | `true`, for `text` `false` |
+| `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
+| `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
+| `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list (`./dogs`, `../dogs`). Only for `reference` | Any entry |
+
+## Types
+
+The types are those of C#, by their names there, upper and lower case included, wherever C# has one. Only what C# has no type for has a name of its own (`line`, `text`, `choice`, `reference`). Values are written as C# writes them, the same in every language: `19.99` with a point, without anything between the thousands.
+
+Each type has the C# type its values have in code, so that what works with the items gets a number as a number, and an empty field as `null`.
+
+### Text
+
+| Type | Is | In C# |
+|---|---|---|
+| `line` | One line of Markdown, with [references](../usage/references.md) | `string` |
+| `text` | Markdown of any length, also as a [longer value](../usage/fields.md#how-a-field-is-written) | `string` |
+| `string` | One line, shown exactly as it is written: `*a*` stays `*a*`. For codes, serial numbers and the like | `string` |
+| `char` | A single character, as C# counts them (most emoji are two) | `char` |
+| `choice` | One of its `values`, written exactly like that | `string` |
+
+Only `text` takes a longer value. In any other type, it doesn't fit.
+
+### Numbers
+
+| Type | Is | In C# |
+|---|---|---|
+| `sbyte`, `short`, `int`, `long` | A whole number of 8, 16, 32 or 64 bits | The same |
+| `byte`, `ushort`, `uint`, `ulong` | The same, from 0 | The same |
+| `decimal` | A number with a decimal point, exact to 28 digits. For prices and anything else that is counted in tenths | `decimal` |
+| `double`, `float` | A floating-point number, with about 15 or 6 exact digits. For measurements, and very large or small numbers (`6.02e23`) | The same |
+
+`int` and `decimal` are right for most fields. A number out of the range of its type doesn't fit, and neither does `3.0` for a whole number. `NaN` and infinity are no values. A number is shown as it is written, so `1.50` stays `1.50`.
+
+`nint` and `nuint` aren't there, as their size depends on the machine, and neither are `object` and `dynamic`, as anything fits them.
+
+### Others
+
+| Type | Is | In C# |
+|---|---|---|
+| `bool` | `true` or `false`, shown as a check mark or a cross | `bool` |
+| `DateOnly` | A day by ISO 8601: `2026-12-13` | The same |
+| `DateTime` | A day and a time by ISO 8601: `2026-12-13T10:42`, with seconds if needed (`2026-12-13T10:42:15`), and with a `Z` at the end for UTC. Without one it is the time of the server's time zone, which is how the two are compared | The same |
+| `reference` | One [reference](../usage/references.md#how-a-reference-is-written) to an entry, by a path or a keyword | The entry |
+
+A **reference** is shown as a link with the title of the entry. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)).
+
+## What it applies to
+
+- **Only the Markdown files directly in the directory** are items. A directory below is a list only if it has a definition of its own.
+- **`.listdef.json` is no entry:** it is never listed, and nothing can be created, uploaded or renamed to that name.
+- **It goes along with its directory** when that is copied, moved, renamed, downloaded, or unzipped from an uploaded archive, whoever does it. This is why it isn't a part of `.config.json`, which only goes along for admins.
+- **Of an [archived directory](archived-directories.md)**, it is next to the archive, as the configuration is, so that the directory is known to be a list while it is zipped. It isn't encrypted with the archive.
+- **It is always kept in the [history](history.md)**, as the configurations are, and as little shown there. An earlier state of a list is shown as an ordinary directory.
+
+**A definition changed on the server by hand** counts once the app has found it, as with [configurations](jobs.md). An invalid one is never guessed at: the directory is shown as an ordinary one, and whoever may change the definition sees a notice that says so. Unlike an invalid configuration it closes nothing, as it gives no access to anything.
+
+The values of all items are read when the app starts, together with the titles of the Markdown files, and kept in memory like those (see [Background jobs](jobs.md)), so that showing a list doesn't open every file in it.

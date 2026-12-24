@@ -4,7 +4,7 @@ Everything here needs to be logged in, and permission for it (see [Permissions](
 
 ## Creating
 
-The plus below the subdirectories creates a subdirectory (`n`), the one below the files a file (Shift+N). Where a directory has no subdirectories or no files, that group has no header, only its plus with **Create directory** or **Create file** next to it; for whoever can't create anything there, the empty group is left out. A new entry is named after the current date and time, for example `2026-11-09_14-30` or `2026-11-09_14-30.md` (another format can be set, see [Names of new entries](../preferences/listing.md#names-of-new-entries)); a new file opens in the editor right away. A name that is a [redirect](../preferences/redirects.md#redirects-and-names) of the directory can't be given to an entry. It can be renamed whenever.
+The plus below the subdirectories creates a subdirectory (`n`), the one below the files a file (Shift+N). Where a directory has no subdirectories or no files, that group has no header, only its plus with **Create directory** or **Create file** next to it; for whoever can't create anything there, the empty group is left out. A new entry is named after the current date and time, for example `2026-11-09_14-30` or `2026-11-09_14-30.md` (another format can be set, see [Names of new entries](../preferences/listing.md#names-of-new-entries)); a new file opens in the editor right away. In a [list](lists.md#a-new-item), it has the fields of the list already. A name that is a [redirect](../preferences/redirects.md#redirects-and-names) of the directory can't be given to an entry. It can be renamed whenever.
 
 An address can do the same, for a bookmark: `/docs?new-file` makes a file in `docs` as soon as it is opened, `/docs?new-directory` a directory, and `/docs?new-directory&new-file&edit` a directory with a file in it, opened in the editor (see [URL parameters](../development/url-parameters.md#creating-by-an-address)).
 
@@ -60,5 +60,7 @@ Admins have an icon of a user with a shield (or Shift+C) in the toolbar, which o
 ## Configuration
 
 The gear icon (or `c`) next to it opens the configuration of the file or directory (its options, a password, whether it is in the history). Admins have it everywhere, others where the permissions let them open the configuration. How it is written is in [Configuration](../administration/configuration.md).
+
+The hash next to it (or `k`), for the same users, opens only the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory, and is green where it has any. The clipboard of a directory opens the [definition](../administration/lists.md) that makes it a list.
 
 ![The configuration of a directory](../screenshots/configuration-desktop.png)

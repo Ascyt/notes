@@ -48,6 +48,15 @@ A prefix and a name are checked on their own when they are saved, and together w
 
 One entry can't have the same keyword twice. Two entries can: see [The same keyword twice](#the-same-keyword-twice).
 
+### The keywords button
+
+The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with the keywords of the entry, so that they can be set without going through its configuration. It is green if the entry has keywords of its own, and gray otherwise.
+
+- The dialog has an editor with only the `keywords` list of the entry, in the same format as above. It is the editor of the option `editor`, so the simple one on phones.
+- Below it is each keyword as it is written in a file, with the prefix of [`keywordDefault`](#what-keywords-have-in-common): `johndoe` in the list is shown as `@johndoe` where the directory sets `"namePrefix": "@"`. It follows what is typed.
+- Saving checks the list as saving the configuration does, and changes nothing else in the `.config.json`: its comments and layout stay. If there is none yet, one is made, as when an entry with keywords [is moved](#copying-moving-archiving) there.
+- Whoever may open the [configuration](permissions.md#what-they-mean) of the entry has the button. Whoever may not change it sees the list read-only. An earlier state has no button.
+
 ## Using keywords
 
 A file can only use the keywords its directory takes in, so that nobody can make a common word a keyword in everyone's files. `useKeywordsFrom` says from which directories:

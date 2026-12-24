@@ -18,7 +18,7 @@ In the [configuration](configuration.md) of the directory:
 
 Saving it moves what is in the directory into its unzipped copy at once (in one step: if something in it is in use on the server, nothing changes and the editor says so). It is zipped the first time once it isn't used for `Archives:ZipAfterMinutes`.
 
-The directory's own configuration stays next to the archive, so it can be edited while the directory is zipped, and says who may see it without unzipping it. The configurations of the directories inside it are in the archive.
+The directory's own configuration stays next to the archive, so it can be edited while the directory is zipped, and says who may see it without unzipping it. So does its [definition](lists.md), if it is a list. The configurations and definitions of the directories inside it are in the archive.
 
 **Copying, moving, renaming, deleting** work as for any directory, and need the same permissions for what is in it. Only a copy unzips it; for the others, what is in it is looked up in the archive ([Storage operations](../development/storage-operations.md#moving-renaming-and-deleting-without-unzipping)). A moved or renamed archived directory stays archived; a copy is a normal directory (archive it again if it should be).
 

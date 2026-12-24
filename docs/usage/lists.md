@@ -1,0 +1,77 @@
+# Lists
+
+A list is a directory whose Markdown files all describe the same kind of thing: people, books, events. A *definition* says which [fields](fields.md) such a file has, and the directory is shown as a table of them. The files in it are the *items* of the list. How a list is set up is in [The definition of a list](../administration/lists.md).
+
+For example, `/people` with the fields `born`, `status` and `phone`:
+
+| Name | Birthday | Status | Phone |
+|---|---|---|---|
+| John Doe | 1990-04-12 | friend | +43 660 1234567 |
+| Jane Roe | 1985-11-02 | family | |
+
+Items are ordinary Markdown files. They are opened, edited, saved, renamed, mentioned and kept in the history like any other, and stay readable without the list.
+
+## In a listing
+
+The directory that a list is in shows it under **Lists**, between its directories and its files, with a list as its icon (`fa-regular fa-rectangle-list`). It is a directory in everything else: its number goes on from those of the directories, it is selected with them, and the runner goes into it.
+
+A list that the user may not open is shown among the directories with a lock, as any directory. That it is a list isn't told.
+
+## The page of a list
+
+The Markdown files directly in the list are its items, each a row of the table. Subdirectories, other files and media are in their own sections, as in any directory.
+
+- **The first column is always the name of the item:** its [title](../preferences/listing.md#titles) (the first `# Heading`, unless another is set), or the name of its file. It opens the item, and stays in sight where the table scrolls sideways, such as on a phone.
+- **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise.
+- **Several values** are below each other in their cell. A field that is empty or isn't there is an empty cell.
+- **A value that doesn't fit its type** is shown as it is written, in red.
+- **An item that the user may not open** has its name and its lock, and no values.
+
+Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.md#directories).
+
+### Order
+
+A click on the head of a column orders the items by it, another click turns the order around. This opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order).
+
+Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
+
+## A new item
+
+The plus below the items is **Create item** (Shift+N). It makes a file as in any directory, with the fields of the definition already in it, and opens it in the editor:
+
+```markdown
+# 
+
+born:: 
+status:: friend
+phone:: 
+
+about::
+
+::
+```
+
+The fields are in the order of the definition, with their defaults. That order is only a start: fields may be moved, and any text may be between them. An empty field that isn't needed can stay or be deleted, which is the same.
+
+Every way the app makes a new file in the list does this, also [by an address](../development/url-parameters.md#creating-by-an-address). A file that is uploaded, copied or moved into the list stays as it is.
+
+## Items that don't follow the definition
+
+An item follows the definition if:
+
+1. every required field has a value;
+2. every value fits the type of its field;
+3. only a field that may have several values is there more than once;
+4. it has no field that the definition doesn't have.
+
+**An item that doesn't is saved all the same**, by Save and by auto-save. Nothing written is ever refused or lost because of the definition, and nobody has to finish an item at once. Such items are there in any case: the definition changes, files are uploaded or changed on the server.
+
+Whoever may change the item sees a notice above it, in the editor and in the rendered file, with each reason and its line: "Line 3: `born` is not a `DateOnly`". A click on a reason goes to the line, and the code editor underlines it. The notice follows what is written, and goes away once the item follows the definition. Others don't see the notice, as they can't do anything about it.
+
+In the table, such an item has a mark after its name, also only for whoever may change it.
+
+A [reference](references.md) that leads nowhere is no reason: it is shown in red, as in any file. Otherwise deleting `/dogs/rex.md` would mark every item that mentions it.
+
+### When the definition changes
+
+A change of the definition never changes an item. If `phone` becomes `mobile`, the items still have their `phone`, are marked, and show it in the rendered file by its name. It isn't in the table, as it is no column any more. Once the field is renamed in the item, or the definition has it again, it counts like any other.

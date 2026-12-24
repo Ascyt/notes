@@ -38,6 +38,24 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 
 Not built yet: the colors, which are `previewColor` in the rendered file, and references [in the editors](../usage/references.md#in-the-editors) with `editorColor`. They come last: a plain text field can't color parts of its text, so the simple editor may have to become another one first.
 
+### Fields, lists and the keywords button
+
+Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). None of it is built yet. The order it is planned in:
+
+1. **Fields** in every Markdown file: how they are written and shown, as sections, in Markdown for elsewhere, and in the editors.
+2. **The definition** (`.listdef.json`, `?listdef`) with the types `line` and `text`, new items, and the notice of an item that doesn't follow it. Until then, `.listdef.json` is a name like any other, which a file can have.
+3. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
+4. **The other types.**
+5. **The keywords button.** It needs nothing of the others and may come earlier.
+
+Not specified yet, only kept in mind:
+
+- **An order by hand** (`ordering.by` with `manual`), for the entries of any directory: how an entry is put between two others, and where that is kept.
+- **Dates for a calendar:** the types `TimeOnly`, `DateTimeOffset` and `TimeSpan`, and what repeats, by the rules of iCalendar ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)), which calendar apps understand.
+- **More types:** links, e-mail addresses, coordinates, users, text that matches a pattern.
+- **One definition for several directories**, and fields with fields of their own.
+- **Addons**, compiled C# that adds to the app, which could work with the values of items by their C# types.
+
 ### Writing Markdown, and information about entries
 
 Specified in [Writing Markdown](../usage/writing-markdown.md), [Markdown for elsewhere](../usage/commonmark.md) and [Information about an entry](../usage/information.md). Built so far: the [editor toolbar](../usage/writing-markdown.md#the-editor-toolbar), with switching markup on and off, the [help of the editor](../usage/writing-markdown.md#the-help-of-the-editor), the [boxes](../usage/writing-markdown.md#boxes) of the code editor, [lists](../usage/writing-markdown.md#lists) that count by themselves, [folding](../usage/writing-markdown.md#folding), [Markdown for elsewhere](../usage/commonmark.md), and the [information about an entry](../usage/information.md), for a directory only its times and how many entries are directly in it.

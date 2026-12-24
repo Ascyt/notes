@@ -21,6 +21,7 @@ Besides what Markdown always has:
 | ` ```mermaid ` … ` ``` ` | A [mermaid](https://mermaid.js.org) diagram |
 | `> [!NOTE]` (also `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`) at the start of a quote | An alert, colored by its kind |
 | `:::warning` … `:::` | A box around what is in it; `note`, `info`, `tip`, `important`, `warning`, `caution` and `danger` are colored |
+| `phone:: 123` at the start of a line | A [field](fields.md): a value with a name |
 | `^^^` before an image, `^^^ Caption` after it | The image with a caption |
 | `![Name](clip.mp4)`, `![Name](song.mp3)`: an image that is a video or audio file | The browser's player for it |
 | `^^ Text` | A footer, in small print |
@@ -45,7 +46,7 @@ Every heading starts a section, which has a name: `my-title` for "## My title". 
 - **Two with the same name:** the name leads to the first one. The others get a number (`prices-1`).
 - A name of its own has at least two characters, without spaces. In a name made from the text, letters that aren't Latin are left out; where nothing remains it is `section`.
 
-A section can also be [put in place](references.md#in-place) in another file.
+A [field](fields.md#a-field-on-its-own) is a section too, by its name. A section can also be [put in place](references.md#in-place) in another file.
 
 ### Links and large files
 

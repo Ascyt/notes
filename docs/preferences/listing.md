@@ -7,7 +7,7 @@ What a directory's listing shows, and in which order, is up to options of the di
 A listing has these sections, each only where it has anything:
 
 1. **Pinned**: the entries with `pinned`, and the listed redirects with it.
-2. **Directories**, **Files** and **Media**, as they are now (see [Browsing](../usage/browsing.md#directories)).
+2. **Directories**, **Lists**, **Files** and **Media** (see [Browsing](../usage/browsing.md#directories) and [Lists](../usage/lists.md#in-a-listing)). In a list, its items are in a table of their own before the other files.
 3. **Redirects**: the directory's other redirects that are `listed` (see [Redirects](redirects.md#in-the-listing)).
 4. **Recently opened**: what the user opened last further down in the directory (see [Recently opened](#recently-opened)).
 
@@ -47,10 +47,11 @@ A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes aft
 | `created` | When it was made (where the file system doesn't know, when it was last changed; on Linux, saving a file in the app counts as making it) |
 | `size` | The size of a file. Directories, which have no size of their own (it would mean adding up all that is in them), by their name |
 | `type` | The extension, then the name. Directories by their name |
+| `field:<name>` | The value of a [field](../usage/fields.md), such as `field:born`, for the items of a [list](../usage/lists.md#order) that has it. Everything else, also in a directory that is no list, by its name |
 
 `direction` is `desc` by default, as new entries are named after the time they were made: by name, descending, the newest come first. Names are compared as the listing compares them now (ignoring case); where two entries are the same by what is ordered, their names decide.
 
-- **Directories, files and media stay apart** whatever the order: each section is ordered on its own, and so is Pinned within its kinds.
+- **Directories, lists, files and media stay apart** whatever the order: each section is ordered on its own, and so is Pinned within its kinds.
 - **The order is the listing's everywhere**: the media grid, the arrows between media (see [Viewing and editing](../usage/viewing-and-editing.md#images-video-audio-and-pdf)), the numbers of the entries, and the runner where it goes "in the order of the listing".
 - **Entries the user may not read are ordered by their name, after those they may read**, in every order: an order by size or date would tell something about them beyond their name and kind.
 - Earlier states (`?before=`, `?commit=`) are ordered with the options as they are now.

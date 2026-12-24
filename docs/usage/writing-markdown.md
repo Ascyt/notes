@@ -24,7 +24,7 @@ It has two parts, with a line between them. The first is only there for a Markdo
 | Code block | ` ``` ` on the lines before and after | Ctrl+Shift+E |
 | Link | `[text](address)` | Ctrl+K |
 | Image or another file | See [Images and other files](viewing-and-editing.md#the-editors) | Alt+I |
-| Insert (a menu) | A table, a line, an alert, a box, math, a diagram, a footnote, a caption, an abbreviation, subscript, superscript, a file in place | [Alt+Shift+I](#the-menus) |
+| Insert (a menu) | A table, a line, an alert, a box, math, a diagram, a footnote, a caption, an abbreviation, subscript, superscript, a [field, a longer field](fields.md), a file in place | [Alt+Shift+I](#the-menus) |
 
 The second is there for every text file:
 
@@ -109,7 +109,7 @@ In the code editor, the arrow next to a line number folds what belongs to that l
 
 - **A heading**, with everything up to the next heading of the same or a higher level: its [section](viewing-and-editing.md#sections).
 - **A line (`---`, `***`, `___`)**, with everything up to the next such line or heading, whichever comes first. It is a part of the section it is in: folding the heading above folds it too.
-- **A code block**, and a box (`:::`), up to its end.
+- **A code block**, a box (`:::`) and a longer [field](fields.md), up to its end.
 - **A list item**, with what is indented below it.
 
 `---` right below a line of text makes that text a heading, so it folds as one. What looks like a heading in a code block is none.

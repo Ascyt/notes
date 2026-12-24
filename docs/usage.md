@@ -8,6 +8,8 @@ The app shows a directory on the server in the browser: directories and files, w
 - [Viewing and editing files](usage/viewing-and-editing.md): the Markdown preview, the editors, images and other media.
 - [Writing Markdown](usage/writing-markdown.md): the buttons and shortcuts of the editors, lists, and folding.
 - [References in files](usage/references.md): mentioning another entry in a file by a keyword or its path, and showing what is in it.
+- [Fields](usage/fields.md): values with a name in a Markdown file, such as a birthday or a status.
+- [Lists](usage/lists.md): directories whose files have the same fields, shown as a table.
 - [Markdown for elsewhere](usage/commonmark.md): a file as Markdown that other apps understand.
 - [Information about an entry](usage/information.md): how large it is, when it was changed, and more.
 - [Organizing](usage/organizing.md): creating, uploading, renaming, deleting, downloading, and copying or moving several entries at once.

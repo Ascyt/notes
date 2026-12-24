@@ -29,6 +29,7 @@ What means the same in both stays exactly as it was written. Only the rest is ch
 | `:joy:` | The emoji itself |
 | `## My title {#prices}` | `<a id="prices"></a>` before the heading, without the `{#prices}` |
 | `:::warning` … `:::` | An alert (`> [!WARNING]`) of the closest kind: `info` becomes a note, `danger` a caution. Any other box becomes a quote |
+| A [field](fields.md) (`phone:: 123`) | Its name in bold and its value, each on a line of its own: `**phone:** 123`. The value of a longer one is below its name. An empty one is left out |
 | An image with a caption | The image, and the caption in italics below it |
 | `^^ Text` | `<small>` |
 | An abbreviation | `<abbr title="…">` around every place it is in, without its definition |

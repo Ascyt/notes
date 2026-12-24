@@ -43,13 +43,15 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `render` (`POST`) | Markdown file, *action* | Renders the body, a text that isn't saved, as the page of the file would show it, as HTML. Saves nothing. For the [peek](components.md#the-peek) opened from the editor. |
 | `commonMark` (`POST`) | Markdown file, *action* | Translates the body, a text that isn't saved, as `?commonMark` does the file. Saves nothing. For the peek opened from the editor. |
 | (none), `DELETE` | Entry | Deletes it. |
-| `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). |
+| `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). In a list, the file is a [new item](../usage/lists.md#a-new-item). |
 | `rename=<name>` | Entry, *action* | Renames it. |
 | `upload=start\|<id>` | Directory, *action* | An upload in pieces: `start`, then each piece with `name`, `folder` (where in it), `offset`, `last` (the last piece) and `unzip` (unzip the `.zip` or `.7z` once it is there); `abort` discards it. |
 | `hashes=<name>` with `size`, `piece` | Directory, *action* | The hashes of the pieces of a file, so that an upload goes on where it stopped. |
 | `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
 | `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |
 | `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
+| `keywords` (`POST`) | Entry, *action* | Saves its [keywords](../administration/keywords.md#the-keywords-button). The dialog for them is `fragment=keywords`. |
+| `listdef` | Directory, *action* | Its [definition](../administration/lists.md), which makes it a list: the page (`GET`), saving it (`POST`), deleting it (`DELETE`). |
 | `perms` | Entry, *action* | Its permissions, for admins: the page (`GET`), saving them (`POST`). |
 
 ### Creating by an address
