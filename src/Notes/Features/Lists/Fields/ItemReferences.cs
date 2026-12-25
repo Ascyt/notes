@@ -28,6 +28,11 @@ internal static class ItemReferences
     public static string? TitleOf(ReferenceTarget target, ListField field)
         => (field.ReferenceStyle.Title is { } title ? title.Value : target.Keyword?.Title) ?? target.EntryTitle;
 
+    /// <summary>The color of its link or card, or null for the usual one.</summary>
+    /// <param name="field">The field of the type <c>reference</c> that it is the value of, or null.</param>
+    public static KeywordColor? PreviewColorOf(ReferenceTarget target, ListField? field)
+        => field?.ReferenceStyle.PreviewColor is { } color ? color.Value : target.Keyword?.PreviewColor;
+
     /// <summary>Whether the reference leads into one of the directories the field is about.</summary>
     /// <param name="directory">The virtual path of the list.</param>
     public static bool LeadsWhereItShould(ReferenceTarget target, ListField field, string directory)

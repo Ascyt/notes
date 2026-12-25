@@ -58,6 +58,19 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task A_color_is_that_of_the_link_or_card_but_not_of_what_is_put_in_place()
+    {
+        Tree.File("docs/price.md", "12 €\n");
+        Keywords("docs", "\"default\": { \"previewColor\": \"#c2185b\" }", ("price.md", Keyword("PRICE", ", \"type\": \"inplace\"")),
+            ("a.md", Keyword("first")), ("page.md", Keyword("plain", ", \"previewColor\": null")));
+
+        string style = Regex.Match(await ShownAsync("PRICE:link"), " style=\"[^\"]*\"").Value;
+        Assert.Contains("#c2185b", style);
+        Assert.Equal($"<p>12 €, <a href=\"/docs/a.md\"{style} class=\"reference reference-colored\">first</a>, {Card("/docs/page.md", "plain")}</p>",
+            await ShownAsync("PRICE, first, plain"));
+    }
+
+    [Fact]
     public async Task The_keywords_of_a_text_that_is_put_in_place_are_those_of_its_own_directory()
     {
         Tree.File("team/part.md", "own: who");
@@ -94,7 +107,7 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     [Fact]
     public async Task One_that_a_password_locks_is_a_link_and_tells_nothing_else()
     {
-        Keywords("safe", "", ("inside.md", Keyword("@safe", ", \"title\": \"Secret title\", \"type\": \"inplace\"")));
+        Keywords("safe", "", ("inside.md", Keyword("@safe", ", \"title\": \"Secret title\", \"type\": \"inplace\", \"previewColor\": \"#c2185b\"")));
         Keywords("docs", "\"includeFrom\": [{ \"path\": \"/safe\" }]");
 
         Assert.Equal($"<p>{Link("/safe/inside.md", "@safe")}</p>", await ShownAsync("@safe"));

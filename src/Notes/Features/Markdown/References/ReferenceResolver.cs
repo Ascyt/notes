@@ -71,12 +71,12 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. meaning.Keywords.Select(keyword => keyword.VirtualPath)]);
         foreach ((EntryKeyword keyword, FileSystemInfo? entry) in meaning.Keywords.Zip(found))
         {
-            KeywordDisplay display = new(keyword.Style.Type, keyword.Title, keyword.IncludeWhitespace);
+            KeywordDisplay display = new(keyword.Style.Type, keyword.Title, keyword.IncludeWhitespace) { PreviewColor = keyword.PreviewColor };
             if (entry is not null && tree.CanOpen(page.Reader, entry))
                 yield return (page.IsEarlierState ? LinkTo(keyword.VirtualPath, meaning.Fragment)
                     : TargetOf(page.Reader, entry, keyword.VirtualPath, meaning.Fragment)!) with { Keyword = display };
             else if (entry is not null ? IsOnlyLocked(page.Reader, entry) : IsInZipped(page.Reader, keyword.VirtualPath))
-                yield return LinkTo(keyword.VirtualPath, meaning.Fragment) with { Keyword = display with { Title = null } };
+                yield return LinkTo(keyword.VirtualPath, meaning.Fragment) with { Keyword = display with { Title = null, PreviewColor = null } };
         }
     }
 

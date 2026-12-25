@@ -208,4 +208,24 @@ public sealed class MarkdownViewUiTests(UiFixture fixture) : UiTest(fixture), IC
         await Expect(Page.Locator("#preview-button")).ToHaveCountAsync(0);
         await Expect(Page.Locator("#markdown-preview")).ToHaveCountAsync(0);
     }
+
+    [Fact]
+    public async Task The_color_of_a_keyword_is_made_readable_for_the_theme()
+    {
+        Tree.File("docs/john.md", "# John");
+        Tree.File("docs/page.md", "Ask @john or @john:link about it.");
+        Tree.Keywords("docs", Cfg.Keywords("", ("john.md", "{ \"name\": \"@john\", \"previewColor\": \"#00008b\" }")));
+        await OpenAsync("/docs/page.md");
+        ILocator card = Page.Locator("a.reference"), link = Page.Locator("a.reference-colored:not(.reference)");
+
+        await Page.EvaluateAsync("showTheme('light')");
+        await Expect(card).ToHaveCSSAsync("color", "rgb(0, 0, 139)");
+        await Expect(link).ToHaveCSSAsync("color", "rgb(0, 0, 139)");
+        foreach (string dark in new[] { "dark", "midnight" })
+        {
+            await Page.EvaluateAsync("theme => showTheme(theme)", dark);
+            // Lighter, and still blue
+            await Expect(card).ToHaveCSSAsync("color", new System.Text.RegularExpressions.Regex("^rgb\\((1\\d\\d), \\1, 255\\)$"));
+        }
+    }
 }

@@ -29,11 +29,9 @@ public static class AppliedDefaultText
         if (style.RequireExplicitTag is { } requireExplicitTag)
             text[KeywordsParser.RequireExplicitTagKey] = requireExplicitTag;
         if (style.EditorColor is { } editorColor)
-            text[KeywordsParser.EditorColorKey] = Written(editorColor);
+            text[KeywordsParser.EditorColorKey] = editorColor.ToString();
         if (style.PreviewColor is { } previewColor)
-            text[KeywordsParser.PreviewColorKey] = previewColor.Value is { } color ? Written(color) : null;
+            text[KeywordsParser.PreviewColorKey] = previewColor.Value is { } color ? color.ToString() : null;
         return text.Count == 0 ? "" : text.ToJsonString(Options);
     }
-
-    private static string Written(KeywordColor color) => $"#{color.Rgb:x6}";
 }

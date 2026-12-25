@@ -109,7 +109,7 @@ A **reference** is shown as a link with the title of the entry (what the listing
 |---|---|---|
 | `type` | One of [the three types](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"link"` |
 | `title` | The text it is shown as, or `null` for the title of the entry. Does nothing for `inplace` | `null` |
-| `editorColor`, `previewColor` | Its colors, as for a keyword | As for a keyword |
+| `editorColor`, `previewColor` | Its colors, as for a keyword | As the keyword says, if it is one |
 
 A keyword's other properties are errors here, as they would do nothing: a field has its own name, and nothing but the reference is in its value, so there is no text around it that spaces or brackets would matter to.
 

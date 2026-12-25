@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Notes.Features.Keywords;
 using Notes.Features.Lists;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.References;
@@ -84,5 +85,18 @@ public sealed class ItemValueTests
         Assert.Contains(card, Shown(styled, " @rex:default", ("@rex", keyword)));
         // null is the title of the entry, whatever the keyword says
         Assert.Contains(">Rex &lt;the&gt; dog</a>", Shown("""{ "type": "reference", "referenceType": { "title": null } }""", " @rex", ("@rex", keyword)));
+    }
+
+    [Fact]
+    public void The_color_of_the_field_counts_before_that_of_the_keyword()
+    {
+        ReferenceTarget keyword = Rex with { Keyword = new KeywordDisplay(null, null, true) { PreviewColor = new KeywordColor(0xC2185B) } };
+        static string Field(string color) => $$"""{ "type": "reference", "referenceType": { "previewColor": {{color}} } }""";
+
+        Assert.Contains("--on-light:#c2185b;", Shown(Reference, " @rex", ("@rex", keyword)));
+        Assert.Contains("--on-light:#00008b;", Shown(Field("\"#00008b\""), " @rex", ("@rex", keyword)));
+        Assert.Contains("--on-light:#00008b;", Shown(Field("\"#00008b\""), " ./rex.md", ("./rex.md", Rex)));
+        // null is the usual color, whatever the keyword says
+        Assert.DoesNotContain("style", Shown(Field("null"), " @rex", ("@rex", keyword)));
     }
 }

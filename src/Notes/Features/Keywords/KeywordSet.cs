@@ -13,6 +13,9 @@ public sealed record EntryKeyword(string Name, string VirtualPath, KeywordStyle 
     /// <summary>What it is shown as, or null for what is written in the file.</summary>
     public string? Title => Style.Title?.Value;
 
+    /// <summary>Its color in the rendered file, or null for that of what is around it.</summary>
+    public KeywordColor? PreviewColor => Style.PreviewColor?.Value;
+
     public bool IncludeWhitespace => Style.IncludeWhitespace ?? true;
     public bool RequireExplicitTag => Style.RequireExplicitTag ?? false;
 }

@@ -72,8 +72,11 @@ internal sealed class CommonMarkHtml(MarkdownSource source, FullAddresses addres
                 autolink.Url = MarkdownLinks.SafeUrl(autolink.Url, isImage: false);
                 break;
             case ReferenceInline { Target: { } target } reference:
-                // (Without the file it shows, it is a link as any other)
-                reference.Target = target with { Address = addresses.OfEntry(target.Address), ShownFile = null };
+                // (Without the file it shows and a color, it is a link as any other)
+                reference.Target = target with
+                {
+                    Address = addresses.OfEntry(target.Address), ShownFile = null, Keyword = target.Keyword is { } keyword ? keyword with { PreviewColor = null } : null
+                };
                 break;
             case ReferenceInline reference:
                 reference.IsLookedUp = false; // (text, rather than text in red)

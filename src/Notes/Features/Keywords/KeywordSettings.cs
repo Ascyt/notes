@@ -8,7 +8,11 @@ namespace Notes.Features.Keywords;
 public sealed record Written<T>(T Value);
 
 /// <summary>A color as red, green and blue, a byte each (<c>0xRRGGBB</c>). Never kept as it was written.</summary>
-public readonly record struct KeywordColor(int Rgb);
+public readonly record struct KeywordColor(int Rgb)
+{
+    /// <summary><c>#rrggbb</c>, for the configuration and for CSS.</summary>
+    public override string ToString() => $"#{Rgb:x6}";
+}
 
 /// <summary>How a keyword is shown, as far as it is written (for one keyword, or by <see cref="KeywordDefault"/> for many): null is not written.</summary>
 public sealed record KeywordStyle

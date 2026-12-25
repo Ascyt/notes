@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Notes.Features.Keywords;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.References;
 
@@ -59,6 +60,21 @@ public sealed class KeywordReferenceTests
     [Fact]
     public void It_is_found_wherever_text_is()
         => Assert.Equal(6, In("# @john\n\n- @john\n- [ ] @john\n\n> @john\n\n| a | b |\n|---|---|\n| @john | @john |").Count);
+
+    [Fact]
+    public void It_can_have_a_color_where_it_is_a_link_or_a_card()
+    {
+        KeywordDisplay colored = new(ReferenceType.Default, null, true) { PreviewColor = new KeywordColor(0xC2185B) };
+        ReadableColors colors = ReadableColors.Of(colored.PreviewColor!.Value);
+        string style = $"style=\"--on-light:#c2185b;--on-dark:{colors.OnDark}\"";
+
+        Assert.Equal($"<a href=\"/to\" {style} class=\"reference reference-colored\">@john</a>", Between(Render("@john", colored)));
+        Assert.Equal($"<a href=\"/to\" {style} class=\"reference-colored\">@john</a>", Between(Render("@john:link", colored)));
+        Assert.Equal($"<a href=\"/to\" {style} title=\"t\" class=\"reference reference-colored\">he</a>", Between(Render("[he](@john \"t\")", colored)));
+        // Not where it is only text, or leads nowhere
+        Assert.DoesNotContain("style", Render("[a <@john> b](https://example.com)", colored));
+        Assert.DoesNotContain("style", Render("red", colored));
+    }
 
     [Fact]
     public void A_type_can_follow_it()

@@ -129,6 +129,15 @@ html.has-edit-here-at-pointer * {
     text-underline-offset: 0.2em;
   }
 
+  // With a color of its own, made readable for the light and the dark themes (ReadableColors)
+  .reference-colored {
+    color: var(--on-light);
+
+    [data-bs-theme='dark'] & {
+      color: var(--on-dark);
+    }
+  }
+
   .reference-not-found,
   .value-that-does-not-fit {
     color: var(--bs-form-invalid-color);

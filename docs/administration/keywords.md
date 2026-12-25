@@ -56,7 +56,7 @@ Who has the button is up to the [permissions](permissions.md#what-they-mean): wi
 | `includeWhitespace` | `false` takes away the spaces directly before and after it, on its line, when it is shown | `true` |
 | `requireExplicitTag` | `true`: it only counts in [angle brackets](../usage/references.md#angle-brackets) (`<@johndoe>`) | `false` |
 | `editorColor` | Its color in the editors, `"#rrggbb"` | Green |
-| `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`) | `null` |
+| `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`). Does nothing for `inplace` | `null` |
 
 Every keyword is an object with at least a `name`; there is no shorter way to write one, so `"keywords": ["@johndoe"]` is an error. What several have in common is written once, in [`default`](#what-keywords-have-in-common).
 
@@ -77,7 +77,7 @@ A keyword with everything that can be set, each at a value other than the usual:
 
 A file can still choose another type for one place (`@johndoe:inplace`), and another text (`[he](@johndoe)`). Apart from `name` and `inherit`, all of these can also be set in `default`. The [definition of a list](lists.md#how-a-reference-is-shown) has some of them too, for the references in a field.
 
-Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) needs it to stay readable; the hue stays.
+Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) needs it to stay readable, just as much as is needed (a contrast of 4.5 to 1 with what is behind it, as [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for); the hue stays. What a keyword puts [in place](../usage/references.md#in-place) is a part of the text around it, and has the color of that. A keyword that only leads to where a [password](passwords.md) is asked for is shown without its color, as without its title.
 
 ### Names
 

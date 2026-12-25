@@ -1,4 +1,5 @@
 using Markdig;
+using Notes.Features.Keywords;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.References;
@@ -126,6 +127,7 @@ public sealed class CommonMarkTests
         [new("docs", "./missing.md")] = null,
         [new("docs", "./missing<b>.md")] = null,
         [new("docs", "@john", IsKeyword: true)] = new("/people/john.md") { Keyword = new(ReferenceType.Default, "John *D*", IncludeWhitespace: true) },
+        [new("docs", "@colored", IsKeyword: true)] = new("/c.md") { Keyword = new(ReferenceType.Default, null, true) { PreviewColor = new KeywordColor(0xC2185B) } },
         [new("docs", "@tight", IsKeyword: true)] = new("/t.md") { Keyword = new(ReferenceType.Default, null, IncludeWhitespace: false) }
     };
 
@@ -134,6 +136,7 @@ public sealed class CommonMarkTests
     [InlineData("See ./missing.md and <./missing.md>", "See ./missing.md and \\<./missing.md>")]
     [InlineData("@john and @someone", "[John \\*D\\*](https://notes.example/people/john.md) and @someone")]
     [InlineData("a @tight b", "a[@tight](https://notes.example/t.md)b")]
+    [InlineData("a. @colored", "<ol type=\"a\">\n<li><a href=\"https://notes.example/c.md\">@colored</a></li>\n</ol>")]
     [InlineData("[the *file*](./a_b.md:default \"T\")", "[the *file*](https://notes.example/docs/a_b.md \"T\")")]
     [InlineData("[the *file*](./missing.md:default)", "the *file*")]
     [InlineData("[see ./a_b.md](https://x.example)", "[see ./a_b.md](https://x.example)")]

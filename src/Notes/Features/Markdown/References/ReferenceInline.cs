@@ -1,4 +1,5 @@
 using Markdig.Syntax.Inlines;
+using Notes.Features.Keywords;
 using Notes.Features.Lists.Fields;
 
 namespace Notes.Features.Markdown.References;
@@ -41,6 +42,9 @@ public sealed class ReferenceInline : ContainerInline
 
     /// <summary>What it shows.</summary>
     public ReferenceType Type => ItemReferences.TypeOf(Reference, Target, InField);
+
+    /// <summary>The color of its link or card, or null for the usual one.</summary>
+    public KeywordColor? PreviewColor => Target is null ? null : ItemReferences.PreviewColorOf(Target, InField);
 
     /// <summary>Where it leads for who reads it, or null if nowhere.</summary>
     public ReferenceTarget? Target { get; set; }

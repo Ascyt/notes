@@ -1,10 +1,16 @@
+using Notes.Features.Keywords;
+
 namespace Notes.Features.Markdown.References;
 
 /// <summary>What the configuration says about how a keyword is shown.</summary>
 /// <param name="Type">What it shows, or null where that isn't said.</param>
 /// <param name="Title">What it is shown as, or null for what is written.</param>
 /// <param name="IncludeWhitespace">Whether the spaces around it stay.</param>
-public sealed record KeywordDisplay(ReferenceType? Type, string? Title, bool IncludeWhitespace);
+public sealed record KeywordDisplay(ReferenceType? Type, string? Title, bool IncludeWhitespace)
+{
+    /// <summary>The color of its link or card, or null for the usual one.</summary>
+    public KeywordColor? PreviewColor { get; init; }
+}
 
 /// <summary>Where a reference leads, for who reads it.</summary>
 /// <param name="Address">The address it is a link to.</param>

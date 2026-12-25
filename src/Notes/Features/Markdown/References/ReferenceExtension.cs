@@ -3,6 +3,7 @@ using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Keywords;
 
 namespace Notes.Features.Markdown.References;
 
@@ -50,6 +51,13 @@ internal sealed partial class ReferenceExtension(IEnumerable<char> firstCharacte
             _ = renderer.Write("<a href=\"").WriteEscapeUrl(target.Address).Write('"');
             if (target.HasCard && reference.Type == ReferenceType.Default)
                 reference.GetAttributes().AddClass("reference");
+            if (reference.PreviewColor is { } color)
+            {
+                // (One for each theme, as the page may change its theme: markdown.scss takes the one that counts)
+                ReadableColors colors = ReadableColors.Of(color);
+                reference.GetAttributes().AddClass("reference-colored");
+                _ = renderer.Write($" style=\"--on-light:{colors.OnLight};--on-dark:{colors.OnDark}\"");
+            }
             if (!string.IsNullOrEmpty(reference.Title))
                 _ = renderer.Write(" title=\"").WriteEscape(reference.Title).Write('"');
             _ = renderer.WriteAttributes(reference).Write('>');

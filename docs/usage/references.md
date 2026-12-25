@@ -41,6 +41,8 @@ The path may have the short name of a [redirect](../preferences/redirects.md) in
 | `link` | An ordinary blue link |
 | `inplace` | What is in the entry, [in place of the reference](#in-place) |
 
+A keyword can have [a color of its own](../administration/keywords.md#giving-an-entry-keywords), which its card or link then has instead.
+
 A path is of the type `default`, a keyword of the type its configuration says. `:` and a type after a reference choose another one for this time: `@johndoe:link`, `./prices.md:inplace`.
 
 What can't be shown as its type says is shown as a link: a directory, a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. An audio file has no card either, as there is nothing to see: with `default` it is a link. In the text of a link, a reference is only text.

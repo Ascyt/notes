@@ -298,7 +298,7 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaKeywordIncludeWhitespace => "false takes away the spaces directly before and after it when it is shown. Default true.";
     public virtual string SchemaKeywordRequireExplicitTag => "true: it only counts in angle brackets (<@johndoe>). Default false.";
     public virtual string SchemaKeywordEditorColor => "Its color in the editors, as \"#rrggbb\". Default green.";
-    public virtual string SchemaKeywordPreviewColor => "Its color in the rendered file, as \"#rrggbb\"; null for that of the text around it.";
+    public virtual string SchemaKeywordPreviewColor => "Its color in the rendered file, as \"#rrggbb\"; null for that of the text around it. Does nothing for \"inplace\".";
 
     public virtual string SchemaFiles => "The files of this folder, kept up to date automatically. A file without an entry has the settings of the folder.";
 
