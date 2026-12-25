@@ -19,7 +19,7 @@ JSON in which comments are allowed, checked as strictly as a [configuration](con
 
 ```jsonc
 {
-    "version": "1.0.0",                       // the version of this format, not changed by hand
+    "version": "1.1.0",                       // the version of this format, not changed by hand
     "perms": {                                // required: the permissions of the directory
         "inherit": true,                      // required
         "rwAllow": ["g:team-a"],
@@ -37,6 +37,8 @@ JSON in which comments are allowed, checked as strictly as a [configuration](con
 - **`files`** has an entry for every file of the directory, kept in step with the files as the one of the [configuration](configuration.md#the-file) is. The permissions of a file do not travel when it is copied or moved. A file without an entry has the permissions of its directory.
 
 The two files don't need each other: a directory may have either, both or neither.
+
+**Version 1.1.0** brought in `keywordsAllow`, `keywordsReadonly` and `keywordsDeny`. Before that, the `config` lists decided about keywords too, so every block's `config` lists were copied to its new ones: who may do what stayed the same.
 
 **Installations from before there was a `.perms.json`** had the permissions in `.config.json`. When the app starts, it moves them (see [Versions and migrations](configuration.md#versions-and-migrations)); who may do what stays the same. As long as a `.config.json` of that time is there (put back from a backup, say), its permissions count, and replace those of a `.perms.json` next to it.
 
@@ -58,15 +60,18 @@ The two files don't need each other: a directory may have either, both or neithe
     "listedDeny":   ["g:team-b"],         // not shown there (its address still works)
     "configAllow":    ["u:alice"],        // may open and edit the configuration
     "configReadonly": ["g:team-a"],       // may open the configuration
-    "configDeny":     []                  // may not (as whoever no list mentions)
+    "configDeny":     [],                 // may not (as whoever no list mentions)
+    "keywordsAllow":    ["g:team-a"],     // may open and edit the keywords
+    "keywordsReadonly": ["l"],            // may open the keywords
+    "keywordsDeny":     []                // may not (as whoever no list mentions)
 }
 ```
 
 - **Principals** are `u:<user name>`, `g:<group>` and `r:<role>`. User names are not case sensitive, group and role names are. A user also matches `u:<id>` with their Keycloak id.
-- **`a`** stands for **all users**, logged in or not, so a user who is logged in never gets less than one who is not. Anonymous users can never change anything, so `a` is not allowed in `rwAllow`, `cdAllow`, `cdCreateOnly` and `configAllow`: there it is an error (400 when saving, and a `.perms.json` that has it is invalid, which closes it to everyone but admins). Pages of entries tell anonymous users that they may need to log in to see more or to change anything. `a` in `rwDeny` or `cdDeny` denies everyone (except admins), those in a group included.
+- **`a`** stands for **all users**, logged in or not, so a user who is logged in never gets less than one who is not. Anonymous users can never change anything, so `a` is not allowed in `rwAllow`, `cdAllow`, `cdCreateOnly`, `configAllow` and `keywordsAllow`: there it is an error (400 when saving, and a `.perms.json` that has it is invalid, which closes it to everyone but admins). Pages of entries tell anonymous users that they may need to log in to see more or to change anything. `a` in `rwDeny` or `cdDeny` denies everyone (except admins), those in a group included.
 - **`l`** stands for **all users who are logged in**, so that no group with everyone in it has to be made in Keycloak. It is allowed in every list, e.g. `"rwAllow": ["l"]` lets every logged-in user write, while `"rwReadOnly": ["a"]` lets the public read.
 - **Only `inherit` is required** in a `perms` block; a list that is missing is empty.
-- **A principal can be in only one of the `rw` lists, only one of the `cd` lists, only one of the `history` lists, only one of the `listed` lists and only one of the `config` lists** (it may be in one of each). Anything else is an error when saving.
+- **A principal can be in only one of the `rw` lists, only one of the `cd` lists, only one of the `history` lists, only one of the `listed` lists, only one of the `config` lists and only one of the `keywords` lists** (it may be in one of each). Anything else is an error when saving.
 - **Every new block says `"listedAllow": ["l"]`**: that of a directory and that of each of its files (the app writes it into each new entry of `files`, and those from before there were listed lists got it by a [migration](configuration.md#versions-and-migrations)). So the listed lists of a directory are about the directory itself, not about what is in it.
 
 ## What they mean
@@ -77,12 +82,17 @@ The two files don't need each other: a directory may have either, both or neithe
 
 `config` is about the [configuration](configuration.md) of the entry (`?config`, the gear button), which nobody but admins may open unless it is given: *readonly* lets a user open it, *allow* also save it. It needs `read` on the entry too, and is never about the permissions themselves: `.perms.json` is for admins only.
 
-- **`configAllow` gives everything the configuration can do**: options and forced options, the password, archiving, `gitignore`, keywords, and for a directory also its [definition](lists.md) as a list. A password set this way is asked of everyone, admins included. Only `onLowestLevel` archiving, which changes the configurations of the directories below, is refused unless the user may edit every one of those.
+- **`configAllow` gives everything the configuration can do**: options and forced options, the password, archiving, `gitignore`, and for a directory also its [definition](lists.md) as a list. A password set this way is asked of everyone, admins included. Only `onLowestLevel` archiving, which changes the configurations of the directories below, is refused unless the user may edit every one of those.
 - **`configReadonly` leaves out the hashes of passwords** (`"passwordHash": "(hidden)"`).
 - **In the configuration of a directory, entries of files are left out** that aren't listed for the user, that they may not read (also as a password locks them), or whose own configuration they may not open (for `configAllow`: edit). Saving leaves those entries as they are. If an entry that is shown has a password, and what is saved has no such entry at all, its password stays too: it is removed in the entry. So a list in a file's entry of `.perms.json` decides about its entry in the configuration, too.
 - The physical path below the editor is shown to admins only.
 
-For a user, each of the five kinds is decided on its own:
+`keywords` is about the [keywords](keywords.md) of the entry (the hash button), which nobody but admins may open unless it is given. It is independent of `config`: neither gives anything of the other. *Readonly* lets a user open the dialog and read everything in it, *allow* also change it. It needs `read` on the entry too. It is not about using keywords: those of an entry a user can read work in files, whatever these lists say.
+
+- **`keywordsAllow` on a directory** gives its own keywords, its `default` and its `includeFrom`. As with every list, it also counts for what is in the directory, unless something closer says otherwise.
+- **`default` reaches further than the directory:** a new prefix renames the keywords of everything it applies to, also of entries whose keywords the user may not change.
+
+For a user, each of the six kinds is decided on its own:
 
 1. The layers that apply are looked at from the most specific: the file's own entry (for a file), then the permissions of its directory, then those of the directory above, and so on up to the root. A layer with `"inherit": false` is the last one looked at.
 2. The first layer in which any of the user's principals (their name, groups and roles) is in one of the lists decides. **Within that layer, a deny beats an allow, and an allow beats read-only / create-only / existing-only.**

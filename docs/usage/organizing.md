@@ -61,6 +61,10 @@ Admins have an icon of a user with a shield (or Shift+C) in the toolbar, which o
 
 The gear icon (or `c`) next to it opens the configuration of the file or directory (its options, a password, whether it is in the history). Admins have it everywhere, others where the permissions let them open the configuration. How it is written is in [Configuration](../administration/configuration.md).
 
-The hash next to it (or `k`), for the same users, opens only the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory, and is green where it has any. The clipboard of a directory opens the [definition](../administration/lists.md) that makes it a list.
+The clipboard of a directory opens the [definition](../administration/lists.md) that makes it a list.
 
 ![The configuration of a directory](../screenshots/configuration-desktop.png)
+
+## Keywords
+
+The hash next to it (or `k`) opens the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory: the names that other files can mention it by. For a directory, it also has what its keywords have in common, and whose keywords its files can use. It is green where anything is set, and there for whoever the permissions let see the keywords.

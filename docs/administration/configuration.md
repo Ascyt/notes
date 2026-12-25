@@ -1,6 +1,6 @@
 # Configuration
 
-What applies to a directory of the app and the files in it is written down in a file called `.config.json` in that directory: its [options](../preferences.md), a [password](passwords.md), whether it is kept in an [archive](archived-directories.md), and whether the [history](history.md) keeps it. Who may see and change what is in another file next to it, `.perms.json` (see [Permissions](permissions.md)). That file also says who may open (`configReadonly`) or edit (`configAllow`) the configuration; unless it gives that to someone, only admins (users with the `admin` realm role) can.
+What applies to a directory of the app and the files in it is written down in a file called `.config.json` in that directory: its [options](../preferences.md), a [password](passwords.md), whether it is kept in an [archive](archived-directories.md), and whether the [history](history.md) keeps it. Who may see and change what is in another file next to it, `.perms.json` (see [Permissions](permissions.md)), and [keywords](keywords.md) are in a third, `.keywords.json`. That file also says who may open (`configReadonly`) or edit (`configAllow`) the configuration; unless it gives that to someone, only admins (users with the `admin` realm role) can.
 
 ## Editing
 
@@ -23,18 +23,14 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "2.5.0",                       // the version of this format, see "Versions and migrations"
+    "version": "2.6.0",                       // the version of this format, see "Versions and migrations"
     "gitignore": false,                       // required: whether the history leaves this directory out
     "passwordHash": "$2a$12$…",               // optional: the hash of a password that protects the directory, see Passwords
     "archive": { "enabled": false, "filetype": "7z", "compressionLevel": 2, "encrypted": false, "onLowestLevel": false },
     "options": { "ordering": { "by": "modified" } },   // options users may set otherwise, see Preferences
     "forcedOptions": { "lock": "readonly" },  // options nobody may set otherwise
-    "useKeywordsFrom": [{ "path": "." }],     // optional: whose keywords the files here can use, see Keywords
-    "keywordDefault": { "namePrefix": "@" },  // optional: what the keywords in this directory have in common
-    "keywords": [{ "name": "@team" }],        // optional: names that files can mention this directory by
     "files": [                                // required: one entry per file, kept up to date by the app
         { "name": "plan.md", "options": { "pinned": true } },
-        { "name": "notes.md", "keywords": [{ "name": "notes" }] },
         { "name": "diary.md", "passwordHash": "$2a$12$…" },
         { "name": "photos.zip", "unzipPending": true }
     ]
@@ -42,7 +38,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 ```
 
 - **`version`** is the version of the format of the file, `major.minor.patch` (see [Versions and migrations](#versions-and-migrations)). The app keeps it up to date; it is not changed by hand. Saving a directory's configuration needs it, and refuses one that is newer than the app's.
-- **`gitignore`** says whether the [history](history.md) leaves out the files of the directory and of everything below it. A subdirectory with a `.config.json` of its own decides for itself (so `false` there brings it back); one without follows the directory above. The `.config.json` and `.perms.json` files themselves are always kept, also in a directory that is left out.
+- **`gitignore`** says whether the [history](history.md) leaves out the files of the directory and of everything below it. A subdirectory with a `.config.json` of its own decides for itself (so `false` there brings it back); one without follows the directory above. The `.config.json`, `.perms.json` and the app's other files themselves are always kept, also in a directory that is left out.
 - **`files`** has an entry for every file of the directory. The app adds one when a file is created, uploaded, copied or moved in, renames it when the file is renamed, and removes it when the file is deleted or moved away; saving the directory's configuration adds the ones that are missing. Entries are for files only: a directory has its own `.config.json`. A file without an entry has the settings of its directory.
 
 - **`password`** (in the editor) or **`passwordHash`** (as it is saved), of the directory or of a file's entry, protects it with a password that everyone needs to open it, admins included. Saving replaces a password with its hash. `"password": null` is no password; a new configuration has it, so that it says how one is set. How it works is in [Passwords](passwords.md).
@@ -53,13 +49,11 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 - **`options`** and **`forcedOptions`** (of the directory, and optional in a file's entry) set [options](../preferences.md) for the entry and what is in it: how a directory is ordered, what new files are called, a lock, redirects, and the rest. Users may set `options` otherwise for themselves; nobody can set `forcedOptions` otherwise, as the order of the layers says: forced option > URL parameter > local preference > user preference > option > inferred > default. Each has its own `inherit` (default `true`), as the `perms` of `.perms.json` have. A new configuration has both, empty (`{}`): the file doesn't list the options, the preferences page of the entry (P) shows all of them with their values and what they mean. How they are written and decided is in [Where options are set](../preferences/layers.md).
 
-- **`keywords`** (of the directory, and optional in a file's entry) are names that Markdown files can mention the entry by; **`keywordDefault`** and **`useKeywordsFrom`** (directories only) say what the keywords in the directory have in common, and whose keywords its files can use. A keyword is an object with a `name` and, if needed, `inherit`, `type`, `title`, `includeWhitespace`, `requireExplicitTag`, `editorColor` and `previewColor`: [each of them with an example](keywords.md#giving-an-entry-keywords). `null`, `null` and `[]` is nothing set; a new configuration has all three so. See [Keywords](keywords.md).
-
 A directory without a `.config.json` sets nothing: for each setting, that of the directory above applies.
 
 ## Versions and migrations
 
-The format of `.config.json` changes over time (a new required property, a property that moves into an object, ...). So that files that were written for an older format keep working, every file says which version of the app wrote it (`version`), and the app brings older files up to date. The same goes for `.perms.json`, whose version is counted on its own (`PermsVersions.Current`, now 1.0.0).
+The format of `.config.json` changes over time (a new required property, a property that moves into an object, ...). So that files that were written for an older format keep working, every file says which version of the app wrote it (`version`), and the app brings older files up to date. The same goes for `.perms.json`, whose version is counted on its own (`PermsVersions.Current`, now 1.1.0), and for the other files next to it.
 
 - The version of the format is the app's own (`ConfigVersions.Current` in the code, `major.minor.patch`, e.g. `1.2.0`), not a setting: it changes with the app, which has the migrations up to it.
 - A file **without** a `version` is from before there were versions: it counts as `0.0.0`.
@@ -85,7 +79,8 @@ The migrations there are:
 | 2.3.0 | `perms` moves out of `.config.json`, the directory's and each file's, into a [`.perms.json`](permissions.md#the-file) next to it (on the text: the comments in a `perms` block go along with it, and those above it that the app didn't write). The `.perms.json` is written first, so that a directory is never without its permissions. One that is there already is replaced. |
 | 2.4.0 | The option `newFolderName` is called `newDirectoryName`, in `options` and `forcedOptions` (on the text, so comments stay). |
 | 2.5.0 | `useKeywordsFrom`, `keywordDefault` and `keywords` come in (see [Keywords](keywords.md)). Every directory gets them, with nothing set, and a comment for each, before `files` (on the text, so comments stay). A file's entry doesn't get `keywords`; it may have it. |
+| 2.6.0 | `useKeywordsFrom`, `keywordDefault` and `keywords`, the directory's and each file's, move into a [`.keywords.json`](keywords.md#installations-from-before-there-was-a-keywordsjson) next to it, where the first two are called `includeFrom` and `default` (on the text: their comments go along, but for those the app wrote). Where nothing is set, they are only taken out. The `.keywords.json` is written first. |
 
-The editor doesn't take the text of a configuration from before 2.3.0 (pasted in, say), as its permissions would be lost: it says so, and that they go into the permissions.
+The editor doesn't take the text of a configuration from before 2.3.0 (pasted in, say), as its permissions would be lost: it says so, and that they go into the permissions. The same goes for one from before 2.6.0 that sets keywords.
 
 How a migration is added is in [Migrations of the configuration files](../development/config-migrations.md).

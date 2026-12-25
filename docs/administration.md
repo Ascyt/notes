@@ -7,7 +7,7 @@ Setting up and running a site of the app, and what admins can do in it. Admins a
 - [Configuration](administration/configuration.md): the `.config.json` of each directory, its editor, and how its format is kept up to date.
 - [Permissions](administration/permissions.md): who may see and change what, and the `.perms.json` of each directory, in which it is written down.
 - [Preferences](preferences.md): the options of a directory or file in its configuration (`options`, `forcedOptions`), which users may set for themselves too, locks and redirects among them.
-- [Keywords](administration/keywords.md): names that Markdown files can mention a directory or file by, and which of them the files of a directory can use.
+- [Keywords](administration/keywords.md): names that Markdown files can mention a directory or file by, and which of them the files of a directory can use. They are in the `.keywords.json` of each directory.
 - [The definition of a list](administration/lists.md): the `.listdef.json` that makes a directory a list, with the fields of its files and their types.
 - [Passwords](administration/passwords.md): a password on a directory or file, which everyone (admins too) needs to open it.
 - [Archived directories](administration/archived-directories.md): a directory kept in an archive, unzipped while it is used.

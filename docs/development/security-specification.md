@@ -21,6 +21,7 @@ The rest of this document is about the second layer.
 ## The configuration files
 
 - A folder has two: `.perms.json` (`OwnFile.Permissions`), its permissions, and `.config.json` (`OwnFile.Configuration`), everything else that is set for it. As files, both exist in the eyes of admins only (`PathService.IsSettingsFile`). For everyone else `GetAccess` answers `None` for them, they are not in listings, `AccessTree.Walk` doesn't return them (so copies, moves, deletes and zips of a directory never see them), and no path leads to them (they are no valid names, so they can't be created, uploaded, renamed to or opened). For admins they are part of walks, so they travel with a directory they copy, move or download.
+- **The keywords** are in a third, `.keywords.json` (`OwnFile.Keywords`), for which the same goes as for these two: as a file, it exists for admins only. Who may see and change what is in it is a permission of its own (see [Keywords](#keywords-the-keywords-of-the-entry)). It gives nobody access to anything, so an invalid one closes nothing: it sets nothing.
 - **The permissions** are for admins only (`IEntryAccess.CanManageConfiguration`). `GET ?perms` answers 404 to everyone else, whatever the entry, and so does `POST ?perms`.
 - **The configuration** is seen and changed by whoever the permissions give it to (see [Config](#config-the-configuration-of-the-entry)). `?config` answers 404 to everyone else.
 - A `.config.json` from before there was a `.perms.json` has the permissions in it. They count as if they were in a `.perms.json` next to it, whatever a `.perms.json` there says (so that one that came in as an ordinary file before the update gives nothing), until the app has moved them.
@@ -39,7 +40,7 @@ A directory that is a [list](../usage/lists.md) has a third file, `.listdef.json
 
 ## Permissions
 
-`GetAccess` returns an `EntryAccessInfo` with four independent levels, each of which includes the ones before it, and whether the entry is [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory).
+`GetAccess` returns an `EntryAccessInfo` with five independent levels, each of which includes the ones before it, and whether the entry is [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory).
 
 ### Read: the contents of the entry
 
@@ -84,6 +85,20 @@ Asked with `AccessTree.GetConfigAccess`, which also needs the entry to be openab
 - **The physical path** is not shown, nor the names of entries below that an error would name if the user couldn't find them by themselves.
 - **`onLowestLevel`** changes the configurations of the directories below, so turning it on needs `ReadAndWrite` on every one of them (403 otherwise, without naming one).
 - The rest is as for admins: changing or removing a password needs it unlocked, a new one counts for admins too.
+
+### Keywords: the keywords of the entry
+
+| Level | List | Meaning |
+|---|---|---|
+| `None` | `keywordsDeny`, or none | The entry has no dialog of its keywords: 404, like a missing path. No button is there. |
+| `Read` | `keywordsReadonly` | The dialog may be opened. |
+| `ReadAndWrite` | `keywordsAllow` | They may also be changed. Never by anonymous users, nor locked ones. |
+
+Without `Read` on the entry there are no keywords of it either. Independent of [config](#config-the-configuration-of-the-entry): neither level gives anything of the other. It is about how keywords are set, not about using them (see [References](#references)).
+
+- **The names of files stay where they are.** The dialog of a directory has nothing of its files' keywords, not even that there are some, so it tells of no entry the user may not know. What can't be shown for another reason (a file that isn't valid) says so without naming one, but for admins.
+- **`includeFrom` is shown as it is written**, also where it names directories that the user may not open: whoever gives `keywordsReadonly` on a directory gives that.
+- **The default values of a file are told as they apply to it**, to whoever may see its keywords, whatever they may see of the directories above. That these set them is not said.
 
 ### Listed: whether the entry is in the listing of its directory
 
@@ -210,7 +225,7 @@ A file can [mention other entries](../usage/references.md) by a keyword or a pat
 - **A path the reader may not open looks like one that leads nowhere**: red, whether the entry is known, hidden or missing. One that only a password locks is a link, as following it would ask for the password, also where nothing is there (inside a locked directory every path is asked for); its address is the path as it is written, not corrected to the name of what is there. The same goes for a path into an [archived directory](../administration/archived-directories.md) that is zipped, if the reader may open the directory. In an earlier state no path is looked up, and each is a link.
 - **A rendering is never shared between readers who may see different things.** What is kept in memory is kept with what each reference turned out to be, and the live preview renders for each reader. What is sent to a page that stays open is checked again before each change.
 - **The editors are only told the keywords of entries that are openable and [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory) for the user**, as a list of them tells more than trying one.
-- **Setting keywords is configuration.** It needs what saving the configuration of the entry needs. Saving never says that another entry has the keyword. A directory put into `useKeywordsFrom` must be openable for who saves; one that isn't is refused with one answer, whether it is hidden, unreadable or missing. That is so that nobody sets up what they can't see; what a reader is shown doesn't depend on it, but on their own permissions. `keywordDefault` makes the app write empty lists into configurations below, which tells and changes nothing. A move takes the keywords of an entry along, as they are the entry's, also for someone who may not see its configuration: they are written into the configuration of the new place, where whoever may see that one sees them.
+- **Setting keywords is a permission of its own** (see [Keywords](#keywords-the-keywords-of-the-entry)). Saving never says that another entry has the keyword. A directory put into `includeFrom` must be openable for who saves; one that isn't is refused with one answer, whether it is hidden, unreadable or missing. That is so that nobody sets up what they can't see; what a reader is shown doesn't depend on it, but on their own permissions. `default` changes what the keywords below are called, also those of entries whose keywords the user may not change: it says so of the directory, not of them. A move takes the keywords of an entry along, as they are the entry's, also for someone who may not see them: they are written into the `.keywords.json` of the new place, where whoever the permissions there let see them does.
 - **What is put in place can't run code either**: it is text that `MarkdownRenderer` renders with the rest of the file. The addresses of its links and images are checked after they were made to lead from its own directory.
 
 ### Preferences
@@ -304,8 +319,8 @@ They do mean that opening an address is enough to create something. So **a link 
 | Change the preferences of an entry | `POST /entry?preferences` (body) | Logged in (403 otherwise), entry known as above. Changes only the user's own preferences, for that path. The text is checked completely first; invalid text changes nothing (400). Local preferences are never sent: the page keeps them. | — |
 | Follow a [redirect](#redirects) | `GET` or `HEAD` of any address of an entry with a short name in it | Nothing: followed before any permission is looked at, in exposed directories only. Then as the target's address. | — |
 | Change the configuration of an entry | `POST /entry?config` (body) | As for seeing it, with [config](#config-the-configuration-of-the-entry) `ReadAndWrite` (403 with only `Read`). The text is checked completely first; invalid text changes nothing (400). | Kept as they were |
-| See the keywords of an entry (dialog) | `GET /entry?fragment=keywords` | As for seeing its configuration (otherwise 404). Not in earlier states. | — |
-| Change the keywords of an entry | `POST /entry?keywords` (body) | As for changing its configuration, of which it changes only `keywords`. The list is checked completely first; an invalid one changes nothing (400). | — |
+| See the keywords of an entry (dialog) | `GET /entry?fragment=keywords` | Entry openable, and its [keywords](#keywords-the-keywords-of-the-entry) `Read` (otherwise 404, like a missing path). Not in earlier states. | — |
+| Change the keywords of an entry | `POST /entry?keywords` (body) | As for seeing them, with `ReadAndWrite` (403 with only `Read`). Every part that is sent is checked completely first; an invalid one changes nothing (400). For a file, only its `keywords` can be sent (400 otherwise). | — |
 | View a list | `GET /dir`, where the directory has a definition | As a directory listing. The values of an item only if it is openable. | As in a directory listing, without values |
 | See the definition of a list | `GET /dir?listdef` | Directory openable, and it has a definition; without one, [config](#config-the-configuration-of-the-entry) `ReadAndWrite` on the directory (404 otherwise, as for a file). Not in earlier states. | — |
 | Change the definition of a list, or make one | `POST /dir?listdef` (body) | Directory openable, and [config](#config-the-configuration-of-the-entry) `ReadAndWrite` on it (403 where the user may see the definition, 404 otherwise). The text is checked completely first; invalid text changes nothing (400). No item is changed. | — |

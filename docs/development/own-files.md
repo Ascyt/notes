@@ -1,6 +1,6 @@
 # The app's own files
 
-What the app keeps in a directory to say something about it: `.config.json` ([the configuration](../administration/configuration.md)), `.perms.json` ([the permissions](../administration/permissions.md)) and `.listdef.json` ([the definition of a list](../administration/lists.md)). The code calls them own files (`src/Notes/Features/OwnFiles`), and this page is about adding another kind.
+What the app keeps in a directory to say something about it: `.config.json` ([the configuration](../administration/configuration.md)), `.perms.json` ([the permissions](../administration/permissions.md)), `.keywords.json` ([the keywords](../administration/keywords.md)) and `.listdef.json` ([the definition of a list](../administration/lists.md)). The code calls them own files (`src/Notes/Features/OwnFiles`), and this page is about adding another kind.
 
 ## What every kind gets by itself
 
@@ -17,7 +17,7 @@ What differs is `IsSettings`:
 
 | `IsSettings` | For | Copying and downloading the directory | Unzipping an uploaded archive |
 |---|---|---|---|
-| `true` | What decides who may do what | Only an admin's copy or download has it | Leaves it out |
+| `true` | What decides who may do what, or what not everyone who may open the directory may know (the keywords, which have a permission of their own) | Only an admin's copy or download has it | Leaves it out |
 | `false` | Anything else | Takes it along, whoever does it | Brings it in |
 
 So a kind with `IsSettings: false` must not hold anything that whoever may open the directory may not know, or that gives access to anything. When in doubt, it is `true` ([principle 5](principles.md#5-when-in-doubt-deny)).

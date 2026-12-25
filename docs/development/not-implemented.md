@@ -31,8 +31,8 @@ Also:
 Specified in [References in files](../usage/references.md), [Keywords](../administration/keywords.md) and the [security specification](security-specification.md#references). Built so far:
 
 - Paths (`./a.md`, `/docs/a.md`), in angle brackets, with a type, and as the target of a link with a type: found, looked up for who reads the file, and shown as a link or in red.
-- [Keywords](../administration/keywords.md) with all of their settings, but for the colors: these are read and checked, and change nothing.
-- What the app does for keywords by itself: the [empty lists](../administration/keywords.md#the-empty-lists), and keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
+- [Keywords](../administration/keywords.md) with all of their settings, but for the colors: these are read and checked, and change nothing. They are still in the configuration (see [below](#fields-lists-and-the-keywords-button)).
+- What the app does for keywords by itself: keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
 - The [card](../usage/references.md#the-card) of a reference.
 
@@ -46,7 +46,11 @@ Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The defi
 - **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, but for the colors of `referenceType`: these are read and checked, and change nothing, as those of [keywords](#references-and-keywords). Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
 - **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
 
-Not built yet: **the keywords button**.
+Not built yet, in the order it is planned in:
+
+1. **[`.keywords.json`](../administration/keywords.md)**, with the version 2.6.0 of the configuration that moves the keywords into it. Until then they are in `.config.json`, as `useKeywordsFrom`, `keywordDefault` and `keywords`, and the app writes `"keywords": []` into the entries of the files that a `keywordDefault` reaches, which goes away with this.
+2. **The permissions** `keywordsAllow`, `keywordsReadonly` and `keywordsDeny`, with the version 1.1.0 of `.perms.json` that copies them from the `config` lists. Until then, the `config` lists decide.
+3. **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog.
 
 Not specified yet, only kept in mind:
 

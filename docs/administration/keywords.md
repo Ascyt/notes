@@ -1,32 +1,53 @@
 # Keywords
 
-A keyword is a name for a directory or file that a Markdown file can mention it by: with the keyword `@johndoe` on `people/john.md`, every "@johndoe" in another file shows what is in `john.md`, links to it, or is replaced by it. How files are written with them is in [References in files](../usage/references.md); this page is about setting them up, in the [configuration](configuration.md).
+A keyword is a name for a directory or file that a Markdown file can mention it by: with the keyword `@johndoe` on `people/john.md`, every "@johndoe" in another file shows what is in `john.md`, links to it, or is replaced by it. How files are written with them is in [References in files](../usage/references.md); this page is about setting them up, which is done with [the keywords button](#the-keywords-button).
 
-Three settings belong to them. A new `.config.json` has all three, as they are here:
+What is set is kept in a file called `.keywords.json` in each directory, next to its [configuration](configuration.md) and its [permissions](permissions.md). A directory without one sets nothing. Three things can be set, all of them optional:
 
 ```jsonc
-"useKeywordsFrom": null, // where the keywords that the files of this directory can use come from
-"keywordDefault": null,  // what the keywords in this directory have in common
-"keywords": [],          // the keywords of this directory itself
+{
+    "version": "1.0.0",                       // the version of this format, not changed by hand
+    "includeFrom": [{ "path": "/people" }],   // where the keywords that the files of this directory can use come from
+    "default": { "namePrefix": "@" },         // what the keywords in this directory have in common
+    "keywords": [{ "name": "team" }],         // the keywords of this directory itself
+    "files": [                                // the keywords of its files: only those that have some are here
+        { "name": "john.md", "keywords": [{ "name": "johndoe", "title": "John Doe" }] }
+    ]
+}
 ```
 
-They are settings of the configuration, not [options](../preferences.md): a file shows the same to everyone who may read what it mentions, so users can't set them otherwise for themselves.
+A file shows the same to everyone who may read what it mentions, so keywords are no [options](../preferences.md): users can't set them otherwise for themselves.
+
+## The keywords button
+
+The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with everything about keywords that is set for the entry. It is green if anything is, and gray otherwise.
+
+| | Of a directory | Of a file |
+|---|---|---|
+| **Keywords** | Its own ([`keywords`](#giving-an-entry-keywords)) | Its own |
+| **Default values** | What the keywords of the entries in it have in common ([`default`](#what-keywords-have-in-common)) | What applies to the keywords of this file, read-only |
+| **Include keywords from** | Whose keywords the files in it can use ([`includeFrom`](#using-keywords)) | Not there: the directory decides it |
+
+1. Each part has a small editor with the text of that property, comments included. It is the editor of the option `editor`, so the simple one on phones. A part that isn't set is empty, and emptying one unsets it.
+2. Below the keywords is each of them as it is written in a file, with the prefixes that apply to it: `johndoe` in the list is shown as `@johndoe` where the directory sets `"namePrefix": "@"`. It follows what is typed.
+3. The default values of a file are put together from all the directories above it, in the same format, as if a single one had set them. Which directories they are from isn't said.
+4. The dialog of a directory doesn't show the keywords of its files. Those are in the dialog of each file.
+5. Saving checks the parts that were changed, says what is wrong at the part it is in, and changes nothing else in the `.keywords.json`: its comments and layout stay. If there is no file yet, one is made.
+
+Who has the button is up to the [permissions](permissions.md#what-they-mean): with `keywordsAllow` everything can be changed, with `keywordsReadonly` the dialog opens without Save and its text can't be changed, and for everyone else there is no button. An earlier state has none either. This is only about the dialog. Whoever can read an entry can use and see its keywords in files, whatever these lists say.
 
 ## Giving an entry keywords
 
-`keywords` is a list, of a directory (in its `.config.json`) or of a file (in its entry in `files`). An entry may have several.
+`keywords` is a list, of a directory or of a file. An entry may have several. That of `/people/john.md`, for example:
 
 ```jsonc
-// In the configuration of /people
-"files": [
-    { "name": "john.md", "keywords": [{ "name": "@johndoe", "title": "John Doe" }, { "name": "@jd", "type": "link" }] }
-]
+[{ "name": "@johndoe", "title": "John Doe" }, { "name": "@jd", "type": "link" }]
 ```
 
 | Property | Value | Where it isn't written |
 |---|---|---|
-| `name` | The keyword, without the prefix of [`keywordDefault`](#what-keywords-have-in-common) | Needed |
-| `inherit` | `false` leaves out everything `keywordDefault` sets, the prefix included | `true` |
+| `name` | The keyword, without the prefix of [`default`](#what-keywords-have-in-common) | Needed |
+| `inherit` | `false` leaves out everything `default` sets, the prefix included | `true` |
 | `type` | How it is [shown](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"default"` |
 | `title` | The text it is shown as, or `null` for the keyword as it is written in the file. Does nothing for `inplace` | `null` |
 | `includeWhitespace` | `false` takes away the spaces directly before and after it, on its line, when it is shown | `true` |
@@ -34,14 +55,14 @@ They are settings of the configuration, not [options](../preferences.md): a file
 | `editorColor` | Its color in the editors, `"#rrggbb"` | Green |
 | `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`) | `null` |
 
-Every keyword is an object with at least a `name`; there is no shorter way to write one, so `"keywords": ["@johndoe"]` is an error. What several have in common is written once, in [`keywordDefault`](#what-keywords-have-in-common).
+Every keyword is an object with at least a `name`; there is no shorter way to write one, so `"keywords": ["@johndoe"]` is an error. What several have in common is written once, in [`default`](#what-keywords-have-in-common).
 
 A keyword with everything that can be set, each at a value other than the usual:
 
 ```jsonc
 {
     "name": "@johndoe",
-    "inherit": false,            // nothing of keywordDefault counts for it, so its name is exactly "@johndoe"
+    "inherit": false,            // nothing of default counts for it, so its name is exactly "@johndoe"
     "type": "link",              // a blue link instead of a card
     "title": "John Doe",         // "Ask <@johndoe>" is shown as "Ask John Doe"
     "includeWhitespace": false,  // "a <@johndoe> b" is shown as "aJohn Doeb"
@@ -51,7 +72,7 @@ A keyword with everything that can be set, each at a value other than the usual:
 }
 ```
 
-A file can still choose another type for one place (`@johndoe:inplace`), and another text (`[he](@johndoe)`). Apart from `name` and `inherit`, all of these can also be set in `keywordDefault`. The [definition of a list](lists.md#how-a-reference-is-shown) has some of them too, for the references in a field.
+A file can still choose another type for one place (`@johndoe:inplace`), and another text (`[he](@johndoe)`). Apart from `name` and `inherit`, all of these can also be set in `default`. The [definition of a list](lists.md#how-a-reference-is-shown) has some of them too, for the references in a field.
 
 Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) needs it to stay readable; the hue stays.
 
@@ -67,22 +88,13 @@ A prefix and a name are checked on their own when they are saved, and together w
 
 One entry can't have the same keyword twice. Two entries can: see [The same keyword twice](#the-same-keyword-twice).
 
-### The keywords button
-
-The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with the keywords of the entry, so that they can be set without going through its configuration. It is green if the entry has keywords of its own, and gray otherwise.
-
-- The dialog has an editor with only the `keywords` list of the entry, in the same format as above. It is the editor of the option `editor`, so the simple one on phones.
-- Below it is each keyword as it is written in a file, with the prefix of [`keywordDefault`](#what-keywords-have-in-common): `johndoe` in the list is shown as `@johndoe` where the directory sets `"namePrefix": "@"`. It follows what is typed.
-- Saving checks the list as saving the configuration does, and changes nothing else in the `.config.json`: its comments and layout stay. If there is none yet, one is made, as when an entry with keywords [is moved](#copying-moving-archiving) there.
-- Whoever may open the [configuration](permissions.md#what-they-mean) of the entry has the button. Whoever may not change it sees the list read-only. An earlier state has no button.
-
 ## Using keywords
 
-A file can only use the keywords its directory takes in, so that nobody can make a common word a keyword in everyone's files. `useKeywordsFrom` says from which directories:
+A file can only use the keywords its directory takes in, so that nobody can make a common word a keyword in everyone's files. `includeFrom` says from which directories:
 
 ```jsonc
-// In the configuration of /projects
-"useKeywordsFrom": [
+// In /projects/.keywords.json
+"includeFrom": [
     { "path": "." },                          // this directory
     { "path": "/people", "recursive": true }  // everything below /people
 ]
@@ -90,11 +102,11 @@ A file can only use the keywords its directory takes in, so that nobody can make
 
 | Property | Value | Where it isn't written |
 |---|---|---|
-| `path` | A directory: from the root (`/people`), or from the directory of this configuration (`.`, `./terms`, `../people`), never above the root | Needed |
+| `path` | A directory: from the root (`/people`), or from the directory it is set in (`.`, `./terms`, `../people`), never above the root | Needed |
 | `recursive` | Whether the keywords of everything below it count too | `false` |
 
 - A directory gives its own keywords and those of the files and directories directly in it; with `recursive`, also those of everything below.
-- `useKeywordsFrom` applies to the files in the directory **and below**, until a directory below sets its own, which then counts alone: the lists aren't put together. `null` is "as the directory above", and `[]` is no keywords at all.
+- `includeFrom` applies to the files in the directory **and below**, until a directory below sets its own, which then counts alone: the lists aren't put together. `null` is "as the directory above", and `[]` is no keywords at all.
 - Where no directory up to the root sets it, a file uses the keywords of its own directory, as with `[{ "path": "." }]`.
 - Saving refuses a directory that whoever saves may not open, or that isn't there, and says the same for both. Only what is new in the list is looked at, so that what someone else set keeps nobody from saving the rest. A directory that goes away later, or that is set on the server by hand and isn't there, gives nothing and is no error.
 - [Redirects](../preferences/redirects.md) aren't followed. At most 100 directories are listed.
@@ -103,15 +115,15 @@ A file can only use the keywords its directory takes in, so that nobody can make
 
 ### The same keyword twice
 
-If two entries a file takes keywords from have the same keyword, it isn't decided which one is meant: the file shows the keyword as it is written, in red, until one of them is renamed or left out of `useKeywordsFrom`. Only entries the reader may read count, so another reader, who may read just one of them, sees that one. Saving a configuration doesn't look for this, as it could tell of entries that the user may not see.
+If two entries a file takes keywords from have the same keyword, it isn't decided which one is meant: the file shows the keyword as it is written, in red, until one of them is renamed or left out of `includeFrom`. Only entries the reader may read count, so another reader, who may read just one of them, sees that one. Saving keywords doesn't look for this, as it could tell of entries that the user may not see.
 
 ## What keywords have in common
 
-`keywordDefault` of a directory sets what the keywords of the entries in it have where they don't say so themselves. Everything in it is optional:
+`default` of a directory sets what the keywords of the entries in it have where they don't say so themselves. Everything in it is optional:
 
 ```jsonc
-// In the configuration of /people
-"keywordDefault": { "namePrefix": "@", "type": "link" }
+// In /people/.keywords.json
+"default": { "namePrefix": "@", "type": "link" }
 ```
 
 | Property | Value | Where it isn't written |
@@ -120,9 +132,9 @@ If two entries a file takes keywords from have the same keyword, it isn't decide
 | `namePrefix` | Put before every `name`: with `"@"`, the name `johndoe` is the keyword `@johndoe` | `""` |
 | `type`, `includeWhitespace`, `requireExplicitTag`, `editorColor`, `previewColor`, `title` | As [for a keyword](#giving-an-entry-keywords) | As there |
 
-It is about what is **in** the directory: the directory's own `keywords` aren't changed by its own `keywordDefault`, only by those above it.
+It is about what is **in** the directory: the directory's own `keywords` aren't changed by its own `default`, only by those above it.
 
-Where several directories on the way to an entry have a `keywordDefault` that reaches it:
+Where several directories on the way to an entry have a `default` that reaches it:
 
 - **Prefixes are put together**, from the outermost directory in.
 - **Anything else** is that of the nearest directory that sets it.
@@ -131,17 +143,21 @@ Nothing has to be written into the directories below for this. For example:
 
 | Directory | Sets | Keyword |
 |---|---|---|
-| `/family` | `"keywordDefault": { "recursive": true, "namePrefix": "john." }` | |
-| `/family/relatives` | `"keywordDefault": { "namePrefix": "doe." }` | |
+| `/family` | `"default": { "recursive": true, "namePrefix": "john." }` | |
+| `/family/relatives` | `"default": { "namePrefix": "doe." }` | |
 | `/family/relatives/pets` | `"keywords": [{ "name": "something" }]` | `john.doe.something` |
-
-### The empty lists
-
-So that a file's entry says that it can have keywords, the app writes `"keywords": []` into the entries of the files a `keywordDefault` reaches, when it is saved, when a file is added, and when a directory is moved to where another one reaches it. When it no longer reaches them, empty lists are taken out again; a list with keywords or a comment in it always stays. This only touches a `.config.json` that is there already: none is created for it, as a new one would set other things for its directory too (`gitignore`, for instance). It is the app's doing, so it needs no permission for the configurations below. Those inside a zipped [archived directory](archived-directories.md) are in its archive, and follow when they are next saved.
 
 ## Copying, moving, archiving
 
-- A keyword is kept when its entry is renamed or moved, also by someone who may not see the configuration it is in. If the new place has no configuration to put it in, it gets one. (What applies from the directories above is then that of the new place: the prefix may be another.)
+- A keyword is kept when its entry is renamed or moved, also by someone who may not see the keywords. It goes into the `.keywords.json` of the new place, which is made if there is none. (What applies from the directories above is then that of the new place: the prefix may be another.)
 - A copy has no keywords, as they would be there twice. The exception is what is further inside an [archived directory](archived-directories.md): its archive is copied as it is, so those keywords are there twice once the copy is unzipped.
-- The keywords of an [archived directory](archived-directories.md) and of the files directly in it count while it is zipped, as its configuration is next to its archive. Those further inside count once it is unzipped. Showing a file never unzips anything: what it mentions in a zipped directory is shown as a link, with the keyword as it is written instead of its `title`.
-- A configuration changed on the server by hand counts once the app has found it (see [Background jobs](jobs.md)).
+- `default` and `includeFrom` of a directory go along when an admin copies or moves it. When someone else does, they stay behind, as its configuration does.
+- `.keywords.json` is never listed, can't be opened or created by any other means, and is part of a download only for admins. An archive that is uploaded and unzipped brings none in.
+- The keywords of an [archived directory](archived-directories.md) and of the files directly in it count while it is zipped, as its `.keywords.json` is next to its archive. Those further inside count once it is unzipped. Showing a file never unzips anything: what it mentions in a zipped directory is shown as a link, with the keyword as it is written instead of its `title`.
+- A `.keywords.json` changed on the server by hand counts once the app has found it (see [Background jobs](jobs.md)). One that isn't valid sets nothing, and closes nothing. The dialog shows what is wrong, and can fix it as long as the file can be read as JSON.
+
+## Installations from before there was a `.keywords.json`
+
+Keywords used to be in the [configuration](configuration.md), as `useKeywordsFrom`, `keywordDefault` and `keywords`. When the app starts, it moves them into a `.keywords.json` (see [Versions and migrations](configuration.md#versions-and-migrations)), with their comments. A directory in which nothing is set gets none. Whoever could open or change the configuration can do the same with the keywords, as the `config` lists of the permissions are copied to the `keywords` lists once.
+
+If a `.config.json` of that time comes back later (from a backup, say) and sets anything about keywords, that counts, and replaces the `.keywords.json` next to it.

@@ -18,7 +18,7 @@ In the [configuration](configuration.md) of the directory:
 
 Saving it moves what is in the directory into its unzipped copy at once (in one step: if something in it is in use on the server, nothing changes and the editor says so). It is zipped the first time once it isn't used for `Archives:ZipAfterMinutes`.
 
-The directory's own configuration stays next to the archive, so it can be edited while the directory is zipped, and says who may see it without unzipping it. So does its [definition](lists.md), if it is a list. The configurations and definitions of the directories inside it are in the archive.
+The directory's own configuration stays next to the archive, so it can be edited while the directory is zipped, and says who may see it without unzipping it. So do its [keywords](keywords.md), and its [definition](lists.md), if it is a list. The configurations and definitions of the directories inside it are in the archive.
 
 **Copying, moving, renaming, deleting** work as for any directory, and need the same permissions for what is in it. Only a copy unzips it; for the others, what is in it is looked up in the archive ([Storage operations](../development/storage-operations.md#moving-renaming-and-deleting-without-unzipping)). A moved or renamed archived directory stays archived; a copy is a normal directory (archive it again if it should be).
 
@@ -33,7 +33,7 @@ The dialog scrolls when the list is longer than the screen. An encrypted directo
 
 The root, a bridge, and a directory that holds a bridge can't be archived (with `onLowestLevel` they can: they aren't archived themselves).
 
-**The names `_.7z` and `_.zip`** (and `_.7z.new`, `_.zip.new`) are reserved in every directory, like `_`, `.config.json` and `.perms.json`: nothing can be created, uploaded or renamed to them, so an archive is never taken for a user's file or the other way round.
+**The names `_.7z` and `_.zip`** (and `_.7z.new`, `_.zip.new`) are reserved in every directory, like `_`, `.config.json`, `.perms.json` and `.keywords.json`: nothing can be created, uploaded or renamed to them, so an archive is never taken for a user's file or the other way round.
 
 ## Turning it off
 
@@ -113,6 +113,7 @@ In `appsettings.json`, under `Config:Archives`:
 ```
 parent/foo/.config.json          the directory's own configuration
 parent/foo/.perms.json           its own permissions
+parent/foo/.keywords.json        its own keywords
 parent/foo/_.7z                  everything in it (also the configurations inside, and its history)
 _/temp/unzipped/parent/foo/      while it is unzipped: what counts then
 _/archived-history/parent/foo/   the histories of directories that were archived, once it was turned off
