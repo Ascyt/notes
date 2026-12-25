@@ -41,5 +41,6 @@ data/
 # The app's own data in the notes used in development (temporary files, the history)
 src/Notes.Host/notes-test/_/
 
-# Marker of the kill switch when running locally (in production it is in the keys volume)
+# Markers of the kill switch and of the switch for storage operations when running locally (in production they are in the keys volume)
 src/Notes.Host/killed
+src/Notes.Host/storage-operations-off

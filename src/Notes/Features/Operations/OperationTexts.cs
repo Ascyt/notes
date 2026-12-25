@@ -23,7 +23,23 @@ public class OperationTexts
     public virtual string MayNotCancel => "Only who started it, or an admin, may cancel it.";
     public virtual string CancelFailed => "It could not be cancelled ({status}).";
 
+    // The switch for all of them (Switching.StorageOperationsSwitch), in the dialog of the kill switch
+
+    public virtual string Switch => "Storage operations";
+    public virtual string SwitchHint => "Off: what is being zipped, unzipped, copied, moved or deleted is cancelled, and nothing new is started. "
+        + "Zipped directories can't be opened. The site stays up.";
+    public virtual string SwitchFailed => "Storage operations could not be switched ({status}).";
+
     // The server's
+
+    /// <summary>Why nothing is started while they are switched off: the answer to what is asked for, and in the list.</summary>
+    public virtual string SwitchedOff => "Storage operations are switched off. An admin can switch them on again.";
+
+    /// <summary>The page of an entry in a zipped folder meanwhile.</summary>
+    public virtual string ZippedWhileSwitchedOff => "'{entry}' is zipped and can't be opened now, as storage operations are switched off.";
+
+    public virtual string AdminsSwitch => "Only admins may switch storage operations on or off.";
+    public virtual string SwitchNotSaved => "Switched, but it could not be saved: the next restart undoes it. The log says why.";
 
     public virtual string NotFound => "That operation is no longer running.";
 
@@ -47,6 +63,7 @@ public class OperationTexts
             : end.CancelledByName is { } name ? $"{title}: cancelled by {name}" : $"{title}: cancelled",
         { Outcome: OperationOutcome.Stopped } => $"{title}: stopped{end.Reason switch
         {
+            OperationReason.SwitchedOff => ", as storage operations were switched off",
             OperationReason.Opened => ", as it was opened",
             OperationReason.InUse => ", as it is in use",
             OperationReason.NeedsPassword => ", as it has to be unlocked with its password first",

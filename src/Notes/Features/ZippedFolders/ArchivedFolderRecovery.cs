@@ -115,7 +115,9 @@ public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchi
                     break;
                 case ArchivedFolderState.Missing:
                     // Turned on, but not converted yet (the app stopped right after the configuration was saved)
-                    await archivingSwitch.ConvertAsync(folder);
+                    // (While storage operations are switched off it is left, which ReconcileEverywhereAsync remembers)
+                    if (operations is not { AreSwitchedOn: false })
+                        await archivingSwitch.ConvertAsync(folder);
                     break;
             }
         }

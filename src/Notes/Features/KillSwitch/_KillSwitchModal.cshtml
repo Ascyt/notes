@@ -1,12 +1,21 @@
 @model Notes.Features.KillSwitch._KillSwitchModal
 @inject KillSwitchTexts Texts
+@inject Notes.Features.Operations.OperationTexts OperationTexts
 
-@* The confirmation behind the kill switch of the navigation bar (admins only) *@
+@* The confirmation behind the kill switch of the navigation bar (admins only), with the switch for the storage operations alone, which works at
+   once (_Operations.ts) and isn't part of the form *@
 
 <modal id="kill-switch-modal" title="@Texts.Title" close-label="@Texts.Close" form-page="/App/Shutdown">
     <div class="modal-body">
         <p>@Texts.WhatItDoes</p>
-        <p class="mb-0">@Texts.HowItComesBack</p>
+        <p>@Texts.HowItComesBack</p>
+        <hr/>
+        <div class="form-check form-switch">
+            <input type="checkbox" role="switch" class="form-check-input" id="operations-switch" checked="@Model.AreStorageOperationsOn"
+                autocomplete="off" aria-describedby="operations-switch-hint" key="o"/>
+            <label class="form-check-label" for="operations-switch">@OperationTexts.Switch</label>
+        </div>
+        <div id="operations-switch-hint" class="small text-secondary">@OperationTexts.SwitchHint</div>
     </div>
     <modal-footer cancel-label="@Texts.Cancel">
         <button type="submit" class="btn btn-danger" key="Enter"><i class="fa-solid fa-power-off"></i> @Texts.ShutDown</button>

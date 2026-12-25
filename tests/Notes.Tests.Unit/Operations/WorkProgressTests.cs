@@ -83,6 +83,30 @@ public sealed class WorkProgressTests
     }
 
     [Fact]
+    public void Stopped_by_the_switch_while_it_finishes_it_stops_once_it_can_again()
+    {
+        using WorkProgress work = new(WorkSteps.Copying);
+        work.Finish();
+        Assert.False(work.TryCancel(bySwitch: true));
+        work.ThrowIfCancelled();
+
+        work.CanBeCancelledAgain();
+
+        Assert.True(work.IsStoppedBySwitch);
+        _ = Assert.ThrowsAny<OperationCanceledException>(work.ThrowIfCancelled);
+    }
+
+    [Fact]
+    public void Who_cancelled_it_before_the_switch_did_so_for_good()
+    {
+        using WorkProgress work = new(WorkSteps.Copying);
+        Assert.True(work.TryCancel());
+
+        Assert.True(work.TryCancel(bySwitch: true));
+        Assert.False(work.IsStoppedBySwitch);
+    }
+
+    [Fact]
     public void Stopped_with_the_app_it_isnt_cancelled_itself()
     {
         using CancellationTokenSource stopping = new();

@@ -30,6 +30,8 @@ public sealed class WorkProgress : IDisposable
     private Guid? _waitsForId;
     private bool _isFinishing;
     private bool _isCancelled;
+    private bool _isStoppedBySwitch;
+    private bool _stopsOnceItCan;
 
     /// <param name="steps">Its steps (<see cref="WorkSteps"/>), which stay the same while it runs.</param>
     /// <param name="stopping">Also stops it (the app stopping, or what it is a part of being cancelled).</param>
@@ -66,13 +68,32 @@ public sealed class WorkProgress : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether it was cancelled as storage operations were switched off, not by someone who doesn't want it: what the app does by itself is
+    /// done once they are on again.
+    /// </summary>
+    public bool IsStoppedBySwitch
+    {
+        get
+        {
+            lock (_lock)
+                return _isStoppedBySwitch;
+        }
+    }
+
     /// <summary>Cancels it, unless it is past the point where it can be. Whether it is cancelled now.</summary>
-    public bool TryCancel()
+    /// <param name="bySwitch">See <see cref="IsStoppedBySwitch"/>. One that can't be cancelled now is then once it can be again.</param>
+    public bool TryCancel(bool bySwitch = false)
     {
         lock (_lock)
         {
             if (_isFinishing)
+            {
+                _stopsOnceItCan |= bySwitch;
                 return false;
+            }
+            // (Cancelled by someone before: that stays the reason)
+            _isStoppedBySwitch |= bySwitch && !_isCancelled;
             _isCancelled = true;
         }
         try
@@ -114,8 +135,14 @@ public sealed class WorkProgress : IDisposable
     /// <summary>It can be cancelled again: what it had begun to finish was undone, and is done in another way.</summary>
     public void CanBeCancelledAgain()
     {
+        bool stopsNow;
         lock (_lock)
+        {
             _isFinishing = false;
+            stopsNow = _stopsOnceItCan;
+        }
+        if (stopsNow)
+            _ = TryCancel(bySwitch: true);
     }
 
     private bool IsFinishing

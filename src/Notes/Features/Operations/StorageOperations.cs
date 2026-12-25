@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Helpers;
+using Notes.Features.Operations.Switching;
 
 namespace Notes.Features.Operations;
 
@@ -42,7 +43,8 @@ public sealed class RunningOperation : IDisposable
         if (Interlocked.Exchange(ref _ended, 1) != 0)
             return;
         OperationEnd end = _endedAs ?? new OperationEnd(Operation.IsCancelled ? OperationOutcome.Stopped : OperationOutcome.Done);
-        _end(end.Outcome == OperationOutcome.Stopped && Operation.IsCancelled
+        _end(end.Outcome == OperationOutcome.Stopped && Operation.Work.IsStoppedBySwitch ? end with { Reason = OperationReason.SwitchedOff }
+            : end.Outcome == OperationOutcome.Stopped && Operation.IsCancelled
             ? end with { Reason = OperationReason.Cancelled, CancelledById = Operation.CancelledById, CancelledByName = Operation.CancelledByName }
             : end);
     }
@@ -145,13 +147,14 @@ public sealed class StorageOperation
     internal bool MarkAnnounced() => Interlocked.Exchange(ref _announced, 1) == 0;
 
     /// <summary>Stops it, and what is done for it, as soon as it safely can. False if it is past the point where it can: it finishes.</summary>
-    public bool Cancel(ClaimsPrincipal? by = null)
+    /// <param name="bySwitch">See <see cref="WorkProgress.IsStoppedBySwitch"/>.</param>
+    public bool Cancel(ClaimsPrincipal? by = null, bool bySwitch = false)
     {
         if (Interlocked.Exchange(ref _isCancelled, 1) != 0)
             return true;
         // (Said first: it may have ended by the time cancelling returns)
         (CancelledById, CancelledByName) = (UserClaims.IdOf(by), UserClaims.NameOf(by));
-        if (!Work.TryCancel())
+        if (!Work.TryCancel(bySwitch))
         {
             Volatile.Write(ref _isCancelled, 0);
             return false;
@@ -163,11 +166,53 @@ public sealed class StorageOperation
 
 /// <summary>
 /// The <see cref="StorageOperation"/>s running now, in memory. Each long piece of work registers itself (<see cref="Begin"/>) for as long as it
-/// runs. Who started it is the user of the request it starts in, if any.
+/// runs. Who started it is the user of the request it starts in, if any. While they are switched off (<see cref="StorageOperationsSwitch"/>),
+/// what runs is cancelled, and what begins is cancelled before it does anything.
 /// </summary>
-public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvider time, IPathService path, OperationTexts texts)
+public sealed class StorageOperations
 {
     private readonly ConcurrentDictionary<Guid, StorageOperation> _running = new();
+    private readonly IHttpContextAccessor _accessor;
+    private readonly TimeProvider _time;
+    private readonly IPathService _path;
+    private readonly OperationTexts _texts;
+    private readonly StorageOperationsSwitch _storageSwitch;
+    private readonly ILogger<StorageOperations> _logger;
+
+    public StorageOperations(IHttpContextAccessor accessor, TimeProvider time, IPathService path, OperationTexts texts,
+        StorageOperationsSwitch storageSwitch, ILogger<StorageOperations> logger)
+    {
+        (_accessor, _time, _path, _texts, _storageSwitch, _logger) = (accessor, time, path, texts, storageSwitch, logger);
+        storageSwitch.SwitchedOff += StopAll;
+    }
+
+    /// <summary>
+    /// Whether any may begin. What a user asks for is refused with <see cref="WhyNoneMayBegin"/> before it takes or changes anything; what
+    /// the app does by itself is left for later.
+    /// </summary>
+    public bool AreSwitchedOn => _storageSwitch.IsOn;
+
+    /// <summary>What a user who asks for one is told while they are switched off (409); null while they are on.</summary>
+    public string? WhyNoneMayBegin => AreSwitchedOn ? null : _texts.SwitchedOff;
+
+    /// <summary>They were switched off: everything that runs is cancelled. What is past the point where it can be finishes, with its parts.</summary>
+    private void StopAll()
+    {
+        // (What others are a part of first: a part goes on if that finishes)
+        foreach (StorageOperation operation in _running.Values.OrderBy(operation => operation.PartOf is null ? 0 : 1).ToList())
+        {
+            try
+            {
+                if (operation.PartOf is null || OutermostOf(operation).IsCancelled)
+                    _ = operation.Cancel(bySwitch: true);
+            }
+            catch (Exception e)
+            {
+                // (The others are stopped all the same)
+                _logger.LogError(e, "Could not stop the storage operation {title}", TitleOf(operation));
+            }
+        }
+    }
 
     /// <summary>One began, ended or was told to stop (how far one got changes all the time, and says nothing here).</summary>
     public event Action? Changed;
@@ -192,7 +237,7 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
         bool adminsOnly = false, IReadOnlyList<string>? alsoAt = null, OperationContext? context = null, bool announced = true,
         Guid? id = null, Func<bool>? isNeededElsewhere = null)
     {
-        StorageOperation Create(Guid itsId) => new(itsId, kind, physicalPath, VirtualPathOf(physicalPath), Starter(user), time.GetUtcNow(), work,
+        StorageOperation Create(Guid itsId) => new(itsId, kind, physicalPath, VirtualPathOf(physicalPath), Starter(user), _time.GetUtcNow(), work,
             adminsOnly, CancelParts, [.. (alsoAt ?? []).Select(other => other.Trim('/'))], context, isNeededElsewhere);
 
         StorageOperation operation = Create(id ?? Guid.NewGuid());
@@ -204,8 +249,12 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
         }
         work.OperationId = operation.Id;
         // What it is a part of was cancelled just before this was there to be cancelled with it
-        if (operation.PartOf?.IsCancelled == true)
-            _ = operation.Cancel();
+        if (operation.PartOf is { IsCancelled: true } cancelled)
+            _ = operation.Cancel(bySwitch: cancelled.Work.IsStoppedBySwitch);
+        // (Asked once it is in the list, so that one that begins just as they are switched off is stopped here or by StopAll. A part of one that
+        // finishes goes on with it.)
+        else if (operation.PartOf is null && !AreSwitchedOn)
+            _ = operation.Cancel(bySwitch: true);
         Changed?.Invoke();
         if (announced)
             Announce(operation);
@@ -226,7 +275,7 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
     {
         foreach (StorageOperation part in _running.Values.Where(other => other.PartOf?.Id == operation.Id))
             if (part.IsNeededElsewhere?.Invoke() != true)
-                _ = part.Cancel();
+                _ = part.Cancel(bySwitch: operation.Work.IsStoppedBySwitch);
         Changed?.Invoke();
     }
 
@@ -255,17 +304,20 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
     /// Whether what is begun now is asked for by a user (it is called in a request): in the list at once, also while it waits. Otherwise the app
     /// does it by itself, and begins it once nothing keeps it from being done (docs/development/storage-operations.md, When an operation begins).
     /// </summary>
-    public bool IsAskedFor => accessor.HttpContext is not null;
+    public bool IsAskedFor => _accessor.HttpContext is not null;
 
     /// <summary>Who starts something: the user given, or that of the request this is called in; null for nobody who is logged in (the app).</summary>
     private ClaimsPrincipal? Starter(ClaimsPrincipal? user)
-        => (user ?? accessor.HttpContext?.User) is { Identity.IsAuthenticated: true } starter ? starter : null;
+        => (user ?? _accessor.HttpContext?.User) is { Identity.IsAuthenticated: true } starter ? starter : null;
 
     private string VirtualPathOf(string physicalPath)
-        => path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
+        => _path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
 
     private void Announce(StorageOperation operation)
     {
+        // (Stopped before it did anything)
+        if (operation.Work.IsStoppedBySwitch)
+            return;
         // A part of something else tells that that began; one of several is told with them
         if (operation.PartOf is { } outer)
             Announce(outer);
@@ -293,12 +345,12 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
         => [.. Running.Where(operation => MaySee(user, operation, tree))];
 
     private bool MaySee(ClaimsPrincipal user, StorageOperation operation, AccessTree tree)
-        => MaySee(user, operation.AdminsOnly, operation.MovedTo ?? path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
+        => MaySee(user, operation.AdminsOnly, operation.MovedTo ?? _path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
 
     /// <summary>Whether the user may see the operation (also one that ended): as for <see cref="VisibleTo"/>.</summary>
     public bool MaySee(ClaimsPrincipal user, AnnouncedOperation operation, AccessTree tree)
         => MaySee(user, operation.AdminsOnly,
-            operation.HasMoved ? operation.PhysicalPath : path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
+            operation.HasMoved ? operation.PhysicalPath : _path.ToPhysicalPath(operation.VirtualPath) ?? operation.PhysicalPath, tree);
 
     private static bool MaySee(ClaimsPrincipal user, bool adminsOnly, string physicalPath, AccessTree tree)
         => user.Identity?.IsAuthenticated == true
@@ -308,7 +360,7 @@ public sealed class StorageOperations(IHttpContextAccessor accessor, TimeProvide
 
     /// <summary>What the list calls it: what it does, and where ("Zipping /docs/vault").</summary>
     public string TitleOf(StorageOperation operation)
-        => texts.TitleOf(operation.Kind, VirtualPaths.ToAddress(operation.VirtualPath));
+        => _texts.TitleOf(operation.Kind, VirtualPaths.ToAddress(operation.VirtualPath));
 
     /// <summary>
     /// The id of the earliest one that runs now and is of the kind (and not <paramref name="except"/>), for what waits for it: null if none does.

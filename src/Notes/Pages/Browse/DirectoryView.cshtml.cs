@@ -298,7 +298,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         if (entry.UnzipPending)
         {
             // (After a restart nothing unzips it yet: it starts now)
-            Unzipper.EnsureRunning(file.Path);
+            // (Storage operations are switched off: it is a file for now)
+            if (!Unzipper.EnsureRunning(file.Path))
+                return file;
             return file with { UnzipProgress = Unzipper.StatusOf(file.Path)?.Fraction ?? 0 };
         }
         return entry.UnzipError is { } error ? file with { UnzipError = error } : file;

@@ -21,6 +21,22 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
     /// <summary>The <c>onLowestLevel</c> folders found (by physical path), for <see cref="ReconcileLowestLevelsAsync"/>.</summary>
     private readonly ConcurrentDictionary<string, byte> _lowestLevelFolders = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether something was left as it was on the disk, as storage operations are switched off.</summary>
+    private int _isBehind;
+
+    /// <summary>
+    /// Whether something wasn't turned on or off since this was asked last, as storage operations were switched off: then everything is to be
+    /// looked at again once they are on (<see cref="Operations.Switching.StorageOperationsResumer"/>).
+    /// </summary>
+    public bool TakeIsBehind() => Interlocked.Exchange(ref _isBehind, 0) != 0;
+
+    /// <summary>The folder is left as it is while storage operations are switched off: turning it on or off would move all that is in it.</summary>
+    private OperationEnd LeaveAsItIs()
+    {
+        Volatile.Write(ref _isBehind, 1);
+        return new OperationEnd(OperationOutcome.Stopped, OperationReason.SwitchedOff);
+    }
+
     /// <summary>
     /// Turns archiving off and on where the configurations say so now, at or below the directory (physical): after a configuration was saved,
     /// at the start, and for <c>onLowestLevel</c> folders by the job (folders that came to hold files). Each folder it turns on or off under
@@ -65,6 +81,11 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
 
             foreach (string folder in turnOn)
             {
+                if (!operations.AreSwitchedOn)
+                {
+                    failed[folder] = LeaveAsItIs();
+                    continue;
+                }
                 try
                 {
                     await archivingSwitch.ConvertAsync(folder, waits);
@@ -87,6 +108,12 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
     /// <param name="asked">The folder that a page waits for, and the id it knows that operation by.</param>
     private async Task TurnOffAsync(List<string> folders, bool waits, (string Folder, Guid Id)? asked, Dictionary<string, OperationEnd> failed)
     {
+        if (!operations.AreSwitchedOn)
+        {
+            foreach (string folder in folders)
+                failed[folder] = LeaveAsItIs();
+            return;
+        }
         bool isAskedFor = operations.IsAskedFor;
         if (!isAskedFor)
             foreach (string busy in folders.Where(folder => !archivingSwitch.NothingKeepsFromTurningOff(folder)).ToList())
@@ -109,7 +136,7 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
                 continue;
             logger.LogWarning("Archiving of {folder} is turned off, but it couldn't be undone now ({outcome}, {reason}); tried again later",
                 folder, end.Outcome, end.Reason);
-            failed[folder] = end;
+            failed[folder] = end.Reason == OperationReason.SwitchedOff ? LeaveAsItIs() : end;
         }
     }
 

@@ -71,6 +71,9 @@ public enum OperationReason
     /// <summary>By someone, in the list of operations.</summary>
     Cancelled,
 
+    /// <summary>Storage operations were switched off (<see cref="Switching.StorageOperationsSwitch"/>).</summary>
+    SwitchedOff,
+
     /// <summary>A zipping, as the folder was opened meanwhile.</summary>
     Opened,
 

@@ -11,6 +11,10 @@
     <div class="modal-body">
         <div id="operations-content" hx-get="?@(FragmentAnswers.Parameter)=@(OperationsDialog.FragmentName)" hx-trigger="notes:refresh"
             hx-select="#operations-content" hx-swap="outerHTML">
+            @if (Model.AreSwitchedOff)
+            {
+                <p id="operations-switched-off" class="mb-3"><i class="fa-solid fa-circle-pause text-warning me-2"></i>@Texts.SwitchedOff</p>
+            }
             <ul id="operations-list" class="list-group">
                 @foreach ((OperationForPage operation, int depth) in Model.InOrder)
                 {

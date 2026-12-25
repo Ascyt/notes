@@ -27,10 +27,14 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         NotesDir = Path.Combine(Path.GetTempPath(), "notes-tests", id);
         _ = Directory.CreateDirectory(NotesDir);
         KillSwitchMarker = Path.Combine(Path.GetTempPath(), "notes-tests", id + ".killed");
+        StorageOperationsOffMarker = Path.Combine(Path.GetTempPath(), "notes-tests", id + ".operations-off");
     }
 
     /// <summary>Where the kill switch of this app leaves its marker (by default it would be in the project's directory).</summary>
     public string KillSwitchMarker { get; }
+
+    /// <summary>Where the switch for storage operations of this app leaves its marker.</summary>
+    public string StorageOperationsOffMarker { get; }
 
     /// <summary>The notes directory of this app (physical).</summary>
     public string NotesDir { get; }
@@ -101,6 +105,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         builder.UseSetting("Config:Dir", NotesDir);
         builder.UseSetting("Config:Title", "Notes");
         builder.UseSetting("Config:KillSwitchMarker", KillSwitchMarker);
+        builder.UseSetting("Config:StorageOperationsOffMarker", StorageOperationsOffMarker);
         builder.UseSetting("Config:Auth:Authority", "https://auth.invalid/realms/notes");
         builder.UseSetting("Config:Auth:ClientId", "notes-web");
         builder.UseSetting("Config:Auth:ClientSecret", "test-secret");
@@ -162,6 +167,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         {
             TestDirectories.Delete(NotesDir);
             File.Delete(KillSwitchMarker);
+            File.Delete(StorageOperationsOffMarker);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

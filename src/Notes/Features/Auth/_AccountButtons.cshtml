@@ -26,12 +26,13 @@
     @if (Model.IsAuthenticated)
     {
         @* The storage operations that run now, and the archived folders that need attention (_Operations.cshtml): there while there are any that
-           the user may see (its script keeps it so) *@
-        <li class="nav-item" data-operations-item hidden="@(!Model.HasOperations && !Model.HasProblems)">
+           the user may see, and while they are switched off (its script keeps it so) *@
+        <li class="nav-item" data-operations-item hidden="@(!Model.HasOperations && !Model.HasProblems && !Model.AreOperationsSwitchedOff)">
             <button type="button" id="operations-button" class="btn btn-sm btn-outline-secondary" title="@OperationTexts.Title"
                 action-label="@OperationTexts.Title" icon-only key="!O">
                 <button-icon icon="fa-solid fa-hard-drive" small/><i class="fa-solid fa-triangle-exclamation text-warning ms-1" data-problems-mark
-                    title="@ProblemTexts.Title" aria-label="@ProblemTexts.Title" hidden="@(!Model.HasProblems)"></i>
+                    title="@ProblemTexts.Title" aria-label="@ProblemTexts.Title" hidden="@(!Model.HasProblems)"></i><i class="fa-solid fa-circle-pause text-warning ms-1" data-operations-off-mark
+                    title="@OperationTexts.SwitchedOff" aria-label="@OperationTexts.SwitchedOff" hidden="@(!Model.AreOperationsSwitchedOff)"></i>
             </button>
         </li>
         @* The open tabs (_OpenTabs.cshtml): the user's own, or for an admin everyone's *@

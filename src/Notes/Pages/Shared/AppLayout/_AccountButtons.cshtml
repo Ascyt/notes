@@ -14,6 +14,7 @@
     IsAuthenticated = User.Identity?.IsAuthenticated == true,
     HasOperations = Operations.VisibleTo(User, Tree).Count > 0,
     HasProblems = Problems.VisibleTo(User).Count > 0,
+    AreOperationsSwitchedOff = !Operations.AreSwitchedOn,
     IsAdmin = User.IsInRole(AppAccess.AdminRole),
     HasUnlocked = Unlocks.HasAnyUnlocked(Context),
     HasZippable = Notes.Features.ZippedFolders.ZipHandler.ZippableFor(User, Archives, Tree, Locks, LockedUsers).Count > 0

@@ -95,6 +95,9 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         if (SelectionHandler.UserIdOf(request.User) is not { } userId)
             return new ObjectResult(texts.LoginRequired) { StatusCode = StatusCodes.Status403Forbidden };
 
+        if (operations.WhyNoneMayBegin is { } switchedOff)
+            return new ConflictObjectResult(switchedOff);
+
         if (request.Value == AsIsValue)
             return await AsIsAsync(request, userId);
 

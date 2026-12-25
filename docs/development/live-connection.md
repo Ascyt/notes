@@ -28,6 +28,7 @@ The messages there are:
 | Message | Told | Listened to by |
 |---|---|---|
 | `operations` | The storage operations that run (`OperationsLiveUpdates`) | `_Operations.ts` |
+| `operationsSwitch` | Whether [storage operations are switched on](storage-operations.md#switching-them-off) (`OperationsSwitchLiveUpdates`): `{ "on": true }` | `_Operations.ts` |
 | `selection` | The user's selection, as `GET ?selection` answers (`SelectionLiveUpdates`) | `_SelectionBar.ts` |
 | `openTabs` | The open tabs the user may see (`OpenTabsLiveUpdates`, see [Open tabs](#open-tabs)) | `_OpenTabs.ts` |
 | `archives` | The archives being made for the user, and those made lately (`ArchiveLiveUpdates`) | `_ArchiveModal.ts` |

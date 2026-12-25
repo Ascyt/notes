@@ -61,6 +61,8 @@ public sealed class ProblemHandler(ArchivedFolders archives, FolderProblemFinder
             return Unlock(request);
         if (!tree.CanManageConfiguration(request.User))
             return new ObjectResult(texts.AdminsOnly) { StatusCode = StatusCodes.Status403Forbidden };
+        if (operations.WhyNoneMayBegin is { } switchedOff)
+            return new ConflictObjectResult(switchedOff);
         if (!Directory.Exists(request.PhysicalPath) || await ReadBodyAsync(request.Request) is not { Found: { } found } body)
             return new BadRequestObjectResult(entryTexts.InvalidRequest);
 

@@ -46,6 +46,8 @@ public sealed class ArchiveEncryption(EntryLocations locations, FolderConfigStor
     /// <param name="keepsZipped">The folders that needn't be (their archive is one that can be opened afterwards too).</param>
     public async Task<bool> UnzipEncryptedAsync(string folderPath, Func<string, bool>? keepsZipped = null)
     {
+        if (operations is { AreSwitchedOn: false })
+            return false;
         string passwordFolder = Normalize(folderPath);
         for (int round = 0; round < 8; round++)
         {
@@ -69,10 +71,13 @@ public sealed class ArchiveEncryption(EntryLocations locations, FolderConfigStor
 
     /// <summary>
     /// Zips, in the background, the unzipped encrypted folders that the passwords of <paramref name="passwordFolders"/> encrypt (the lock
-    /// button: what was unlocked is locked away, encrypted, at once). One that is in use is zipped once it isn't.
+    /// button: what was unlocked is locked away, encrypted, at once). One that is in use is zipped once it isn't. (While storage operations are
+    /// switched off, they stay unzipped, and are left to the job that zips idle ones.)
     /// </summary>
     public void ZipEncryptedInBackground(IReadOnlyCollection<string> passwordFolders)
     {
+        if (operations is { AreSwitchedOn: false })
+            return;
         List<string> folders = [.. archives.UnzippedFolders().Where(folder => resolver.Resolve(folder) is { Settings.Encrypted: true } resolved
                                                                      && passwordFolders.Any(passwordFolder => IsSame(passwordFolder, resolved.SettingsFolder!)))];
         if (folders.Count == 0)

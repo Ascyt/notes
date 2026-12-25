@@ -42,6 +42,9 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
     public async Task<TransferResult> RunAsync(ClaimsPrincipal user, TransferKind kind, string physicalTarget,
         IReadOnlyList<string> virtualPaths, Action<WorkProgress>? began = null, Guid? operationId = null)
     {
+        if (operations?.WhyNoneMayBegin is { } switchedOff)
+            return new TransferResult(StatusCodes.Status409Conflict, switchedOff);
+
         // In the list of operations while it runs (also while it waits for the lock), where it can be cancelled while that changes nothing
         using WorkProgress work = new(kind switch
         {

@@ -14,6 +14,6 @@ Setting up and running a site of the app, and what admins can do in it. Admins a
 - [History](administration/history.md): the git repository that keeps every change to the entries, and when it commits.
 - [Bridges](administration/bridges.md): directories of the app kept in folders of their own (another folder, another drive).
 - [Locked users](administration/locked-users.md): letting a user read but change nothing, from the list of open tabs or Keycloak.
-- [Kill switch](administration/kill-switch.md): shutting the whole site down at once, and bringing it back.
+- [Kill switch](administration/kill-switch.md): shutting the whole site down at once, and bringing it back; switching off only the storage operations.
 - [Limits](administration/limits.md): how large uploads, texts, paths and converted images may be.
 - [Background jobs](administration/jobs.md): what runs by itself, and when.

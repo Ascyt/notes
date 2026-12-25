@@ -47,6 +47,8 @@ public sealed class ZipHandler(ArchivedFolders archives, FolderZipper zipper, Ac
             return Task.FromResult<IActionResult>(new BadRequestResult());
         if (request.User.Identity?.IsAuthenticated != true)
             return Task.FromResult<IActionResult>(new ObjectResult(texts.ZipLoginRequired) { StatusCode = StatusCodes.Status401Unauthorized });
+        if (operations.WhyNoneMayBegin is { } switchedOff)
+            return Task.FromResult<IActionResult>(new ConflictObjectResult(switchedOff));
 
         List<string> folders = ZippableFor(request.User, archives, tree, passwordLocks, lockedUsers);
         if (request.Value == EntryValue)

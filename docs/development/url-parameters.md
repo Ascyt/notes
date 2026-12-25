@@ -71,6 +71,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | Parameter | On | Does |
 |---|---|---|
 | `operations=cancel` (`POST`) | Any, *action* | Cancelling a running storage operation. (The list of them comes over the [live connection](live-connection.md).) |
+| `operations=switch` (`POST`) | Any, *action* | [Switching off or on](storage-operations.md#switching-them-off) all storage operations, for admins. |
 | `archive=directory\|selection` (`POST`), `archive=<id>` (`GET`), with `progress` | Entry, *action* | Making an archive to download, downloading it, how far it got (its step, or how it ended; 409 if it was cancelled). |
 | `zip`, `zip=entry` | Entry, *action* | Zips the unzipped archived directories (the archive button), or only that of the page. |
 | `zipping` | Archived directory, *action* | How its zipping ended. |

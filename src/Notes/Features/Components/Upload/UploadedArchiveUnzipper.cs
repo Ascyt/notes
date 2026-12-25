@@ -63,6 +63,9 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     private readonly ConcurrentDictionary<string, Job> _jobs = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (UnzipOutcome Outcome, DateTime At)> _outcomes = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Those to be unzipped once storage operations are switched on again, with who uploaded them.</summary>
+    private readonly ConcurrentDictionary<string, ClaimsPrincipal?> _waitingForSwitch = new(StringComparer.OrdinalIgnoreCase);
+
     // One at a time: unzipping is mostly the disk's work, two at once only take longer each
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
@@ -72,6 +75,13 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     /// </summary>
     public void Start(string physicalPath, ClaimsPrincipal? user)
     {
+        if (operations is { AreSwitchedOn: false })
+        {
+            _waitingForSwitch[physicalPath] = user;
+            // (Switched on just now: started here, or by StartWaiting, whichever takes it)
+            if (!operations.AreSwitchedOn || !_waitingForSwitch.TryRemove(physicalPath, out _))
+                return;
+        }
         Job job = new(physicalPath, user ?? new ClaimsPrincipal(), lifetime.ApplicationStopping);
         if (!_jobs.TryAdd(physicalPath, job))
             return;
@@ -80,11 +90,23 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         _ = Task.Run(() => RunAsync(job));
     }
 
-    /// <summary>For the listing, which shows a bar for an archive whose entry says it is to be unzipped: starts it if it doesn't run (after a restart).</summary>
-    public void EnsureRunning(string physicalPath)
+    /// <summary>Storage operations are switched on again: starts those that waited for it.</summary>
+    public void StartWaiting()
     {
-        if (!_jobs.ContainsKey(physicalPath))
+        foreach (string physicalPath in _waitingForSwitch.Keys)
+            if (_waitingForSwitch.TryRemove(physicalPath, out ClaimsPrincipal? user))
+                Start(physicalPath, user);
+    }
+
+    /// <summary>
+    /// For the listing, which shows a bar for an archive whose entry says it is to be unzipped: starts it if it doesn't run (after a restart).
+    /// False if it waits for storage operations to be switched on.
+    /// </summary>
+    public bool EnsureRunning(string physicalPath)
+    {
+        if (!_jobs.ContainsKey(physicalPath) && !_waitingForSwitch.ContainsKey(physicalPath))
             Start(physicalPath, user: null);
+        return !_waitingForSwitch.ContainsKey(physicalPath);
     }
 
     /// <summary>How far unzipping it got, or null if it isn't being unzipped.</summary>
@@ -136,6 +158,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         CancellationToken stopping = job.Work.Token;
         UnzipOutcome? outcome = null;
         bool broken = false;
+        bool startsAgain = false;
         try
         {
             // Pending while another one is unzipped: which one is said
@@ -161,6 +184,11 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         {
             // The app stops: its entry still says it is to be unzipped, which starts it again
         }
+        catch (OperationCanceledException) when (job.Work.IsStoppedBySwitch)
+        {
+            // Storage operations were switched off: its entry still says it is to be unzipped, and it waits until they are on again
+            startsAgain = true;
+        }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
             // Cancelled: it stays a file, without the mark (what was unzipped of it is deleted already)
@@ -184,6 +212,8 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
             _ = _jobs.TryRemove(job.PhysicalPath, out _);
             job.Operation?.Dispose();
             job.Work.Dispose();
+            if (startsAgain)
+                Start(job.PhysicalPath, job.User);
         }
     }
 

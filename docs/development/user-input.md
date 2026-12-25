@@ -72,6 +72,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `unzip` (of an upload) | Only whether it is there counts; only for a `.zip` or `.7z` (for any other file it means nothing) | 403 if the folder it would be unzipped into may not be made |
 | `unzipping` (GET of a directory) | The name of a file in it (no `/` or `\`) | 400 |
 | `operations` (POST) | `cancel`, with `{ "id": "<guid>" }` as JSON | 404 (not logged in, or none of that id runs that the user may see); 403; 409 once it can't be cancelled any more; 400 |
+| `operations` (POST) | `switch`, with `{ "on": true }` or `{ "on": false }` as JSON | 404 (not logged in); 403 (no admin); 400 (also without `on`) |
 | `hashes` (GET of a directory) | The name of a file in it, with `size` (a whole number from 0) and `piece` (bytes, from 1 MiB to 64 MiB) | 400; `{ "hashes": null }` for no such file, another size, or one the user may not read |
 | `problem` | `compare` (GET); a way out: `putIn`, `deleteFiles`, `unzipHere`, `turnOn`, `deleteArchive`, `openWithPassword`, `tryToOpen`, `deleteDirectory`, `keepCopy`, `keepArchive`, `confirm`, `unlock` (POST) | 400 |
 | `selection` | `add`, `remove`, `clear` (POST); nothing (GET) | 400 |

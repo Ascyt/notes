@@ -36,6 +36,9 @@ public static class ComponentServices
         _ = services.AddSingleton<UploadedArchiveUnzipper>();
         _ = services.AddSingleton<SelectionStatusReader>();
         _ = services.AddSingleton<Operations.StorageOperations>();
+        _ = services.AddSingleton<Operations.Switching.StorageOperationsSwitch>();
+        _ = services.AddHostedService<Operations.Switching.StorageOperationsResumer>();
+        _ = services.AddHostedService<Operations.Switching.OperationsSwitchLiveUpdates>();
         // (Tell the pages over their live connections: the operations that run, the selection, the archives being made, the uploaded
         // archives being unzipped)
         _ = services.AddHostedService<Operations.OperationsLiveUpdates>();

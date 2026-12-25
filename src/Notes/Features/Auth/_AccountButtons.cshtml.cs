@@ -16,6 +16,9 @@ public class _AccountButtons : PageModel
     /// <summary>Whether an archived folder that the user may read needs attention (the button shows then too, with a mark).</summary>
     public bool HasProblems { get; init; }
 
+    /// <summary>Whether storage operations are switched off (the button shows then too, with a mark).</summary>
+    public bool AreOperationsSwitchedOff { get; init; }
+
     /// <summary>Gets the kill switch.</summary>
     public bool IsAdmin { get; init; }
 

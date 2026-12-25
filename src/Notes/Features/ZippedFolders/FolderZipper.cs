@@ -274,6 +274,8 @@ public sealed class FolderZipper(EntryLocations locations, FolderArchiver archiv
     /// </summary>
     public async Task<int> ZipIdleAsync()
     {
+        if (operations is { AreSwitchedOn: false })
+            return 0;
         // (Only those it would zip: one that is used is looked at when it is opened)
         foreach (string folder in archives.UnzippedFolders().Where(folder => states.IsIdle(states.StateOf(folder))))
             _ = problemFinder.LookForProblems(folder);

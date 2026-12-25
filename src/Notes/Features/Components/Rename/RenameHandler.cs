@@ -33,6 +33,8 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
             return new BadRequestObjectResult(entryTexts.RootCantBeRenamed);
         if (NewNames.Check(requestedName, out string newName) is { } invalid)
             return new BadRequestObjectResult(nameTexts.Problem(invalid));
+        if (operations.WhyNoneMayBegin is { } switchedOff)
+            return new ConflictObjectResult(switchedOff);
 
         // The entry with all that is in it, its new name, and the configuration of its directory (with the file's entry): not the whole
         // directory, which would be all of the tree for an entry at the top

@@ -32,7 +32,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
     Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
-    ZippedFolders.Problems.ProblemsForUsers problems, ILogger<ConfigHandler> logger)
+    ZippedFolders.Problems.ProblemsForUsers problems, StorageOperations operations, ILogger<ConfigHandler> logger)
     : IEntryPostAction
 {
     public const string ConfigParameter = "config";
@@ -166,6 +166,10 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             return refused;
         if (RefusedArchiveChange(context.User, folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) is { } refusedArchive)
             return refusedArchive;
+        // (What it says about archiving is applied to what is on the disk, now)
+        if (operations.WhyNoneMayBegin is { } switchedOff && !Equals(before?.OwnArchive, parsed.Value!.OwnArchive)
+            && (before?.OwnArchive is { Enabled: true } || parsed.Value!.OwnArchive is { Enabled: true } || archives.IsArchived(folderPath)))
+            return Failed(StatusCodes.Status409Conflict, switchedOff + " " + texts.NothingSaved);
         // What needs attention would be taken for what was archived, or lost with its archive
         if (TurnsArchivingOff(folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) && problems.WhyNotTurnedOff(context.User, folderPath) is { } needsAttention)
             return Failed(StatusCodes.Status409Conflict, needsAttention + " " + texts.NothingSaved);
@@ -218,6 +222,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 if (textBefore is not null)
                     Write(context.User, folder, textBefore);
                 _ = await reconciler.ReconcileAsync(folderPath);
+                if (notDone.Reason == OperationReason.SwitchedOff && operations.WhyNoneMayBegin is { } switchedOffMeanwhile)
+                    return Failed(StatusCodes.Status409Conflict, switchedOffMeanwhile + " " + texts.NothingSaved);
                 if (completed.Value!.Archive.Enabled)
                     return Failed(StatusCodes.Status409Conflict, texts.CantArchiveNow);
                 return Failed(StatusCodes.Status409Conflict, notDone switch

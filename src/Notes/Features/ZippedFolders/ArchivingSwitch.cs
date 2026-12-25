@@ -197,12 +197,13 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
             // Before anything was moved: it is as it was
             logger.LogInformation("Stopped turning off archiving of {folder} ({why}); it stays archived", folder,
                 work.IsCancelled ? "cancelled" : "the app stops");
-            return end = work.IsCancelled ? new OperationEnd(OperationOutcome.Stopped, OperationReason.Cancelled) : StillArchived;
+            return end = work.IsStoppedBySwitch ? new OperationEnd(OperationOutcome.Stopped, OperationReason.SwitchedOff)
+                : work.IsCancelled ? new OperationEnd(OperationOutcome.Stopped, OperationReason.Cancelled) : StillArchived;
         }
         finally
         {
-            // (Only the job skips one that was cancelled: what was asked for, or the start, tries again)
-            if (end.IsDone || work.IsCancelled)
+            // (Only the job skips one that someone cancelled: what was asked for, or the start, tries again)
+            if (end.IsDone || (work.IsCancelled && !work.IsStoppedBySwitch))
                 state.TurningOffCancelled = work.IsCancelled;
             state.LastTurningOffFailure = end.IsDone ? null : end.Outcome == OperationOutcome.Failed ? end.Reason : state.LastTurningOffFailure;
             operation?.EndAs(end);

@@ -31,6 +31,11 @@ public sealed class Config
     /// directory).
     /// </summary>
     public string? KillSwitchMarker { get; init; }
+    /// <summary>
+    /// The file that keeps storage operations switched off (<see cref="Features.Operations.Switching.StorageOperationsSwitch"/>). By default
+    /// "storage-operations-off" in <see cref="KeysDir"/> (or the app's directory).
+    /// </summary>
+    public string? StorageOperationsOffMarker { get; init; }
     public required AuthConfig Auth { get; init; }
     public HistoryConfig History { get; init; } = new();
     /// <summary>When the background jobs run, see <see cref="JobsConfig"/>.</summary>

@@ -10,6 +10,9 @@ public class _OperationsModal : PageModel
     public required IReadOnlyList<OperationForPage> Operations { get; init; }
     public required IReadOnlyList<ProblemForPage> Problems { get; init; }
 
+    /// <summary>Whether none is started now (<see cref="StorageOperations.AreSwitchedOn"/>).</summary>
+    public required bool AreSwitchedOff { get; init; }
+
     /// <summary>
     /// Each operation with its parts (and theirs) after it, and how deep it is. A part whose operation isn't in the list (it isn't the user's to
     /// see) stands on its own.
@@ -22,7 +25,7 @@ public class _OperationsModal : PageModel
 }
 
 /// <summary><c>?fragment=operations</c>, for whoever is logged in.</summary>
-public sealed class OperationsDialog(OperationsForPages operations, ProblemsForPages problems) : IAppFragment
+public sealed class OperationsDialog(OperationsForPages operations, ProblemsForPages problems, StorageOperations storageOperations) : IAppFragment
 {
     public const string FragmentName = "operations";
 
@@ -33,7 +36,8 @@ public sealed class OperationsDialog(OperationsForPages operations, ProblemsForP
             ? new FragmentView("/Features/Operations/_OperationsModal.cshtml", new _OperationsModal
             {
                 Operations = operations.VisibleTo(context.User),
-                Problems = problems.VisibleTo(context.User)
+                Problems = problems.VisibleTo(context.User),
+                AreSwitchedOff = !storageOperations.AreSwitchedOn
             })
             : null;
 }

@@ -3,6 +3,9 @@
 // 'operations', see OperationsLiveUpdates): how far each got is shown as it is told, the rows are the server's. Cancel (POST
 // /?operations=cancel) asks the server to stop one; it goes from the list once it ended.
 //
+// While an admin switched all of them off (the live message 'operationsSwitch'), the button is there too, with a mark, and the dialog says so. The
+// switch is in the dialog of the kill switch (_KillSwitchModal.cshtml), and works at once (POST /?operations=switch).
+//
 // One that begins or ends at the entry of the page, inside it or above it is also shown as a toast (the live message 'operationEvent', see
 // OperationNotifications), which says what it is, and who started it or how it ended. Several done in one go are one toast.
 (function () {
@@ -10,6 +13,7 @@
     const content = () => document.getElementById('operations-content'); // of the dialog, while it is open
     let problems: FolderProblem[] = [];
     let operations: RunningOperation[] = [];
+    let areSwitchedOn: boolean | null = null; // (null: not told yet, what the server rendered holds)
 
     const button = () => document.getElementById('operations-button');
     const token = () => document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')?.value || '';
@@ -47,7 +51,8 @@
         const problemRows = [...list.querySelectorAll<HTMLElement>('[data-problem]')];
         const shown = [...rows.map(row => row.dataset.operation), ...problemRows.map(row => row.dataset.problem + ' ' + row.dataset.problemText)];
         const told = [...operations.map(operation => operation.id), ...problems.map(problem => problem.address + ' ' + problem.text)];
-        if (shown.sort().join('\n') !== told.sort().join('\n'))
+        const saysSwitchedOff = document.getElementById('operations-switched-off') !== null;
+        if (shown.sort().join('\n') !== told.sort().join('\n') || (areSwitchedOn !== null && saysSwitchedOff === areSwitchedOn))
             htmx.trigger(list, 'notes:refresh');
     }
 
@@ -104,8 +109,15 @@
     function changed(): void {
         const operationsButton = button();
         if (operationsButton)
-            operationsButton.closest<HTMLElement>('[data-operations-item]')!.hidden = operations.length === 0 && problems.length === 0;
+            operationsButton.closest<HTMLElement>('[data-operations-item]')!.hidden = operations.length === 0 && problems.length === 0
+                && areSwitchedOn !== false;
         document.querySelectorAll<HTMLElement>('[data-problems-mark]').forEach(mark => mark.hidden = problems.length === 0);
+        if (areSwitchedOn !== null) {
+            document.querySelectorAll<HTMLElement>('[data-operations-off-mark]').forEach(mark => mark.hidden = areSwitchedOn!);
+            const box = switchBox();
+            if (box && !box.disabled)
+                box.checked = areSwitchedOn;
+        }
         showInDialog();
         changeHandlers.forEach(handler => handler());
     }
@@ -127,6 +139,54 @@
                 cancelled.add(operation.id);
         changed();
     });
+
+    // ---- Switching all of them off, or on again
+
+    const switchBox = () => document.getElementById('operations-switch') as HTMLInputElement | null;
+
+    live.on('operationsSwitch', function (data) {
+        areSwitchedOn = (data as { on: boolean }).on;
+        changed();
+    });
+
+    async function switchTo(box: HTMLInputElement): Promise<void> {
+        const on = box.checked;
+        let problem: string | null = null;
+        box.disabled = true;
+        try {
+            const response = await fetch('/?operations=switch', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ on })
+            });
+            if (!response.ok)
+                problem = (await response.text()) || fillIn(texts.switchFailed, { status: response.status });
+        } catch {
+            problem = fillIn(texts.switchFailed, { status: 0 });
+        }
+        box.disabled = false;
+        box.focus();
+        // (It is as the server says, which may have switched them all the same)
+        if (problem !== null) {
+            box.checked = areSwitchedOn ?? !on;
+            notify(problem, 'danger');
+        }
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target instanceof HTMLInputElement && e.target.id === 'operations-switch')
+            void switchTo(e.target);
+    });
+
+    // Enter on it would send the form it is in, which shuts down the site: it switches, as Space does
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.target.id !== 'operations-switch')
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat)
+            e.target.click();
+    }, true);
 
     // (Began: null)
     const TOAST_KINDS: Record<string, string> = { done: 'success', stopped: 'warning', failed: 'danger' };

@@ -11,9 +11,10 @@ namespace Notes.Features.ZippedFolders;
 /// <param name="Result">The answer instead, or null to go on.</param>
 /// <param name="Page">For a page: what it shows while the folder is unzipped (with <see cref="Result"/> null).</param>
 /// <param name="LoginNeeded">For a page of someone who isn't logged in: what it shows instead of unzipping (with <see cref="Result"/> null).</param>
+/// <param name="WhileSwitchedOff">For a page: that storage operations are switched off (with <see cref="Result"/> null).</param>
 /// <param name="Problems">For a page: why the folder can't be opened (with <see cref="Result"/> null).</param>
 public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, _ZippedNeedsLogin? LoginNeeded = null,
-    _FolderProblems? Problems = null)
+    _FolderProblems? Problems = null, _ZippedWhileSwitchedOff? WhileSwitchedOff = null)
 {
     public static ArchiveGateAnswer GoOn { get; } = new(null, null);
 }
@@ -32,7 +33,8 @@ public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, 
 /// were zipped: what is in it isn't found, which is answered as for anything that isn't there (or with the password prompt). Someone who
 /// isn't logged in starts no work, so they don't get it unzipped either, though they may open it: they are told to log in (the page
 /// <see cref="_ZippedNeedsLogin"/>, anything else 401). One that is unzipped already they may read. One whose archive can't be opened (damaged,
-/// or encrypted with another password) is answered with what is wrong: the page <see cref="_FolderProblems"/>, anything else 409.
+/// or encrypted with another password) is answered with what is wrong: the page <see cref="_FolderProblems"/>, anything else 409. So is any that
+/// is zipped while storage operations are switched off (<see cref="_ZippedWhileSwitchedOff"/>).
 /// </summary>
 public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder problemFinder, FolderUnzipper unzipper, AccessTree tree,
     PasswordLocks passwordLocks, PasswordUnlocks unlocks, Configuration.FolderConfigStore configs, IPathService paths,
@@ -106,6 +108,9 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
                     : new ArchiveGateAnswer(new ObjectResult(texts.LoginRequired.Replace("{entry}", display))
                         { StatusCode = StatusCodes.Status401Unauthorized }, null);
 
+            if (operations.WhyNoneMayBegin is { } switchedOff)
+                return WhileSwitchedOff(switchedOff);
+
             // (Known not to open, and its archive and password are still the same: it isn't tried over and over, which its page would wait for)
             if (problemFinder.LookForProblems(zipped).FirstOrDefault(problem => problem.KeepsItClosed) is { } known)
                 return Closed(known);
@@ -123,6 +128,9 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
                 if (await job.Finished is not null
                     && problemFinder.ProblemsOf(zipped).FirstOrDefault(problem => problem.KeepsItClosed) is { } found)
                     return Closed(found);
+                // (Stopped as they were switched off meanwhile)
+                if (await job.Finished is not null && operations.WhyNoneMayBegin is { } switchedOffMeanwhile)
+                    return WhileSwitchedOff(switchedOffMeanwhile);
                 if (await job.Finished is not null)
                     return new ArchiveGateAnswer(new ObjectResult(texts.Failed) { StatusCode = StatusCodes.Status500InternalServerError }, null);
                 // Unzipped: looked at again (an archived folder inside it may be next)
@@ -141,6 +149,11 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
             context.Response.Headers.RetryAfter = "2";
             return new ArchiveGateAnswer(new ObjectResult(texts.Unzipping.Replace("{entry}", display))
                 { StatusCode = StatusCodes.Status503ServiceUnavailable }, null);
+
+            ArchiveGateAnswer WhileSwitchedOff(string why)
+                => isPage
+                    ? new ArchiveGateAnswer(null, null, WhileSwitchedOff: new _ZippedWhileSwitchedOff { Display = display })
+                    : new ArchiveGateAnswer(new ConflictObjectResult(why), null);
 
             ArchiveGateAnswer Closed(FolderProblem problem)
                 => isPage && problemPages.Of(context.User, zipped, looksAgain: false) is { } problems

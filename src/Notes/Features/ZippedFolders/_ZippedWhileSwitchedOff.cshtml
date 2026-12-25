@@ -1,0 +1,17 @@
+@using Notes.Features.Components.Breadcrumb
+@model _ZippedWhileSwitchedOff
+@inject BreadcrumbStarts BreadcrumbStarts
+@inject Notes.Features.Operations.OperationTexts Texts
+
+@* The page of an entry in a zipped archived folder while storage operations are switched off (see ArchiveGate) *@
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
+{
+    Start = BreadcrumbStarts.Of(Model.Display),
+    IsFile = false,
+    VirtualPath = Model.Display,
+    RenameDisabledReason = Texts.SwitchedOff
+}"/>
+
+<p id="zipped-while-switched-off" class="text-secondary mt-3">
+    <i class="fa-solid fa-circle-pause text-warning"></i> @Texts.ZippedWhileSwitchedOff.Replace("{entry}", Model.Display)
+</p>

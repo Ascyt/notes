@@ -73,6 +73,19 @@ The request of a page that waits for its answer names the operation it starts by
 
 In the code, `WorkProgress` is also what stops the work: waits (`EntryLocks.EnterAsync`, the gate and the uses of an archived directory) end with its token, the work asks it between files and within them, and `WorkProgress.Finish` is the point from which it can't be cancelled. Either the cancelling or that point comes first, never both.
 
+## Switching them off
+
+An admin can [switch off](../administration/kill-switch.md#the-switch-for-storage-operations) all storage operations. The kill switch does so too.
+
+- **What runs** is cancelled, as by Cancel, with everything that is part of it. What is past the step that can't be undone finishes, with its parts. If it falls back to a way that can be cancelled again (a rename that turns into a copy), it stops there.
+- **What is begun while they are off** is cancelled before it does anything, and isn't announced. That holds for every operation, as it is done where they begin, so a new kind can't be forgotten.
+- **What is asked for** is refused before that, with 409 and the reason, and nothing is taken or changed: the selection stays, the configuration isn't saved. That is so for a copy, a move, a delete, a rename, a download, the zip buttons, solving a problem, and saving a configuration that changes whether or how a directory is archived.
+- **Stopped by the switch isn't cancelled by a user.** Who cancels something doesn't want it; the switch only puts off what the app does by itself. An uploaded archive so stays marked as to be unzipped, and turning archiving off is tried again as if it had not been cancelled. The toast says "stopped, as storage operations were switched off".
+- **What is on the disk isn't brought in line with the configurations** while they are off: no directory becomes archived or an ordinary one, which would be moving it. Only what a crash left half done is put right at the start, as always, as nothing could be read otherwise.
+- **Switched on,** uploaded archives that waited are unzipped. If any directory was left as it was, all of them are looked at again, under the locks of all locations, as by the soft restart.
+
+In the code, `StorageOperationsSwitch` holds the state, and `StorageOperations.Begin` asks it. `StorageOperationsResumer` does what is left once it is on.
+
 ## Moving, renaming and deleting without unzipping
 
 What is in an archived directory is checked as for any directory: every entry in it, by its permissions, passwords and locks ([Security specification](security-specification.md#archived-directories)). For a move, a rename or a delete nothing of it is unzipped. The checks need only the names and the configurations, which are read from the archive, in memory:

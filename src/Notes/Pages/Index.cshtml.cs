@@ -84,6 +84,9 @@ public sealed class IndexModel(Config config,
     /// <summary>What tells someone who isn't logged in that an archived folder on the way to the entry is zipped, instead of the entry.</summary>
     public _ZippedNeedsLogin? ZippedNeedsLogin { get; private set; }
 
+    /// <summary>In a zipped archived folder, which isn't unzipped while storage operations are switched off.</summary>
+    public _ZippedWhileSwitchedOff? ZippedWhileSwitchedOff { get; private set; }
+
     /// <summary>Why an archived folder on the way to the entry can't be opened, instead of the entry.</summary>
     public Features.ZippedFolders.Problems._FolderProblems? ClosedByProblems { get; private set; }
 
@@ -153,6 +156,13 @@ public sealed class IndexModel(Config config,
             {
                 ZippedNeedsLogin = loginNeeded;
                 Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Page();
+            }
+
+            if (unzip.WhileSwitchedOff is { } whileSwitchedOff)
+            {
+                ZippedWhileSwitchedOff = whileSwitchedOff;
+                Response.StatusCode = StatusCodes.Status409Conflict;
                 return Page();
             }
 
