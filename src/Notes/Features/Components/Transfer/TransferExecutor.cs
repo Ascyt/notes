@@ -183,7 +183,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
     /// After a move of a directory, puts what is left in its original in the trash, as it wasn't copied, back where it was: what the user
     /// doesn't know of (<see cref="TransferItem.StaysBehind"/>), and what the planner didn't see (a file that came in from outside the app
     /// meanwhile, or lay next to an archive), which would otherwise be deleted with the original. The directories it was in are made
-    /// again, each with the configuration and permissions it had (which hold what it says about the entries in it, being listed among that). If that
+    /// again, each with its own files (the settings, which hold what it says about the entries in it, being listed among that). If that
     /// fails, the trash is kept, so that nothing is lost.
     /// </summary>
     private void PutBackWhatStaysBehind(Step step)
@@ -196,7 +196,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                     logger.LogWarning("{entry} in {source} wasn't moved along, as it wasn't there when the move was checked, or is none of the entries: "
                         + "it stays where it is", left, step.Item.Source);
 
-                // The directories on the way, outermost first (the moved directory itself among them), with their configurations
+                // The directories on the way, outermost first (the moved directory itself among them), with their own files
                 string[] names = left.Split(Path.DirectorySeparatorChar);
                 for (int depth = 0; depth < names.Length; depth++)
                 {
@@ -204,17 +204,19 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                     string directory = Path.Combine(step.Item.Source, relative);
                     _ = Directory.CreateDirectory(directory);
                     // (The permissions first, so that the directory is never there without them once it has its configuration)
-                    foreach (string settingsFile in new[] { PathService.PermsFileName, PathService.ConfigFileName })
+                    foreach (string ownFile in PathService.OwnFileNames)
                     {
-                        string trashed = Path.Combine(step.Trash, relative, settingsFile);
-                        string putBack = Path.Combine(directory, settingsFile);
+                        string trashed = Path.Combine(step.Trash, relative, ownFile);
+                        string putBack = Path.Combine(directory, ownFile);
                         if (File.Exists(trashed) && !File.Exists(putBack))
                             File.Move(trashed, putBack);
                     }
                 }
 
                 string from = Path.Combine(step.Trash, left);
-                MoveEntry(from, Path.Combine(step.Item.Source, left), Directory.Exists(from));
+                // (The definition of a list that came in meanwhile was put back with its directory)
+                if (Path.Exists(from))
+                    MoveEntry(from, Path.Combine(step.Item.Source, left), Directory.Exists(from));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

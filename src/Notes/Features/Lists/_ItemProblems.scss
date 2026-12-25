@@ -1,0 +1,7 @@
+// The notice of an item that doesn't follow the definition of its list (_ItemProblems.cshtml)
+
+// However much is wrong, the item stays in sight
+#item-problems {
+  max-height: 9rem;
+  overflow-y: auto;
+}

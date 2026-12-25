@@ -26,7 +26,7 @@
             + location.hash);
 
         const token = element.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
-        const { createdAt, problem } = await whileBusy(async function (): Promise<{ createdAt?: string; problem?: string }> {
+        const { createdAt, problem } = await whileBusy(async function (): Promise<{ createdAt?: URL; problem?: string }> {
             try {
                 const response = await fetch(location.pathname + '?create=' + kindOf(parameters[index]), {
                     method: 'POST',
@@ -34,7 +34,7 @@
                 });
                 // It answers with a redirect to what it created, which counts whatever is answered there (it may not be readable)
                 return response.redirected
-                    ? { createdAt: new URL(response.url).pathname }
+                    ? { createdAt: new URL(response.url) }
                     : { problem: await response.text() || fillIn(texts.createFailed, { status: response.status }) };
             } catch {
                 return { problem: fillIn(texts.createFailed, { status: 'network error' }) };
@@ -46,7 +46,7 @@
             return;
         }
         // In place of this page, so that going back doesn't lead to it
-        location.replace(createdAt + toQuery(parameters.filter((_, i) => i !== index)));
+        location.replace(createdAt.pathname + toQuery(parameters.filter((_, i) => i !== index)) + createdAt.hash);
     }
 
     // Once the page is there: the messages and what covers the page are further down

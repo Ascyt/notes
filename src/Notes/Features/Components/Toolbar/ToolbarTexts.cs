@@ -70,6 +70,14 @@ public class ToolbarTexts
     public virtual string ShowStateOfCommit => "Show the state of this commit";
     public virtual string ResetConfiguration => "Reset to the default configuration (only saved with Save)";
     public virtual string ResetPermissions => "Reset to the default permissions (only saved with Save)";
+    public virtual string MakeList => "Make this directory a list";
+    public virtual string EditListDefinition => "Edit the definition of this list";
+
+    /// <summary>For who may not change it.</summary>
+    public virtual string ViewListDefinition => "View the definition of this list";
+
+    public virtual string ResetListDefinition => "Reset to an empty definition (only saved with Save)";
+    public virtual string DeleteListDefinition => "Delete the definition";
     public virtual string Preferences => "Preferences";
     public virtual string ResetPreferences => "Reset to nothing set (only saved with Save)";
     public virtual string ResetAccountPreferences => "Reset to empty preferences (only saved with Save)";

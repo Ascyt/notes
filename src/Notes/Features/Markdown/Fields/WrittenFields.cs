@@ -20,10 +20,19 @@ internal sealed partial class WrittenFields
     /// <summary>What comes after as many is ordinary text.</summary>
     public const int Most = 1000;
 
+    /// <summary>The most characters a name has.</summary>
+    public const int MostInName = 64;
+
     private const string Separator = "::";
 
     private readonly Dictionary<int, WrittenField> _byStart = [];
     private readonly HashSet<int> _writtenAsText = [];
+
+    /// <summary>All of them, as they come in the text.</summary>
+    public IReadOnlyList<WrittenField> InOrder => [.. _byStart.Values.OrderBy(written => written.Start)];
+
+    /// <summary>Whether a field can have the name.</summary>
+    public static bool IsName(string name) => Beginning().Match(name + Separator) is { Success: true, Groups: [_, { Length: 0 }, { } found] } && found.Length == name.Length;
 
     /// <summary>The field whose line starts there, or null.</summary>
     public WrittenField? At(int lineStart) => _byStart.GetValueOrDefault(lineStart);

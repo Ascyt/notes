@@ -14,6 +14,7 @@
 @inject ToolbarButtons Buttons
 @inject BreadcrumbStarts BreadcrumbStarts
 @inject ListingTexts Texts
+@inject Notes.Features.Lists.ListTexts ListTexts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 @inject Notes.Features.Components.Archive.ArchiveTexts ArchiveTexts
 
@@ -47,6 +48,8 @@
         toolbarButtons.Add(Buttons.Permissions(isFile: false));
     if (Model.ConfigAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.Config(isFile: false, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
+    if (Model.ListDefinitionAccess >= ConfigAccess.Read)
+        toolbarButtons.Add(Buttons.ListDefinition(isList: !Model.ListDefinition.IsMissing, canChange: Model.ListDefinitionAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
     {
         toolbarButtons.Add(Buttons.Preferences());
@@ -87,6 +90,20 @@
 @if (Model.Problems is not null)
 {
     <partial name="/Features/ZippedFolders/Problems/_FolderProblems.cshtml" model="Model.Problems"/>
+}
+
+@* (Everyone else sees an ordinary directory, and could do nothing about it) *@
+@if (Model.ListDefinition.IsInvalid && Model.ListDefinitionAccess == ConfigAccess.ReadAndWrite)
+{
+    <div id="invalid-list-definition" class="alert alert-warning small" role="alert">
+        @ListTexts.SavedIsInvalid
+        <ul class="mb-0">
+            @foreach (string error in Model.ListDefinition.Errors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
 }
 
 <div>

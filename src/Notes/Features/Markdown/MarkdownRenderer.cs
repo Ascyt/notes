@@ -10,6 +10,7 @@ using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Notes.Features.Editor;
+using Notes.Features.Lists;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.References;
@@ -112,10 +113,10 @@ public static class MarkdownRenderer
     }
 
     /// <param name="markdown">The text of the file.</param>
-    /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenReference, ReferenceTarget?}?)"/>
+    /// <inheritdoc cref="Render(MarkdownSource, string, string, TimeSpan?, IReadOnlyDictionary{WrittenReference, ReferenceTarget?}?, IReadOnlyDictionary{string, ListDefinition}?)"/>
     public static RenderedMarkdown Render(string markdown, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
-        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
-        => Render(new MarkdownSource(markdown), siteHost, rawQuery, mostTime, references);
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null, IReadOnlyDictionary<string, ListDefinition>? lists = null)
+        => Render(new MarkdownSource(markdown), siteHost, rawQuery, mostTime, references, lists);
 
     /// <param name="source">The text of the file, with what is put in place in it.</param>
     /// <param name="siteHost">The host the page is served from: links to it stay in the tab, links elsewhere open a new one.</param>
@@ -123,11 +124,12 @@ public static class MarkdownRenderer
     /// <param name="mostTime">How long it may take, or null for as long as it takes.</param>
     /// <param name="references">Where the references lead (as each is written, and in which directory), null for nowhere. One that isn't among them is
     /// ordinary text.</param>
+    /// <param name="lists">The lists that files of the text are items of, by their directories: fields are shown by the titles they have there.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
     /// <remarks>For a text someone else wrote, <see cref="MarkdownPreviews"/> is asked instead, which limits all that can go wrong here.</remarks>
     public static RenderedMarkdown Render(MarkdownSource source, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
-        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null, IReadOnlyDictionary<string, ListDefinition>? lists = null)
     {
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
         MarkdownDocument document = Read(source, references, time, out MarkdownPipeline pipeline);
@@ -157,6 +159,11 @@ public static class MarkdownRenderer
                     break;
                 case MathInline or MathBlock:
                     hasMath = true;
+                    break;
+                case FieldBlock field when lists?.GetValueOrDefault(source.PartAt(field.Written.Start).File.Directory)?.Find(field.Written.Name) is { } known:
+                    field.InList = known;
+                    // (Its description is shown as what an abbreviation stands for)
+                    hasAbbreviations |= known.Description is not null;
                     break;
                 case AbbreviationInline:
                     hasAbbreviations = true;

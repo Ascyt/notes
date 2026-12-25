@@ -105,6 +105,20 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
     }
 
     [Fact]
+    public async Task The_definition_of_a_list_comes_along_but_no_settings()
+    {
+        string definition = ListDefinitions.Of("\"born\": \"line\"");
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("people/john.md", "A"), ("people/" + ListDefinitions.FileName, definition),
+            ("people/.config.json", Cfg.Folder()), ("other/b.md", "B"));
+
+        Assert.Equal("unzipped", (string)(await UploadAndUnzipAsync("all.zip", archive))["state"]!);
+
+        Assert.Equal(definition, Tree.Read("docs/all/people/" + ListDefinitions.FileName));
+        await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs/all/people?listdef"));
+        Assert.DoesNotContain("password", Tree.ReadConfig("docs/all/people") ?? "");
+    }
+
+    [Fact]
     public async Task One_folder_around_all_of_it_is_left_out()
     {
         byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("photos/a.md", "A"), ("photos/deeper/b.md", "B"));

@@ -176,6 +176,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `InformationTexts` | The dialog with what there is to know about an entry |
 | `HistoryTexts` | The history views, and the description of a commit |
 | `ConfigEditorTexts`, `ConfigTexts` | The configuration editor, and what is said about a configuration (errors, the meaning of each setting) |
+| `ListTexts`, `ListDefinitionViewTexts` | What is said about the definition of a list (errors, the meaning of each property) and about items that don't follow it, the page that edits it |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |
 | `RunnerTexts` | The runner (the field that goes to an entry by name) |
 | `DialogTexts`, `LoadingTexts`, `PeekTexts` | What is said while a dialog or an extra loads (or that it can't be), the peek |

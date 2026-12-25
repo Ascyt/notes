@@ -109,7 +109,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
         foreach (ChildEntry child in children)
         {
             bool isDirectory = child.Entry is DirectoryInfo;
-            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsSettingsFile(child.Name))
+            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsOwnFile(child.Name))
                 continue;
 
             string physicalPath = child.Entry.FullName;

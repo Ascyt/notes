@@ -1,0 +1,31 @@
+@model _ItemProblems
+@inject ListTexts Texts
+
+@* Why an item doesn't follow the definition of its list, for whoever may change it: above the editor and above the rendered file, kept up to
+   date there (_ItemProblems.ts). Hidden while there is nothing wrong. *@
+<div id="item-problems" class="alert alert-warning small d-print-none" role="status" hidden="@(Model.Problems.Count == 0)">
+    @if (Model.Problems.Count > 0)
+    {
+        <div><i class="fa-solid fa-triangle-exclamation"></i> @Texts.DoesNotFollow</div>
+        <ul class="mb-0">
+            @foreach (ItemProblem problem in Model.Shown)
+            {
+                <li><a class="alert-link fw-normal" href="?edit#line=@problem.Line" data-line="@problem.Line">@foreach ((string text, bool isCode) in _ItemProblems.PartsOf(Texts.AtLine(problem.Line, problem.Text)))
+                {
+                    if (isCode)
+                    {
+                        <code>@text</code>
+                    }
+                    else
+                    {
+                        @text
+                    }
+                }</a></li>
+            }
+            @if (Model.NotShown > 0)
+            {
+                <li>@Texts.MoreReasons(Model.NotShown)</li>
+            }
+        </ul>
+    }
+</div>

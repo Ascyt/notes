@@ -192,14 +192,14 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
                                              && string.Equals(child.Name, name, StringComparison.OrdinalIgnoreCase))?.Target as Blob;
 
     /// <summary>
-    /// What is an entry: files and directories, but not the files with the settings (which are no content) or the app's own data, and nothing git
+    /// What is an entry: files and directories, but not a directory's own files (its settings, which are no content) or the app's own data, and nothing git
     /// keeps that the entries have no such thing as (links, submodules).
     /// </summary>
     private static bool IsEntry(TreeEntry child, bool isRoot)
         => child.TargetType switch
         {
             TreeEntryTargetType.Tree => !(isRoot && child.Name == PathService.ReservedName),
-            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !PathService.IsSettingsFile(child.Name),
+            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !PathService.IsOwnFile(child.Name),
             _ => false
         };
 

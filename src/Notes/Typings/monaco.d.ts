@@ -48,6 +48,7 @@ interface MonacoContentWidget {
 interface MonacoModel {
     getLineContent(lineNumber: number): string;
     getLineCount(): number;
+    getLineMaxColumn(line: number): number;
     getAlternativeVersionId(): number;
     getFullModelRange(): MonacoRange;
     /** 1: with line breaks as LF, whatever the text has. */
@@ -194,6 +195,7 @@ interface MonacoApi {
         defineTheme(name: string, theme: { base: string; inherit: boolean; rules: object[]; colors: Record<string, string> }): void;
         setTheme(theme: string): void;
         colorize(text: string, language: string, options: object): Promise<string>;
+        setModelMarkers(model: MonacoModel, owner: string, markers: object[]): void;
         create(element: HTMLElement, options: MonacoConstructionOptions): MonacoCodeEditor;
         createDiffEditor(element: HTMLElement, options: MonacoEditorOptions): MonacoDiffEditor;
         createModel(value: string, language?: string, uri?: unknown): MonacoModel;

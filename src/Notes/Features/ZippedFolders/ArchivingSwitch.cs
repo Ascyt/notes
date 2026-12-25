@@ -72,15 +72,15 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
 
     /// <summary>
     /// After the folder was renamed into its unzipped copy (by <see cref="ConvertAsync"/>, or before a crash): the folder is made again, with its
-    /// configuration and permissions, which stay next to the archive. (The permissions first: the folder is never there with only the other.)
+    /// own files (its settings), which stay next to the archive. (The permissions first: the folder is never there without them.)
     /// </summary>
     internal void PutBackConfiguration(string folder, string unzipped)
     {
         _ = Directory.CreateDirectory(folder);
-        foreach (string settingsFile in new[] { PathService.PermsFileName, PathService.ConfigFileName })
+        foreach (string ownFile in PathService.OwnFileNames)
         {
-            string inCopy = Path.Combine(unzipped, settingsFile);
-            string outside = Path.Combine(folder, settingsFile);
+            string inCopy = Path.Combine(unzipped, ownFile);
+            string outside = Path.Combine(folder, ownFile);
             if (File.Exists(inCopy) && !File.Exists(outside))
                 File.Move(inCopy, outside);
         }

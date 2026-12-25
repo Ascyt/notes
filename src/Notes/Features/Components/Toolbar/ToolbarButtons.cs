@@ -173,6 +173,14 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config", HasPeek: true);
 
     /// <summary>
+    /// The way to the definition that makes a directory a list (docs/administration/lists.md): for everyone where there is one, otherwise only for
+    /// those who may make one.
+    /// </summary>
+    public ToolbarButton ListDefinition(bool isList, bool canChange)
+        => new(Id: "list-definition-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-clipboard-list",
+            Label: !isList ? texts.MakeList : canChange ? texts.EditListDefinition : texts.ViewListDefinition, Key: "l", Href: "?listdef", HasPeek: true);
+
+    /// <summary>
     /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
     /// states, which have no options.
     /// </summary>
@@ -268,6 +276,16 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <summary>The same on the page of the permissions.</summary>
     public ToolbarButton ResetPermissions()
         => ResetConfig() with { Label = texts.ResetPermissions };
+
+    /// <summary>The same on the page of a list's definition.</summary>
+    public ToolbarButton ResetListDefinition()
+        => ResetConfig() with { Label = texts.ResetListDefinition };
+
+    /// <summary>Asks whether to delete the definition of a list (ListDefinitionView.ts).</summary>
+    /// <param name="disabledReason">Why it can't be: there is none.</param>
+    public ToolbarButton DeleteListDefinition(string? disabledReason = null)
+        => new(Id: "delete-definition-button", Group: ToolbarGroup.Editing, Icon: "fa-regular fa-trash-can", Label: texts.DeleteListDefinition,
+            Key: "Delete", DisabledReason: disabledReason);
 
     /// <summary>From a page about the entry (its configuration, its preferences) back to the entry itself, leftmost like <see cref="Up"/>.</summary>
     public ToolbarButton BackToEntry(bool isFile, string href)

@@ -4,11 +4,11 @@ A [list](../usage/lists.md) is a directory with a definition: a file called `.li
 
 ## Editing
 
-The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
+The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`, or `l`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
 
 - **Making a list:** in a directory without a definition, the editor has an empty one, with a comment for each part. Saving it makes the directory a list. Its files stay as they are.
 - **Saving** checks the text completely, says what is wrong, and saves it exactly as written.
-- **Making it an ordinary directory again:** the bin icon deletes the definition, after asking. The items stay as they are, with their fields.
+- **Making it an ordinary directory again:** the bin icon (or `Delete`) deletes the definition, after asking. The items stay as they are, with their fields.
 
 Whoever may open the list may also open its definition, read-only, as most of it is seen in the table anyway. That includes the comments and the directories of `to`, so nothing belongs there that not every reader of the list may know. Changing it is changing how every item is shown and checked, so it needs what saving the [configuration](permissions.md#what-they-mean) of the directory needs (`configAllow`). In a directory that is no list, only who may make it one has the icon.
 

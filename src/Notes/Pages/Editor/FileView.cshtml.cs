@@ -133,6 +133,12 @@ public class FileView : PageModel
 
     public string Contents { get; private set; } = "";
 
+    /// <summary>Why the file doesn't follow the definition of the list it is in, for whoever may change it; null where there is nothing to follow.</summary>
+    public IReadOnlyList<Features.Lists.ItemProblem>? ItemProblems { get; private set; }
+
+    /// <summary>Tells what is wrong with a text of the file as an item, for the file as it is now.</summary>
+    public Func<string, IReadOnlyList<Features.Lists.ItemProblem>?>? CheckItem { get; init; }
+
     /// <summary>
     /// Whether the file is shown as one whose contents can't be read as text: it is binary, or text too large to be shown (<see
     /// cref="IsTooLarge"/>).
@@ -209,6 +215,8 @@ public class FileView : PageModel
             Contents = await reader.ReadToEndAsync();
         if (Earlier is null && LiveText is not null && await LiveText() is { } live)
             Contents = live;
+        if (IsMarkdown && CanWrite && !TranslationRequested)
+            ItemProblems = CheckItem?.Invoke(Contents);
         MarkdownPage page = new(PhysicalPath, user, SiteHost, RawBytesQuery, ShowsEarlierState);
         if (ShowsPreview)
             Preview = await previews.RenderAsync(Contents, page);

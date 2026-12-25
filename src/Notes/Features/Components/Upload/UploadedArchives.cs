@@ -60,10 +60,11 @@ public static class UploadedArchives
     /// <summary>
     /// Whether an entry of the archive (its path, by its parts) is left out: what can't be an entry anywhere (settings, the archive of an
     /// archived folder, the app's data folder), which a download by an admin may hold. Uploading is no way to set permissions or passwords.
+    /// The definition of a list comes in with its directory, as it gives nobody access to anything.
     /// </summary>
-    public static bool IsLeftOut(IEnumerable<string> parts)
-        => parts.Any(part => part == PathService.ReservedName || PathService.IsSettingsFile(part)
-                             || ArchivedFolder.IsArchiveFileName(part));
+    public static bool IsLeftOut(IReadOnlyList<string> parts, bool isFile)
+        => parts.Any(part => part == PathService.ReservedName || PathService.IsSettingsFile(part) || ArchivedFolder.IsArchiveFileName(part))
+           || parts.Take(isFile ? parts.Count - 1 : parts.Count).Any(PathService.IsListDefinition);
 
     /// <summary>
     /// Unzips it into <paramref name="staging"/> (which must not be there yet). Returns how many entries were left out. Throws an
@@ -99,7 +100,7 @@ public static class UploadedArchives
             string[] parts = entry.Path.Split('/');
             if (entry.Path.Length == 0 || parts.Any(part => part is "" or "." or ".."))
                 throw new UploadRefusedException(StatusCodes.Status400BadRequest, texts.ArchiveDamaged(name));
-            if (IsLeftOut(parts))
+            if (IsLeftOut(parts, isFile: contents is not null))
             {
                 leftOut++;
                 return;
@@ -109,6 +110,12 @@ public static class UploadedArchives
             List<string> names = [];
             foreach (string part in parts)
             {
+                // (Only a file has this name here; spelled as the app looks for it)
+                if (PathService.IsListDefinition(part))
+                {
+                    names.Add(PathService.ListDefinitionFileName);
+                    continue;
+                }
                 if (NewNames.Check(part, out string normalized) is { } problem)
                     throw new UploadRefusedException(StatusCodes.Status400BadRequest, texts.BadEntryName(entry.Path, nameTexts.Problem(problem)));
                 names.Add(normalized);

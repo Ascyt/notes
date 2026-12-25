@@ -1,0 +1,66 @@
+@using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.Toolbar
+@using Notes.Pages.ConfigEditor
+@model Notes.Pages.ListDefinitionEditor.ListDefinitionView
+@inject ToolbarButtons Buttons
+@inject BreadcrumbStarts BreadcrumbStarts
+@inject ListDefinitionViewTexts Texts
+@inject ConfigEditorTexts ConfigEditorTexts
+@inject Notes.Features.Editor.EditorTexts EditorTexts
+@inject ToolbarTexts ToolbarTexts
+
+@* The definition of a list, edited as the JSON it is saved as, with the script of the configuration page. ListDefinitionView.ts adds deleting
+   it. *@
+
+@{
+    List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(isFile: false, VirtualPaths.ToAddress(Model.VirtualPath))];
+    if (!Model.IsReadOnly)
+    {
+        toolbarButtons.Add(Buttons.Save());
+        toolbarButtons.Add(Buttons.ResetListDefinition());
+        toolbarButtons.Add(Buttons.DeleteListDefinition(Model.HasDefinition ? null : Texts.NothingToDelete));
+    }
+    toolbarButtons.Add(Buttons.ZoomOut());
+    toolbarButtons.Add(Buttons.ZoomIn());
+}
+
+<partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="new _Breadcrumb
+{
+    Start = BreadcrumbStarts.Of(Model.VirtualPath),
+    IsFile = false,
+    VirtualPath = Model.VirtualPath,
+    RenameDisabledReason = ConfigEditorTexts.RenameDisabled,
+    HasBackButton = true
+}"/>
+<partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
+
+<p class="small text-secondary mb-2">
+    <i class="fa-solid fa-clipboard-list"></i>
+    @(Model.HasDefinition ? Texts.About : Texts.AboutMaking)
+    @if (Model.IsReadOnly)
+    {
+        <text>@Texts.IsReadOnly</text>
+    }
+</p>
+
+@if (Model.Warning is not null)
+{
+    <div id="config-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
+}
+<div id="config-errors" class="alert alert-danger small d-none" role="alert"></div>
+
+@Html.AntiForgeryToken()
+<div id="config-editor-page">
+    <div id="editor" key="Enter"></div>
+</div>
+
+<script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
+<script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>
+<script type="application/json"
+    id="config-editor-options">@Json.Serialize(Model.EditorOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), Texts.IsReadOnly))</script>
+<script-texts id="config-editor-texts" texts="@Texts"/>
+<script component-asset="@ConfigEditorView.Script"></script>
+@if (!Model.IsReadOnly)
+{
+    <script component-asset="@ListDefinitionView.Script"></script>
+}

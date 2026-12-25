@@ -16,6 +16,7 @@
 @using Notes.Features.Editor
 @using Notes.Features.Editor.EditorToolbar
 @using Notes.Features.Editor.InsertMedia
+@using Notes.Features.Lists
 @using Notes.Features.Markdown.Preview
 
 @{
@@ -128,6 +129,10 @@
        No padding of its own, as the page's container already has it. *@
     <div class="markdown-frame">
         <div class="container px-0 position-relative">
+            @if (Model.ItemProblems is not null)
+            {
+                <partial name="@_ItemProblems.ViewName" model="new _ItemProblems { Problems = Model.ItemProblems }"/>
+            }
             @* Outside of the text, so that it is never taken for a part of it (the live preview shows it once all of the text is gone) *@
             <p id="empty-file" class="text-muted" hidden="@(Model.Contents.Length != 0)">@Texts.FileIsEmpty</p>
             @if (showsUnsaved)
@@ -177,6 +182,10 @@
     {
         <script component-asset="@MarkdownAssets.Live"></script>
     }
+    @if (Model.ItemProblems is not null)
+    {
+        <script component-asset="@_ItemProblems.Script"></script>
+    }
     <script component-asset="@MarkdownAssets.Print"></script>
     <script component-asset="@MarkdownAssets.EditHere"></script>
     <script component-asset="@FileView.SourceScrollersScript"></script>
@@ -200,6 +209,10 @@
     bool writesMarkdown = Model.IsMarkdown && Model.CanEdit;
     // Indenting is only for the simple view, which has no Tab key on a phone (FileView.ts shows them), and where there is something to change
     ToolbarButton[] indentButtons = Model.CanEdit ? [Buttons.Indent(), Buttons.Outdent()] : [];
+}
+@if (Model.ItemProblems is not null)
+{
+    <partial name="@_ItemProblems.ViewName" model="new _ItemProblems { Problems = Model.ItemProblems }"/>
 }
 <partial name="/Features/Editor/EditorToolbar/_EditorToolbar.cshtml" model="new _EditorToolbar
     {
@@ -251,6 +264,10 @@
 <script component-asset="@EditorAssets.ShownEditor"></script>
 <script-texts id="editor-toolbar-texts" texts="@EditorToolbarTexts"/>
 <script component-asset="@_EditorToolbar.Script"></script>
+@if (Model.ItemProblems is not null)
+{
+    <script component-asset="@_ItemProblems.Script"></script>
+}
 <script component-asset="@FileView.Script"></script>
 @if (writesMarkdown)
 {

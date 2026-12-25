@@ -7,9 +7,10 @@ namespace Notes.Features.History;
 
 /// <summary>
 /// What the history keeps: every file, unless the configuration of its folder (or of the nearest folder above that has one) says
-/// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. The files with the settings are always
-/// kept (<see cref="PathService.IsSettingsFile"/>), and the app's own data (<c>_</c>) never is, nor is what lies in an archived folder besides its settings. The folders above are those of the entries:
-/// above a bridge, whose history is a repository of its own, comes the directory it is mounted in.
+/// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. A directory's own files (its settings) are always
+/// kept (<see cref="PathService.IsOwnFile"/>), and the app's own data (<c>_</c>) never is, nor is what lies in an archived folder besides its
+/// own files. The folders above are those of the entries: above a bridge, whose history is a repository of its own, comes the directory it is
+/// mounted in.
 /// </summary>
 public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, EntryLocations locations, HistoryConfig settings)
 {
@@ -78,11 +79,11 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     private List<string>? PatternsInside(string folder, string pattern, Known known)
     {
         bool leftOut = IsLeftOut(folder, known);
-        string[] settingsFiles = [.. SettingsFileNames.Where(name => File.Exists(Path.Combine(folder, name)))];
-        bool holdsKept = !leftOut || settingsFiles.Length > 0;
+        string[] ownFiles = [.. PathService.OwnFileNames.Where(name => File.Exists(Path.Combine(folder, name)))];
+        bool holdsKept = !leftOut || ownFiles.Length > 0;
         List<string> patterns = [];
         if (leftOut)
-            patterns.AddRange([pattern + "*", .. settingsFiles.Select(name => TakenBack(pattern, name))]);
+            patterns.AddRange([pattern + "*", .. ownFiles.Select(name => TakenBack(pattern, name))]);
 
         foreach (string subfolder in SubfoldersOf(folder))
         {
@@ -95,7 +96,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
             // What a bridge hides is no part of the entries, so nothing in it is kept. Of an archived folder, only its own settings are
             // (what is in the folder has the history of its unzipped copy).
             List<string>? inside = IsArchivedFolder(subfolder)
-                ? [subfolderPattern + "*", .. SettingsFileNames.Select(name => TakenBack(subfolderPattern, name))]
+                ? [subfolderPattern + "*", .. PathService.OwnFileNames.Select(name => TakenBack(subfolderPattern, name))]
                 : locations.IsHiddenByBridge(subfolder) ? null : PatternsInside(subfolder, subfolderPattern, known);
             if (inside is null)
             {
@@ -114,8 +115,6 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
 
         return holdsKept ? patterns : null;
     }
-
-    private static readonly string[] SettingsFileNames = [PathService.ConfigFileName, PathService.PermsFileName];
 
     /// <summary>The pattern that takes the file in the folder (as a pattern) back from one that leaves out everything in it.</summary>
     private static string TakenBack(string folderPattern, string name)
@@ -143,13 +142,13 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         // stay next to its archive while the folder is unzipped
         string physicalPath = paths.ToPhysicalPath(path);
         string folder = Path.GetDirectoryName(physicalPath)!;
-        bool isSettingsFile = PathService.IsSettingsFile(Path.GetFileName(path));
-        if (locations.IsHiddenByBridge(physicalPath) && !(isSettingsFile && IsUnzippedArchiveFolder(folder)))
+        bool isOwnFile = PathService.IsOwnFile(Path.GetFileName(path));
+        if (locations.IsHiddenByBridge(physicalPath) && !(isOwnFile && IsUnzippedArchiveFolder(folder)))
             return false;
 
         // Neither is what lies next to the archive of an archived folder: while it is unzipped that is hidden too, and next to an encrypted one
         // it may be what that was to protect
-        if (isSettingsFile ? locations.ParentOf(folder) is { } above && IsInArchivedFolder(above, known) : IsInArchivedFolder(folder, known))
+        if (isOwnFile ? locations.ParentOf(folder) is { } above && IsInArchivedFolder(above, known) : IsInArchivedFolder(folder, known))
             return false;
 
         // The archive of an archived folder never is: what is in it has a history of its own (in it), and it changes as a whole every time.
@@ -158,7 +157,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
             return false;
 
         // A file that grew too big leaves the history like one its gitignore left out: its earlier versions stay in it
-        return isSettingsFile || (!IsLeftOut(folder, known) && !settings.IsTooBig(physicalPath));
+        return isOwnFile || (!IsLeftOut(folder, known) && !settings.IsTooBig(physicalPath));
     }
 
     /// <summary>Whether the (physical) folder is an archived folder whose unzipped copy is mounted there now.</summary>

@@ -6,6 +6,7 @@ using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.Lists;
 using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
 
@@ -17,7 +18,8 @@ namespace Notes.Features.Components.Create;
 /// </summary>
 public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
-    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler, EntryOptions entryOptions) : IEntryPostAction
+    NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler, EntryOptions entryOptions,
+    ListDefinitionStore lists) : IEntryPostAction
 {
     public const string CreateParameter = "create";
 
@@ -71,9 +73,17 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             // The configuration of the directory gets an entry for a new file
             string[] changed = isFile ? [newPhysicalPath, .. configs.SettingsPathsOf(physicalDirectory)] : [newPhysicalPath];
             history.BeforeChange(user, changed);
+            // A new file is there to be written: it opens in the editor, not as the (empty) preview of a markdown file
+            string editor = isFile ? "?edit" : "";
             if (isFile)
             {
-                await File.WriteAllTextAsync(newPhysicalPath, "");
+                if (lists.ForItem(newPhysicalPath) is { } list)
+                {
+                    await File.WriteAllTextAsync(newPhysicalPath, NewItem.TextFor(list));
+                    editor += NewItem.StartOfName;
+                }
+                else
+                    await File.WriteAllTextAsync(newPhysicalPath, "");
                 configs.FileAdded(physicalDirectory, name);
             }
             else
@@ -84,8 +94,7 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
             if (isFile)
                 await reconciler.ArchiveLowestLevelAfterChangeAsync(physicalDirectory);
 
-            // A new file is there to be written: it opens in the editor, not as the (empty) preview of a markdown file
-            return new RedirectResult(VirtualPaths.ToAddress(path.ToVirtualPath(newPhysicalPath)) + (isFile ? "?edit" : ""));
+            return new RedirectResult(VirtualPaths.ToAddress(path.ToVirtualPath(newPhysicalPath)) + editor);
         }
     }
 }

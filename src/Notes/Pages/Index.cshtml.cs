@@ -12,6 +12,7 @@ using Notes.Features.HistoryViewing;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Lists;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
@@ -64,6 +65,9 @@ public sealed class IndexModel(Config config,
     Features.Listing.ListingArranger arranger,
     Features.Preferences.Resolution.EntryOptions entryOptions,
     Features.Preferences.Editing.PreferencesHandler preferencesHandler,
+    ListDefinitionHandler listDefinitionHandler,
+    ListDefinitionStore listDefinitions,
+    ItemChecker itemChecker,
     RedirectFollower redirects,
     RedirectListing redirectListing,
     Features.RecentlyOpened.RecentlyOpenedEntries recentlyOpened) : PageModel
@@ -92,6 +96,9 @@ public sealed class IndexModel(Config config,
     /// The editor of the configuration (<c>?config</c>) or of the permissions (<c>?perms</c>) of the entry, instead of the entry itself.
     /// </summary>
     public ConfigEditorView? ConfigEditor { get; private set; }
+
+    /// <summary>The definition of the list (<c>?listdef</c>), instead of the directory itself.</summary>
+    public ListDefinitionEditor.ListDefinitionView? ListDefinition { get; private set; }
 
     /// <summary>The preferences of the entry (<c>?preferences</c>), instead of the entry itself.</summary>
     public Preferences.PreferencesView? Preferences { get; private set; }
@@ -179,14 +186,16 @@ public sealed class IndexModel(Config config,
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
-        // The configuration, the permissions, the preferences and a file as Markdown for elsewhere are other views of the entry, not actions, but
+        // The configuration, the permissions, the preferences, the definition of a list and a file as Markdown for elsewhere are other views of the entry, not actions, but
         // no more than one of them is asked for either
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
         bool asksForPerms = Request.Query.ContainsKey(PermsHandler.PermsParameter);
         bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
+        bool asksForListDefinition = Request.Query.ContainsKey(ListDefinitionHandler.DefinitionParameter);
         bool asksForTranslation = Request.Query.ContainsKey(MarkdownTranslation.Parameter);
-        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0) + (asksForTranslation ? 1 : 0);
+        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0) + (asksForListDefinition ? 1 : 0)
+            + (asksForTranslation ? 1 : 0);
         if (choice.NamesSeveral || views > 1 || (views == 1 && choice.Action is not null))
             return BadRequest();
 
@@ -216,6 +225,15 @@ public sealed class IndexModel(Config config,
             ConfigEditor = asksForConfig
                 ? configHandler.CreateView(User, VirtualPath, PhysicalPath)
                 : permsHandler.CreateView(VirtualPath, PhysicalPath);
+            return Page();
+        }
+
+        if (asksForListDefinition)
+        {
+            ListDefinition = listDefinitionHandler.CreateView(User, VirtualPath, PhysicalPath);
+            if (ListDefinition is null)
+                return NotFound();
+            SetPageOptions(PhysicalPath);
             return Page();
         }
 
@@ -315,6 +333,8 @@ public sealed class IndexModel(Config config,
                 Arranger = arranger,
                 IsAdmin = tree.CanManageConfiguration(User),
                 ConfigAccess = tree.GetConfigAccess(User, PhysicalPath),
+                ListDefinitionAccess = access.CanRead ? listDefinitionHandler.AccessOf(User, PhysicalPath) : ConfigAccess.None,
+                ListDefinition = listDefinitions.Get(PhysicalPath),
                 CreatesByAddress = _CreateByAddress.IsAskedFor(Request.Query),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
@@ -349,6 +369,7 @@ public sealed class IndexModel(Config config,
                 EditRequested = Request.Query.ContainsKey("edit"),
                 TranslationRequested = Request.Query.ContainsKey(MarkdownTranslation.Parameter),
                 LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
+                CheckItem = text => itemChecker.ProblemsOf(PhysicalPath, text),
                 SiteHost = Request.Host.Host,
                 SiteAddress = $"{Request.Scheme}://{Request.Host}",
                 DeleteDeniedReason = deleteDeniedReason,

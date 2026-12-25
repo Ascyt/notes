@@ -1,6 +1,8 @@
 // The editor of the configuration or permissions of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
 // about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The account
-// page (Account.cshtml) edits a user's preferences with it too, saving them to an address of its own.
+// page (Account.cshtml) edits a user's preferences with it too, and the page of a list its definition (ListDefinitionView.cshtml), saving them
+// to addresses of their own. The page is told once something is saved ('config-editor-saved'), and may tell that what isn't saved is given up
+// ('config-editor-discard').
 (function () {
     interface ConfigEditorOptions {
         monacoPath: string;
@@ -113,6 +115,7 @@
                 notify(decodeURIComponent(warning), 'warning');
             savedVersionId = window.editor.getModel()!.getAlternativeVersionId();
             updateDirty();
+            document.dispatchEvent(new Event('config-editor-saved'));
         } finally {
             setSaving(false);
         }
@@ -122,6 +125,8 @@
         onClickOf('save-button', save);
         onClickOf('reset-button', resetConfig);
     }
+
+    document.addEventListener('config-editor-discard', () => { isDirty = false; });
 
     // Built-in browser prompt when leaving with unsaved changes
     window.addEventListener('beforeunload', function (e) {

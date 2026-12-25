@@ -242,6 +242,7 @@
 
     function updateDirty(): void {
         writeDraftSoon();
+        document.dispatchEvent(new Event('editor-text-changed')); // (_ItemProblems.ts)
         if (dismissDraftOffer && draft && normalize(currentValue()) !== draft.text)
             endDraftOffer();
         // With auto-save, what isn't confirmed by the server yet is what would be lost
@@ -362,6 +363,7 @@
             }).then(function (editor) {
                 monacoEditor = editor;
                 window.editor = editor;
+                document.dispatchEvent(new Event('code-editor-ready')); // (_ItemProblems.ts)
                 // The length of the text as of the last change Monaco told of. Monaco may tell of several changes at once, after all of them
                 // were made, so the editor's length then is no longer the one before each change: every change it tells of moves this one
                 let toldLength = editor.getModel()?.getValueLength() ?? 0;

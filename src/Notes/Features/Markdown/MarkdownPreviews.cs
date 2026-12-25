@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Notes.Features.Helpers;
+using Notes.Features.Lists;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Preview;
 using Notes.Features.Markdown.References;
@@ -19,8 +20,9 @@ namespace Notes.Features.Markdown;
 /// </summary>
 /// <param name="resolver">Finds where the references in a text lead for its reader. Without it, they are ordinary text.</param>
 /// <param name="inplace">Puts files in place in a text. Without it, their references are links.</param>
+/// <param name="items">Finds the lists that the files are items of. Without it, fields are shown by their names.</param>
 public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, ILogger<MarkdownPreviews> logger, ReferenceResolver? resolver = null,
-    InplaceFiles? inplace = null) : IDisposable
+    InplaceFiles? inplace = null, ItemsInText? items = null) : IDisposable
 {
     /// <summary>How long one file may take: far longer than any that isn't made to be slow.</summary>
     public static readonly TimeSpan MostTime = TimeSpan.FromSeconds(5);
@@ -44,10 +46,10 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     private readonly Lock _recentLock = new();
 
     /// <summary>
-    /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, and where its references lead
-    /// for the reader. Readers for whom any of them leads elsewhere never share one.
+    /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, where its references lead for
+    /// the reader, and the lists the files are items of. Readers for whom any of them leads elsewhere never share one.
     /// </summary>
-    private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References);
+    private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References, string Lists);
 
     /// <summary>The same for a translation, in which the addresses are full ones.</summary>
     private sealed record TranslationKey(string SourceHash, string PageAddress, string RawQuery, string References);
@@ -73,8 +75,11 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         if (await PrepareAsync(markdown, page) is not { } prepared)
             return TooSlow(markdown);
 
-        Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash);
-        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References));
+        // (An earlier state of a list is shown as an ordinary directory)
+        IReadOnlyDictionary<string, ListDefinition>? lists = items is null || page.IsEarlierState ? null : items.DefinitionsFor(prepared.Source);
+        Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash,
+            lists is { Count: > 0 } ? HashOf(lists) : "");
+        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References, lists));
     }
 
     /// <summary>
@@ -193,11 +198,11 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
 
     /// <param name="markdown">The text of the file itself, which is shown if the whole can't be rendered.</param>
     private RenderedMarkdown Render(string markdown, MarkdownSource source, MarkdownPage page,
-        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references, IReadOnlyDictionary<string, ListDefinition>? lists)
     {
         try
         {
-            return MarkdownRenderer.Render(source, page.SiteHost, page.RawQuery, MostTime, references);
+            return MarkdownRenderer.Render(source, page.SiteHost, page.RawQuery, MostTime, references, lists);
         }
         catch (RenderingTookTooLongException)
         {

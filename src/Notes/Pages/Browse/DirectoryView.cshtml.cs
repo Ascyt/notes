@@ -186,6 +186,12 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
     public Features.Configuration.FolderConfigStore? Configs { get; init; }
 
+    /// <summary>What the user may do with the definition that makes it a list (or would): nothing in an earlier state.</summary>
+    public Features.Auth.ConfigAccess ListDefinitionAccess { get; init; } = Features.Auth.ConfigAccess.None;
+
+    /// <summary>What the directory says about being a list. An earlier state is shown as an ordinary directory.</summary>
+    public Features.Lists.ListDefinitionState ListDefinition { get; init; } = Features.Lists.ListDefinitionState.Missing;
+
     /// <summary>The titles, pins and order of the entries, for the directory as it is now.</summary>
     public ListingArranger? Arranger { get; init; }
 
@@ -405,8 +411,8 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         ListedEntry[] directories = [..children.Where(child => child.Entry is DirectoryInfo && child.Name != PathService.ReservedName)
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: true))];
-        // The files with the settings are no entries: they are changed through pages of their own, and never listed
-        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !PathService.IsSettingsFile(child.Name))
+        // The directory's own files (its settings) are no entries: they are changed through pages of their own, and never listed
+        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !PathService.IsOwnFile(child.Name))
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: false))];
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);

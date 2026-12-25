@@ -278,9 +278,9 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         foreach (string relative in archived)
         {
             string folder = Path.Combine(source, relative);
-            foreach (string settingsFile in new[] { PathService.PermsFileName, PathService.ConfigFileName })
-                if (File.Exists(Path.Combine(folder, settingsFile)))
-                    contents.Add(new InsideEntry(Path.Combine(folder, settingsFile), Path.Combine(relative, settingsFile), false));
+            foreach (string ownFile in PathService.OwnFileNames)
+                if (File.Exists(Path.Combine(folder, ownFile)))
+                    contents.Add(new InsideEntry(Path.Combine(folder, ownFile), Path.Combine(relative, ownFile), false));
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is { } archive)
                 contents.Add(new InsideEntry(archive, Path.Combine(relative, Path.GetFileName(archive)), false));
         }

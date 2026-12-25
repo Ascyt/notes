@@ -211,6 +211,25 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
     /// </summary>
     public const string PermsFileName = ".perms.json";
 
+    /// <summary>
+    /// Name of the file that makes a directory a list (see docs/administration/lists.md). No entry either, but no secret as the settings are:
+    /// it goes along with its directory, whoever copies, moves or downloads that.
+    /// </summary>
+    public const string ListDefinitionFileName = ".listdef.json";
+
+    /// <summary>
+    /// The names of the files of a directory that are no entries. The permissions first, for whoever puts them somewhere one by one: the
+    /// directory is then never there without them. The configuration last: with it there, all of them are.
+    /// </summary>
+    public static IReadOnlyList<string> OwnFileNames { get; } = [PermsFileName, ListDefinitionFileName, ConfigFileName];
+
+    /// <summary>Whether the name is that of one of the <see cref="OwnFileNames"/>.</summary>
+    public static bool IsOwnFile(string? name)
+        => IsSettingsFile(name) || IsListDefinition(name);
+
+    public static bool IsListDefinition(string? name)
+        => string.Equals(name, ListDefinitionFileName, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether the name is that of one of the two files that hold a directory's settings: its configuration or its permissions.</summary>
     public static bool IsSettingsFile(string? name)
         => string.Equals(name, ConfigFileName, StringComparison.OrdinalIgnoreCase)
@@ -229,7 +248,7 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
            && name == name.Trim()
            && !name.EndsWith('.')
            && name is not ("." or ".." or ReservedName)
-           && !IsSettingsFile(name)
+           && !IsOwnFile(name)
            // The archive of an archived folder (and the one being written): reserved everywhere, so that one is never taken for a user's file
            && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name)
            && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0

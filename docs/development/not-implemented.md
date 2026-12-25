@@ -40,12 +40,16 @@ Not built yet: the colors, which are `previewColor` in the rendered file, and re
 
 ### Fields, lists and the keywords button
 
-Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far: **fields** in every Markdown file, as far as they have nothing to do with lists (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors). The order the rest is planned in:
+Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far:
 
-1. **The definition** (`.listdef.json`, `?listdef`) with the types `line` and `text`, new items, and the notice of an item that doesn't follow it. Until then, `.listdef.json` is a name like any other, which a file can have.
-2. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
-3. **The other types.**
-4. **The keywords button.** It needs nothing of the others and may come earlier.
+- **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
+- **The definition** of a list (`.listdef.json`, `?listdef`) with the types `line` and `text`, titles and descriptions in the rendered items, new items, and the notice of an item that doesn't follow it. Any other type is an error so far, and so are the properties `min`, `max`, `values` and `to`. A list still looks like any other directory.
+
+The order the rest is planned in:
+
+1. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
+2. **The other types.**
+3. **The keywords button.** It needs nothing of the others and may come earlier.
 
 Not specified yet, only kept in mind:
 
@@ -67,6 +71,7 @@ Specified in [Storage operations](storage-operations.md). All of it is built.
 
 ## Where the code doesn't match the documents
 
+- [Items that don't follow the definition](../usage/lists.md#items-that-dont-follow-the-definition): on the rendered file, the notice follows only changes that show there. An empty field that is added or removed elsewhere doesn't, so the notice is right again once the page is loaded again (the editor is always up to date).
 - [Editing preferences](../preferences/editing.md):
   - The pages of the preferences, the account page and the configuration have no simple editor (the phone icon) yet: they always open in the code editor.
   - The local preferences are checked by the page, but an option written twice in them isn't refused (the last one counts).

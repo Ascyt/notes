@@ -1,5 +1,6 @@
 using Markdig.Parsers;
 using Markdig.Syntax;
+using Notes.Features.Lists;
 
 namespace Notes.Features.Markdown.Fields;
 
@@ -15,6 +16,9 @@ internal sealed class FieldBlock(BlockParser parser, WrittenField written) : Con
     public string? SectionName { get; set; }
 
     public bool HasValue => Count > 0;
+
+    /// <summary>What the list says about the field that the file is an item of; null outside of one, and where the list has no such field.</summary>
+    public ListField? InList { get; set; }
 
     /// <summary>Where the value is in the HTML that was written with it (<see cref="FieldsRenderer"/>).</summary>
     public Range? InHtml { get; set; }

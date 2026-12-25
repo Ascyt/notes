@@ -1,0 +1,12 @@
+@model _DeleteDefinitionModal
+@inject ListDefinitionViewTexts Texts
+
+@* Asks before the definition of a list is deleted (ListDefinitionView.ts) *@
+<modal id="delete-definition-modal" title="@Texts.ConfirmDeletion" close-label="@Texts.Close">
+    <div class="modal-body">@Texts.WillBeDeleted</div>
+    <modal-footer cancel-label="@Texts.Cancel">
+        <button type="button" id="delete-definition-confirm" class="btn btn-danger" key="Enter">
+            <i class="fa-regular fa-trash-can"></i> @Texts.Delete
+        </button>
+    </modal-footer>
+</modal>

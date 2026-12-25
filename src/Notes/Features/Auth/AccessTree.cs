@@ -180,7 +180,8 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     /// (unless they manage the configuration, who see everything): its name is only known to who knows it already, and the directory
     /// that is walked is no way to learn it. Links are not entered either (they could lead out of the root or in circles). The bridges mounted
     /// in a directory are part of it, and what they hide is not. The files with the settings (<see cref="PathService.IsSettingsFile"/>) are
-    /// only there for admins: for everyone else they don't exist, so a copy or a download leaves them out.
+    /// only there for admins: for everyone else they don't exist, so a copy or a download leaves them out. The definition of a list is there for
+    /// everyone who may read the directory.
     /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if a directory can't be read.
     /// </summary>
     public IEnumerable<WalkedEntry> Walk(ClaimsPrincipal user, DirectoryInfo directory)

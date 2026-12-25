@@ -63,10 +63,24 @@ public sealed class ZipService : IZipService
                 && include(child.Entry))
             .Select(child => child.Entry is DirectoryInfo directory
                 ? replace?.Invoke(directory, child.Name) ?? FolderOnDisk(locations, directory.FullName, child.Name, include, replace)
-                : (ZipEntry)new ZipFileEntry(child.Name, child.Entry.LastWriteTime,
-                    // A file being edited at the moment is still read
-                    () => new FileStream(child.Entry.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920,
-                        useAsync: true))));
+                : (ZipEntry)FileOnDisk(child.Name, (FileInfo)child.Entry))
+            .Concat(DefinitionNextToArchive(locations, physicalDirectory)));
+
+    /// <summary>
+    /// The definition of a list that is an archived folder, unzipped now: it stays next to the archive, so it isn't among what is unzipped.
+    /// Whoever may open the directory may read it.
+    /// </summary>
+    private static IEnumerable<ZipEntry> DefinitionNextToArchive(EntryLocations locations, string physicalDirectory)
+    {
+        string nextToArchive = locations.ConfigDirectoryOf(physicalDirectory);
+        FileInfo definition = new(Path.Combine(nextToArchive, PathService.ListDefinitionFileName));
+        return nextToArchive != physicalDirectory && definition.Exists ? [FileOnDisk(PathService.ListDefinitionFileName, definition)] : [];
+    }
+
+    // (A file being edited at the moment is still read)
+    private static ZipFileEntry FileOnDisk(string name, FileInfo file)
+        => new(name, file.LastWriteTime, () => new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            81920, useAsync: true));
 
     /// <param name="prefix">Zip path of the folder: "" for the top level, otherwise ending in "/".</param>
     private static async Task AddFolderAsync(ZipArchive zip, ZipFolderEntry folder, string prefix, CancellationToken cancellationToken)

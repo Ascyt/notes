@@ -19,11 +19,23 @@ internal sealed class FieldsRenderer : HtmlObjectRenderer<FieldsBlock>
         foreach (IGrouping<string, FieldBlock> values in names)
         {
             FieldBlock first = values.First();
-            _ = renderer.Write("<dt").WriteAttributes(first).Write('>').WriteEscape(first.Written.Name).WriteLine("</dt>");
+            _ = renderer.Write("<dt").WriteAttributes(first).Write('>');
+            WriteName(renderer, first);
+            _ = renderer.WriteLine("</dt>");
             foreach (FieldBlock field in values)
                 WriteValue(renderer, field);
         }
         _ = renderer.WriteLine("</dl>");
+    }
+
+    /// <summary>In a list, the title of the field, with its description as a tooltip.</summary>
+    private static void WriteName(HtmlRenderer renderer, FieldBlock field)
+    {
+        string name = field.InList?.Title ?? field.Written.Name;
+        if (field.InList?.Description is { } description)
+            _ = renderer.Write("<abbr title=\"").WriteEscape(description).Write("\">").WriteEscape(name).Write("</abbr>");
+        else
+            _ = renderer.WriteEscape(name);
     }
 
     private static void WriteValue(HtmlRenderer renderer, FieldBlock field)

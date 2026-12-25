@@ -24,7 +24,7 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
         string physical = Physical(virtualPath);
         _ = Directory.CreateDirectory(Path.GetDirectoryName(physical)!);
         System.IO.File.WriteAllText(physical, contents);
-        if (PathService.IsSettingsFile(Path.GetFileName(physical)))
+        if (PathService.IsOwnFile(Path.GetFileName(physical)))
             configsChanged?.Invoke();
         else if (physical.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
             markdownChanged?.Invoke();

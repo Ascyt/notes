@@ -13,7 +13,7 @@ public sealed partial class FolderConfigStore
     public static IReadOnlySet<string> FileNamesOf(string physicalDirectory)
         => Directory.EnumerateFiles(physicalDirectory)
             .Select(path => Path.GetFileName(path))
-            .Where(name => !PathService.IsSettingsFile(name) && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
+            .Where(name => !PathService.IsOwnFile(name) && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // ---- Keeping the entries in step, in both files. A folder without one of them stays without it, and a failure here never fails what

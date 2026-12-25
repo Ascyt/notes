@@ -42,7 +42,7 @@ public sealed class EntryInformationReader(Config config, AccessTree tree, Entry
         {
             bool isDirectory = child.Entry is DirectoryInfo;
             // (The app's own data and the files with the settings are no entries, as in the listing)
-            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsSettingsFile(child.Name))
+            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsOwnFile(child.Name))
                 continue;
             if (!tree.IsExposed(child.Entry.FullName) || !tree.GoesIntoCopies(user, tree.GetAccess(user, child.Entry.FullName, isDirectory)))
                 continue;

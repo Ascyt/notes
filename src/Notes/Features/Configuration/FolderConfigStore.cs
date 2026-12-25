@@ -257,7 +257,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         => string.Equals(name, PathService.PermsFileName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Walks the location for its files with settings and puts them in the index, which from then on is the truth for it. Null (and the
+    /// Walks the location for its files with settings (and the definitions of lists) and puts them in the index, which from then on is the truth for it. Null (and the
     /// location is looked at on disk as before) if it can't be walked completely.
     /// </summary>
     private List<FileInfo>? WalkLocation(EntryLocation location)
@@ -277,14 +277,12 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
         }
 
         // (What the app changed meanwhile was told to the index: what the walk didn't see yet is in it already, and is kept)
-        string[] directories = [.. found.Select(file => file.DirectoryName!)];
         if (_index.Changes == changesBefore)
-            _index.Replace(location.PhysicalPath, directories);
+            _index.Replace(location.PhysicalPath, found);
         else
-            foreach (string directory in directories)
-                _index.Add(directory);
+            _index.Add(found);
         _index.SetWalked(location.PhysicalPath, walked: true);
-        return found;
+        return [.. found.Where(file => PathService.IsSettingsFile(file.Name))];
     }
 
     // ---- Keeping the index in step with what the operations change on disk. Each is told while the operation still holds the lock
@@ -309,9 +307,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             return;
         try
         {
-            _index.Replace(path, Directory.Exists(path)
-                ? [.. ConfigIndex.Walk(path, isLocationRoot: false).Select(file => file.DirectoryName!)]
-                : []);
+            _index.Replace(path, Directory.Exists(path) ? ConfigIndex.Walk(path, isLocationRoot: false) : []);
             SettingsChanged();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -435,6 +431,22 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
 
     private void WriteFile(string physicalDirectory, string path, string text)
     {
+        ReplaceFile(path, text);
+
+        // (After the file is in place: a read that began before it may have read the old one)
+        _ = Interlocked.Increment(ref _writes);
+        _index.Add(Path.GetDirectoryName(path)!);
+        // Also what was read of it under another path: an archived folder's unzipped copy has the configuration next to its archive
+        foreach (string directory in _cache.Keys)
+            if (string.Equals(locations.ConfigDirectoryOf(directory), Path.GetDirectoryName(path), StringComparison.OrdinalIgnoreCase))
+                _ = _cache.TryRemove(directory, out _);
+        _ = _cache.TryRemove(Path.TrimEndingDirectorySeparator(physicalDirectory), out _);
+        SettingsChanged();
+    }
+
+    /// <summary>Puts the text in place of the file, or of nothing, in one step.</summary>
+    private void ReplaceFile(string path, string text)
+    {
         // Written into the app's data of its location (the root or a bridge), where no listing shows it, and put in place of the file (same
         // volume, so it is a rename). File.Replace rather than a move over it: only it replaces a file on Windows that is being read (by a
         // reader that allows that, as ReadFile does), but it needs a file to replace, so a folder's first configuration is moved in.
@@ -454,16 +466,6 @@ public sealed partial class FolderConfigStore(EntryLocations locations, FolderSe
             // Left behind only if it wasn't put in place
             File.Delete(temp);
         }
-
-        // (After the file is in place: a read that began before it may have read the old one)
-        _ = Interlocked.Increment(ref _writes);
-        _index.Add(Path.GetDirectoryName(path)!);
-        // Also what was read of it under another path: an archived folder's unzipped copy has the configuration next to its archive
-        foreach (string directory in _cache.Keys)
-            if (string.Equals(locations.ConfigDirectoryOf(directory), Path.GetDirectoryName(path), StringComparison.OrdinalIgnoreCase))
-                _ = _cache.TryRemove(directory, out _);
-        _ = _cache.TryRemove(Path.TrimEndingDirectorySeparator(physicalDirectory), out _);
-        SettingsChanged();
     }
 
     /// <summary>
