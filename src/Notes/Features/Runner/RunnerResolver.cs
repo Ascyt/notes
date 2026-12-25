@@ -94,7 +94,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
            && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
 
     /// <summary>
-    /// The entries of the directory the user may go to, as the listing shows them (directories, files, media, each in the order of the listing,
+    /// The entries of the directory the user may go to, as the listing shows them (directories, lists, files, media, each in the order of the listing,
     /// the pinned first, see <see cref="ListingArranger"/>), by their titles, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
     /// </summary>
     private List<RunnerCandidate>? CandidatesIn(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
@@ -126,17 +126,17 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             bool canGoInto = isDirectory && canOpen && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
             ListedLook look = arranger.LookOf(user, physicalPath, isDirectory, canOpen);
             RunnerCandidate candidate = new(child.Name, look.Title,
-                isDirectory ? RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
+                isDirectory ? look.IsList ? RunnerEntryGroup.List : RunnerEntryGroup.Directory : MediaEntries.IsMedia(child.Name) ? RunnerEntryGroup.Media : RunnerEntryGroup.File,
                 ChildPath(virtualDirectory, child.Name), canGoInto, PasswordLocked: !canOpen);
             found.Add((candidate, look, child.Entry));
         }
 
         // Each kind in the order of the listing, the pinned first
         ListingOrder order = arranger.OrderOf(user, physicalDirectory);
-        return [.. new[] { RunnerEntryGroup.Directory, RunnerEntryGroup.File, RunnerEntryGroup.Media }.SelectMany(group => ListingArranger.PinnedFirst(
+        return [.. Enum.GetValues<RunnerEntryGroup>().SelectMany(group => ListingArranger.PinnedFirst(
             found.Where(entry => entry.Candidate.Group == group), entry => entry.Look.Pinned,
-            entry => new OrderedEntry(entry.Candidate.Name, entry.Candidate.ShownName, group == RunnerEntryGroup.Directory, !entry.Candidate.PasswordLocked,
-                entry.Info),
+            entry => arranger.WithValue(new OrderedEntry(entry.Candidate.Name, entry.Candidate.ShownName, entry.Candidate.IsDirectory,
+                !entry.Candidate.PasswordLocked, entry.Info), entry.Info.FullName, order),
             order).Select(entry => entry.Candidate))];
     }
 

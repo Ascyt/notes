@@ -63,7 +63,7 @@ public class NotesAppFactory : WebApplicationFactory<Program>
 
     /// <summary>A test wrote markdown files on disk, as someone on the server would: the app reads their titles at once (as its background job would).</summary>
     public void MarkdownChangedOnDisk()
-        => _host?.Services.GetRequiredService<Notes.Features.Markdown.Titles.MarkdownTitleIndex>().WalkAll();
+        => _host?.Services.GetRequiredService<Notes.Features.Markdown.Titles.MarkdownFileIndex>().WalkAll();
 
     /// <summary>Called (on the thread of the request) every time the app asks what a user may do with a physical path, before it is answered.</summary>
     public Action<ClaimsPrincipal, string>? BeforeAccessCheck { get; set; }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Notes.Features.Markdown.Fields;
 
 namespace Notes.Features.Preferences.Options;
 
@@ -47,6 +48,13 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
     bool Locally = false)
 {
     public IReadOnlyList<string> Choices { get; init; } = [];
+
+    /// <summary>Whether a field of the items of a list is a choice too: <c>field:</c> and its name (<see cref="FieldPrefix"/>).</summary>
+    public bool TakesFields { get; init; }
+
+    /// <summary>What a choice starts with that is a field: <c>field:born</c>.</summary>
+    public const string FieldPrefix = "field:";
+
     public int Min { get; init; }
     public int Max { get; init; }
     public int Step { get; init; } = 1;
@@ -56,6 +64,10 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
     /// docs/development/not-implemented.md.
     /// </summary>
     public bool IsImplemented { get; init; }
+
+    /// <summary>Whether the text is one of the choices.</summary>
+    public bool IsChoice(string text)
+        => Choices.Contains(text) || (TakesFields && text.StartsWith(FieldPrefix, StringComparison.Ordinal) && WrittenFields.IsName(text[FieldPrefix.Length..]));
 
     /// <summary>The option it is a property of (<c>ordering</c> for <c>ordering.by</c>), or null if it is an option of its own.</summary>
     public string? Parent => Name.Contains('.') ? Name[..Name.IndexOf('.')] : null;
@@ -110,7 +122,7 @@ public static class OptionSettings
         new(NewFileName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewFileName) { IsImplemented = true },
         new(NewDirectoryName, OptionKind.PassedOn, OptionValueType.NameFormat, DefaultNewDirectoryName) { IsImplemented = true },
         new(OrderingBy, OptionKind.PassedOn, OptionValueType.Choice, "name", InAddress: true)
-            { Choices = ["name", "title", "modified", "created", "size", "type"], IsImplemented = true },
+            { Choices = ["name", "title", "modified", "created", "size", "type"], TakesFields = true, IsImplemented = true },
         new(OrderingDirection, OptionKind.PassedOn, OptionValueType.Choice, "desc", InAddress: true)
             { Choices = ["asc", "desc"], IsImplemented = true },
         new(RecentlyOpened, OptionKind.PassedOn, OptionValueType.Number, 5, InAddress: true)

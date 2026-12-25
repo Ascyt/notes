@@ -13,6 +13,7 @@ using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Lists;
+using Notes.Features.Lists.Table;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
@@ -68,6 +69,7 @@ public sealed class IndexModel(Config config,
     ListDefinitionHandler listDefinitionHandler,
     ListDefinitionStore listDefinitions,
     ItemChecker itemChecker,
+    ItemTables itemTables,
     RedirectFollower redirects,
     RedirectListing redirectListing,
     Features.RecentlyOpened.RecentlyOpenedEntries recentlyOpened) : PageModel
@@ -331,7 +333,7 @@ public sealed class IndexModel(Config config,
                 IsAdmin = tree.CanManageConfiguration(User),
                 ConfigAccess = tree.GetConfigAccess(User, PhysicalPath),
                 ListDefinitionAccess = access.CanRead ? listDefinitionHandler.AccessOf(User, PhysicalPath) : ConfigAccess.None,
-                ListDefinition = listDefinitions.Get(PhysicalPath),
+                ListDefinition = access.CanRead ? listDefinitions.Get(PhysicalPath) : ListDefinitionState.Missing,
                 CreatesByAddress = _CreateByAddress.IsAskedFor(Request.Query),
                 ShowsUnlisted = Request.Query.ContainsKey(DirectoryView.ShowUnlistedParameter),
                 HistoryButton = historyButton,
@@ -348,6 +350,12 @@ public sealed class IndexModel(Config config,
                 MayHaveRecentlyOpened = userId is not null && recentlyOpened.MayHaveSome(userId, VirtualPath)
             };
             Directory.Init();
+            if (access.CanRead && Directory.ListDefinition.Definition is { } definition)
+            {
+                Directory.ItemTable = await itemTables.OfAsync(definition, Directory.Items.Where(item => item.CanOpen).Select(item => item.Path), User,
+                    Request.Host.Host);
+                Directory.OrderLinks = ListingOrderLinks.Of(Directory.Order, entryOptions.For(User, PhysicalPath, isDirectory: true), Request.Query);
+            }
         }
         else if (System.IO.File.Exists(PhysicalPath))
         {

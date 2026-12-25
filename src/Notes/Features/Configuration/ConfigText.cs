@@ -61,6 +61,7 @@ public static partial class ConfigText
                         {{NoKeywordDefault}},
                         // {{KeywordsComment[0]}}
                         // {{KeywordsComment[1]}}
+                        // {{KeywordsComment[2]}}
                         {{NoKeywords}},
                         // {{FilesComment}}
                         "files": [
@@ -336,6 +337,7 @@ public static partial class ConfigText
     private static readonly string[] KeywordsComment =
     [
         "Names that Markdown files can mention this folder by: [{ \"name\": \"@team\" }].",
+        "Next to its name, each can have: inherit, type (\"default\", \"link\", \"inplace\"), title, includeWhitespace, requireExplicitTag, editorColor, previewColor.",
         "The entry of a file can have \"keywords\" too."
     ];
 

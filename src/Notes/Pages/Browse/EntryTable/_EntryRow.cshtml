@@ -1,0 +1,47 @@
+@using Notes.Features.HistoryViewing.Changes
+@model _EntryRow
+@inject ListingTexts Texts
+
+@* The parts of a cell follow each other without space between them (the box, the number, the icon), so their tags break between
+   attributes rather than between tags *@
+@{
+    EntryRow row = Model.Row;
+    DirectoryView listing = Model.Group.Listing;
+    ListedEntry entry = row.Entry;
+    if (!entry.CanOpen)
+    {
+        <partial name="/Pages/Browse/EntryTable/_UnopenableEntry.cshtml" model="Model.Group.UnopenableRow(row)"/>
+        return;
+    }
+    string virtualPath = listing.ToVirtualPath(entry.Path);
+    string name = listing.NameOf(entry.Path);
+    // An entry with a title (or a markdown file with a title) is shown by it, with its name as the tooltip, and in its place while
+    // Right Ctrl is held (key-held-text)
+    string shownName = entry.Title ?? name;
+    bool isSelected = listing.IsSelected(virtualPath);
+}
+@* The row can be selected by clicking anywhere on it but the link; Ctrl plus the shortcut of its link selects it as well *@
+<tr class="entry-row @(isSelected ? "table-active" : "")" data-group="@_EntryGroup.SelectionGroupOf(row)" data-path="@virtualPath">
+    <td>@if (listing.CanSelect)
+        {<input type="checkbox" class="form-check-input entry-select" key="@_EntryGroup.SelectKey(row)" aria-label="@Texts.Select(shownName)"
+            checked="@isSelected"/>}<span class="entry-index">@Model.Group.Number(row)</span><i class="@Model.Group.IconOf(row)"></i>
+        <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
+            key-anchor="i" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
+            data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
+            key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)
+        {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (entry.IsUnlocked)
+        {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (entry.Archived is { } archived)
+        {<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml" model="new Notes.Features.ZippedFolders._ArchivedMark
+            { State = archived, Encrypted = entry.ArchiveEncrypted, Progress = entry.ZipProgress,
+              Address = VirtualPaths.ToAddress(virtualPath) }"/>}@if (entry.Problem is { } problem)
+        {<partial name="/Features/ZippedFolders/Problems/_ProblemMark.cshtml" model="problem"/>}@if (entry.UnzipProgress is not null || entry.UnzipError is not null)
+        {<partial name="/Features/Components/Upload/_UnzipMark.cshtml" model="new Notes.Features.Components.Upload._UnzipMark
+            { Progress = entry.UnzipProgress, Error = entry.UnzipError, Name = name,
+              DirectoryAddress = VirtualPaths.ToAddress(listing.CanonicalVirtualPath) }"/>}@if (entry.Mark is { } mark)
+        {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}@if (Model.Values is { Problems.Count: > 0 } wrong)
+        {<partial name="/Features/Lists/Table/_ItemMark.cshtml" model="wrong.Problems"/>}</td>
+    @if (Model.Values is { } values)
+    {
+        <partial name="/Features/Lists/Table/_ItemCells.cshtml" model="values"/>
+    }
+</tr>

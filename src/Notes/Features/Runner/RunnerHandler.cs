@@ -71,11 +71,11 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
 
     private RunnerResultEntry ResultOf(EntryRequest request, RunnerCandidate match)
         => new(LinkOf(request, match), PathOf(match.VirtualPath), CompletionOf(match.VirtualPath, match.CanGoInto), match.Name, match.ShownName,
-            match.Group == RunnerEntryGroup.Directory ? EntryIcons.Directory : EntryIcons.OfFile(match.Name), match.PasswordLocked);
+            match.IsDirectory ? EntryIcons.OfDirectory(match.Group == RunnerEntryGroup.List) : EntryIcons.OfFile(match.Name), match.PasswordLocked);
 
     /// <summary>The address of a match as the listing links it: a Markdown file to its editor where <c>openMarkdownIn</c> says so.</summary>
     private string LinkOf(EntryRequest request, RunnerCandidate match)
-        => match.Group != RunnerEntryGroup.Directory && !match.PasswordLocked && path.ToPhysicalPath(match.VirtualPath) is { } physicalPath
+        => !match.IsDirectory && !match.PasswordLocked && path.ToPhysicalPath(match.VirtualPath) is { } physicalPath
            && arranger.OpensInEditor(request.User, physicalPath)
             ? AddressOf(match.VirtualPath) + "?edit"
             : AddressOf(match.VirtualPath);

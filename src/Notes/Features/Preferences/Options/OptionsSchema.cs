@@ -56,6 +56,14 @@ public static class OptionsSchema
         Dictionary<string, object> schema = setting.Type switch
         {
             OptionValueType.Boolean => new() { ["type"] = new[] { "boolean", "null" } },
+            OptionValueType.Choice when setting.TakesFields => new()
+            {
+                ["anyOf"] = new object[]
+                {
+                    new Dictionary<string, object> { ["enum"] = setting.Choices.Cast<object?>().Append(null).ToArray() },
+                    new Dictionary<string, object> { ["type"] = "string", ["pattern"] = $"^{OptionSetting.FieldPrefix}\\p{{L}}[\\p{{L}}\\p{{M}}\\p{{Nd}}_-]*$" }
+                }
+            },
             OptionValueType.Choice => new() { ["enum"] = setting.Choices.Cast<object?>().Append(null).ToArray() },
             OptionValueType.Number => new()
             {

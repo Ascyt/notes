@@ -5,10 +5,10 @@ using Notes.Tests.Integration.Runner;
 namespace Notes.Tests.Integration.Markdown;
 
 /// <summary>
-/// The titles of the markdown files are only taken from memory (MarkdownTitleIndex): what the app changes is in it at once, what is changed on
+/// The titles of the markdown files are only taken from memory (MarkdownFileIndex): what the app changes is in it at once, what is changed on
 /// disk by hand once the background job looked.
 /// </summary>
-public sealed class MarkdownTitleIndexTests(NotesAppFactory app) : IntegrationTest(app)
+public sealed class MarkdownFileIndexTests(NotesAppFactory app) : IntegrationTest(app)
 {
     /// <summary>Where a runner query leads from the root (which matches markdown files by their titles), or null.</summary>
     private async Task<string?> FindAsync(string query)

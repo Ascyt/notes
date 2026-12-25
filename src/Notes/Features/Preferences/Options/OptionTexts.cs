@@ -35,6 +35,10 @@ public class OptionTexts
     public virtual string NotOneOf(string where, IEnumerable<string> values)
         => $"{where}: must be one of {string.Join(", ", values.Select(value => $"\"{value}\""))}, or null.";
 
+    /// <summary>For a setting that may also be a field of the items of a list.</summary>
+    public virtual string NotOneOfOrField(string where, IEnumerable<string> values)
+        => $"{where}: must be one of {string.Join(", ", values.Select(value => $"\"{value}\""))}, \"field:\" and the name of a field, or null.";
+
     public virtual string NotABooleanOrNull(string where) => $"{where}: must be true, false or null.";
 
     public virtual string NotANumberInSteps(string where, int min, int max, int step)
@@ -124,7 +128,7 @@ public class OptionTexts
         "pinned" => "true | false",
         "lock" => "null: not locked | \"readonly\" | \"locked\" | \"hidden\"",
         "newFileName" or "newDirectoryName" => "text, with {yyyy} {yy} {MM} {dd} {HH} {mm} {ss}",
-        "ordering.by" => "\"name\" | \"title\" | \"modified\" | \"created\" | \"size\" | \"type\"",
+        "ordering.by" => "\"name\" | \"title\" | \"modified\" | \"created\" | \"size\" | \"type\" | \"field:name\": a field of the items of a list",
         "ordering.direction" => "\"asc\" | \"desc\"",
         "recentlyOpened" => "0 to 50, 0: none",
         "downloadArchive.filetype" => "\"7z\" | \"zip\"",

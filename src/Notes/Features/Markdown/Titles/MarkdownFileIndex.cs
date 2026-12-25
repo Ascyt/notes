@@ -3,35 +3,43 @@ using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Editor;
 using Notes.Features.Helpers;
+using Notes.Features.Lists;
+using Notes.Features.Markdown.Fields;
 
 namespace Notes.Features.Markdown.Titles;
 
 /// <summary>
-/// The titles of the markdown files (<see cref="MarkdownTitles"/>), kept in memory so that showing or matching an entry by its title needs no
-/// look at the disk (principles.md, 23). Each location is walked when the app starts (<see cref="WalkAll"/>), what the app changes is told to it
+/// What listings show of the markdown files: their titles (<see cref="MarkdownTitles"/>), and the fields of those that are items of a list. Kept
+/// in memory, so that showing or matching an entry by its title needs no look at the disk (principles.md, 23). Each location is walked when the app starts (<see cref="WalkAll"/>), what the app changes is told to it
 /// (the operations through <see cref="FolderConfigStore"/>, saves through <see cref="FileContentsWriter"/>), and what was changed on the server
 /// by hand counts once <see cref="RescanMarkdownTitlesJob"/> found it. A file it doesn't know of is shown by its file name.
 /// </summary>
-public sealed class MarkdownTitleIndex
+public sealed class MarkdownFileIndex
 {
     /// <summary>
     /// A markdown file that was read: its title (null if it has none), and how it was on disk then. Files without a title are kept too, so that a
     /// rescan only reads again what changed, not every file without a title.
     /// </summary>
-    private sealed record KnownFile(string? Title, DateTime LastWriteUtc, long Length);
+    /// <param name="Fields">Null where they weren't read, as the file was no item of a list then.</param>
+    private sealed record KnownFile(string? Title, IReadOnlyList<FieldValue>? Fields, DateTime LastWriteUtc, long Length);
 
     /// <summary>Every markdown file that was read, by its physical path (normalized).</summary>
     private readonly ConcurrentDictionary<string, KnownFile> _files = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly EntryLocations _locations;
-    private readonly ILogger<MarkdownTitleIndex> _logger;
+    private readonly ListDefinitionStore _lists;
+    private readonly LimitsConfig _limits;
+    private readonly ILogger<MarkdownFileIndex> _logger;
 
     /// <summary>How often the app told the index of a change, so that a walk knows whether what it didn't find may have come meanwhile.</summary>
     private long _changes;
 
-    public MarkdownTitleIndex(EntryLocations locations, FolderConfigStore configs, FileContentsWriter writer, ILogger<MarkdownTitleIndex> logger)
+    public MarkdownFileIndex(EntryLocations locations, FolderConfigStore configs, FileContentsWriter writer, ListDefinitionStore lists,
+        LimitsConfig limits, ILogger<MarkdownFileIndex> logger)
     {
         _locations = locations;
+        _lists = lists;
+        _limits = limits;
         _logger = logger;
         configs.EntriesChanged += Changed;
         configs.EntriesMoved += Moved;
@@ -42,7 +50,22 @@ public sealed class MarkdownTitleIndex
     public string? TitleOf(string physicalPath)
         => _files.TryGetValue(Normalize(physicalPath), out KnownFile? known) ? known.Title : null;
 
-    /// <summary>Reads the titles of all locations: when the app starts, and as the background job that finds what was changed by hand.</summary>
+    /// <summary>
+    /// The fields of the item of a list (physical path), or null for a file that isn't known. Of one that wasn't an item when it was read (its
+    /// directory became a list since) they are read now, once.
+    /// </summary>
+    public IReadOnlyList<FieldValue>? FieldsOf(string physicalPath)
+    {
+        string path = Normalize(physicalPath);
+        if (!_files.TryGetValue(path, out KnownFile? known) || known.Fields is not null)
+            return known?.Fields;
+        IReadOnlyList<FieldValue> fields = FieldValue.AllIn(ReadText(path) ?? "");
+        // (Not over what a save put there meanwhile)
+        _ = _files.TryUpdate(path, known with { Fields = fields }, known);
+        return fields;
+    }
+
+    /// <summary>Reads the files of all locations: when the app starts, and as the background job that finds what was changed by hand.</summary>
     public void WalkAll()
     {
         foreach (EntryLocation location in _locations.All)
@@ -79,7 +102,7 @@ public sealed class MarkdownTitleIndex
             Changed(to);
     }
 
-    /// <summary>A file was saved: its title is read again, whatever its time on disk says (two saves can fall within the same tick).</summary>
+    /// <summary>A file was saved: it is read again, whatever its time on disk says (two saves can fall within the same tick).</summary>
     private void Written(string physicalPath)
     {
         string path = Normalize(physicalPath);
@@ -104,7 +127,7 @@ public sealed class MarkdownTitleIndex
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // What was known stays: a name shown by its title for a while longer does no harm
-            _logger.LogWarning(e, "Could not look through {path} for the titles of its markdown files", path);
+            _logger.LogWarning(e, "Could not look through {path} for its markdown files", path);
             return;
         }
 
@@ -134,11 +157,34 @@ public sealed class MarkdownTitleIndex
                 _ = _files.TryRemove(file.FullName, out _);
                 return;
             }
-            _files[file.FullName] = new KnownFile(MarkdownTitles.OfFile(file.FullName), file.LastWriteTimeUtc, file.Length);
+            // (Only of an item all of the file is read)
+            string? text = _lists.ForItem(file.FullName) is null ? null : ReadText(file.FullName);
+            _files[file.FullName] = text is null
+                ? new KnownFile(MarkdownTitles.OfFile(file.FullName), null, file.LastWriteTimeUtc, file.Length)
+                : new KnownFile(MarkdownTitles.Of(text), FieldValue.AllIn(text), file.LastWriteTimeUtc, file.Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(e, "Could not read the title of {path}", file.FullName);
+            _logger.LogWarning(e, "Could not read {path} for its title and fields", file.FullName);
+        }
+    }
+
+    /// <summary>The text of the file, or null if it is none, is larger than what the app shows as text, or can't be read.</summary>
+    private string? ReadText(string path)
+    {
+        try
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length > _limits.MaxTextBytes)
+                return null;
+            using StreamReader reader = new(stream, detectEncodingFromByteOrderMarks: true);
+            string text = reader.ReadToEnd();
+            return text.Contains('\0') ? null : text;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "Could not read the fields of {path}", path);
+            return null;
         }
     }
 

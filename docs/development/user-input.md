@@ -113,7 +113,7 @@ The [keywords](../administration/keywords.md) of a configuration are checked whe
 
 ### Definitions of lists
 
-The [definition](../administration/lists.md) of a list is checked when it is read and when it is saved: strict JSON with comments, unknown or repeated properties and wrong types are errors, and so is a property that the type of the field doesn't have (`min` of a `line`). Names of fields by [their rules](../usage/fields.md#names), unique ignoring case; titles as an entry's; `min` not above `max`; defaults and the limits themselves by the type of the field; the directories of `to` as those of `useKeywordsFrom`. A directory of `to` that isn't there or that whoever saves may not open is no error and isn't told: it gives nobody anything. Names, titles, descriptions and values are put into a page as text only.
+The [definition](../administration/lists.md) of a list is checked when it is read and when it is saved: strict JSON with comments, unknown or repeated properties and wrong types are errors, and so is a property that the type of the field doesn't have (`min` of a `line`). Names of fields by [their rules](../usage/fields.md#names), unique ignoring case; titles as an entry's; `min` not above `max`; defaults and the limits themselves by the type of the field; the directories of `to` as those of `useKeywordsFrom`; `referenceType` as a type, a title and colors of a [keyword](#keywords). A directory of `to` that isn't there or that whoever saves may not open is no error and isn't told: it gives nobody anything. Names, titles, descriptions and values are put into a page as text only.
 
 ### Passwords of archives
 

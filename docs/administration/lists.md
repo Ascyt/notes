@@ -48,6 +48,7 @@ The name of an item is no field: it is the title of the file, its `# Heading`.
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
 | `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list (`./dogs`, `../dogs`). Only for `reference` | Any entry |
+| `referenceType` | [How the reference is shown](#how-a-reference-is-shown): a type (`"inplace"`), or an object. Only for `reference` | `"link"` |
 
 ## Types
 
@@ -89,7 +90,41 @@ Only `text` takes a longer value. In any other type, it doesn't fit.
 | `DateTime` | A day and a time by ISO 8601: `2026-12-13T10:42`, with seconds if needed (`2026-12-13T10:42:15`), and with a `Z` at the end for UTC. Without one it is the time of the server's time zone, which is how the two are compared | The same |
 | `reference` | One [reference](../usage/references.md#how-a-reference-is-written) to an entry, by a path or a keyword | The entry |
 
-A **reference** is shown as a link with the title of the entry. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)).
+A **reference** is shown as a link with the title of the entry, unless [`referenceType`](#how-a-reference-is-shown) says otherwise. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)).
+
+### How a reference is shown
+
+`referenceType` says how the references in a field are shown, with the properties a [keyword](keywords.md#giving-an-entry-keywords) has for it, which mean the same here:
+
+```jsonc
+"fields": {
+    "address": { "type": "reference", "to": ["./addresses"], "referenceType": "inplace" }, // the same as { "type": "inplace" }
+    "employer": { "type": "reference", "to": ["/companies"], "referenceType": { "type": "default", "previewColor": "#c2185b" } }
+}
+```
+
+| Property | Value | Where it isn't written |
+|---|---|---|
+| `type` | One of [the three types](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"link"` |
+| `title` | The text it is shown as, or `null` for the title of the entry. Does nothing for `inplace` | `null` |
+| `editorColor`, `previewColor` | Its colors, as for a keyword | As for a keyword |
+
+A keyword's other properties are errors here, as they would do nothing: a field has its own name, and nothing but the reference is in its value, so there is no text around it that spaces or brackets would matter to.
+
+What is written closest to the reference counts, each property by itself: first the reference in the item (`./rex.md:link`), then `referenceType`, then what a keyword sets for itself, then the values above.
+
+**Fields with fields of their own** are made with this. The inner part is an item of another list, or of the same one, and `inplace` puts it into the item that mentions it, its fields included:
+
+```markdown
+# John Doe
+
+born:: 1990-04-12
+address:: ./addresses/vienna.md
+```
+
+shows the `street` and the `city` of `vienna.md` below `address`. Several items can share one, and it is written in one place only. An item put in can put in others, as deep and as many as [anywhere](../usage/references.md#in-place); one that would put in itself, such as a person who is their own ancestor, is a link there. So it always ends.
+
+In [the table](../usage/lists.md#the-page-of-a-list), a reference `inplace` is a link, as a whole file has no room in a cell.
 
 ## What it applies to
 

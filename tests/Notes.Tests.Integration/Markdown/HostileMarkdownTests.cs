@@ -32,7 +32,7 @@ public sealed class HostileMarkdownTests() : IntegrationTest(new NotesAppFactory
     {
         Tree.File("docs/a.md", TooDeep);
         Tree.File("docs/after.md", "# After");
-        MarkdownTitleIndex titles = App.Services.GetRequiredService<MarkdownTitleIndex>();
+        MarkdownFileIndex titles = App.Services.GetRequiredService<MarkdownFileIndex>();
 
         titles.WalkAll();
 

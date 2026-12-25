@@ -1,0 +1,19 @@
+@model ItemRow
+
+@* Rendered by MarkdownRenderer, which leaves nothing in it that could run a script *@
+@foreach (IReadOnlyList<ShownValue> cell in Model.Cells)
+{
+    <td class="item-value">
+        @foreach (ShownValue value in cell)
+        {
+            if (value.Html is not null)
+            {
+                <div class="markdown-body">@Html.Raw(value.Html)</div>
+            }
+            else
+            {
+                <div class="item-value-as-written @(value.Fits ? null : "text-danger")">@value.Text</div>
+            }
+        }
+    </td>
+}

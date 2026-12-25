@@ -356,7 +356,7 @@
 
         // ...and so does a click beside it
         header.closest<HTMLElement>('th, .media-group-header')!.addEventListener('click', function (e) {
-            if (e.target !== header && !isBusy() && group.length > 0)
+            if (e.target !== header && !(e.target as Element).closest('a') && !isBusy() && group.length > 0)
                 header.click();
         });
     }

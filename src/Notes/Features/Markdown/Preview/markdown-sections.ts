@@ -11,7 +11,7 @@
     const ID_PREFIX = 'user-content-';
     const GAP_PX = 8; // above the section
 
-    const preview = document.getElementById('markdown-preview')!;
+    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list (which has no sections)
     const texts = textsOf('markdown-texts');
 
     function nameIn(hash: string): string {
@@ -82,7 +82,7 @@
 
     // A tapped heading shows its link, until something else is tapped (there is no pointing at it on a touch screen)
     document.addEventListener('click', function (e) {
-        const tapped = e.target instanceof Element ? e.target.closest('#markdown-preview :is(h1, h2, h3, h4, h5, h6, .markdown-fields > dt)') : null;
+        const tapped = e.target instanceof Element ? e.target.closest('[data-rendered-markdown] :is(h1, h2, h3, h4, h5, h6, .markdown-fields > dt)') : null;
         for (const heading of preview.querySelectorAll('.is-tapped'))
             heading.classList.toggle('is-tapped', heading === tapped);
         tapped?.classList.add('is-tapped');

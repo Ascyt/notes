@@ -1,0 +1,11 @@
+@model IReadOnlyList<ItemProblem>
+@inject ListTexts Texts
+
+@{
+    const int mostNamed = 5;
+    IEnumerable<string> lines = Model.Take(mostNamed).Select(problem => Texts.AtLine(problem.Line, problem.Text.Replace("`", "")));
+    if (Model.Count > mostNamed)
+        lines = lines.Append(Texts.MoreReasons(Model.Count - mostNamed));
+    string title = Texts.DoesNotFollow + "\n" + string.Join("\n", lines);
+}
+<i class="fa-solid fa-triangle-exclamation fa-xs ms-1 text-warning" role="img" title="@title" aria-label="@title" data-item-mark></i>

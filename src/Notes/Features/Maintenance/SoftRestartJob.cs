@@ -17,7 +17,7 @@ namespace Notes.Features.Maintenance;
 /// bridges, which stop the start when they fail. The configurations themselves are read again whenever their file changes, without this.
 /// </remarks>
 public sealed class SoftRestartJob(HistoryService history, FolderConfigStore configs, ArchivingReconciler reconciler, EntryLocks entryLocks,
-    EntryLocations locations, Markdown.Titles.MarkdownTitleIndex titles, Preferences.Users.UserPreferencesStore preferences,
+    EntryLocations locations, Markdown.Titles.MarkdownFileIndex titles, Preferences.Users.UserPreferencesStore preferences,
     ILogger<SoftRestartJob> logger)
 {
     public const string Id = "soft-restart";

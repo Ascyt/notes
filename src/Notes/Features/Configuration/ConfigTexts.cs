@@ -281,7 +281,7 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaKeywordNamePrefix
         => "Put before the name of every keyword: with \"@\", the name johndoe is the keyword @johndoe. Those of several folders are put together, the outermost first.";
 
-    public virtual string SchemaKeywords => "Names that Markdown files can mention this entry by, such as @johndoe.";
+    public virtual string SchemaKeywords => "Names that Markdown files can mention this entry by, such as @johndoe. Each is an object with at least a name: [{ \"name\": \"@johndoe\", \"type\": \"link\" }].";
     public virtual string SchemaKeywordName => "The keyword, without the prefix that a keywordDefault above puts before it. Case matters.";
     public virtual string SchemaKeywordInherit => "false leaves out everything that a keywordDefault above sets, the prefix included. Default true.";
 

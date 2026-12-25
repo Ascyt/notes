@@ -1,3 +1,5 @@
+using Notes.Features.Markdown.Fields;
+
 namespace Notes.Features.Lists;
 
 // What a definition means is specified in docs/administration/lists.md. Keep the two in step.
@@ -48,6 +50,12 @@ public sealed record ListFieldType(string Name, bool TakesLongerValues, bool IsC
     public static ListFieldType Text { get; } = new("text", TakesLongerValues: true, IsColumnByDefault: false);
 
     public static IReadOnlyList<ListFieldType> All { get; } = [Line, Text];
+
+    /// <summary>Whether the value (not an empty one) is one of the type.</summary>
+    public bool Fits(FieldValue value) => TakesLongerValues || !value.IsLonger;
+
+    /// <summary>Which of two values that fit comes first where a list is ordered by them.</summary>
+    public int Compare(string a, string b) => StringComparer.OrdinalIgnoreCase.Compare(a, b);
 }
 
 /// <summary>What a directory says about being a list.</summary>

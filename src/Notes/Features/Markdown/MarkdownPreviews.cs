@@ -108,7 +108,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         if (resolver is not null)
         {
             ReferencesFound found = await FindReferencesAsync(source);
-            if (inplace is not null && !page.IsEarlierState && !found.TookTooLong
+            if (inplace is not null && page is { PutsFilesInPlace: true, IsEarlierState: false } && !found.TookTooLong
                 && found.References.Any(reference => reference.CanBeReplaced && resolver.MayBeInplace(source.Parts[0].File.Directory, reference.Reference)))
             {
                 if (await inplace.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)

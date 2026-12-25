@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
+using Notes.Features.Lists.Table;
 using Notes.Features.OwnFiles;
 using Notes.Pages.ListDefinitionEditor;
 
@@ -24,7 +25,8 @@ public static class ListServices
             .AddSingleton<ListDefinitionSchema>()
             .AddSingleton<ItemChecker>()
             .AddSingleton<ItemsInText>()
-            .AddComponentStyles(_ItemProblems.Styles)
+            .AddSingleton<ItemTables>()
+            .AddComponentStyles(_ItemProblems.Styles, ItemTable.Styles)
             .AddFragment<DeleteDefinitionDialog>()
             .AddFragment<ItemProblemsFragment>()
             .AddEntryAction<ListDefinitionHandler>()

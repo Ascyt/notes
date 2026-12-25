@@ -4,7 +4,7 @@
 //
 //   markdownRendering.render(elements)   renders what is in the elements (loading KaTeX or mermaid first if the page doesn't have it yet)
 (function () {
-    const preview = document.getElementById('markdown-preview')!;
+    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list with values from its items
     const texts = textsOf('markdown-texts');
 
     // KaTeX and mermaid, for a page that didn't load them (math or diagrams came in later): from where the preview says they are
@@ -43,7 +43,7 @@
 
     // ...nor takes the focus away when tapping somewhere that can't have it
     document.addEventListener('click', function (e) {
-        if (document.activeElement instanceof HTMLElement && document.activeElement.matches('#markdown-preview abbr')
+        if (document.activeElement instanceof HTMLElement && document.activeElement.matches('[data-rendered-markdown] abbr')
             && !document.activeElement.contains(e.target as Node))
             document.activeElement.blur();
     });

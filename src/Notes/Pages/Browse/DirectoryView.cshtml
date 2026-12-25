@@ -7,6 +7,7 @@
 @using Notes.Features.Components.Upload
 @using Notes.Features.HistoryViewing.Commits
 @using Notes.Features.HistoryViewing.Views
+@using Notes.Features.Markdown.Preview
 @using Notes.Features.RecentlyOpened
 @using Notes.Pages.Browse.EntryTable
 @using Notes.Pages.Browse.MediaGrid
@@ -15,6 +16,7 @@
 @inject BreadcrumbStarts BreadcrumbStarts
 @inject ListingTexts Texts
 @inject Notes.Features.Lists.ListTexts ListTexts
+@inject MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 @inject Notes.Features.Components.Archive.ArchiveTexts ArchiveTexts
 
@@ -73,6 +75,8 @@
         toolbarButtons.Add(Buttons.Download(isFile: false));
     if (!Model.IsReadOnly)
         toolbarButtons.Add(Buttons.Upload(Model.CreateDeniedReason));
+
+    IReadOnlyList<EntryGroupKind> groups = Model.Groups;
 }
 
 <partial name="/Features/Components/Breadcrumb/_Breadcrumb.cshtml" model="breadcrumb"/>
@@ -117,31 +121,44 @@
         {
             Kind = EntryGroupKind.Pinned,
             Listing = Model,
-            IsLast = !Model.ShowsDirectories && !Model.ShowsFiles && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
+            IsLast = groups.Count == 0 && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
         }"/>
     }
     @* An empty group is only its button that adds to it; with nothing to add either, it is left out *@
-    @if (Model.ShowsDirectories)
+    @foreach (EntryGroupKind kind in groups)
     {
-        <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="new _EntryGroup
+        _EntryGroup group = new()
         {
-            Kind = EntryGroupKind.Directories,
+            Kind = kind,
             Listing = Model,
-            IsLast = !Model.ShowsFiles && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
-        }"/>
-    }
-    @if (Model.ShowsFiles)
-    {
-        <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="new _EntryGroup
+            IsLast = kind == groups[^1] && Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
+        };
+        if (kind == EntryGroupKind.Items)
         {
-            Kind = EntryGroupKind.Files,
-            Listing = Model,
-            IsLast = Model.Media.Length == 0 && Model.UnpinnedRedirects.Count == 0
-        }"/>
+            @* It can be wider than the page, so it scrolls by itself. What is in the values is completed by the scripts of a rendered file. *@
+            <div class="item-table-frame" data-rendered-markdown
+                data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
+                data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
+                data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">
+                <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="group"/>
+            </div>
+        }
+        else
+        {
+            <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="group"/>
+        }
     }
-    @if (Model.ShowsFiles || Model.PinnedFiles.Length > 0 || Model.MaxRecentlyOpened > 0)
+    @if (Model.ShowsFiles || Model.ShowsItems || Model.PinnedFiles.Length > 0 || Model.MaxRecentlyOpened > 0)
     {
         <script component-asset="@_EntryGroup.Script"></script>
+    }
+    @if (Model.ItemTable?.HasMarkup == true)
+    {
+        <component-style path="@MarkdownAssets.Styles"/>
+        <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
+        <script component-asset="@MarkdownAssets.Sections"></script>
+        <script component-asset="@MarkdownAssets.Rendering"></script>
+        <script component-asset="@MarkdownAssets.ReferenceCards"></script>
     }
     @if (Model.Media.Length > 0)
     {

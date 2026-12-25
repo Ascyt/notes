@@ -1,11 +1,11 @@
 namespace Notes.Features.Markdown.Titles;
 
 /// <summary>
-/// Brings the titles of the markdown files in line with the disk (<see cref="MarkdownTitleIndex.WalkAll"/>): a file added, changed or deleted on
+/// Brings the titles of the markdown files in line with the disk (<see cref="MarkdownFileIndex.WalkAll"/>): a file added, changed or deleted on
 /// the server by hand shows its title once this found it. Walks every location, but only reads the files that changed. A run that comes while
 /// the last one still walks is left out.
 /// </summary>
-public sealed class RescanMarkdownTitlesJob(MarkdownTitleIndex titles, ILogger<RescanMarkdownTitlesJob> logger)
+public sealed class RescanMarkdownTitlesJob(MarkdownFileIndex titles, ILogger<RescanMarkdownTitlesJob> logger)
 {
     public const string Id = "rescan-markdown-titles";
 

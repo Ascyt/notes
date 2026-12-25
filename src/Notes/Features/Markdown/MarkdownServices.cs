@@ -18,8 +18,8 @@ public static class MarkdownServices
         _ = services.AddSingleton<References.InplaceFiles>();
         _ = services.AddSingleton<MarkdownPreviews>();
         _ = services.AddSingleton<UnsavedMarkdown>();
-        // The titles of the markdown files, read once and kept up to date (walked when the app starts, see NotesHosting)
-        _ = services.AddSingleton<Titles.MarkdownTitleIndex>();
+        // The titles of the markdown files and the fields of items, read once and kept up to date (walked when the app starts, see NotesHosting)
+        _ = services.AddSingleton<Titles.MarkdownFileIndex>();
         _ = services.AddScoped<Titles.RescanMarkdownTitlesJob>();
         _ = services.AddSingleton<Preview.Live.LivePreviews>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Preview.Live.LivePreviews>());

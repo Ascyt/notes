@@ -47,18 +47,18 @@
    attribute even when its value is null. *@
 @if (Model.Kind == ListedKind.Locked)
 {
-    <tr data-locked-entry="@Model.Name" title="@reason">@cell(null)</tr>
+    <tr data-locked-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }
 else if (Model.Kind == ListedKind.PasswordLocked && Model.IsSelectable)
 {
     <tr class="entry-row @(Model.IsSelected ? "table-active" : "")" data-group="@Model.Group" data-path="@Model.VirtualPath"
-        data-password-locked-entry="@Model.Name" title="@reason">@cell(null)</tr>
+        data-password-locked-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }
 else if (Model.Kind == ListedKind.PasswordLocked)
 {
-    <tr data-password-locked-entry="@Model.Name" title="@reason">@cell(null)</tr>
+    <tr data-password-locked-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }
 else
 {
-    <tr data-no-history-entry="@Model.Name" title="@reason">@cell(null)</tr>
+    <tr data-no-history-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }

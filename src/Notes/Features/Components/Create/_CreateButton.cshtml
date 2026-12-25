@@ -2,7 +2,7 @@
 @inject CreateTexts Texts
 
 @{
-    string label = Texts.Create(Model.IsFile);
+    string label = Model.IsItem ? Texts.CreateItem : Texts.Create(Model.IsFile);
 }
 
 @* Icon only (the label is its tooltip and aria-label), unless it stands in for an empty group. Disabled like the toolbar buttons (site.ts):

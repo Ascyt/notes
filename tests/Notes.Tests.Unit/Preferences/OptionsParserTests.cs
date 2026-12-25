@@ -84,6 +84,10 @@ public sealed class OptionsParserTests
     [InlineData("""{ "downloadArchive": { "compressionLevel": 4 } }""")]
     [InlineData("""{ "ordering": { "by": "name", "sideways": true } }""")]
     [InlineData("""{ "ordering": "name" }""")]
+    [InlineData("""{ "ordering": { "by": "field:" } }""")]
+    [InlineData("""{ "ordering": { "by": "field:two words" } }""")]
+    [InlineData("""{ "ordering": { "by": "Field:born" } }""")]
+    [InlineData("""{ "ordering": { "direction": "field:born" } }""")]
     [InlineData("""{ "title": "" }""")]
     [InlineData("""{ "title": "   " }""")]
     [InlineData("""{ "title": "photo‮gpj.exe" }""")]
@@ -96,6 +100,10 @@ public sealed class OptionsParserTests
     [InlineData("""{ "newDirectoryName": "x." }""")]
     public void A_value_an_option_doesnt_take_is_an_error(string json)
         => Invalid(json);
+
+    [Fact]
+    public void The_order_may_be_by_a_field()
+        => _ = Valid("""{ "ordering": { "by": "field:date-of-birth" } }""");
 
     [Fact]
     public void A_title_may_be_255_characters_and_not_more()

@@ -1,0 +1,18 @@
+@model _ItemHead
+@inject ListTexts Texts
+
+@{
+    string? icon = Model.IsDescending switch { true => "fa-arrow-down-long", false => "fa-arrow-up-long", null => null };
+}
+@if (Model.Href is not null)
+{
+    <a class="item-table-order" href="@Model.Href" title="@(Model.Description ?? Texts.OrderBy(Model.Title))">@Model.Title</a>
+}
+else
+{
+    <span title="@Model.Description">@Model.Title</span>
+}
+@if (icon is not null)
+{
+    <i class="fa-solid @icon fa-xs ms-1" aria-hidden="true"></i>
+}

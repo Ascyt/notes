@@ -232,7 +232,7 @@
             const users = viewers.get(row.dataset.path!.split('/').pop()!);
             if (!users)
                 continue;
-            const place = row.querySelector('.media-caption') ?? row.querySelector('td:last-child');
+            const place = row.querySelector('.media-caption') ?? row.querySelector('td');
             place?.appendChild(viewersMark(users));
         }
     });

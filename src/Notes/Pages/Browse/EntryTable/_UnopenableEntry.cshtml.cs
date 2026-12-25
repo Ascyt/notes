@@ -20,6 +20,9 @@ public class _UnopenableEntry : PageModel
     /// </summary>
     public ListedKind Kind { get; init; }
 
+    /// <summary>How many other columns the table has, in which nothing is shown of it.</summary>
+    public int ValueColumns { get; init; }
+
     /// <summary>Its position in the listing, counted from 1, with leading zeroes (<see cref="DirectoryView.NumberText"/>).</summary>
     public string Number { get; init; } = "";
 

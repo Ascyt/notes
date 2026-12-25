@@ -23,24 +23,10 @@ public static class NewItem
             {
                 if (isApart || field.Type.TakesLongerValues)
                     _ = text.Append('\n');
-                _ = text.Append(Written(field, value));
+                _ = text.Append(FieldValue.Written(field.Name, value, field.Type.TakesLongerValues));
                 isApart = field.Type.TakesLongerValues;
             }
         }
         return text.ToString();
-    }
-
-    private static string Written(ListField field, string value)
-        => field.Type.TakesLongerValues ? $"{field.Name}::\n{value}\n::\n" : $"{field.Name}:: {value}\n";
-
-    /// <summary>
-    /// Whether the value is still the whole value of the field once it is written into a file. A longer one isn't if a line of it ends the
-    /// field (another field, code that isn't closed).
-    /// </summary>
-    internal static bool IsReadBack(ListField field, string value)
-    {
-        string written = Written(field, value);
-        return new WrittenFields(written).InOrder is [{ } only] && only.Name == field.Name
-            && written[only.Value.Start..only.Value.End].Trim() == value;
     }
 }

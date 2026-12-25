@@ -34,6 +34,25 @@ They are settings of the configuration, not [options](../preferences.md): a file
 | `editorColor` | Its color in the editors, `"#rrggbb"` | Green |
 | `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`) | `null` |
 
+Every keyword is an object with at least a `name`; there is no shorter way to write one, so `"keywords": ["@johndoe"]` is an error. What several have in common is written once, in [`keywordDefault`](#what-keywords-have-in-common).
+
+A keyword with everything that can be set, each at a value other than the usual:
+
+```jsonc
+{
+    "name": "@johndoe",
+    "inherit": false,            // nothing of keywordDefault counts for it, so its name is exactly "@johndoe"
+    "type": "link",              // a blue link instead of a card
+    "title": "John Doe",         // "Ask <@johndoe>" is shown as "Ask John Doe"
+    "includeWhitespace": false,  // "a <@johndoe> b" is shown as "aJohn Doeb"
+    "requireExplicitTag": true,  // only <@johndoe> counts, and @johndoe stays ordinary text
+    "editorColor": "#c2185b",    // in the editors
+    "previewColor": "#c2185b"    // in the rendered file
+}
+```
+
+A file can still choose another type for one place (`@johndoe:inplace`), and another text (`[he](@johndoe)`). Apart from `name` and `inherit`, all of these can also be set in `keywordDefault`. The [definition of a list](lists.md#how-a-reference-is-shown) has some of them too, for the references in a field.
+
 Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) needs it to stay readable; the hue stays.
 
 ### Names

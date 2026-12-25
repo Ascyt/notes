@@ -80,8 +80,8 @@ public static class OptionsParser
         return setting.Type switch
         {
             OptionValueType.Boolean => value.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : texts.NotABooleanOrNull(where),
-            OptionValueType.Choice => value.ValueKind == JsonValueKind.String && setting.Choices.Contains(value.GetString())
-                ? null : texts.NotOneOf(where, setting.Choices),
+            OptionValueType.Choice => value.ValueKind == JsonValueKind.String && setting.IsChoice(value.GetString()!)
+                ? null : setting.TakesFields ? texts.NotOneOfOrField(where, setting.Choices) : texts.NotOneOf(where, setting.Choices),
             OptionValueType.Number => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number >= setting.Min
                                       && number <= setting.Max && (number - setting.Min) % setting.Step == 0
                 ? null : texts.NotANumberInSteps(where, setting.Min, setting.Max, setting.Step),

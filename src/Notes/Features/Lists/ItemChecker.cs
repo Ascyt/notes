@@ -18,33 +18,34 @@ public sealed class ItemChecker(ListDefinitionStore definitions, ListTexts texts
         => definitions.ForItem(physicalPath) is { } definition ? ProblemsOf(text, definition) : null;
 
     /// <summary>Everything that is wrong, by line.</summary>
-    public IReadOnlyList<ItemProblem> ProblemsOf(string text, ListDefinition definition)
+    public IReadOnlyList<ItemProblem> ProblemsOf(string text, ListDefinition definition) => ProblemsOf(FieldValue.AllIn(text), definition);
+
+    /// <summary>The same for the fields of a text, which are all it depends on.</summary>
+    public IReadOnlyList<ItemProblem> ProblemsOf(IReadOnlyList<FieldValue> written, ListDefinition definition)
     {
         List<ItemProblem> problems = [];
-        Dictionary<string, WrittenField> firstOf = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, FieldValue> firstOf = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> withValue = new(StringComparer.OrdinalIgnoreCase);
-        foreach (WrittenField written in new WrittenFields(text).InOrder)
+        foreach (FieldValue value in written)
         {
-            int line = written.FirstLine + 1;
-            bool hasValue = !text.AsSpan(written.Value.Start, written.Value.End - written.Value.Start).IsWhiteSpace();
-            if (definition.Find(written.Name) is not { } field)
+            if (definition.Find(value.Name) is not { } field)
             {
-                problems.Add(new ItemProblem(line, texts.IsNoField(written.Name)));
+                problems.Add(new ItemProblem(value.Line, texts.IsNoField(value.Name)));
                 continue;
             }
-            if (!firstOf.TryAdd(field.Name, written) && !field.IsMany)
-                problems.Add(new ItemProblem(line, texts.IsThereTwice(field.Name)));
-            if (!hasValue)
+            if (!firstOf.TryAdd(field.Name, value) && !field.IsMany)
+                problems.Add(new ItemProblem(value.Line, texts.IsThereTwice(field.Name)));
+            if (value.IsEmpty)
                 continue;
             _ = withValue.Add(field.Name);
-            if (written.IsLonger && !field.Type.TakesLongerValues)
-                problems.Add(new ItemProblem(line, texts.HasSeveralLines(field.Name, field.Type.Name)));
+            if (!field.Type.Fits(value))
+                problems.Add(new ItemProblem(value.Line, texts.HasSeveralLines(field.Name, field.Type.Name)));
         }
 
         // (A field that isn't there is nowhere: its reason goes to the start of the file)
         foreach (ListField field in definition.Fields.Where(field => field.IsRequired && !withValue.Contains(field.Name)))
-            problems.Add(firstOf.TryGetValue(field.Name, out WrittenField? empty)
-                ? new ItemProblem(empty.FirstLine + 1, texts.HasNoValue(field.Name))
+            problems.Add(firstOf.TryGetValue(field.Name, out FieldValue? empty)
+                ? new ItemProblem(empty.Line, texts.HasNoValue(field.Name))
                 : new ItemProblem(1, texts.IsMissing(field.Name)));
         return [.. problems.OrderBy(problem => problem.Line)];
     }

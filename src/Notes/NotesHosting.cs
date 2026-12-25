@@ -285,7 +285,7 @@ public static class NotesHosting
             () => app.Services.GetRequiredService<Features.Components.Upload.UploadedArchiveUnzipper>().ClearLeftovers());
         // The titles of the markdown files, which entries are shown and found by, are only ever taken from memory: read once, here
         StartupSteps.Run(app.Logger, "reading the titles of the markdown files",
-            () => app.Services.GetRequiredService<Features.Markdown.Titles.MarkdownTitleIndex>().WalkAll());
+            () => app.Services.GetRequiredService<Features.Markdown.Titles.MarkdownFileIndex>().WalkAll());
     }
 
     /// <summary>

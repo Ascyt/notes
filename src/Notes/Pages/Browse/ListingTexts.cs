@@ -1,7 +1,7 @@
 namespace Notes.Pages.Browse;
 
 /// <summary>
-/// The texts of the listing of a directory (<see cref="DirectoryView"/>) and its parts: the groups of directories and files
+/// The texts of the listing of a directory (<see cref="DirectoryView"/>) and its parts: the groups of directories, lists, items and files
 /// (<see cref="EntryTable._EntryGroup"/>) and the grid of media (<see cref="MediaGrid._MediaGroup"/>). A site with texts of its own derives
 /// from this class and registers it in place of this one, as for <see cref="Features.Components.Toolbar.ToolbarTexts"/>.
 /// </summary>
@@ -13,9 +13,13 @@ public class ListingTexts
     public virtual string Pinned => "Pinned";
     public virtual string Redirects => "Redirects";
     public virtual string Directories => "Directories";
+    public virtual string Lists => "Lists";
     public virtual string Files => "Files";
     public virtual string Media => "Media";
     public virtual string RecentlyOpened => "Recently opened";
+
+    /// <summary>The head of the first column of the items of a list, which has their names.</summary>
+    public virtual string Name => "Name";
 
     public virtual string SelectAllDirectories => "Select all directories";
     public virtual string SelectAllFiles => "Select all files";

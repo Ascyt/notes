@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Helpers;
+using Notes.Features.Lists.Table;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.Titles;
@@ -16,7 +17,13 @@ public enum EntryGroupKind
 
     Directories,
 
-    /// <summary>The files without the media, which have a grid of their own (<see cref="MediaGrid._MediaGroup"/>).</summary>
+    /// <summary>The directories that are lists. Their numbers go on from those of the others, and they are selected with them.</summary>
+    Lists,
+
+    /// <summary>In a list, its items, with the values of their fields.</summary>
+    Items,
+
+    /// <summary>The files without the items and the media, which have a grid of their own (<see cref="MediaGrid._MediaGroup"/>).</summary>
     Files
 }
 
@@ -24,8 +31,8 @@ public enum EntryGroupKind
 public sealed record EntryRow(ListedEntry Entry, EntryType Type, int Index);
 
 /// <summary>
-/// One of the tables of a listing: its pinned entries, its directories or its files, each a row with its number, icon and name, and below the
-/// directories and the files the button that adds one. An empty group is only its button, which then says what it adds.
+/// One of the tables of a listing: its pinned entries, its directories, lists, items or files, each a row with its number, icon and name, and below
+/// the directories and the files (in a list, the items) the button that adds one. An empty group is only its button, which then says what it adds.
 /// </summary>
 public class _EntryGroup : PageModel
 {
@@ -52,8 +59,55 @@ public class _EntryGroup : PageModel
     {
         EntryGroupKind.Pinned => [.. RowsOf(EntryType.Directory, pinned: true), .. RowsOf(EntryType.File, pinned: true),
             .. RowsOf(EntryType.Media, pinned: true)],
-        EntryGroupKind.Directories => [.. RowsOf(EntryType.Directory, pinned: false)],
-        _ => [.. RowsOf(EntryType.File, pinned: false)]
+        EntryGroupKind.Directories => [.. RowsOf(EntryType.Directory, pinned: false).Take(Listing.Directories.Length)],
+        EntryGroupKind.Lists => [.. RowsOf(EntryType.Directory, pinned: false).Skip(Listing.Directories.Length)],
+        EntryGroupKind.Items => [.. RowsOf(EntryType.File, pinned: false).Take(Listing.Items.Length)],
+        _ => [.. RowsOf(EntryType.File, pinned: false).Skip(Listing.Items.Length)]
+    };
+
+    /// <summary>The values of the items, which only their table has.</summary>
+    public ItemTable? Table => Kind == EntryGroupKind.Items ? Listing.ItemTable : null;
+
+    /// <summary>
+    /// Whether its head has the box that selects all of the kind. Lists and other files are selected by the box of what comes before them, unless
+    /// there is nothing before them.
+    /// </summary>
+    public bool HasSelectAll => Listing.CanSelect && Kind switch
+    {
+        EntryGroupKind.Pinned => false,
+        EntryGroupKind.Lists => Listing.Directories.Length == 0,
+        EntryGroupKind.Files => Listing.Items.Length == 0,
+        _ => true
+    };
+
+    /// <summary>Whether it has the button that adds a directory or a file.</summary>
+    public bool HasCreateButton => !Listing.IsReadOnly && Kind switch
+    {
+        EntryGroupKind.Directories or EntryGroupKind.Items => true,
+        EntryGroupKind.Files => !Listing.IsList,
+        _ => false
+    };
+
+    public string Title(ListingTexts texts) => Kind switch
+    {
+        EntryGroupKind.Pinned => texts.Pinned,
+        EntryGroupKind.Directories => texts.Directories,
+        EntryGroupKind.Lists => texts.Lists,
+        EntryGroupKind.Items => texts.Name,
+        _ => texts.Files
+    };
+
+    public string SelectAllLabel(ListingTexts texts) => OfDirectories ? texts.SelectAllDirectories : texts.SelectAllFiles;
+
+    private bool OfDirectories => Kind is EntryGroupKind.Directories or EntryGroupKind.Lists;
+
+    /// <summary>The head of a column of the table, which orders the items by it.</summary>
+    public _ItemHead HeadOf(string title, string? description, string orderedBy) => new()
+    {
+        Title = title,
+        Description = description,
+        Href = Listing.OrderLinks?.HrefOf(orderedBy),
+        IsDescending = Listing.OrderLinks?.IsDescendingBy(orderedBy)
     };
 
     private IEnumerable<EntryRow> RowsOf(EntryType type, bool pinned)
@@ -70,8 +124,13 @@ public class _EntryGroup : PageModel
     {
         EntryGroupKind.Pinned => "pinned",
         EntryGroupKind.Directories => "directories",
+        EntryGroupKind.Lists => "lists",
+        EntryGroupKind.Items => "items",
         _ => "files"
     };
+
+    /// <summary>What the box in its head selects (<see cref="SelectionGroupOf"/>).</summary>
+    public string SelectionGroup => OfDirectories ? "directories" : "files";
 
     /// <summary>
     /// The group of a row's kind for the selection script (<c>data-group</c>): a pinned row is selected with the others of its kind (by the box
@@ -84,7 +143,7 @@ public class _EntryGroup : PageModel
         _ => "media"
     };
 
-    public string IconOf(EntryRow row) => row.Type == EntryType.Directory ? EntryIcons.Directory : EntryIcons.OfFile(Listing.NameOf(row.Entry.Path));
+    public string IconOf(EntryRow row) => row.Type == EntryType.Directory ? EntryIcons.OfDirectory(row.Entry.IsList) : EntryIcons.OfFile(Listing.NameOf(row.Entry.Path));
 
     // The shortcuts: the number opens, with Ctrl it selects, "a" selects all; with Shift for the files, Alt for the media (which select with
     // Alt+Shift, as Ctrl+Alt is AltGr on many keyboards)
@@ -97,7 +156,7 @@ public class _EntryGroup : PageModel
 
     private static string SelectModifiers(EntryType type) => type == EntryType.Media ? "!+" : "^" + OpenModifiers(type);
 
-    public string SelectAllKey => OpenModifiers(Kind == EntryGroupKind.Directories ? EntryType.Directory : EntryType.File) + "a";
+    public string SelectAllKey => OpenModifiers(OfDirectories ? EntryType.Directory : EntryType.File) + "a";
 
     public static string? OpenKey(EntryRow row) => DirectoryView.NumberKey(row.Index, OpenModifiers(row.Type));
 
@@ -143,7 +202,8 @@ public class _EntryGroup : PageModel
             VirtualPath = Listing.ToVirtualPath(entry.Path),
             Group = SelectionGroupOf(row),
             IsSelected = Listing.IsSelected(Listing.ToVirtualPath(entry.Path)),
-            SelectKey = SelectKey(row)
+            SelectKey = SelectKey(row),
+            ValueColumns = Table?.Columns.Count ?? 0
         };
     }
 }

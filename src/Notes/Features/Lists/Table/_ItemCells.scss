@@ -1,0 +1,45 @@
+// The table of a list (_ItemCells.cshtml, _ItemHead.cshtml): as wide as its values need, scrolling sideways below the names, which stay
+
+@use 'mixins' as *;
+
+.item-table-frame {
+  overflow-x: auto;
+
+  th,
+  td {
+    min-width: 7rem;
+    max-width: 30rem;
+    overflow-wrap: anywhere;
+  }
+
+  // The names: over what scrolls below them
+  th:first-child,
+  td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 11rem;
+  }
+}
+
+.item-table-order {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.item-value {
+  // Several lines of a value, as they are written
+  .item-value-as-written {
+    white-space: pre-line;
+  }
+
+  // The space between the values and to the edges is that of the table
+  .markdown-body > :last-child {
+    margin-bottom: 0;
+  }
+}

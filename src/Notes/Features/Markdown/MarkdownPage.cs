@@ -8,4 +8,8 @@ namespace Notes.Features.Markdown;
 /// <param name="SiteHost">The host the page is served from: links to it stay in the tab, links elsewhere open a new one.</param>
 /// <param name="RawQuery">What an image of the entries gets as its query, to load its bytes (of the state that is shown).</param>
 /// <param name="IsEarlierState">Whether the text is of an earlier state of the file, whose references only lead there.</param>
-public sealed record MarkdownPage(string PhysicalPath, ClaimsPrincipal Reader, string SiteHost, string RawQuery = "raw", bool IsEarlierState = false);
+public sealed record MarkdownPage(string PhysicalPath, ClaimsPrincipal Reader, string SiteHost, string RawQuery = "raw", bool IsEarlierState = false)
+{
+    /// <summary>Whether references that put a file in place do so. Otherwise they are links to it.</summary>
+    public bool PutsFilesInPlace { get; init; } = true;
+}

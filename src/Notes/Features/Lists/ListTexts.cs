@@ -63,6 +63,9 @@ public class ListTexts
 
     // What keeps an item from following the definition
 
+    /// <summary>The head of a column, whose link orders the items by it.</summary>
+    public virtual string OrderBy(string title) => $"Order by {title}";
+
     public virtual string DoesNotFollow => "This item doesn't follow the definition of the list:";
     public virtual string AtLine(int line, string reason) => $"Line {line}: {reason}";
     public virtual string MoreReasons(int count) => count == 1 ? "and 1 more" : $"and {count} more";

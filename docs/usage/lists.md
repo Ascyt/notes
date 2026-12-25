@@ -24,6 +24,7 @@ The Markdown files directly in the list are its items, each a row of the table. 
 - **The first column is always the name of the item:** its [title](../preferences/listing.md#titles) (the first `# Heading`, unless another is set), or the name of its file. It opens the item, and stays in sight where the table scrolls sideways, such as on a phone.
 - **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise.
 - **Several values** are below each other in their cell. A field that is empty or isn't there is an empty cell.
+- **Values are shown as in the rendered file**, with their formulas and [references](references.md). Two things are shorter: of a value of more than about 1,000 characters only the start is there, with "…" after it, and a file that would be put [in place](references.md#in-place) is a link.
 - **A value that doesn't fit its type** is shown as it is written, in red.
 - **An item that the user may not open** has its name and its lock, and no values.
 
@@ -31,7 +32,7 @@ Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.m
 
 ### Order
 
-A click on the head of a column orders the items by it, another click turns the order around. This opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order).
+A click on the head of a column orders the items by it, another click turns the order around. This opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order). Where the configuration [forces](../preferences/layers.md) an order, the heads don't change it.
 
 Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
 

@@ -4,6 +4,7 @@ namespace Notes.Features.Runner;
 public enum RunnerEntryGroup
 {
     Directory,
+    List,
     File,
     Media,
 }
@@ -18,13 +19,15 @@ public enum RunnerEntryGroup
 public sealed record RunnerCandidate(string Name, string? Title, RunnerEntryGroup Group, string VirtualPath, bool CanGoInto,
     bool PasswordLocked = false)
 {
+    public bool IsDirectory => Group is RunnerEntryGroup.Directory or RunnerEntryGroup.List;
+
     /// <summary>The name the listing shows: the title, or the name itself where there is none (a directory, say).</summary>
     public string ShownName => Title ?? Name;
 }
 
 /// <summary>
 /// Which entries of a directory one part of a runner query (between two <c>/</c>) means, best first. The rules are tried from the top, and the
-/// first that matches anything decides; within a rule directories come before files and files before media, each in the order of the
+/// first that matches anything decides; within a rule directories come before lists, lists before files and files before media, each in the order of the
 /// listing. Case doesn't matter.
 /// </summary>
 public static class RunnerMatching

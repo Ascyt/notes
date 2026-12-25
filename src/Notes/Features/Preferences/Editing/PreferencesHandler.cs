@@ -24,7 +24,7 @@ namespace Notes.Features.Preferences.Editing;
 /// only a logged-in user saves, and only into their own preferences.
 /// </remarks>
 public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver resolver, UserPreferencesStore store,
-    AccessTree tree, MarkdownTitleIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config,
+    AccessTree tree, MarkdownFileIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config,
     Redirects.RedirectChecks redirectChecks)
     : IEntryPostAction
 {

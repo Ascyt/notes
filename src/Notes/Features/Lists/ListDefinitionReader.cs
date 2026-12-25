@@ -166,7 +166,7 @@ public sealed class ListDefinitionReader(ListDefinitionMigrator migrator, Config
             else if (!string.IsNullOrWhiteSpace(text))
             {
                 text = text.ReplaceLineEndings("\n").Trim();
-                if (NewItem.IsReadBack(field, text))
+                if (FieldValue.IsReadBack(field.Name, text, field.Type.TakesLongerValues))
                     defaults.Add(text);
                 else
                     errors.Add(texts.DefaultCantBeWritten(at));

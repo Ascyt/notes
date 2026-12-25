@@ -6,6 +6,7 @@ namespace Notes.Tests.Unit.Runner;
 public sealed class RunnerMatchingTests
 {
     private static RunnerCandidate Directory(string name) => new(name, null, RunnerEntryGroup.Directory, name, CanGoInto: true);
+    private static RunnerCandidate List(string name) => new(name, null, RunnerEntryGroup.List, name, CanGoInto: true);
     private static RunnerCandidate File(string name, string? title = null) => new(name, title, RunnerEntryGroup.File, name, CanGoInto: false);
     private static RunnerCandidate Media(string name) => new(name, null, RunnerEntryGroup.Media, name, CanGoInto: false);
 
@@ -31,8 +32,8 @@ public sealed class RunnerMatchingTests
             Names("view", File("preview.md", "Something else"), File("a.md", "Overview"), File("view.md")));
 
     [Fact]
-    public void Within_a_rule_directories_come_before_files_and_files_before_media_each_in_the_given_order()
-        => Assert.Equal(["b2", "b1", "b.md", "b.jpg"], Names("b", Media("b.jpg"), File("b.md"), Directory("b2"), Directory("b1")));
+    public void Within_a_rule_directories_come_before_lists_and_files_and_files_before_media_each_in_the_given_order()
+        => Assert.Equal(["b2", "b1", "b0", "b.md", "b.jpg"], Names("b", Media("b.jpg"), File("b.md"), List("b0"), Directory("b2"), Directory("b1")));
 
     [Fact]
     public void Each_entry_is_listed_once_where_it_matches_first()

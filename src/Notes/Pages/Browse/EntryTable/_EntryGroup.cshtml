@@ -1,81 +1,63 @@
 @using Notes.Features.Components.Create
-@using Notes.Features.HistoryViewing.Changes
+@using Notes.Features.Lists.Table
+@using Notes.Features.Listing
 @model _EntryGroup
 @inject ListingTexts Texts
 
-@* The parts of a cell follow each other without space between them (the box, the number, the icon), so their tags break between
-   attributes rather than between tags *@
+@{
+    IReadOnlyList<EntryRow> rows = Model.Rows;
+    _ItemHead? nameHead = Model.Table is null ? null : Model.HeadOf(Texts.Name, null, "title");
+    int valueColumns = Model.Table?.Columns.Count ?? 0;
+}
 <table id="@(Model.Group)-group" class="table entry-table @(Model.IsLast ? "mb-0" : "")">
-    @{
-        IReadOnlyList<EntryRow> rows = Model.Rows;
-    }
     @if (rows.Count > 0 || Model.Redirects.Count > 0)
     {
         <thead>
         <tr>
-            <th class="fw-normal small text-secondary">
+            <th class="fw-normal small text-secondary" aria-sort="@nameHead?.AriaSort">
                 @* Pinned entries are selected with the others of their kind, by the boxes above those *@
-                @if (Model.Listing.CanSelect && !Model.IsPinned)
+                @if (Model.HasSelectAll)
                 {
-                    <input type="checkbox" class="form-check-input entry-select-all" data-group="@Model.Group" key="@Model.SelectAllKey"
-                        aria-label="@(Model.Kind == EntryGroupKind.Directories ? Texts.SelectAllDirectories : Texts.SelectAllFiles)"/>
-                }@(Model.Kind switch { EntryGroupKind.Pinned => Texts.Pinned, EntryGroupKind.Directories => Texts.Directories, _ => Texts.Files })
+                    <input type="checkbox" class="form-check-input entry-select-all" data-group="@Model.SelectionGroup" key="@Model.SelectAllKey"
+                        aria-label="@Model.SelectAllLabel(Texts)"/>
+                }@if (nameHead is null)
+                {@Model.Title(Texts)}
+                else
+                {<partial name="/Features/Lists/Table/_ItemHead.cshtml" model="nameHead"/>}
             </th>
+            @foreach (Notes.Features.Lists.ListField column in Model.Table?.Columns ?? [])
+            {
+                _ItemHead head = Model.HeadOf(column.Title ?? column.Name, column.Description, ListingOrder.ByField(column.Name));
+                <th class="fw-normal small text-secondary" aria-sort="@head.AriaSort">
+                    <partial name="/Features/Lists/Table/_ItemHead.cshtml" model="head"/>
+                </th>
+            }
         </tr>
         </thead>
     }
     <tbody>
     @foreach (EntryRow row in rows)
     {
-        ListedEntry entry = row.Entry;
-        if (!entry.CanOpen)
-        {
-            <partial name="/Pages/Browse/EntryTable/_UnopenableEntry.cshtml" model="Model.UnopenableRow(row)"/>
-            continue;
-        }
-        string virtualPath = Model.Listing.ToVirtualPath(entry.Path);
-        string name = Model.Listing.NameOf(entry.Path);
-        @* An entry with a title (or a markdown file with a title) is shown by it, with its name as the tooltip, and in its place while
-           Right Ctrl is held (key-held-text) *@
-        string shownName = entry.Title ?? name;
-        bool isSelected = Model.Listing.IsSelected(virtualPath);
-        @* The row can be selected by clicking anywhere on it but the link; Ctrl plus the shortcut of its link selects it as well *@
-        <tr class="entry-row @(isSelected ? "table-active" : "")" data-group="@_EntryGroup.SelectionGroupOf(row)" data-path="@virtualPath">
-            <td>@if (Model.Listing.CanSelect)
-                {<input type="checkbox" class="form-check-input entry-select" key="@_EntryGroup.SelectKey(row)" aria-label="@Texts.Select(shownName)"
-                    checked="@isSelected"/>}<span class="entry-index">@Model.Number(row)</span><i class="@Model.IconOf(row)"></i>
-                <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
-                    key-anchor="i" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
-                    data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
-                    key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)
-                {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (entry.IsUnlocked)
-                {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (entry.Archived is { } archived)
-                {<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml" model="new Notes.Features.ZippedFolders._ArchivedMark
-                    { State = archived, Encrypted = entry.ArchiveEncrypted, Progress = entry.ZipProgress,
-                      Address = VirtualPaths.ToAddress(virtualPath) }"/>}@if (entry.Problem is { } problem)
-                {<partial name="/Features/ZippedFolders/Problems/_ProblemMark.cshtml" model="problem"/>}@if (entry.UnzipProgress is not null || entry.UnzipError is not null)
-                {<partial name="/Features/Components/Upload/_UnzipMark.cshtml" model="new Notes.Features.Components.Upload._UnzipMark
-                    { Progress = entry.UnzipProgress, Error = entry.UnzipError, Name = name,
-                      DirectoryAddress = VirtualPaths.ToAddress(Model.Listing.CanonicalVirtualPath) }"/>}@if (entry.Mark is { } mark)
-                {<partial name="/Features/HistoryViewing/Changes/_ChangeMark.cshtml" model="new _ChangeMark { Mark = mark }"/>}</td>
-        </tr>
+        <partial name="/Pages/Browse/EntryTable/_EntryRow.cshtml" model="new _EntryRow { Group = Model, Row = row }"/>
     }
     @foreach (Notes.Features.Redirects.RedirectLink redirect in Model.Redirects)
     {
         <partial name="/Pages/Browse/EntryTable/_RedirectRow.cshtml"
             model="new _RedirectRow { Redirect = redirect, KeepsSpaceOfCheckbox = Model.Listing.CanSelect }"/>
     }
-    @if (!Model.Listing.IsReadOnly && !Model.IsPinned)
+    @if (Model.HasCreateButton)
     {
         <tr>
             <td>
                 <partial name="/Features/Components/Create/_CreateButton.cshtml" model="new _CreateButton
                 {
-                    IsFile = Model.Kind == EntryGroupKind.Files,
+                    IsFile = Model.Kind != EntryGroupKind.Directories,
+                    IsItem = Model.Kind == EntryGroupKind.Items,
                     DisabledReason = Model.Listing.CreateDeniedReason,
                     ShowsLabel = rows.Count == 0
                 }"/>
             </td>
+            <partial name="/Features/Lists/Table/_NoValues.cshtml" model="valueColumns"/>
         </tr>
     }
     </tbody>

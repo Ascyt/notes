@@ -43,20 +43,20 @@ Not built yet: the colors, which are `previewColor` in the rendered file, and re
 Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far:
 
 - **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
-- **The definition** of a list (`.listdef.json`, `?listdef`) with the types `line` and `text`, titles and descriptions in the rendered items, new items, and the notice of an item that doesn't follow it. Any other type is an error so far, and so are the properties `min`, `max`, `values` and `to`. A list still looks like any other directory.
+- **The definition** of a list (`.listdef.json`, `?listdef`) with the types `line` and `text`, titles and descriptions in the rendered items, new items, and the notice of an item that doesn't follow it. Any other type is an error so far, and so are the properties `min`, `max`, `values`, `to` and `referenceType`.
+- **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
 
 The order the rest is planned in:
 
-1. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
-2. **The other types.**
-3. **The keywords button.** It needs nothing of the others and may come earlier.
+1. **The other types**, with [`referenceType`](../administration/lists.md#how-a-reference-is-shown) for `reference`.
+2. **The keywords button.** It needs nothing of the others and may come earlier.
 
 Not specified yet, only kept in mind:
 
 - **An order by hand** (`ordering.by` with `manual`), for the entries of any directory: how an entry is put between two others, and where that is kept.
 - **Dates for a calendar:** the types `TimeOnly`, `DateTimeOffset` and `TimeSpan`, and what repeats, by the rules of iCalendar ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)), which calendar apps understand.
 - **More types:** links, e-mail addresses, coordinates, users, text that matches a pattern.
-- **One definition for several directories**, and fields with fields of their own.
+- **One definition for several directories.**
 - **Addons**, compiled C# that adds to the app, which could work with the values of items by their C# types.
 
 ### Writing Markdown, and information about entries

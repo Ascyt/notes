@@ -1,3 +1,5 @@
+using Notes.Features.Lists;
+using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
 
 namespace Notes.Features.Listing;
@@ -9,7 +11,15 @@ namespace Notes.Features.Listing;
 /// <param name="ShownName">What the listing shows: its title, its Markdown title, or its name.</param>
 /// <param name="CanRead">Whether the user may read it: those they may not are ordered by name only, after the others.</param>
 /// <param name="Info">What the disk knows of it (dates, size); null where that isn't known (an earlier state), which then orders by name.</param>
-public sealed record OrderedEntry(string Name, string ShownName, bool IsDirectory, bool CanRead, FileSystemInfo? Info);
+public sealed record OrderedEntry(string Name, string ShownName, bool IsDirectory, bool CanRead, FileSystemInfo? Info)
+{
+    /// <summary>For an item of a list that is ordered by a field: its value; null where it has none, and for anything that is no item.</summary>
+    public OrderedValue? Value { get; init; }
+}
+
+/// <summary>What an item is ordered by where that is a field: the first value it has.</summary>
+/// <param name="Fits">Whether it is one of the type: those that aren't come after the others, by their names.</param>
+public sealed record OrderedValue(ListFieldType Type, string Text, bool Fits);
 
 /// <summary>
 /// The order of one part of a listing (<c>ordering</c>: by what, which way). Every part is ordered on its own (directories, files, media, and the
@@ -21,6 +31,12 @@ public sealed record ListingOrder(string By, bool Descending)
     public static ListingOrder Default { get; } = new("name", Descending: true);
 
     public static ListingOrder Of(ResolvedOptions options) => new(options.OrderingBy, options.OrderingDescending);
+
+    /// <summary>What <see cref="By"/> is for the field of the name.</summary>
+    public static string ByField(string name) => OptionSetting.FieldPrefix + name;
+
+    /// <summary>The name of the field it is by (<c>field:born</c>), or null.</summary>
+    public string? Field => By.StartsWith(OptionSetting.FieldPrefix, StringComparison.Ordinal) ? By[OptionSetting.FieldPrefix.Length..] : null;
 
     /// <summary>
     /// The entries in this order: those the user may read first, by <see cref="By"/> (where two are the same by it, by their names), then the
@@ -38,11 +54,22 @@ public sealed record ListingOrder(string By, bool Descending)
         if (a.CanRead != b.CanRead)
             return a.CanRead ? -1 : 1;
 
+        // (Last in either direction: turning the order around isn't to put all that is empty first)
+        if (RankOf(a.Value) != RankOf(b.Value))
+            return RankOf(a.Value).CompareTo(RankOf(b.Value));
+
         int byWhat = a.CanRead ? CompareBy(a, b) : 0;
         if (byWhat == 0)
             byWhat = StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
         return Descending ? -byWhat : byWhat;
     }
+
+    private static int RankOf(OrderedValue? value) => value switch
+    {
+        { Fits: true } => 0,
+        { Fits: false } => 1,
+        null => 2
+    };
 
     /// <summary>The comparison of what <see cref="By"/> names; 0 where it doesn't tell them apart (or doesn't apply), and the names decide.</summary>
     private int CompareBy(OrderedEntry a, OrderedEntry b) => By switch
@@ -55,6 +82,7 @@ public sealed record ListingOrder(string By, bool Descending)
         "size" when a.Info is FileInfo fileA && b.Info is FileInfo fileB => fileA.Length.CompareTo(fileB.Length),
         "type" when !a.IsDirectory && !b.IsDirectory
             => StringComparer.OrdinalIgnoreCase.Compare(Path.GetExtension(a.Name), Path.GetExtension(b.Name)),
+        _ when a.Value is { Fits: true } valueA && b.Value is { Fits: true } valueB => valueA.Type.Compare(valueA.Text, valueB.Text),
         _ => 0
     };
 }

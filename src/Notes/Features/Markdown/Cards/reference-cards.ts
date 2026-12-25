@@ -8,7 +8,7 @@
     const FINGER_GAP_PX = 28; // (a finger covers more than the tip of the mouse)
     const FOCUS_GAP_PX = 6;
 
-    const preview = document.getElementById('markdown-preview')!;
+    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list
     const texts = textsOf('markdown-texts');
 
     /** What the card stands next to: a point (the mouse, a finger), or the reference itself. */
@@ -17,7 +17,7 @@
 
     let opened: { link: HTMLAnchorElement; by: OpenedBy; anchor: Anchor; card: HTMLElement | null; timer: number } | null = null;
 
-    const referenceOf = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLAnchorElement>('#markdown-preview a.reference') : null;
+    const referenceOf = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLAnchorElement>('[data-rendered-markdown] a.reference') : null;
     const pointAt = (e: MouseEvent, gap: number): Anchor => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, gap });
 
     function aroundLink(link: HTMLElement): Anchor {
