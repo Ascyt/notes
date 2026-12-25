@@ -1,5 +1,6 @@
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Transfer;
 
@@ -90,7 +91,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
             return false;
         HashSet<string> taken = [.. item.Contents.Select(entry => entry.RelativePath)];
         return !Directory.EnumerateFiles(item.Source, "*", DiskEntries.AllWithoutLinks)
-            .Any(file => PathService.IsSettingsFile(Path.GetFileName(file)) && !taken.Contains(Path.GetRelativePath(item.Source, file)));
+            .Any(file => OwnFile.IsSettingsFile(Path.GetFileName(file)) && !taken.Contains(Path.GetRelativePath(item.Source, file)));
     }
 
     private void CopyAndCommit(TransferKind kind, string physicalTarget, List<Step> steps, WorkProgress work)
@@ -204,7 +205,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                     string directory = Path.Combine(step.Item.Source, relative);
                     _ = Directory.CreateDirectory(directory);
                     // (The permissions first, so that the directory is never there without them once it has its configuration)
-                    foreach (string ownFile in PathService.OwnFileNames)
+                    foreach (string ownFile in OwnFile.Names)
                     {
                         string trashed = Path.Combine(step.Trash, relative, ownFile);
                         string putBack = Path.Combine(directory, ownFile);
@@ -242,7 +243,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 string path = Path.Combine(relative, entry.Name);
                 if (!copied.Contains(path))
                 {
-                    if (entry is DirectoryInfo || !PathService.IsSettingsFile(entry.Name))
+                    if (entry is DirectoryInfo || !OwnFile.IsSettingsFile(entry.Name))
                         left.Add(path);
                 }
                 else if (entry is DirectoryInfo)
@@ -394,7 +395,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
     private static void TakeKeywordsOut(Step step)
     {
         foreach (InsideEntry entry in step.Item.Contents.Where(entry => !entry.IsDirectory
-                     && string.Equals(Path.GetFileName(entry.RelativePath), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase)))
+                     && OwnFile.Configuration.Is(Path.GetFileName(entry.RelativePath))))
         {
             string copy = Path.Combine(step.Staged, entry.RelativePath);
             string text = File.ReadAllText(copy);

@@ -1,5 +1,6 @@
 using Notes.Features.Components.Archive;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 using Notes.Features.ZippedFolders;
 
 namespace Notes.Features.Components.Upload;
@@ -60,11 +61,11 @@ public static class UploadedArchives
     /// <summary>
     /// Whether an entry of the archive (its path, by its parts) is left out: what can't be an entry anywhere (settings, the archive of an
     /// archived folder, the app's data folder), which a download by an admin may hold. Uploading is no way to set permissions or passwords.
-    /// The definition of a list comes in with its directory, as it gives nobody access to anything.
+    /// Any other of the app's own files (the definition of a list) comes in with its directory, as it gives nobody access to anything.
     /// </summary>
     public static bool IsLeftOut(IReadOnlyList<string> parts, bool isFile)
-        => parts.Any(part => part == PathService.ReservedName || PathService.IsSettingsFile(part) || ArchivedFolder.IsArchiveFileName(part))
-           || parts.Take(isFile ? parts.Count - 1 : parts.Count).Any(PathService.IsListDefinition);
+        => parts.Any(part => part == PathService.ReservedName || OwnFile.IsSettingsFile(part) || ArchivedFolder.IsArchiveFileName(part))
+           || parts.Take(isFile ? parts.Count - 1 : parts.Count).Any(OwnFile.IsOwnFile);
 
     /// <summary>
     /// Unzips it into <paramref name="staging"/> (which must not be there yet). Returns how many entries were left out. Throws an
@@ -111,9 +112,9 @@ public static class UploadedArchives
             foreach (string part in parts)
             {
                 // (Only a file has this name here; spelled as the app looks for it)
-                if (PathService.IsListDefinition(part))
+                if (OwnFile.Of(part) is { } ownFile)
                 {
-                    names.Add(PathService.ListDefinitionFileName);
+                    names.Add(ownFile.Name);
                     continue;
                 }
                 if (NewNames.Check(part, out string normalized) is { } problem)

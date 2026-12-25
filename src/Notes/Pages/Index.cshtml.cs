@@ -186,16 +186,13 @@ public sealed class IndexModel(Config config,
             return ShowOrAnswer(await historyRequests.AnswerAsync(HttpContext, VirtualPath));
         }
 
-        // The configuration, the permissions, the preferences, the definition of a list and a file as Markdown for elsewhere are other views of the entry, not actions, but
-        // no more than one of them is asked for either
+        // Other views of the entry (its configuration, …) are no actions, but no more than one of them is asked for either
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
         bool asksForPerms = Request.Query.ContainsKey(PermsHandler.PermsParameter);
         bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
         bool asksForListDefinition = Request.Query.ContainsKey(ListDefinitionHandler.DefinitionParameter);
-        bool asksForTranslation = Request.Query.ContainsKey(MarkdownTranslation.Parameter);
-        int views = (asksForConfig ? 1 : 0) + (asksForPerms ? 1 : 0) + (asksForPreferences ? 1 : 0) + (asksForListDefinition ? 1 : 0)
-            + (asksForTranslation ? 1 : 0);
+        int views = EntryViews.CountIn(Request.Query);
         if (choice.NamesSeveral || views > 1 || (views == 1 && choice.Action is not null))
             return BadRequest();
 

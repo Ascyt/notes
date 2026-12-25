@@ -3,10 +3,10 @@ using Notes.Features.Configuration;
 namespace Notes.Tests.Unit.Configuration;
 
 /// <summary>
-/// The index of the configuration files (<see cref="ConfigIndex"/>, in <see cref="FolderConfigStore"/>): once a location was walked, whether a
+/// The index of the configuration files (<see cref="Notes.Features.OwnFiles.OwnFileIndex"/>, in <see cref="FolderConfigStore"/>): once a location was walked, whether a
 /// folder has one is known without the disk, what the app changes counts at once, what is changed by hand once a rescan found it.
 /// </summary>
-public sealed class ConfigIndexTests : IDisposable
+public sealed class SettingsIndexTests : IDisposable
 {
     private readonly TempNotes _notes = new();
 

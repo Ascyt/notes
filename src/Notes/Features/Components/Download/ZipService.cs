@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Download;
 
@@ -64,17 +65,20 @@ public sealed class ZipService : IZipService
             .Select(child => child.Entry is DirectoryInfo directory
                 ? replace?.Invoke(directory, child.Name) ?? FolderOnDisk(locations, directory.FullName, child.Name, include, replace)
                 : (ZipEntry)FileOnDisk(child.Name, (FileInfo)child.Entry))
-            .Concat(DefinitionNextToArchive(locations, physicalDirectory)));
+            .Concat(OwnFilesNextToArchive(locations, physicalDirectory)));
 
     /// <summary>
-    /// The definition of a list that is an archived folder, unzipped now: it stays next to the archive, so it isn't among what is unzipped.
-    /// Whoever may open the directory may read it.
+    /// The app's own files of an archived folder that is unzipped now, such as the definition of a list: they stay next to the archive, so they
+    /// aren't among what is unzipped. Not its settings, which only admins may read (<see cref="OwnFile.IsSettings"/>).
     /// </summary>
-    private static IEnumerable<ZipEntry> DefinitionNextToArchive(EntryLocations locations, string physicalDirectory)
+    private static IEnumerable<ZipEntry> OwnFilesNextToArchive(EntryLocations locations, string physicalDirectory)
     {
         string nextToArchive = locations.ConfigDirectoryOf(physicalDirectory);
-        FileInfo definition = new(Path.Combine(nextToArchive, PathService.ListDefinitionFileName));
-        return nextToArchive != physicalDirectory && definition.Exists ? [FileOnDisk(PathService.ListDefinitionFileName, definition)] : [];
+        return nextToArchive == physicalDirectory ? []
+            : OwnFile.All.Where(file => !file.IsSettings)
+                .Select(file => new FileInfo(Path.Combine(nextToArchive, file.Name)))
+                .Where(file => file.Exists)
+                .Select(file => FileOnDisk(file.Name, file));
     }
 
     // (A file being edited at the moment is still read)

@@ -3,6 +3,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Listing;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
@@ -109,7 +110,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
         foreach (ChildEntry child in children)
         {
             bool isDirectory = child.Entry is DirectoryInfo;
-            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsOwnFile(child.Name))
+            if (isDirectory ? child.Name == PathService.ReservedName : OwnFile.IsOwnFile(child.Name))
                 continue;
 
             string physicalPath = child.Entry.FullName;

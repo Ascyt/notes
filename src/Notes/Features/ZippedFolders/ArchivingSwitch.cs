@@ -3,6 +3,7 @@ using Notes.Features.Components.Archive;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.Operations;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders.Problems;
 using static Notes.Features.Helpers.PhysicalPaths;
@@ -77,7 +78,7 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
     internal void PutBackConfiguration(string folder, string unzipped)
     {
         _ = Directory.CreateDirectory(folder);
-        foreach (string ownFile in PathService.OwnFileNames)
+        foreach (string ownFile in OwnFile.Names)
         {
             string inCopy = Path.Combine(unzipped, ownFile);
             string outside = Path.Combine(folder, ownFile);

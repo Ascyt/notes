@@ -3,8 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
-using Notes.Features.Helpers;
-using Notes.Features.History;
+using Notes.Features.OwnFiles;
 using Notes.Pages.ListDefinitionEditor;
 using static Notes.Features.Configuration.SettingsSaving;
 
@@ -19,9 +18,9 @@ namespace Notes.Features.Lists;
 /// Whoever may open the directory may read it, whoever may change the configuration of the directory may change it
 /// (docs/development/security-specification.md, The definition of a list).
 /// </remarks>
-public sealed class ListDefinitionHandler(FolderConfigStore configs, ListDefinitionStore definitions, ListDefinitionReader reader,
-    ListDefinitionSchema schema, SettingsSaving saving, EntryLocks entryLocks, HistoryService history, AccessTree tree, ListTexts texts,
-    ConfigTexts configTexts, EntryTexts entryTexts, ILogger<ListDefinitionHandler> logger) : IEntryPostAction, IEntryDeleteAction
+public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStore definitions, ListDefinitionReader reader,
+    ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts)
+    : IEntryPostAction, IEntryDeleteAction
 {
     public const string DefinitionParameter = "listdef";
 
@@ -43,7 +42,7 @@ public sealed class ListDefinitionHandler(FolderConfigStore configs, ListDefinit
         ConfigAccess access = AccessOf(user, physicalPath);
         if (access == ConfigAccess.None)
             return null;
-        string? saved = definitions.ReadText(physicalPath);
+        string? saved = files.ReadText(physicalPath, OwnFile.ListDefinition);
         string empty = schema.EmptyDefinition();
         return new ListDefinitionView
         {
@@ -69,37 +68,12 @@ public sealed class ListDefinitionHandler(FolderConfigStore configs, ListDefinit
         ParseResult<ListDefinition> read = reader.Read(text);
         if (!read.IsValid)
             return Failed(StatusCodes.Status400BadRequest, read.ErrorText);
-        string path = configs.ListDefinitionPathOf(directory);
-        history.BeforeChange(user, [path], text);
-        configs.WriteListDefinition(directory, text);
-        history.AfterChange(user, [path], HistoryChangeKind.Save);
+        changes.Save(user, directory, OwnFile.ListDefinition, text);
         return Saved(text);
     }
 
     public async Task<IActionResult> DeleteAsync(EntryRequest request)
-    {
-        if (RefusalToChange(request) is { } refusal)
-            return refusal;
-        string directory = request.PhysicalPath;
-        using (await entryLocks.EnterAsync(directory))
-        {
-            string path = configs.ListDefinitionPathOf(directory);
-            if (!File.Exists(path))
-                return new NotFoundObjectResult(texts.NoDefinition);
-            try
-            {
-                history.BeforeChange(request.User, [path]);
-                configs.DeleteListDefinition(directory);
-                history.AfterChange(request.User, [path], HistoryChangeKind.Change);
-                return new NoContentResult();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                logger.LogError(e, "Could not delete {path}", path);
-                return Failed(StatusCodes.Status500InternalServerError, configTexts.CantBeWritten);
-            }
-        }
-    }
+        => RefusalToChange(request) ?? await changes.DeleteAsync(request, OwnFile.ListDefinition, texts.NoDefinition);
 
     /// <summary>For whoever may not see it either, there is no such thing.</summary>
     private IActionResult? RefusalToChange(EntryRequest request) => AccessOf(request.User, request.PhysicalPath) switch

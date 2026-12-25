@@ -3,7 +3,7 @@ using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Components.Download;
-using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Archive;
 
@@ -62,7 +62,7 @@ public sealed class ArchiveContents
         return new ZipFolderEntry(name, () =>
         {
             List<ZipEntry> kept = [];
-            foreach (string? file in PathService.OwnFileNames.Select(own => Path.Combine(folder, own))
+            foreach (string? file in OwnFile.Names.Select(own => Path.Combine(folder, own))
                          .Append(ZippedFolders.ArchivedFolders.ArchiveFileOf(folder)))
                 if (file is not null && File.Exists(file))
                     kept.Add(new ZipFileEntry(Path.GetFileName(file), File.GetLastWriteTime(file), () => OpenForReading(file)));
@@ -128,7 +128,7 @@ public sealed class ArchiveContents
         if (!access.CanRead)
         {
             // The settings are no entry (only admins read the files, and get them in their archives): leaving them out leaves out nothing
-            if (entry is not FileInfo || !PathService.IsSettingsFile(entry.Name))
+            if (entry is not FileInfo || !OwnFile.IsSettingsFile(entry.Name))
                 _ = Interlocked.Exchange(ref _leftOutUnreadable, 1);
             return false;
         }

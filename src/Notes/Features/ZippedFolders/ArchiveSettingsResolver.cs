@@ -1,6 +1,7 @@
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 using static Notes.Features.Helpers.PhysicalPaths;
 
 namespace Notes.Features.ZippedFolders;
@@ -100,7 +101,7 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
     /// </summary>
     public static bool HoldsOnlyItsOwn(string folderPath)
         => Directory.EnumerateFileSystemEntries(folderPath).Select(Path.GetFileName).All(name =>
-            PathService.IsOwnFile(name) || ArchivedFolder.IsArchiveFileName(name!));
+            OwnFile.IsOwnFile(name) || ArchivedFolder.IsArchiveFileName(name!));
 
     /// <summary>Where the folder's unzipped copy is (whether or not it is there): in the data of the location it is in.</summary>
     public string UnzippedDirectoryOf(string folderPath)
@@ -117,7 +118,7 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
         {
             return Directory.EnumerateFiles(physicalDirectory, "*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true })
                 .Select(Path.GetFileName)
-                .Any(name => !PathService.IsOwnFile(name) && !ArchivedFolder.IsArchiveFileName(name!));
+                .Any(name => !OwnFile.IsOwnFile(name) && !ArchivedFolder.IsArchiveFileName(name!));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

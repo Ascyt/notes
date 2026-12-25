@@ -4,6 +4,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders.Problems;
 using static Notes.Features.Helpers.PhysicalPaths;
@@ -158,7 +159,7 @@ public sealed class ZippedContentsReader(EntryLocations locations, FolderArchive
         HashSet<string> withTwo = new(StringComparer.OrdinalIgnoreCase);
         IReadOnlyList<ArchiveEntry> entries = ArchiveReading.ReadSome(archived.ArchivePath, archived.Format, archive.Password,
             entry => !entry.IsDirectory && !IsOwnData(entry)
-                     && PathService.IsSettingsFile(Path.GetFileName(entry.Path)),
+                     && OwnFile.IsSettingsFile(Path.GetFileName(entry.Path)),
             (entry, contents) =>
             {
                 using StreamReader reader = new(contents, Encoding.UTF8);
@@ -169,8 +170,8 @@ public sealed class ZippedContentsReader(EntryLocations locations, FolderArchive
         FolderConfigState SettingsIn(string directory)
             => withTwo.Contains(directory)
                 ? new FolderConfigState(null, [$"{directory} has two configurations or two files with permissions."])
-                : configs.Parse(settingsTexts.GetValueOrDefault(Path.Combine(directory, PathService.ConfigFileName)),
-                    settingsTexts.GetValueOrDefault(Path.Combine(directory, PathService.PermsFileName)), directory);
+                : configs.Parse(settingsTexts.GetValueOrDefault(Path.Combine(directory, OwnFile.Configuration.Name)),
+                    settingsTexts.GetValueOrDefault(Path.Combine(directory, OwnFile.Permissions.Name)), directory);
         List<(string Path, ArchiveEntry Entry)> found = [.. entries.Where(entry => !IsOwnData(entry)).Select(entry => (PathOf(entry), entry))];
         // (It couldn't be unzipped either)
         if (found.Where(pair => !pair.Entry.IsDirectory).GroupBy(pair => pair.Path).FirstOrDefault(same => same.Count() > 1) is { } twice)

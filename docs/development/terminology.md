@@ -18,6 +18,7 @@ What things are called, in the documents, the texts of the app, comments and cod
 | **List** | A directory whose Markdown files have the fields its definition says (see [Lists](../usage/lists.md)). A list in a text is a "numbered list", a "bullet list" or a "list in a file" where the two could be mistaken for each other. |
 | **Item** | A Markdown file directly in a list. That of a list in a text is a "list item". |
 | **Definition** | What a list says about its fields, in its `.listdef.json` (see [The definition of a list](../administration/lists.md)). |
+| **Own file** | A file the app keeps in a directory to say something about it, such as `.config.json` (see [The app's own files](own-files.md)). It is no entry. In texts for users it is called by what it is: the configuration, the permissions, the definition. |
 | **Keyword** | A name a reference can mention an entry by (see [Keywords](../administration/keywords.md)). |
 | **Card** | What opens next to a reference when it is pointed at (see [The card](../usage/references.md#the-card)). |
 | **Short name** | The name a [redirect](../preferences/redirects.md) is opened by. Not "keyword". |

@@ -16,6 +16,7 @@ using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Listing;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Pages.Browse;
 
@@ -412,7 +413,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: true))];
         // The directory's own files (its settings) are no entries: they are changed through pages of their own, and never listed
-        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !PathService.IsOwnFile(child.Name))
+        ListedEntry[] files = [..children.Where(child => child.Entry is FileInfo && !OwnFile.IsOwnFile(child.Name))
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: false))];
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);

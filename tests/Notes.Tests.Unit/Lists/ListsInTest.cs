@@ -10,7 +10,7 @@ internal static class ListsInTest
 {
     public static ListDefinitionReader Reader { get; } = new(new ListDefinitionMigrator(NullLogger<ConfigMigrator>.Instance), new ConfigTexts(), new ListTexts());
 
-    public static ListDefinitionStore StoreOf(TempNotes notes) => new(notes.Store, Reader, new ListTexts(), NullLogger<ListDefinitionStore>.Instance);
+    public static ListDefinitionStore StoreOf(TempNotes notes) => new(notes.OwnFiles, Reader, new ListTexts(), NullLogger<ListDefinitionStore>.Instance);
 
     /// <summary>The valid definition with these fields.</summary>
     public static ListDefinition Define(string fields)

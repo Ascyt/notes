@@ -171,7 +171,7 @@ public sealed class FolderConfigStoreTests : IDisposable
     private const string OldFolder = """{ "version": "1.0.0", "perms": { "inheritance": false }, "gitignore": false, "files": [] }""";
 
     private FolderConfigStore StoreOf(params IConfigMigration[] steps)
-        => new(_notes.Locations, new FolderSettingsReader(
+        => new(_notes.Locations, _notes.OwnFiles, new FolderSettingsReader(
                 new ConfigMigrator(ConfigVersions.Parse("2.3.0"), [.. steps, new MovePermsToOwnFile()], NullLogger<ConfigMigrator>.Instance),
                 new PermsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance);
 

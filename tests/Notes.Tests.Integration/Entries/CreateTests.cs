@@ -1,5 +1,5 @@
 using System.Net;
-using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Tests.Integration.Entries;
 
@@ -45,8 +45,8 @@ public sealed class CreateTests(NotesAppFactory app) : IntegrationTest(app)
         // Told why, without naming anything inside
         Assert.NotEmpty(await BodyOf(vault));
 
-        Assert.Equal(new[] { "existing.md", NextName() }.Order(), Directory.GetFiles(Tree.Physical("drop")).Select(Path.GetFileName).Where(n => !PathService.IsSettingsFile(n!)).Order());
-        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")), p => !PathService.IsSettingsFile(Path.GetFileName(p)));
+        Assert.Equal(new[] { "existing.md", NextName() }.Order(), Directory.GetFiles(Tree.Physical("drop")).Select(Path.GetFileName).Where(n => !OwnFile.IsSettingsFile(n!)).Order());
+        Assert.Single(Directory.GetFileSystemEntries(Tree.Physical("shelf")), p => !OwnFile.IsSettingsFile(Path.GetFileName(p)));
         Assert.Equal(4, Directory.GetFileSystemEntries(Tree.Physical("vault")).Length);
     }
 

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Notes.Features.Components.Download;
 using Notes.Features.Components.Selection;
-using Notes.Features.Configuration;
+using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Commits;
@@ -77,10 +77,7 @@ public sealed class HistoryRequests(
     {
         IQueryCollection query = context.Request.Query;
         // They are about the entries as they are now; and a page shows one state, not two
-        if (query.ContainsKey(ConfigHandler.ConfigParameter) || query.ContainsKey(Permissions.PermsHandler.PermsParameter)
-            || query.ContainsKey(Preferences.Editing.PreferencesHandler.PreferencesParameter)
-            || query.ContainsKey(Lists.ListDefinitionHandler.DefinitionParameter)
-            || query.ContainsKey(SelectionHandler.SelectionParameter)
+        if (EntryViews.AsksForOneOnlyOfNow(query) || query.ContainsKey(SelectionHandler.SelectionParameter)
             || (query.ContainsKey(EarlierStateParameter.Before) && query.ContainsKey(EarlierStateParameter.Commit)))
             return new(new BadRequestResult());
         // The dialogs of an entry are about it as it is now (that of the history is asked for without a state)

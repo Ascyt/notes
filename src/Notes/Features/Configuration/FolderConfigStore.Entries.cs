@@ -1,5 +1,6 @@
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Configuration;
 
@@ -13,7 +14,7 @@ public sealed partial class FolderConfigStore
     public static IReadOnlySet<string> FileNamesOf(string physicalDirectory)
         => Directory.EnumerateFiles(physicalDirectory)
             .Select(path => Path.GetFileName(path))
-            .Where(name => !PathService.IsOwnFile(name) && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
+            .Where(name => !OwnFile.IsOwnFile(name) && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // ---- Keeping the entries in step, in both files. A folder without one of them stays without it, and a failure here never fails what
@@ -169,7 +170,7 @@ public sealed partial class FolderConfigStore
                 return;
 
             // Edited as the current version has it (a file from an older one is written as the current one then)
-            string text = ReadFile(path);
+            string text = OwnFileStore.Read(path);
             MigrationResult migrated = migrator.Migrate(text);
             if (migrated.Error is not null)
             {

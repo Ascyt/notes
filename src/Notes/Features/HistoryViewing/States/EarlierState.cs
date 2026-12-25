@@ -3,6 +3,7 @@ using LibGit2Sharp;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.HistoryViewing.States;
 
@@ -150,7 +151,7 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
         if (FindEntry(_paths.ToGitPath(physicalDirectory)) is not { Target: Tree directory })
             return FolderConfigState.Missing;
 
-        return _readSettings(FileIn(directory, PathService.ConfigFileName), FileIn(directory, PathService.PermsFileName));
+        return _readSettings(FileIn(directory, OwnFile.Configuration.Name), FileIn(directory, OwnFile.Permissions.Name));
     }
 
     public bool IsDirectory(string physicalPath)
@@ -173,8 +174,8 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
             _ = key.Append(entry.IsDirectory ? 'd' : 'f');
             // The files with the settings are told apart by their contents (the ids of their blobs)
             if (entry.Target is Tree directory)
-                _ = key.Append(FileIn(directory, PathService.ConfigFileName)?.Sha).Append('+')
-                    .Append(FileIn(directory, PathService.PermsFileName)?.Sha);
+                _ = key.Append(FileIn(directory, OwnFile.Configuration.Name)?.Sha).Append('+')
+                    .Append(FileIn(directory, OwnFile.Permissions.Name)?.Sha);
             _ = key.Append('/');
         }
 
@@ -199,7 +200,7 @@ public sealed class EarlierState : IConfigSnapshot, IDisposable
         => child.TargetType switch
         {
             TreeEntryTargetType.Tree => !(isRoot && child.Name == PathService.ReservedName),
-            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !PathService.IsOwnFile(child.Name),
+            TreeEntryTargetType.Blob => child.Mode != Mode.SymbolicLink && !OwnFile.IsOwnFile(child.Name),
             _ => false
         };
 

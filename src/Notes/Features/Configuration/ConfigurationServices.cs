@@ -2,6 +2,7 @@
 using Notes.Features.Components.Assets;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.EntryActions;
+using Notes.Features.OwnFiles;
 using Notes.Features.Permissions;
 using Notes.Pages.ConfigEditor;
 
@@ -30,6 +31,7 @@ public static class ConfigurationServices
             .AddSingleton<Keywords.TransferredKeywords>();
         _ = services.AddSingleton<SettingsSaving>();
         _ = services.AddSingleton<PermsSchema>();
+        _ = services.AddOwnFiles();
         _ = services.AddSingleton<FolderConfigStore>();
         _ = services.AddScoped<RescanConfigsJob>();
         // The configuration page: its texts are the site's to replace (see ConfigEditorTexts)

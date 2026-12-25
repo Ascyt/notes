@@ -3,6 +3,7 @@ using Notes.Features.Addresses;
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Auth;
 
@@ -179,9 +180,9 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
     /// out. What isn't listed for the user is returned as <see cref="WalkedEntry.IsHidden"/> and not entered, whether they may read it or not
     /// (unless they manage the configuration, who see everything): its name is only known to who knows it already, and the directory
     /// that is walked is no way to learn it. Links are not entered either (they could lead out of the root or in circles). The bridges mounted
-    /// in a directory are part of it, and what they hide is not. The files with the settings (<see cref="PathService.IsSettingsFile"/>) are
-    /// only there for admins: for everyone else they don't exist, so a copy or a download leaves them out. The definition of a list is there for
-    /// everyone who may read the directory.
+    /// in a directory are part of it, and what they hide is not. The files with the settings (<see cref="OwnFile.IsSettingsFile"/>) are
+    /// only there for admins: for everyone else they don't exist, so a copy or a download leaves them out. The app's other own files (the
+    /// definition of a list) are there for everyone who may read the directory.
     /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if a directory can't be read.
     /// </summary>
     public IEnumerable<WalkedEntry> Walk(ClaimsPrincipal user, DirectoryInfo directory)
@@ -194,7 +195,7 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
             // The folder of the app's own data (of the root, or of a bridge) is never part of the entries
             if (entry is DirectoryInfo && name == PathService.ReservedName)
                 continue;
-            if (!seesConfigs && entry is FileInfo && PathService.IsSettingsFile(name))
+            if (!seesConfigs && entry is FileInfo && OwnFile.IsSettingsFile(name))
                 continue;
             // (Everything inside an exposed directory is exposed, but at the root an address of the app may take a name)
             if (!IsExposed(entry.FullName))

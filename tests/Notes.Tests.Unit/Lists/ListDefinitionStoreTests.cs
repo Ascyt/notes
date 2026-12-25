@@ -1,4 +1,5 @@
 using Notes.Features.Lists;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Tests.Unit.Lists;
 
@@ -24,9 +25,9 @@ public sealed class ListDefinitionStoreTests : IDisposable
         _ = _notes.Store.MigrateAll();
         Assert.True(_lists.Get(_notes.P("people")).IsMissing);
 
-        _notes.Store.WriteListDefinition(_notes.P("people"), ListDefinitions.Of("\"a\": \"line\""));
+        _notes.OwnFiles.Write(_notes.P("people"), OwnFile.ListDefinition, ListDefinitions.Of("\"a\": \"line\""));
         Assert.Equal("a", FieldOf("people"));
-        _notes.Store.WriteListDefinition(_notes.P("people"), ListDefinitions.Of("\"b\": \"line\""));
+        _notes.OwnFiles.Write(_notes.P("people"), OwnFile.ListDefinition, ListDefinitions.Of("\"b\": \"line\""));
         Assert.Equal("b", FieldOf("people"));
         Assert.True(_lists.Get(_notes.P("people/inner")).IsMissing);
         // It is no file with settings
@@ -37,7 +38,7 @@ public sealed class ListDefinitionStoreTests : IDisposable
         Assert.Equal("b", FieldOf("moved"));
         Assert.Null(FieldOf("people"));
 
-        _notes.Store.DeleteListDefinition(_notes.P("moved"));
+        _notes.OwnFiles.Delete(_notes.P("moved"), OwnFile.ListDefinition);
         Assert.True(_lists.Get(_notes.P("moved")).IsMissing);
     }
 

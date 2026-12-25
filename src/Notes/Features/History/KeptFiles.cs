@@ -1,6 +1,7 @@
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 using Notes.Features.ZippedFolders;
 
 namespace Notes.Features.History;
@@ -8,7 +9,7 @@ namespace Notes.Features.History;
 /// <summary>
 /// What the history keeps: every file, unless the configuration of its folder (or of the nearest folder above that has one) says
 /// <c>gitignore</c>, or it is larger than <see cref="HistoryConfig.MaxFileMegabytes"/>. A directory's own files (its settings) are always
-/// kept (<see cref="PathService.IsOwnFile"/>), and the app's own data (<c>_</c>) never is, nor is what lies in an archived folder besides its
+/// kept (<see cref="OwnFile.IsOwnFile"/>), and the app's own data (<c>_</c>) never is, nor is what lies in an archived folder besides its
 /// own files. The folders above are those of the entries: above a bridge, whose history is a repository of its own, comes the directory it is
 /// mounted in.
 /// </summary>
@@ -48,7 +49,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     /// </summary>
     public bool ChangesWhatIsKept(string path, string newContents)
     {
-        if (!string.Equals(Path.GetFileName(path), PathService.ConfigFileName, StringComparison.OrdinalIgnoreCase))
+        if (!OwnFile.Configuration.Is(Path.GetFileName(path)))
             return false;
 
         string folder = Path.GetDirectoryName(paths.ToPhysicalPath(path))!;
@@ -79,7 +80,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
     private List<string>? PatternsInside(string folder, string pattern, Known known)
     {
         bool leftOut = IsLeftOut(folder, known);
-        string[] ownFiles = [.. PathService.OwnFileNames.Where(name => File.Exists(Path.Combine(folder, name)))];
+        string[] ownFiles = [.. OwnFile.Names.Where(name => File.Exists(Path.Combine(folder, name)))];
         bool holdsKept = !leftOut || ownFiles.Length > 0;
         List<string> patterns = [];
         if (leftOut)
@@ -96,7 +97,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
             // What a bridge hides is no part of the entries, so nothing in it is kept. Of an archived folder, only its own settings are
             // (what is in the folder has the history of its unzipped copy).
             List<string>? inside = IsArchivedFolder(subfolder)
-                ? [subfolderPattern + "*", .. PathService.OwnFileNames.Select(name => TakenBack(subfolderPattern, name))]
+                ? [subfolderPattern + "*", .. OwnFile.Names.Select(name => TakenBack(subfolderPattern, name))]
                 : locations.IsHiddenByBridge(subfolder) ? null : PatternsInside(subfolder, subfolderPattern, known);
             if (inside is null)
             {
@@ -142,7 +143,7 @@ public sealed class KeptFiles(FolderConfigStore configs, HistoryPaths paths, Ent
         // stay next to its archive while the folder is unzipped
         string physicalPath = paths.ToPhysicalPath(path);
         string folder = Path.GetDirectoryName(physicalPath)!;
-        bool isOwnFile = PathService.IsOwnFile(Path.GetFileName(path));
+        bool isOwnFile = OwnFile.IsOwnFile(Path.GetFileName(path));
         if (locations.IsHiddenByBridge(physicalPath) && !(isOwnFile && IsUnzippedArchiveFolder(folder)))
             return false;
 

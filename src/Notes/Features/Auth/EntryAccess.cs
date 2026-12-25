@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using Notes.Features.Bridges;
+using Notes.Features.OwnFiles;
 using Notes.Features.ZippedFolders;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
@@ -188,7 +189,7 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
         if (ArchivedFolder.IsArchiveFileName(Path.GetFileName(path)) && !directory)
             return EntryAccessInfo.None;
 
-        bool isEntry = !PathService.IsSettingsFile(Path.GetFileName(path)) && locations.Contains(path);
+        bool isEntry = !OwnFile.IsSettingsFile(Path.GetFileName(path)) && locations.Contains(path);
         PrincipalSet principals = PrincipalSet.Of(user);
         List<PermsBlock>? layers = isEntry ? FindLayers(path, configOf, directory) : null;
 

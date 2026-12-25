@@ -11,6 +11,7 @@ using Notes.Features.ImageConversion;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Information;
 
@@ -42,7 +43,7 @@ public sealed class EntryInformationReader(Config config, AccessTree tree, Entry
         {
             bool isDirectory = child.Entry is DirectoryInfo;
             // (The app's own data and the files with the settings are no entries, as in the listing)
-            if (isDirectory ? child.Name == PathService.ReservedName : PathService.IsOwnFile(child.Name))
+            if (isDirectory ? child.Name == PathService.ReservedName : OwnFile.IsOwnFile(child.Name))
                 continue;
             if (!tree.IsExposed(child.Entry.FullName) || !tree.GoesIntoCopies(user, tree.GetAccess(user, child.Entry.FullName, isDirectory)))
                 continue;

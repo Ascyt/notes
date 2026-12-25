@@ -1,5 +1,6 @@
 using Notes.Features.Components.Archive;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.ZippedFolders.Problems;
 
@@ -57,7 +58,7 @@ public sealed record NextToArchive(IReadOnlyList<EntryNextToArchive> Entries, IR
 
     /// <summary>Whether the name is that of the folder's own settings or archive, which belong where they are.</summary>
     public static bool IsItsOwn(string name)
-        => PathService.IsOwnFile(name) || ArchivedFolder.IsArchiveFileName(name);
+        => OwnFile.IsOwnFile(name) || ArchivedFolder.IsArchiveFileName(name);
 
     /// <summary>
     /// Whether the directory <paramref name="copy"/> has the entry of the folder with exactly the same contents (a directory: each of its

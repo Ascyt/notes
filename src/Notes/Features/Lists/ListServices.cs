@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
+using Notes.Features.OwnFiles;
 using Notes.Pages.ListDefinitionEditor;
 
 namespace Notes.Features.Lists;
@@ -17,7 +18,7 @@ public static class ListServices
         services.TryAddSingleton<ListTexts>();
         services.TryAddSingleton<ListDefinitionViewTexts>();
         return services
-            .AddSingleton<ListDefinitionMigrator>()
+            .AddOwnFileFormat<ListDefinitionMigrator>(OwnFile.ListDefinition)
             .AddSingleton<ListDefinitionReader>()
             .AddSingleton<ListDefinitionStore>()
             .AddSingleton<ListDefinitionSchema>()

@@ -2,23 +2,22 @@ using System.Collections.Concurrent;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 
-namespace Notes.Features.Configuration;
+namespace Notes.Features.OwnFiles;
 
 /// <summary>
-/// Which folders have a file with settings (<c>.config.json</c>, <c>.perms.json</c> or both), and which the definition of a list
-/// (<c>.listdef.json</c>), so that finding out needs no look at the disk (principles.md, 22): most folders have none. Each
-/// location (the root, a bridge, an unzipped archived folder) is walked once (<see cref="Walk"/>: when the app starts, when it is mounted), and
-/// the index is kept up to date by what the app changes (<see cref="FolderConfigStore"/>: the files it writes, the trees that operations move,
-/// copy, delete, mount or unmount). A file added or deleted on the server by hand counts once <see cref="FolderConfigStore.Rescan"/> (a
-/// background job) found it. A location that wasn't walked, or couldn't be, is looked at on disk as before.
+/// Which directories have which of the app's own files (<see cref="OwnFile"/>), so that finding out needs no look at the disk (principles.md,
+/// 24): most directories have none. Each location (the root, a bridge, an unzipped archived folder) is walked once (<see cref="Walk"/>: when
+/// the app starts, when it is mounted), and the index is kept up to date by what the app changes (<see cref="OwnFileStore"/>: the files it
+/// writes, the trees that operations move, copy, delete, mount or unmount). A file added or deleted on the server by hand counts once a rescan
+/// (a background job) found it. A location that wasn't walked, or couldn't be, is looked at on disk each time.
 /// </summary>
-public sealed class ConfigIndex(EntryLocations locations)
+public sealed class OwnFileIndex(EntryLocations locations)
 {
-    /// <summary>The directories (physical, normalized) that have a file with settings.</summary>
-    private readonly ConcurrentDictionary<string, byte> _withConfig = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The directories (physical, normalized) that have a file of the kind, for each kind.</summary>
+    private readonly Dictionary<OwnFile, ConcurrentDictionary<string, byte>> _directories =
+        OwnFile.All.ToDictionary(file => file, _ => new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase));
 
-    /// <summary>The directories (physical, normalized) that have the definition of a list.</summary>
-    private readonly ConcurrentDictionary<string, byte> _withListDefinition = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly OwnFile[] SettingsFiles = [.. OwnFile.All.Where(file => file.IsSettings)];
 
     /// <summary>The locations (by physical path) that were walked completely: only for them the index is the truth.</summary>
     private readonly ConcurrentDictionary<string, byte> _walked = new(StringComparer.OrdinalIgnoreCase);
@@ -32,49 +31,42 @@ public sealed class ConfigIndex(EntryLocations locations)
     public bool Knows(string directory)
         => locations.LocationOf(directory) is { } location && _walked.ContainsKey(location.PhysicalPath);
 
-    /// <summary>Whether the directory has a file with settings, as far as the index knows (see <see cref="Knows"/>).</summary>
-    public bool Has(string directory) => _withConfig.ContainsKey(directory);
+    /// <summary>Whether the directory has the file, as far as the index knows (see <see cref="Knows"/>).</summary>
+    public bool Has(string directory, OwnFile file) => _directories[file].ContainsKey(directory);
 
-    /// <summary>Whether the directory has the definition of a list, as far as the index knows.</summary>
-    public bool HasListDefinition(string directory) => _withListDefinition.ContainsKey(directory);
+    /// <summary>Whether the directory has any file with settings, as far as the index knows.</summary>
+    public bool HasSettings(string directory) => Array.Exists(SettingsFiles, file => Has(directory, file));
 
     /// <summary>All the directories it knows to have a file with settings.</summary>
-    public IReadOnlyCollection<string> All => [.. _withConfig.Keys];
+    public IReadOnlyCollection<string> WithSettings
+        => SettingsFiles.SelectMany(file => _directories[file].Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    public void Add(string directory)
+    public void Add(string directory, OwnFile file)
     {
-        _withConfig[directory] = 0;
+        _directories[file][directory] = 0;
         Changed();
     }
 
-    public void AddListDefinition(string directory)
+    public void Remove(string directory, OwnFile file)
     {
-        _withListDefinition[directory] = 0;
-        Changed();
-    }
-
-    public void RemoveListDefinition(string directory)
-    {
-        _ = _withListDefinition.TryRemove(directory, out _);
+        _ = _directories[file].TryRemove(directory, out _);
         Changed();
     }
 
     /// <summary>Forgets what it knows of the path and everything below it.</summary>
     public void Forget(string path)
     {
-        foreach (ConcurrentDictionary<string, byte> directories in Both)
+        foreach (ConcurrentDictionary<string, byte> directories in _directories.Values)
             foreach (string directory in directories.Keys)
                 if (IsSameOrInside(directory, path))
                     _ = directories.TryRemove(directory, out _);
         Changed();
     }
 
-    private ConcurrentDictionary<string, byte>[] Both => [_withConfig, _withListDefinition];
-
     /// <summary>What it knows of the path and below it is now of <paramref name="to"/> (renamed or moved, nothing else changed).</summary>
     public void Move(string from, string to)
     {
-        foreach (ConcurrentDictionary<string, byte> directories in Both)
+        foreach (ConcurrentDictionary<string, byte> directories in _directories.Values)
             foreach (string directory in directories.Keys)
                 if (IsSameOrInside(directory, from) && directories.TryRemove(directory, out _))
                     directories[to + directory[from.Length..]] = 0;
@@ -88,7 +80,7 @@ public sealed class ConfigIndex(EntryLocations locations)
     public void Replace(string path, IEnumerable<FileInfo> found)
     {
         EntryLocation? location = locations.LocationOf(path);
-        foreach (ConcurrentDictionary<string, byte> directories in Both)
+        foreach (ConcurrentDictionary<string, byte> directories in _directories.Values)
             foreach (string directory in directories.Keys)
                 if (IsSameOrInside(directory, path) && locations.LocationOf(directory) == location)
                     _ = directories.TryRemove(directory, out _);
@@ -99,7 +91,8 @@ public sealed class ConfigIndex(EntryLocations locations)
     public void Add(IEnumerable<FileInfo> found)
     {
         foreach (FileInfo file in found)
-            (PathService.IsListDefinition(file.Name) ? _withListDefinition : _withConfig)[file.DirectoryName!] = 0;
+            if (OwnFile.Of(file.Name) is { } kind)
+                _directories[kind][file.DirectoryName!] = 0;
         Changed();
     }
 
@@ -114,9 +107,8 @@ public sealed class ConfigIndex(EntryLocations locations)
     }
 
     /// <summary>
-    /// The files with settings and the definitions of lists at and below the directory, each directory listed once; links aren't followed.
-    /// A location's own data (<c>_</c> in its root) is left out. Throws if a directory can't be read: then what the index would say about it is
-    /// unknown.
+    /// The app's own files at and below the directory, each directory listed once; links aren't followed. A location's own data (<c>_</c> in
+    /// its root) is left out. Throws if a directory can't be read: then what the index would say about it is unknown.
     /// </summary>
     public static List<FileInfo> Walk(string directory, bool isLocationRoot)
     {
@@ -131,18 +123,15 @@ public sealed class ConfigIndex(EntryLocations locations)
                     if (!(next.IsLocationRoot && entry.Name == PathService.ReservedName))
                         pending.Push((inner, false));
                 }
-                else if (PathService.IsOwnFile(entry.Name))
+                else if (OwnFile.IsOwnFile(entry.Name))
                     found.Add((FileInfo)entry);
             }
         return found;
     }
 
-    /// <summary>The directories that have a file with settings in the location, as the index has them (for a rescan to compare).</summary>
-    public List<string> In(EntryLocation location)
-        => [.. _withConfig.Keys.Where(directory => locations.LocationOf(directory) == location)];
-
     private void Changed() => Interlocked.Increment(ref _changes);
 
+    // (Both are normalized already, which PhysicalPaths would do again for every directory in the index)
     private static bool IsSameOrInside(string path, string folder)
         => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
            || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);

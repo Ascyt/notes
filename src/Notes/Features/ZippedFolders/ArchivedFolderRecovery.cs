@@ -4,6 +4,7 @@ using Notes.Features.Components.Archive;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.Operations;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders.Problems;
 
@@ -135,7 +136,7 @@ public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchi
                 string folder = Path.Combine(location.PhysicalPath, Path.GetRelativePath(unzippedRoot, inner));
                 bool isCopy = Directory.Exists(folder)
                     ? archives.IsArchived(folder) || ArchiveSettingsResolver.HoldsOnlyItsOwn(folder)
-                    : PathService.OwnFileNames.Any(name => File.Exists(Path.Combine(inner, name)));
+                    : OwnFile.Names.Any(name => File.Exists(Path.Combine(inner, name)));
                 if (isCopy)
                     yield return inner;
                 else if (Directory.Exists(folder))

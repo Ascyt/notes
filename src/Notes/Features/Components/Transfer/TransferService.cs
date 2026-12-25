@@ -3,6 +3,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.Helpers;
 using Notes.Features.History;
@@ -278,7 +279,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         foreach (string relative in archived)
         {
             string folder = Path.Combine(source, relative);
-            foreach (string ownFile in PathService.OwnFileNames)
+            foreach (string ownFile in OwnFile.Names)
                 if (File.Exists(Path.Combine(folder, ownFile)))
                     contents.Add(new InsideEntry(Path.Combine(folder, ownFile), Path.Combine(relative, ownFile), false));
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is { } archive)
