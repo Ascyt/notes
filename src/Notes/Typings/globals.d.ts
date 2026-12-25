@@ -649,21 +649,36 @@ interface EditorGoToLine {
     bind(editor: MonacoCodeEditor, texts: { goToLine: string; goToLineHint: string }): void;
 }
 
-/** The cursors of the other pages that edit a file live, in a code editor (remote-cursors.ts). */
-interface RemoteCursorsView {
-    /** Anchor and head of each selection after each other, as offsets in the text. */
-    show(page: string, person: { name: string; userId: string }, places: number[]): void;
-    keepOnly(pages: Set<string>): void;
-    clear(): void;
-}
-
-interface RemoteCursors {
-    bind(editor: MonacoCodeEditor): RemoteCursorsView;
+/** The color of each user who edits a file live (user-colors.ts). */
+interface UserColors {
     /** Gives the element the user's color (--remote-color) and a color for text on it (--remote-text). */
-    setColor(element: HTMLElement, userId: string): void;
+    set(element: HTMLElement, userId: string): void;
+    selectionClass(userId: string): string;
 }
 
-declare var remoteCursors: RemoteCursors;
+interface RemotePerson {
+    name: string;
+    userId: string;
+}
+
+/** Where the cursors of a page are: anchor and head of each selection after each other, as offsets in the text. */
+interface PageCursors {
+    page: string;
+    person: RemotePerson;
+    places: number[];
+}
+
+/** The cursors of the other pages that edit a file live, in an editor (remote-cursors.ts, remote-cursors-simple.ts). */
+interface RemoteCursorsView {
+    show(cursors: PageCursors): void;
+    keepOnly(pages: Set<string>): void;
+    /** Where they are now. They are no longer drawn then. */
+    takeAll(): PageCursors[];
+}
+
+declare var userColors: UserColors;
+declare var remoteCursors: { bindToMonaco(editor: MonacoCodeEditor): RemoteCursorsView };
+declare var simpleRemoteCursors: { bind(editor: SimpleEditor): RemoteCursorsView };
 declare var editorCursorHistory: EditorCursorHistory;
 declare var editorGoToLine: EditorGoToLine;
 declare var textIndent: TextIndent;

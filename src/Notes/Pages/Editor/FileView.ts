@@ -373,7 +373,7 @@
                 });
                 if (liveSession)
                     whileApplyingRemote(() => editor.getModel()?.setEOL(LF));
-                cursorsView = remoteCursors.bind(editor);
+                monacoCursors = remoteCursors.bindToMonaco(editor);
                 editor.onDidChangeCursorSelection(() => {
                     if (!useSimple)
                         sendCursors();
@@ -400,12 +400,12 @@
         if (useSimple)
             return; // the simple view was chosen again while Monaco loaded
 
-        // What was typed in the simple view meanwhile (sent from there already, with auto-save). The others' cursors drawn before wouldn't fit
-        // the new text: they come again as they move
-        if (normalize(editor.getValue()) !== simpleEditor.getText()) {
-            cursorsView?.clear();
+        // What was typed in the simple view meanwhile (sent from there already, with auto-save)
+        if (normalize(editor.getValue()) !== simpleEditor.getText())
             whileApplyingRemote(() => editor.setValue(simpleEditor.getText()));
-        }
+        // (Once the text is the one that their places are in)
+        for (const cursors of simpleCursors.takeAll())
+            monacoCursors!.show(cursors);
         // Where the file was scrolled to when it was left, if the page opened with it (file-scroll-memory.ts). Once its text is in place, as
         // setting it scrolls to the top.
         // (A translation has other lines than the file)
@@ -422,6 +422,8 @@
     function showSimple(): void {
         if (monacoEditor)
             simpleEditor.setText(monacoEditor.getValue());
+        for (const cursors of monacoCursors?.takeAll() ?? [])
+            simpleCursors.show(cursors);
         monacoElement.hidden = true;
         simpleElement.hidden = false;
         simpleEditor.view.requestMeasure();
@@ -535,8 +537,10 @@
             },
             onCursors(page, places) {
                 const person = editorsOfFile.find(editor => editor.page === page);
-                if (person && cursorsView && !useSimple)
-                    cursorsView.show(page, person, places);
+                if (person)
+                    shownCursors().show({ page, person, places });
+                else
+                    cursorsOfUnknown.set(page, places);
             }
         });
         liveSession = session;
@@ -557,7 +561,8 @@
         savedVersion = TextOperation.hash(savedValue);
         session.stop();
         liveSession = null;
-        cursorsView?.clear();
+        shownCursors().takeAll();
+        cursorsOfUnknown.clear();
         saveButton.hidden = false;
         showAutoSaveState('off');
     }
@@ -572,7 +577,12 @@
     }
 
     let editorsOfFile: DocumentEditor[] = [];
-    let cursorsView: RemoteCursorsView | null = null; // the others' cursors in the code editor, once it is there
+    // The others' cursors, in the view that has the text as it is now (as currentValue): the other one takes them when it is shown
+    const simpleCursors = simpleRemoteCursors.bind(simpleEditor);
+    let monacoCursors: RemoteCursorsView | null = null; // once it is there
+    // Those of pages that the page wasn't told about yet: where someone's cursor is may come just before who they are
+    const cursorsOfUnknown = new Map<string, number[]>();
+    const shownCursors = () => useSimple || !monacoCursors ? simpleCursors : monacoCursors;
 
     // A card with each of them, in their colors (a user with several pages once, with how many)
     const editorsCard = document.createElement('div');
@@ -600,7 +610,7 @@
         const people = [...byUser].map(([userId, user]) => {
             const person = document.createElement('span');
             person.className = 'd-inline-flex align-items-center gap-1 text-nowrap';
-            remoteCursors.setColor(person, userId);
+            userColors.set(person, userId);
             const dot = document.createElement('span');
             dot.className = 'document-editor-dot';
             person.append(dot, user.pages > 1 ? `${user.name} (${user.pages})` : user.name);
@@ -615,7 +625,13 @@
         editorsOfFile = data as DocumentEditor[];
         const others = othersOf(editorsOfFile);
         showEditorsCard(others);
-        cursorsView?.keepOnly(new Set(others.map(editor => editor.page)));
+        shownCursors().keepOnly(new Set(others.map(editor => editor.page)));
+        for (const person of others) {
+            const places = cursorsOfUnknown.get(person.page);
+            if (places)
+                shownCursors().show({ page: person.page, person, places });
+            cursorsOfUnknown.delete(person.page);
+        }
         // Without auto-save, what is typed here stays private, and a Save would undo what they change: said once, when they start
         if (canWrite && !liveSession && others.length > 0 && !hadOthers)
             notify(fillIn(texts.othersEditing, { names: [...new Set(others.map(editor => editor.name))].join(', ') }), 'info');

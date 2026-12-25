@@ -34,7 +34,7 @@
   }
 }
 
-// The cursors of the others who edit the file live (remote-cursors.ts), in their colors (--remote-color, --remote-text). Their names show
+// The cursors of the others who edit the file live (remote-cursors.ts), in their colors (user-colors.ts). Their names show
 // where they are hovered, or while Right Ctrl is held (shortcuts.ts)
 .remote-caret {
   position: relative;
@@ -63,10 +63,25 @@
   white-space: nowrap;
   pointer-events: none;
 
+  &.remote-caret-name-below {
+    top: 100%;
+    bottom: auto;
+  }
+
+  &.remote-caret-name-left {
+    right: 0;
+    left: auto;
+  }
+
   .remote-caret:hover &,
+  .remote-caret-hovered &,
   .key-hints-shown & {
     display: block;
   }
+}
+
+.remote-cursors-layer {
+  pointer-events: none;
 }
 
 // References (editor-references.ts), in the code editor over the colors that Monaco gives Markdown
