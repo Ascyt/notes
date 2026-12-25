@@ -38,18 +38,20 @@
 
     function open(link: HTMLAnchorElement): void {
         // From the editor of a Markdown file to the file, or to it as Markdown for elsewhere: with what isn't saved
-        const { pathname, search } = link;
+        // (As it is now: the button that edits the text where the pointer is leads elsewhere once that moves on, while the dialog loads)
+        const { href, pathname, search } = link;
+        const name = link.textContent!.trim() || link.title;
         const shownAs = search === '' ? 'render' : search === '?commonMark' ? 'commonMark' : null;
         const answer = shownAs && pathname === window.location.pathname ? window.renderUnsaved?.(shownAs) : null;
         outer.unsavedForPeek = answer ? { pathname, search, answer } : undefined;
         if (window.isInPeek) {
-            window.location.href = link.href;
+            window.location.href = href;
             return;
         }
         void openDialog('peek', {
             // (A button of the toolbar shows the spinner itself)
             button: link.querySelector('.btn-spinner') ? link : undefined,
-            prepare: dialog => show(dialog, link)
+            prepare: dialog => show(dialog, link, { href, pathname, search, name })
         });
     }
 
@@ -113,7 +115,10 @@
 
     // ---- The dialog
 
-    function show(dialog: HTMLElement, link: HTMLAnchorElement): void {
+    /** Where a link led when it was clicked, and what it is called. */
+    interface PeekTarget { href: string; pathname: string; search: string; name: string }
+
+    function show(dialog: HTMLElement, link: HTMLAnchorElement, target: PeekTarget): void {
         const frame = dialog.querySelector<HTMLIFrameElement>('#peek-frame')!;
         const loading = dialog.querySelector<HTMLElement>('#peek-loading')!;
         const title = dialog.querySelector<HTMLElement>('.modal-title')!;
@@ -156,11 +161,11 @@
             title.textContent = shown.document.title.endsWith(site) ? shown.document.title.slice(0, -site.length) : shown.document.title;
         }
 
-        title.textContent = link.textContent!.trim() || link.title;
-        address.textContent = readable(link.pathname + link.search);
-        fullScreen.href = link.href;
+        title.textContent = target.name;
+        address.textContent = readable(target.pathname + target.search);
+        fullScreen.href = target.href;
         closeButton.setAttribute('key', 'Escape');
-        frame.src = link.href;
+        frame.src = target.href;
 
         frame.addEventListener('load', function () {
             loading.hidden = true;

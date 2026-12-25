@@ -197,6 +197,32 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
         _ = Assert.Single(Context.Pages);
     }
 
+    [Fact]
+    public async Task A_peek_opens_where_it_was_clicked_though_the_button_goes_elsewhere_while_it_loads()
+    {
+        _ = Tree.File("docs/edit-here.md", EditHereNote);
+        await OpenAsync("/docs/edit-here.md");
+        TaskCompletionSource mayLoad = new();
+        await Page.RouteAsync(url => url.Contains("peek"), async route =>
+        {
+            await mayLoad.Task;
+            await route.ContinueAsync();
+        });
+
+        (float x, float y) = await StartOfTextAsync("paragraph");
+        await Page.Keyboard.DownAsync("Shift");
+        await Page.Keyboard.DownAsync("Alt");
+        await Page.Mouse.MoveAsync(x, y);
+        await Page.Mouse.ClickAsync(x, y);
+        await Page.Keyboard.UpAsync("Alt");
+        await Page.Keyboard.UpAsync("Shift");
+        await Page.Locator("#markdown-preview li").Nth(1).HoverAsync();
+        await Expect(EditHereButton).ToHaveAttributeAsync("href", "?edit#line=6&column=1");
+        mayLoad.SetResult();
+
+        await ExpectPeekEditorAtAsync(line: 3, column: "First ".Length + 1);
+    }
+
     private async Task ExpectPeekEditorAtAsync(int line, int column)
     {
         await Expect(Page.Locator("#peek-address")).ToHaveTextAsync("/docs/edit-here.md?edit");
