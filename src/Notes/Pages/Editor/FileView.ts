@@ -17,6 +17,7 @@
         suggestsWords: boolean;
         version: number;
         isTranslation: boolean;
+        references: ColoredReference[];
     }
 
     // A file's changes that aren't saved yet, kept in the browser: the text they were made on (and its version), and the text with them
@@ -242,7 +243,7 @@
 
     function updateDirty(): void {
         writeDraftSoon();
-        document.dispatchEvent(new Event('editor-text-changed')); // (_ItemProblems.ts)
+        document.dispatchEvent(new Event('editor-text-changed')); // (_ItemProblems.ts, editor-references.ts)
         if (dismissDraftOffer && draft && normalize(currentValue()) !== draft.text)
             endDraftOffer();
         // With auto-save, what isn't confirmed by the server yet is what would be lost
@@ -394,6 +395,8 @@
                 if (options.language === 'markdown') {
                     markdownFolding.register();
                     void markdownHighlighting.register();
+                    if (!options.isTranslation)
+                        editorReferences.bind(editor, { text: options.contents, references: options.references, asksServer: canWrite });
                 }
                 editorToolbar.bindToMonaco(editor);
                 return editor;

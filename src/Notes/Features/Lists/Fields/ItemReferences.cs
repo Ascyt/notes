@@ -33,6 +33,10 @@ internal static class ItemReferences
     public static KeywordColor? PreviewColorOf(ReferenceTarget target, ListField? field)
         => field?.ReferenceStyle.PreviewColor is { } color ? color.Value : target.Keyword?.PreviewColor;
 
+    /// <summary>The same for the color of what is written, in the editors.</summary>
+    public static KeywordColor? EditorColorOf(ReferenceTarget target, ListField? field)
+        => field?.ReferenceStyle.EditorColor ?? target.Keyword?.EditorColor;
+
     /// <summary>Whether the reference leads into one of the directories the field is about.</summary>
     /// <param name="directory">The virtual path of the list.</param>
     public static bool LeadsWhereItShould(ReferenceTarget target, ListField field, string directory)

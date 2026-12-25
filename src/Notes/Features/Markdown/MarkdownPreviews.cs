@@ -3,7 +3,6 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Caching.Memory;
 using Notes.Features.Helpers;
 using Notes.Features.Lists;
 using Notes.Features.Lists.Fields;
@@ -28,23 +27,12 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     /// <summary>How long one file may take: far longer than any that isn't made to be slow.</summary>
     public static readonly TimeSpan MostTime = TimeSpan.FromSeconds(5);
 
-    /// <summary>What took at least this long is kept for <see cref="KeptFor"/>, so that loading the page again doesn't render it again.</summary>
-    private static readonly TimeSpan KeptIfSlowerThan = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan KeptFor = TimeSpan.FromMinutes(1);
-
-    /// <summary>The characters of the texts whose renderings are kept, together (their HTML is a few times that).</summary>
-    private const long MostKeptCharacters = 16 * 1024 * 1024;
-
     /// <summary>
     /// How many different paths and keywords of one text are looked up. Far more than any file mentions that isn't made to keep the disk busy.
     /// </summary>
     public const int MostPaths = 1000;
 
-    /// <summary>How many are rendered at once, so that slow ones leave processors for everything else. The rest wait.</summary>
-    private readonly SemaphoreSlim _rendering = new(Math.Max(1, Environment.ProcessorCount / 2));
-
-    private readonly MemoryCache _recent = new(new MemoryCacheOptions { SizeLimit = MostKeptCharacters });
-    private readonly Lock _recentLock = new();
+    private readonly RenderingQueue _queue = new();
 
     /// <summary>
     /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, where its references lead for
@@ -79,7 +67,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         IReadOnlyDictionary<string, ListDefinition>? lists = items?.DefinitionsFor(prepared.Source, page);
         Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash,
             lists is { Count: > 0 } ? HashOf(lists) : "");
-        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References, lists));
+        return await _queue.DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References, lists));
     }
 
     /// <summary>
@@ -96,7 +84,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
 
         Uri pageAddress = new(siteAddress + (resolver?.SourceFileOf(page.PhysicalPath).Address ?? "/"));
         TranslationKey key = new(prepared.SourceHash, pageAddress.AbsoluteUri, page.RawQuery, prepared.ReferencesHash);
-        return await DoOnceAsync(key, prepared.Source.Text.Length, () => Translate(prepared, new FullAddresses(pageAddress, page.RawQuery)));
+        return await _queue.DoOnceAsync(key, prepared.Source.Text.Length, () => Translate(prepared, new FullAddresses(pageAddress, page.RawQuery)));
     }
 
     /// <summary>What the text is made of for the reader, or null if finding that takes too long.</summary>
@@ -108,10 +96,9 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         if (resolver is not null)
         {
             ReferencesFound found = await FindReferencesAsync(source);
-            if (inplace is not null && page is { PutsFilesInPlace: true, IsEarlierState: false } && !found.TookTooLong
-                && found.References.Any(reference => inplace.MayBePutIn(reference, source.Parts[0].File.Directory, page)))
+            if (MayPutFilesIn(found, source, page))
             {
-                if (await inplace.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)
+                if (await inplace!.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)
                     return null;
                 (source, withoutSection) = (stitched.Source, stitched.WithoutSection);
                 found = await FindReferencesAsync(source);
@@ -120,11 +107,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                 return null;
             if (found.References.Count > 0)
             {
-                Dictionary<WrittenReference, ReferenceTarget?> targets = resolver.Resolve([.. found.References
-                    .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory))
-                    .Distinct().Take(MostPaths)], page)
-                    .ToDictionary(found => found.Key, found => withoutSection.Contains(found.Key) && found.Value is not null
-                        ? found.Value with { LacksSection = true } : found.Value);
+                Dictionary<WrittenReference, ReferenceTarget?> targets = TargetsOf(found, source, withoutSection, page);
                 // The fields of lists show a reference by the title of the entry
                 foreach (FoundReference reference in found.References.Where(reference => reference.Field?.IsWhole == true))
                 {
@@ -138,6 +121,40 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             }
         }
         return new PreparedText(source, references);
+    }
+
+    private bool MayPutFilesIn(ReferencesFound found, MarkdownSource source, MarkdownPage page)
+        => inplace is not null && page is { PutsFilesInPlace: true, IsEarlierState: false } && !found.TookTooLong
+            && found.References.Any(reference => inplace.MayBePutIn(reference, source.Parts[0].File.Directory, page));
+
+    /// <summary>Where the references lead for the reader. One that isn't among them is ordinary text.</summary>
+    /// <param name="withoutSection">Those to a section that the file they lead to doesn't have.</param>
+    private Dictionary<WrittenReference, ReferenceTarget?> TargetsOf(ReferencesFound found, MarkdownSource source,
+        IReadOnlySet<WrittenReference> withoutSection, MarkdownPage page)
+        => resolver!.Resolve([.. found.References
+            .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory))
+            .Distinct().Take(MostPaths)], page)
+            .ToDictionary(target => target.Key, target => withoutSection.Contains(target.Key) && target.Value is not null
+                ? target.Value with { LacksSection = true } : target.Value);
+
+    /// <summary>
+    /// The references that are written in the text itself, in order, with where each leads for the reader (null for nowhere): for the editors,
+    /// which color them. None in a text that isn't rendered, as it is too large or takes too long. Asked as <see cref="RenderAsync"/> is.
+    /// </summary>
+    public async Task<IReadOnlyList<(FoundReference Reference, ReferenceTarget? Target)>> ReferencesInAsync(string markdown, MarkdownPage page)
+    {
+        if (resolver is null || Encoding.UTF8.GetByteCount(markdown) > limits.MaxRenderedMarkdownBytes)
+            return [];
+        string directory = resolver.DirectoryOf(page.PhysicalPath);
+        MarkdownSource source = new(markdown, directory);
+        ReferencesFound found = await FindReferencesAsync(source);
+        if (found.TookTooLong || found.References.Count == 0)
+            return [];
+        // (Only put in to find the sections that aren't there)
+        StitchedText? stitched = MayPutFilesIn(found, source, page) ? await inplace!.PutInAsync(source, page, FindReferencesAndSectionsAsync) : null;
+        Dictionary<WrittenReference, ReferenceTarget?> targets = TargetsOf(found, source, stitched?.WithoutSection ?? new HashSet<WrittenReference>(), page);
+        return [.. found.References.Where(reference => targets.ContainsKey(reference.Reference.In(directory)))
+            .Select(reference => (reference, targets[reference.Reference.In(directory)])).OrderBy(reference => reference.reference.Start)];
     }
 
     /// <summary>The same for two that have the same in them.</summary>
@@ -154,39 +171,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     {
         (KeywordsInText Keywords, string Version)? keywords = resolver?.KeywordsIn(source);
         ReferencesKey key = new(HashOf((source.Text, source.Values)), keywords is null ? "" : HashOf((keywords.Value.Version, source.Parts)));
-        return DoOnceAsync(key, source.Text.Length, () => ReferencesIn(source, keywords?.Keywords));
-    }
-
-    /// <summary>
-    /// What the work makes of a text, done off the request and only so many at once. Who asks for the same while it is being done waits for
-    /// that, and what took long is kept for a while.
-    /// </summary>
-    private Task<T> DoOnceAsync<T>(object key, int characters, Func<T> work)
-    {
-        lock (_recentLock)
-        {
-            if (_recent.TryGetValue(key, out Task<T>? known))
-                return known!;
-            Task<T> doing = Task.Run(() => DoInTurnAsync(key, work));
-            return _recent.Set(key, doing, new MemoryCacheEntryOptions { Size = characters + 1, AbsoluteExpirationRelativeToNow = KeptFor });
-        }
-    }
-
-    private async Task<T> DoInTurnAsync<T>(object key, Func<T> work)
-    {
-        await _rendering.WaitAsync();
-        long started = Stopwatch.GetTimestamp();
-        try
-        {
-            return work();
-        }
-        finally
-        {
-            _ = _rendering.Release();
-            if (Stopwatch.GetElapsedTime(started) < KeptIfSlowerThan)
-                lock (_recentLock)
-                    _recent.Remove(key);
-        }
+        return _queue.DoOnceAsync(key, source.Text.Length, () => ReferencesIn(source, keywords?.Keywords));
     }
 
     private static ReferencesFound ReferencesIn(MarkdownSource source, KeywordsInText? keywords)
@@ -261,9 +246,5 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         return new RenderedMarkdown(notice + source, HasMath: false, HasDiagrams: false, HasAbbreviations: false) { Blocks = [notice, source] };
     }
 
-    public void Dispose()
-    {
-        _recent.Dispose();
-        _rendering.Dispose();
-    }
+    public void Dispose() => _queue.Dispose();
 }

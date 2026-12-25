@@ -241,7 +241,8 @@
     ReadOnlyMessage: showsTranslation ? MarkdownTexts.TranslationCantBeChanged : readOnlyReason,
     SuggestsWords: !Model.IsProse,
     Version: FileVersions.Of(Model.EditorText),
-    IsTranslation: showsTranslation)))</script>
+    IsTranslation: showsTranslation,
+    References: Model.References)))</script>
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, Texts })"/>
 <script component-asset="@EditorAssets.Editor"></script>
 <script component-asset="@EditorAssets.StartPosition"></script>
@@ -260,6 +261,7 @@
     <script component-asset="@EditorAssets.MarkdownStructure"></script>
     <script component-asset="@EditorAssets.MarkdownFolding"></script>
     <script component-asset="@EditorAssets.MarkdownHighlighting"></script>
+    <script component-asset="@EditorAssets.References"></script>
 }
 @if (writesMarkdown)
 {

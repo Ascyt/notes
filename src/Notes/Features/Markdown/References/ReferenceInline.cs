@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Markdig.Syntax.Inlines;
 using Notes.Features.Keywords;
 using Notes.Features.Lists.Fields;
@@ -8,7 +9,7 @@ namespace Notes.Features.Markdown.References;
 /// A reference in the text of a markdown file. What it shows is inside it, so that whatever only looks for the text (the id of a heading, the
 /// description of an image) finds it.
 /// </summary>
-public sealed class ReferenceInline : ContainerInline
+public sealed partial class ReferenceInline : ContainerInline
 {
     public required EntryReference Reference { get; init; }
 
@@ -39,6 +40,12 @@ public sealed class ReferenceInline : ContainerInline
 
     /// <summary>The field of a list that it is the value of (one of the type <c>reference</c>), or null.</summary>
     public ListField? InField { get; set; }
+
+    /// <summary>Whether it is the end of an HTML element, which is written as a path in angle brackets is: ordinary text, if nothing is there.</summary>
+    public static bool IsClosingTag(string written) => ClosingTag().IsMatch(written);
+
+    [GeneratedRegex("^</[A-Za-z][A-Za-z0-9-]*>$")]
+    private static partial Regex ClosingTag();
 
     /// <summary>What it shows.</summary>
     public ReferenceType Type => ItemReferences.TypeOf(Reference, Target, InField);

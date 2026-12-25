@@ -52,6 +52,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
 | `keywords` (`POST`) | Entry, *action* | Saves its [keywords](../administration/keywords.md#the-keywords-button), for a directory also the default values and where keywords are included from. The dialog for them is `fragment=keywords`. |
 | `listdef` | Directory, *action* | Its [definition](../administration/lists.md), which makes it a list: the page (`GET`), saving it (`POST`), deleting it (`DELETE`). The dialog that asks before that is `fragment=delete-list-definition`. |
+| `references` (`POST`) | File, *action* | Where in the text that is sent [references](../usage/references.md#in-the-editors) are, and their colors, as JSON. Nothing is saved. |
 | `itemProblems` (`POST`) | File, *action* | Why the text that is sent doesn't follow the definition of the list the file is in, as HTML. Nothing is saved. For the file as it is, it is `fragment=item-problems`. |
 | `perms` | Entry, *action* | Its permissions, for admins: the page (`GET`), saving them (`POST`). |
 

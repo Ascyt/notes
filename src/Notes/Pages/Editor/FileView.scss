@@ -48,6 +48,26 @@
   }
 }
 
+// References (editor-references.ts), over the colors that Monaco gives Markdown
+#editor {
+  .editor-reference {
+    color: var(--bs-form-valid-color);
+  }
+
+  // One with a color of its own, made readable for the light and the dark themes (ReadableColors)
+  .editor-reference-colored {
+    color: var(--on-light);
+
+    [data-bs-theme='dark'] & {
+      color: var(--on-dark);
+    }
+  }
+
+  .editor-reference-not-found {
+    color: var(--bs-form-invalid-color);
+  }
+}
+
 // Marks one is typing between, for the first time (markdown-boxes.ts). The place that Monaco colors is only what is between them.
 .markdown-box {
   border: 1px solid var(--bs-success);

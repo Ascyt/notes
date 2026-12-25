@@ -6,6 +6,7 @@
 //   shownEditor.apply(change)    makes the edits, as one step that Ctrl+Z takes back, selects what the change says, and focuses the editor (in the
 //                                code editor, what is left to fill in is a box: markdown-boxes.ts)
 //   shownEditor.focus()
+//   shownEditor.rangeIn(editor, start, end)   where that part of the text (line breaks as \n) is in the code editor
 (function () {
     const LF = 1; // Monaco's EndOfLinePreference
     const simpleElement = document.getElementById('simple-editor') as HTMLTextAreaElement;
@@ -123,6 +124,11 @@
                 simpleElement.focus({ preventScroll: true });
             else
                 window.editor?.focus();
+        },
+        rangeIn(editor, start, end) {
+            const { lineStarts } = textOf(editor.getModel()!);
+            const from = positionAt(lineStarts, start), to = positionAt(lineStarts, end);
+            return new monaco.Range(from.lineNumber, from.column, to.lineNumber, to.column);
         }
     };
 })();

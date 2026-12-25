@@ -19,7 +19,8 @@ namespace Notes.Features.HistoryViewing.Views;
 /// </summary>
 public sealed class EarlierStateViews(Config config, EntryLocations locations, IPathService path, AccessTree tree,
     EarlierStatePermissions permissions, EarlierStateCommits commits,
-    CommitChanges changes, ToolbarButtons buttons, HistoryTexts texts, ListingArranger arranger, Markdown.MarkdownPreviews markdownPreviews)
+    CommitChanges changes, ToolbarButtons buttons, HistoryTexts texts, ListingArranger arranger, Markdown.MarkdownPreviews markdownPreviews,
+    Markdown.References.InEditor.EditorReferences editorReferences)
 {
     /// <summary>Why nothing can be changed in an earlier state, which the controls that would change something say.</summary>
 
@@ -69,6 +70,7 @@ public sealed class EarlierStateViews(Config config, EntryLocations locations, I
             TranslationRequested = query.ContainsKey(Markdown.CommonMark.MarkdownTranslation.Parameter),
             SiteHost = siteHost,
             SiteAddress = siteAddress,
+            FindReferences = editorReferences.FindAsync,
             DeleteDeniedReason = texts.CantBeChanged,
             RenameDeniedReason = texts.CantBeChanged
         };

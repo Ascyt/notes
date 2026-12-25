@@ -31,23 +31,22 @@ Also:
 Specified in [References in files](../usage/references.md), [Keywords](../administration/keywords.md) and the [security specification](security-specification.md#references). Built so far:
 
 - Paths (`./a.md`, `/docs/a.md`), in angle brackets, with a type, and as the target of a link with a type: found, looked up for who reads the file, and shown as a link or in red.
-- [Keywords](../administration/keywords.md) with all of their settings, but for `editorColor`, which is read and checked, and changes nothing. They are in [`.keywords.json`](../administration/keywords.md), and what an old configuration has of them moves there.
+- [Keywords](../administration/keywords.md) with all of their settings, but for the colors in the simple editor. They are in [`.keywords.json`](../administration/keywords.md), and what an old configuration has of them moves there.
 - What the app does for keywords by itself: keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
 - The [card](../usage/references.md#the-card) of a reference.
 
-Not built yet are the references [in the editors](../usage/references.md#in-the-editors), in this order:
+Not built yet are the colors of references [in the simple editor](../usage/references.md#in-the-editors) (the code editor has them), in this order:
 
-1. **The code editor** colors them, with `editorColor`. For that it is told which references of the text lead somewhere, for who edits it.
-2. **The simple editor** becomes one made with [CodeMirror](https://codemirror.net/), as a plain text field can't color parts of its text. Everything that is built for the text field moves along: lists, indenting, the editor toolbar, auto-save and live editing with the cursors of others, the place where a file opens, and inserting media.
-3. **The simple editor** colors them too.
+1. **The simple editor** becomes one made with [CodeMirror](https://codemirror.net/), as a plain text field can't color parts of its text. Everything that is built for the text field moves along: lists, indenting, the editor toolbar, auto-save and live editing with the cursors of others, the place where a file opens, and inserting media.
+2. **It colors the references**, which the server finds for it as for the code editor (`POST ?references`).
 
 ### Fields, lists and the keywords button
 
 Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far:
 
 - **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
-- **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, but for the `editorColor` of `referenceType`, which is read and checked, and changes nothing, as that of [keywords](#references-and-keywords). Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
+- **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, but for the `editorColor` of `referenceType` in the simple editor, as with [keywords](#references-and-keywords). Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
 - **The permissions** of the keywords (`keywordsAllow`, `keywordsReadonly`, `keywordsDeny`), with the version 1.1.0 of `.perms.json` that copies them from the `config` lists.
 - **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog (`?fragment=keywords`, `?keywords`).
 - **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.

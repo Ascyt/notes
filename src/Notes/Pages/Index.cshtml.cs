@@ -15,6 +15,7 @@ using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Lists;
 using Notes.Features.Lists.Table;
 using Notes.Features.Markdown.CommonMark;
+using Notes.Features.Markdown.References.InEditor;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
 using Notes.Features.Preferences.OnPage;
@@ -69,6 +70,7 @@ public sealed class IndexModel(Config config,
     ListDefinitionHandler listDefinitionHandler,
     ListDefinitionStore listDefinitions,
     ItemChecker itemChecker,
+    EditorReferences editorReferences,
     ItemTables itemTables,
     Features.EntrySettings.SettingsInUseReader settingsInUse,
     Features.Keywords.Editing.KeywordsDialogTexts keywordsTexts,
@@ -381,6 +383,7 @@ public sealed class IndexModel(Config config,
                 TranslationRequested = Request.Query.ContainsKey(MarkdownTranslation.Parameter),
                 LiveText = () => liveDocuments.TextOfAsync(PhysicalPath),
                 CheckItem = text => itemChecker.ProblemsOf(PhysicalPath, text),
+                FindReferences = editorReferences.FindAsync,
                 SiteHost = Request.Host.Host,
                 SiteAddress = $"{Request.Scheme}://{Request.Host}",
                 DeleteDeniedReason = deleteDeniedReason,

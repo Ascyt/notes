@@ -127,7 +127,12 @@ While a file is open, its own changes show at once, as always. A change of what 
 
 ## In the editors
 
-A reference is colored in the code editor and in the simple editor: a keyword in its own color, a path that leads somewhere in green, and what would be red in the rendered file in red.
+A reference is colored in the code editor and in the simple editor: a keyword in its own color, a path that leads somewhere in green, and what would be red in the rendered file in red. In a list, a field of the type `reference` can [give them another color](../administration/lists.md#how-a-reference-is-shown). Colors are [made readable](../administration/keywords.md#giving-an-entry-keywords) for the theme as in the rendered file.
+
+- What is colored is what is a reference in the rendered file: not one in the text of a link or in code, nor a keyword of an entry that the reader may not open. A link that leads by a reference (`[text](@johndoe)`) is colored as a whole.
+- The colors follow a moment after the last key. A reference keeps its color until then, also when it is moved.
+- A change elsewhere (another file gets the keyword, or is deleted) shows with the next change of the text, or once the page is loaded again.
+- The file as [Markdown for elsewhere](commonmark.md) has no colors.
 
 ## Earlier states
 

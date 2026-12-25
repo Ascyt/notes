@@ -42,6 +42,9 @@ public static class EditorAssets
     /// <summary>The colors of lists that count by themselves, in the code editor.</summary>
     public const string MarkdownHighlighting = "Features/Editor/MarkdownMarkup/markdown-highlighting.js";
 
+    /// <summary>The colors of references, in the code editor.</summary>
+    public const string References = "Features/Markdown/References/InEditor/editor-references.js";
+
     /// <summary>Folding in the code editor: the part the cursor is in, or everything.</summary>
     public const string Folding = "Features/Editor/editor-folding.js";
 

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
@@ -9,7 +8,7 @@ namespace Notes.Features.Markdown.References;
 
 /// <summary>References to other entries in the rendered markdown: found by <see cref="ReferenceParser"/>, shown as links.</summary>
 /// <param name="firstCharacters">What the keywords start with that may be in the text (Markdig only asks at characters that are known before).</param>
-internal sealed partial class ReferenceExtension(IEnumerable<char> firstCharacters) : IMarkdownExtension
+internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IMarkdownExtension
 {
     public void Setup(MarkdownPipelineBuilder pipeline) => pipeline.InlineParsers.Insert(0, new ReferenceParser(firstCharacters));
 
@@ -19,17 +18,13 @@ internal sealed partial class ReferenceExtension(IEnumerable<char> firstCharacte
             htmlRenderer.ObjectRenderers.Insert(0, new Renderer());
     }
 
-    /// <summary>The end of an HTML element, which is written as a path in angle brackets is.</summary>
-    [GeneratedRegex("^</[A-Za-z][A-Za-z0-9-]*>$")]
-    private static partial Regex ClosingTag();
-
     private sealed class Renderer : HtmlObjectRenderer<ReferenceInline>
     {
         protected override void Write(HtmlRenderer renderer, ReferenceInline reference)
         {
             // HTML is shown as the text it is, rather than as a path that leads nowhere
             bool isOrdinaryText = !reference.IsLookedUp
-                || (reference.Target is null && reference.Written is { } written && ClosingTag().IsMatch(written));
+                || (reference.Target is null && reference.Written is { } written && ReferenceInline.IsClosingTag(written));
             // (The description of an image has no elements, and a link can't have another link in it)
             if (!renderer.EnableHtmlForInline || isOrdinaryText || reference.IsInLink)
             {

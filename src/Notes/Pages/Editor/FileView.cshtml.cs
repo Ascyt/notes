@@ -11,6 +11,7 @@ using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.CommonMark;
+using Notes.Features.Markdown.References.InEditor;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
 
@@ -26,8 +27,9 @@ namespace Notes.Pages.Editor;
 /// someone else saved meanwhile.
 /// </param>
 /// <param name="IsTranslation">Whether it is the file as Markdown for elsewhere instead (<see cref="FileView.Translation"/>).</param>
+/// <param name="References">The references in the text, which the editor colors; none in what is no Markdown.</param>
 public sealed record FileEditorOptions(bool CanWrite, string Contents, string Language, string MonacoPath, string ReadOnlyMessage,
-    bool SuggestsWords, uint Version, bool IsTranslation);
+    bool SuggestsWords, uint Version, bool IsTranslation, IReadOnlyList<ColoredReference> References);
 
 /// <summary>A file as an earlier state has it (<c>?before=</c> or <c>?commit=</c>), shown instead of the one on disk.</summary>
 /// <param name="Shown">Which state it is, as the address has it.</param>
@@ -146,6 +148,12 @@ public class FileView : PageModel
     /// <summary>Tells what is wrong with a text of the file as an item, for the file as it is now.</summary>
     public Func<string, IReadOnlyList<Features.Lists.ItemProblem>?>? CheckItem { get; init; }
 
+    /// <summary>The references in the text of the editor, for their colors.</summary>
+    public IReadOnlyList<ColoredReference> References { get; private set; } = [];
+
+    /// <summary>Finds the references in a text of the file, for a page of it.</summary>
+    public Func<string, MarkdownPage, Task<IReadOnlyList<ColoredReference>>>? FindReferences { get; init; }
+
     /// <summary>
     /// Whether the file is shown as one whose contents can't be read as text: it is binary, or text too large to be shown (<see
     /// cref="IsTooLarge"/>).
@@ -229,6 +237,8 @@ public class FileView : PageModel
             Preview = await previews.RenderAsync(Contents, page);
         else if (IsMarkdown && TranslationRequested)
             Translation = await previews.TranslateAsync(Contents, page, SiteAddress);
+        else if (IsMarkdown && FindReferences is not null)
+            References = await FindReferences(Contents, page);
     }
 
     /// <summary>The contents of the file that is shown: as the earlier state has it, or on disk (which a save may replace meanwhile).</summary>

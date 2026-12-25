@@ -370,7 +370,23 @@ interface ShownEditor {
     read(): { text: string; selection: TextSelection } | null;
     apply(change: TextChange): void;
     focus(): void;
+    rangeIn(editor: MonacoCodeEditor, start: number, end: number): MonacoRange;
 }
+
+/** As the server tells it (EditorReferences.cs). The colors are null for the usual one. */
+interface ColoredReference {
+    start: number;
+    end: number;
+    isFound: boolean;
+    onLight: string | null;
+    onDark: string | null;
+}
+
+interface EditorReferences {
+    bind(editor: MonacoCodeEditor, options: { text: string; references: ColoredReference[]; asksServer: boolean }): void;
+}
+
+declare var editorReferences: EditorReferences;
 
 interface EditorToolbar {
     bindToMonaco(editor: MonacoCodeEditor): void;
