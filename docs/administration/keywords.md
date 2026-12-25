@@ -22,17 +22,20 @@ A file shows the same to everyone who may read what it mentions, so keywords are
 
 The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with everything about keywords that is set for the entry. It is green if anything is, and gray otherwise.
 
+![The keywords of a directory](../screenshots/keywords-desktop.png)
+
 | | Of a directory | Of a file |
 |---|---|---|
 | **Keywords** | Its own ([`keywords`](#giving-an-entry-keywords)) | Its own |
 | **Default values** | What the keywords of the entries in it have in common ([`default`](#what-keywords-have-in-common)) | What applies to the keywords of this file, read-only |
 | **Include keywords from** | Whose keywords the files in it can use ([`includeFrom`](#using-keywords)) | Not there: the directory decides it |
 
-1. Each part has a small editor with the text of that property, comments included. It is the editor of the option `editor`, so the simple one on phones. A part that isn't set is empty, and emptying one unsets it.
+1. Each part has a small editor with the text of that property, comments included. It is the editor of the option `editor`, so the simple one on phones. A part that isn't set is empty, and emptying one unsets it. A comment can only be inside of the brackets.
 2. Below the keywords is each of them as it is written in a file, with the prefixes that apply to it: `johndoe` in the list is shown as `@johndoe` where the directory sets `"namePrefix": "@"`. It follows what is typed.
 3. The default values of a file are put together from all the directories above it, in the same format, as if a single one had set them. Which directories they are from isn't said.
 4. The dialog of a directory doesn't show the keywords of its files. Those are in the dialog of each file.
-5. Saving checks the parts that were changed, says what is wrong at the part it is in, and changes nothing else in the `.keywords.json`: its comments and layout stay. If there is no file yet, one is made.
+5. Saving checks the parts that were changed, says what is wrong at the part it is in, and changes nothing else in the `.keywords.json`: its comments and layout stay. If there is no file yet, one is made. The dialog closes once everything is saved. If two people save the same part, the later one counts.
+6. If the `.keywords.json` isn't valid, nothing in it counts, so the button is gray. The dialog says so, and what is wrong in a part that it shows can be put right there. If it isn't JSON at all, or of a later version, it has to be put right on the server.
 
 Who has the button is up to the [permissions](permissions.md#what-they-mean): with `keywordsAllow` everything can be changed, with `keywordsReadonly` the dialog opens without Save and its text can't be changed, and for everyone else there is no button. An earlier state has none either. This is only about the dialog. Whoever can read an entry can use and see its keywords in files, whatever these lists say.
 

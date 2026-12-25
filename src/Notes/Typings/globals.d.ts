@@ -186,7 +186,7 @@ interface EditorZoom {
     zoomIn(): void;
     zoomOut(): void;
     reset(): void;
-    onChange(listener: (factor: number) => void): void;
+    onChange(listener: (factor: number) => void): () => void;
     bindZoomKeys(element: HTMLElement): void;
 }
 
@@ -198,6 +198,7 @@ interface CreateEditorOptions {
     readOnly?: boolean;
     readOnlyMessage?: string;
     suggestsWords?: boolean;
+    isSmall?: boolean;
     onBeforeCreate?: (monaco: MonacoApi) => void;
 }
 

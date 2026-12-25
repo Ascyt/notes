@@ -61,6 +61,10 @@ public class ToolbarTexts
     public virtual string ViewConfiguration(bool isFile)
         => isFile ? "View the configuration of this file" : "View the configuration of this directory";
 
+    /// <param name="canChange">False for who may only see them.</param>
+    public virtual string Keywords(bool isFile, bool canChange)
+        => (canChange ? "Edit" : "View") + (isFile ? " the keywords of this file" : " the keywords of this directory");
+
     public virtual string EditPermissions(bool isFile)
         => isFile ? "Edit the permissions of this file" : "Edit the permissions of this directory";
 

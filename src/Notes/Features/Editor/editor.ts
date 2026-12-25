@@ -5,6 +5,7 @@
 //       value, language,  what it starts with, and how that is highlighted
 //       uri,              if given, the editor edits a model of that name (needed to tie a JSON schema to it, see onBeforeCreate)
 //       readOnly, readOnlyMessage,
+//       isSmall           for one of a few lines, in a dialog: without what takes room, and what pops up may be larger than it
 //       suggestsWords     false leaves out the suggestions of words of the text while typing (in prose they are more in the way than of help)
 //       onBeforeCreate    function(monaco), called before the editor is made, e.g. to set up a language
 //   })                    returns a promise of the editor
@@ -20,7 +21,7 @@
 //   editorZoom.zoomIn(), zoomOut(), reset()
 //   editorZoom.factor             1 is the usual size
 //   editorZoom.canZoomIn, canZoomOut
-//   editorZoom.onChange(listener) called with the factor now and on every change
+//   editorZoom.onChange(listener) called with the factor now and on every change, until what it returns is called
 //   editorZoom.bindZoomKeys(element)  Ctrl+Plus/Minus/0 and Ctrl+scroll on that element zoom
 // The zoom buttons of the toolbar, if the page has them, are disabled at the limits, and where the zoom can't be changed. So this script comes
 // after the toolbar.
@@ -72,6 +73,7 @@
         onChange(listener) {
             zoomListeners.push(listener);
             listener(this.factor);
+            return () => { zoomListeners.splice(zoomListeners.indexOf(listener), 1); };
         },
         bindZoomKeys(element) {
             element.addEventListener('keydown', function (e) {
@@ -129,7 +131,12 @@
                 loader.src = base + '/loader.js';
                 loader.onload = function () {
                     require.config({ paths: { vs: base } });
-                    require(['vs/editor/editor.main'], function () { defineMidnight(); resolve(); }, reject);
+                    require(['vs/editor/editor.main'], function () {
+                        // (A page may load other libraries later, such as those for math and diagrams: they are to be found on window)
+                        define.amd = undefined;
+                        defineMidnight();
+                        resolve();
+                    }, reject);
                 };
                 loader.onerror = reject;
                 document.head.appendChild(loader);
@@ -193,6 +200,13 @@
             settings.wordBasedSuggestions = 'off';
             settings.quickSuggestions = false; // nor anything else popping up by itself
         }
+        if (options.isSmall) {
+            settings.fixedOverflowWidgets = true;
+            settings.minimap = { enabled: false };
+            settings.lineNumbers = 'off';
+            settings.folding = false;
+            settings.scrollBeyondLastLine = false;
+        }
         if (options.uri)
             settings.model = monaco.editor.createModel(options.value, options.language, monaco.Uri.parse(options.uri));
         else {
@@ -233,8 +247,9 @@
     // The editor's text follows the zoom of the page's editors, and its keys zoom it
     function followZoom(element: HTMLElement, editor: MonacoCodeEditor | MonacoDiffEditor): void {
         window.editorZoom.bindZoomKeys(element);
-        window.editorZoom.onChange(function (factor) {
+        const stop = window.editorZoom.onChange(function (factor) {
             editor.updateOptions({ fontSize: Math.round(MONACO_FONT_SIZE * factor) });
         });
+        editor.onDidDispose(stop);
     }
 })();

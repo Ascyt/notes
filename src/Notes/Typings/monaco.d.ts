@@ -65,6 +65,7 @@ interface MonacoModel {
     applyEdits(edits: MonacoEdit[]): void;
     /** 0: line breaks as LF, 1: as CRLF. */
     setEOL(sequence: number): void;
+    dispose(): void;
 }
 
 /** What onDidChangeModelContent tells: each change as a range of the text before it. */
@@ -87,6 +88,11 @@ interface MonacoEditorOptions {
     useInlineViewWhenSpaceIsLimited?: boolean;
     originalEditable?: boolean;
     lineNumbers?: 'on' | 'off' | ((lineNumber: number) => string);
+    minimap?: { enabled: boolean };
+    folding?: boolean;
+    scrollBeyondLastLine?: boolean;
+    /** What pops up isn't cut off at the edge of the editor. */
+    fixedOverflowWidgets?: boolean;
 }
 
 /** Something shown over the editor, at one of its edges (Monaco's IOverlayWidget). */
@@ -164,12 +170,16 @@ interface MonacoCodeEditor {
     addContentWidget(widget: MonacoContentWidget): void;
     layoutContentWidget(widget: MonacoContentWidget): void;
     removeContentWidget(widget: MonacoContentWidget): void;
+    onDidDispose(listener: () => void): unknown;
+    /** (Not the model that was made for it.) */
+    dispose(): void;
 }
 
 interface MonacoDiffEditor {
     setModel(model: { original: MonacoModel; modified: MonacoModel }): void;
     getOriginalEditor(): MonacoCodeEditor;
     getModifiedEditor(): MonacoCodeEditor;
+    onDidDispose(listener: () => void): unknown;
     updateOptions(options: MonacoEditorOptions): void;
 }
 
@@ -205,11 +215,14 @@ interface MonacoApi {
         getLanguages(): Array<{ id: string; loader?: () => Promise<{ language: MonacoMonarchLanguage }> }>;
         setMonarchTokensProvider(language: string, provider: MonacoMonarchLanguage): unknown;
         registerFoldingRangeProvider(language: string, provider: { provideFoldingRanges(model: MonacoModel): TextLines[] }): unknown;
-        json: { jsonDefaults: { setDiagnosticsOptions(options: object): void } };
+        json: { jsonDefaults: { readonly diagnosticsOptions: object; setDiagnosticsOptions(options: object): void } };
     };
 }
 
 declare var monaco: MonacoApi;
+
+/** What Monaco's modules are defined with (loader.js). Other libraries only look at `amd`. */
+declare const define: { amd?: object };
 
 /** Monaco's AMD loader (loader.js). */
 declare const require: {

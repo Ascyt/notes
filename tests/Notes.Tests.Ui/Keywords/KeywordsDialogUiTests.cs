@@ -1,0 +1,130 @@
+using Microsoft.Playwright;
+
+namespace Notes.Tests.Ui.Keywords;
+
+/// <summary>The dialog of the keywords of an entry (_KeywordsModal.cshtml), in the pages it opens over.</summary>
+public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
+{
+    private ILocator Dialog => Page.Locator("#keywords-modal");
+    private ILocator Names => Dialog.Locator("[data-names] code");
+    private ILocator Save => Dialog.Locator("[data-save]");
+
+    private ILocator Part(string key) => Dialog.Locator($"[data-part='{key}']");
+
+    private void Permit() => Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"], keywordsReadonly: ["u:bob"])));
+
+    /// <summary>With its shortcut, once its code editors are there.</summary>
+    private async Task OpenDialogAsync(int editors)
+    {
+        await Page.Keyboard.PressAsync("k");
+        await Expect(Dialog.Locator(".monaco-editor .view-lines")).ToHaveCountAsync(editors);
+    }
+
+    private Task SetAsync(string part, string text)
+        => Page.EvaluateAsync("([part, text]) => monaco.editor.getModels().find(model => model.uri.path === `/keywords/${part}.json`).setValue(text)",
+            new[] { part, text });
+
+    [Fact]
+    public async Task The_parts_of_a_directory_are_changed_checked_and_saved()
+    {
+        Permit();
+        Tree.Keywords("", Cfg.Keywords("\"default\": { \"namePrefix\": \"@\" }"));
+        await OpenAsync("/docs");
+        await Expect(Page.Locator("#keywords-button")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-secondary"));
+        await OpenDialogAsync(3);
+        await ExpectDisabledWithReason(Save);
+
+        // How they are written follows what is typed, also while that isn't finished
+        await SetAsync("keywords", "[{ \"name\": \"docs\" }, /* \"//\" */ { \"name\": \"Hey!\" }, { \"name\": \"d//x\", \"inherit\": false, \"requireExplicitTag\": true }]");
+        await Expect(Names).ToHaveTextAsync(["@docs", "<@Hey!>", "<d//x>"]);
+        await SetAsync("keywords", "[{ \"name\": \"docs\" }, ");
+        await Expect(Names).ToHaveCountAsync(3);
+
+        await Page.Keyboard.PressAsync("Control+s");
+        await Expect(Part("keywords").Locator("[data-problem]")).ToContainTextAsync("Not valid JSON");
+        Assert.Null(Tree.ReadKeywords("docs"));
+
+        await SetAsync("keywords", "[{ \"name\": \"docs\" }]");
+        await SetAsync("default", "{ \"type\": \"link\" }");
+        await Save.ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        await Expect(ToastOf("success")).ToBeVisibleAsync();
+        await Expect(Page.Locator("#keywords-button")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-success"));
+        Assert.Contains("\"default\": { \"type\": \"link\" }", Tree.ReadKeywords("docs"));
+
+        // Opened again (its editors are new ones), it has what was saved; what isn't is asked about
+        await OpenDialogAsync(3);
+        await Expect(Names).ToHaveTextAsync(["@docs"]);
+        await SetAsync("default", "");
+        bool leaves = false;
+        int asked = 0;
+        Page.Dialog += async (_, dialog) =>
+        {
+            asked++;
+            await (leaves ? dialog.AcceptAsync() : dialog.DismissAsync());
+        };
+        await Dialog.Locator(".btn-close").ClickAsync();
+        await Expect(Dialog).ToBeVisibleAsync();
+        leaves = true;
+        await Dialog.Locator(".btn-close").ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        Assert.Equal(2, asked);
+        Assert.Equal(0, await Page.EvaluateAsync<int>("() => monaco.editor.getModels().length"));
+    }
+
+    [Fact]
+    public async Task Over_the_editor_of_a_file_it_leaves_that_as_it_is()
+    {
+        Permit();
+        Tree.Keywords("docs", Cfg.Keywords("\"default\": { \"namePrefix\": \"#\" }"));
+        await OpenAsync("/docs/a.md?edit");
+        await WaitForEditorAsync();
+        await Page.Locator("#keywords-button").ClickAsync();
+        await Expect(Dialog.Locator(".monaco-editor .view-lines")).ToHaveCountAsync(2);
+
+        // The default values can't be typed into, and the file's text isn't what Ctrl+S saves here
+        Assert.True(await Page.EvaluateAsync<bool>("""
+            () => monaco.editor.getEditors().find(editor => editor.getModel().uri.path === '/keywords/default.json')
+                .getOption(monaco.editor.EditorOption.readOnly)
+            """));
+        await SetAsync("keywords", "[{ \"name\": \"a\" }]");
+        await Page.Keyboard.PressAsync("Control+s");
+        await Expect(Dialog).ToHaveCountAsync(0);
+        Assert.Contains("[{ \"name\": \"a\" }]", Tree.ReadKeywords("docs"));
+        Assert.Equal("a", Tree.Read("docs/a.md"));
+        Assert.Equal("a", await Page.EvaluateAsync<string>("() => window.editor.getValue()"));
+    }
+
+    [Fact]
+    public async Task With_the_simple_editor_it_has_text_fields()
+    {
+        Permit();
+        await OpenAsync("/docs/a.md?editor=simple");
+        await Page.Locator("#keywords-button").ClickAsync();
+        ILocator field = Part("keywords").Locator("textarea");
+        await Expect(field).ToBeFocusedAsync();
+        await field.FillAsync("[{ \"name\": \"a\" }]");
+        await Expect(Names).ToHaveTextAsync(["a"]);
+        await Save.ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        Assert.Contains("[{ \"name\": \"a\" }]", Tree.ReadKeywords("docs"));
+        Assert.False(await Page.EvaluateAsync<bool>("() => 'monaco' in window"));
+    }
+
+    [Fact]
+    public async Task Who_may_only_see_them_can_not_type()
+    {
+        Permit();
+        Tree.Keywords("docs", Cfg.Keywords("\"keywords\": [{ \"name\": \"docs\" }]"));
+        IBrowserContext bob = await NewContextAsync(Users.Bob);
+        IPage page = await bob.NewPageAsync();
+        _ = await page.GotoAsync("/docs");
+        await page.Keyboard.PressAsync("k");
+        ILocator dialog = page.Locator("#keywords-modal");
+        await Expect(dialog.Locator(".monaco-editor .view-lines")).ToHaveCountAsync(1);
+        await Expect(dialog.Locator("[data-save]")).ToHaveCountAsync(0);
+        await Expect(dialog.Locator("[data-names] code")).ToHaveTextAsync(["docs"]);
+        Assert.True(await page.EvaluateAsync<bool>("() => monaco.editor.getEditors()[0].getOption(monaco.editor.EditorOption.readOnly)"));
+        await bob.DisposeAsync();
+    }
+}

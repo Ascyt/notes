@@ -111,6 +111,32 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
     }
 
     [Fact]
+    public Task Keywords_of_a_directory()
+    {
+        Tree.Perms("docs/staff", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"])));
+        Tree.Keywords("docs/staff", """
+            {
+                "version": "1.0.0",
+                "keywords": [
+                    { "name": "@staff" },
+                    { "name": "@us", "type": "link", "title": "all of us" } // shorter
+                ],
+                "default": { "namePrefix": "@", "type": "link" }
+            }
+            """);
+        return CaptureAsync("keywords", Users.Alice, "/docs/staff", async page =>
+        {
+            await page.Keyboard.PressAsync("k");
+            ILocator editors = page.Locator("#keywords-modal .keywords-editor .view-lines, #keywords-modal .keywords-editor > textarea");
+            await Assertions.Expect(editors).ToHaveCountAsync(3);
+            await Assertions.Expect(page.Locator("#keywords-modal [data-names] code")).ToHaveCountAsync(2);
+            // (Colored by Monaco once it has loaded what it needs for that)
+            if (await page.Locator("#keywords-modal .monaco-editor").CountAsync() > 0)
+                await Assertions.Expect(page.Locator("#keywords-modal [class*='mtk']").Nth(8)).ToBeVisibleAsync();
+        });
+    }
+
+    [Fact]
     public Task Card_of_a_reference()
     {
         _ = Tree.File("docs/people/john.md", """

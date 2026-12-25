@@ -1,0 +1,65 @@
+@using Microsoft.Extensions.Options
+@using Notes.Features.Components.Assets
+@using Notes.Features.Editor
+@using Notes.Features.Keywords
+@model Notes.Features.Keywords.Editing._KeywordsModal
+@inject Notes.Features.Keywords.Editing.KeywordsDialogTexts Texts
+@inject EditorTexts EditorTexts
+@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
+@inject IOptions<ComponentAssets> Assets
+
+@* Everything that is set about the keywords of an entry, part by part, each in an editor that _KeywordsModal.ts makes *@
+@{
+    string? editorScript = Assets.Value.AddressOf(EditorAssets.Editor) is { } address ? UniqueAddresses.Of(Context, address) : null;
+}
+<modal id="keywords-modal" title="@Texts.Title(Model.IsFile)" title-icon="fa-solid fa-hashtag" close-label="@Texts.Close" large scrollable>
+    <div class="modal-body">
+        @if (Model.Warning is not null)
+        {
+            <div class="alert alert-warning small keywords-problem" role="alert" data-warning>@Model.Warning</div>
+        }
+        @if (Model.IsReadOnly && Model.Warning is null)
+        {
+            <p class="small text-secondary">@Texts.IsReadOnly</p>
+        }
+        @foreach (Notes.Features.Keywords.Editing.KeywordsPart part in Model.Parts)
+        {
+            bool canChange = Model.CanChange(part);
+            string headingId = "keywords-heading-" + part.Key;
+            <section class="mb-4" data-part="@part.Key">
+                <h3 class="h6 mb-1" id="@headingId">@Texts.Heading(part.Key, part.IsApplied)</h3>
+                <p class="small text-secondary mb-2">
+                    @Texts.About(part.Key, Model.IsFile, part.IsApplied)
+                    @if (canChange && Texts.Example(part.Key) is { Length: > 0 } example)
+                    {
+                        <text>@Texts.ForExample <code>@example</code></text>
+                    }
+                </p>
+                @if (canChange || part.Text != "")
+                {
+                    <div class="keywords-editor" data-editor aria-labelledby="@headingId"></div>
+                }
+                else
+                {
+                    <p class="small fst-italic mb-0">@Texts.NothingSet</p>
+                }
+                <div class="alert alert-danger small keywords-problem mt-2 mb-0" role="alert" data-problem hidden="@(part.Problem is null)">@part.Problem</div>
+                @if (part.Key == KeywordsParser.KeywordsKey)
+                {
+                    <p class="small mt-2 mb-0" data-names hidden>@Texts.WrittenAs <span></span></p>
+                }
+            </section>
+        }
+        @Html.AntiForgeryToken()
+        <script type="application/json" data-options>@Json.Serialize(Model.Options(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), editorScript))</script>
+        <script-texts id="keywords-texts" texts="@Texts"/>
+        @* (For the script of the editor, where the page doesn't have it) *@
+        <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
+    </div>
+    <modal-footer cancel-label="@Texts.Close">
+        @if (!Model.IsReadOnly)
+        {
+            <button type="button" class="btn btn-primary" data-save key="^s">@Texts.Save</button>
+        }
+    </modal-footer>
+</modal>

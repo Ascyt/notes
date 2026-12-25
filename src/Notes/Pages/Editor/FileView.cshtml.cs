@@ -81,6 +81,12 @@ public class FileView : PageModel
     /// <summary>What the user may do with the configuration of the file; the page has the way to it if they may open it.</summary>
     public ConfigAccess ConfigAccess { get; init; }
 
+    /// <summary>What the user may do with the keywords of the file: nothing in an earlier state.</summary>
+    public KeywordsAccess KeywordsAccess { get; init; } = KeywordsAccess.None;
+
+    /// <summary>Whether anything is set about them.</summary>
+    public bool HasKeywords { get; init; }
+
     /// <summary>
     /// For an image, video or audio file: the media before and after it in the grid of its directory (in the state that is shown), which the
     /// toolbar leads

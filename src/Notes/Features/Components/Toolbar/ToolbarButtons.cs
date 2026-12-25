@@ -173,6 +173,15 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config", HasPeek: true);
 
     /// <summary>
+    /// Opens the keywords of the entry (_KeywordsModal.ts). Only for those who may see how they are set, and like <see cref="Permissions"/> not
+    /// there at all for anyone else.
+    /// </summary>
+    /// <param name="hasSome">Whether anything is set about them.</param>
+    public ToolbarButton Keywords(bool isFile, bool hasSome, bool canChange)
+        => new(Id: "keywords-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-hashtag", Label: texts.Keywords(isFile, canChange), Key: "k",
+            Tone: hasSome ? ToolbarTone.Success : ToolbarTone.Secondary);
+
+    /// <summary>
     /// The way to the definition that makes a directory a list (docs/administration/lists.md): for everyone where there is one, otherwise only for
     /// those who may make one.
     /// </summary>

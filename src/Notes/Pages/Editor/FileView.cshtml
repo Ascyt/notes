@@ -68,6 +68,8 @@
         toolbarButtons.Add(Buttons.Permissions(isFile: true));
     if (Model.ConfigAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.Config(isFile: true, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
+    if (Model.KeywordsAccess >= KeywordsAccess.Read)
+        toolbarButtons.Add(Buttons.Keywords(isFile: true, Model.HasKeywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
     {
         toolbarButtons.Add(Buttons.Preferences());
@@ -99,6 +101,10 @@
 @if (!Model.ShowsEarlierState)
 {
     <script component-asset="@Notes.Features.Information._InformationModal.Script"></script>
+}
+@if (Model.KeywordsAccess >= KeywordsAccess.Read)
+{
+    <script component-asset="@Notes.Features.Keywords.Editing._KeywordsModal.Script"></script>
 }
 @if (Model.IsSelected is not null)
 {

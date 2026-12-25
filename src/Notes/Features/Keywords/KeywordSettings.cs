@@ -58,6 +58,9 @@ public sealed record DirectoryKeywords(IReadOnlyList<KeywordSource>? IncludeFrom
 
     public bool SaySomething => IncludeFrom is not null || Default is not null || Own.Count > 0 || OfFiles.Values.Any(keywords => keywords.Count > 0);
 
+    /// <summary>Whether anything is set that the dialog of the entry shows: of a file in the directory, or of the directory itself (null).</summary>
+    public bool HasSome(string? file) => Of(file).Count > 0 || (file is null && (IncludeFrom is not null || Default is not null));
+
     /// <summary>Those of a file in the directory, or of the directory itself (null).</summary>
     public IReadOnlyList<Keyword> Of(string? file) => file is null ? Own : OfFiles.GetValueOrDefault(file) ?? [];
 }

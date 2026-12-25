@@ -50,6 +50,8 @@
         toolbarButtons.Add(Buttons.Permissions(isFile: false));
     if (Model.ConfigAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.Config(isFile: false, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
+    if (Model.KeywordsAccess >= KeywordsAccess.Read)
+        toolbarButtons.Add(Buttons.Keywords(isFile: false, Model.HasKeywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
     if (Model.ListDefinitionAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.ListDefinition(isList: !Model.ListDefinition.IsMissing, canChange: Model.ListDefinitionAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
@@ -84,6 +86,10 @@
 @if (!Model.ShowsEarlierState)
 {
     <script component-asset="@Notes.Features.Information._InformationModal.Script"></script>
+}
+@if (Model.KeywordsAccess >= KeywordsAccess.Read)
+{
+    <script component-asset="@Notes.Features.Keywords.Editing._KeywordsModal.Script"></script>
 }
 @if (Model.HistoryButton.CanBeUsed)
 {

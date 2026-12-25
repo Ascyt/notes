@@ -22,6 +22,7 @@ using Notes.Features.History;
 using Notes.Features.HistoryViewing;
 using Notes.Features.ImageConversion;
 using Notes.Features.Information;
+using Notes.Features.Keywords.Editing;
 using Notes.Features.KillSwitch;
 using Notes.Features.Lists;
 using Notes.Features.Live;
@@ -138,6 +139,7 @@ public static class NotesHosting
         _ = services.AddEditor();
         _ = services.AddMarkdown();
         _ = services.AddLists();
+        _ = services.AddKeywordsEditing();
         _ = services.AddMedia();
         _ = services.AddInformation();
         _ = services.AddHistory();

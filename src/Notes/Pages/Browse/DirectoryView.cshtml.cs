@@ -184,6 +184,12 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>What the user may do with the configuration of the directory; the page has the way to it if they may open it.</summary>
     public ConfigAccess ConfigAccess { get; init; }
 
+    /// <summary>What the user may do with the keywords of the directory: nothing in an earlier state.</summary>
+    public KeywordsAccess KeywordsAccess { get; init; } = KeywordsAccess.None;
+
+    /// <summary>Whether anything is set about them.</summary>
+    public bool HasKeywords { get; init; }
+
     /// <summary>
     /// The parameter with which an admin asks to see also the entries that aren't listed for them, marked (everyone else is refused it).
     /// </summary>

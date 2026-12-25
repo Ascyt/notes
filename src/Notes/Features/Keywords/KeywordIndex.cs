@@ -39,6 +39,12 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
             ? new KeywordSet(own) : KeywordSet.Empty);
     }
 
+    /// <summary>
+    /// What the directories above the entry (its virtual path) say about its keywords, put together as if a single one did. It sets nothing if
+    /// none does.
+    /// </summary>
+    public KeywordDefault DefaultFor(string virtualPath) => DefaultFor(Current(), virtualPath);
+
     private Snapshot Current()
     {
         if (_snapshot is { } known && known.SettingsVersion == store.SettingsVersion)
@@ -102,19 +108,28 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
         return keywords;
     }
 
-    /// <summary>The keyword of the entry with what the directories above it say: all of their prefixes, and otherwise the nearest one that says it.</summary>
+    /// <summary>The keyword of the entry with what the directories above it say.</summary>
     private static EntryKeyword Resolve(Snapshot snapshot, string virtualPath, Keyword keyword)
     {
-        string name = keyword.Name;
-        KeywordStyle style = keyword.Style;
-        string? nearest = keyword.Inherit ? ParentOf(virtualPath) : null;
+        if (!keyword.Inherit)
+            return new EntryKeyword(keyword.Name, virtualPath, keyword.Style);
+        KeywordDefault common = DefaultFor(snapshot, virtualPath);
+        return new EntryKeyword(common.NamePrefix + keyword.Name, virtualPath, keyword.Style.Over(common.Style));
+    }
+
+    // (All of their prefixes, and otherwise the nearest one that says it)
+    private static KeywordDefault DefaultFor(Snapshot snapshot, string virtualPath)
+    {
+        string prefix = "";
+        KeywordStyle style = new();
+        string? nearest = ParentOf(virtualPath);
         for (string? above = nearest; above is not null; above = ParentOf(above))
             if (snapshot.Directories.GetValueOrDefault(above)?.Default is { } common && (common.Recursive || above == nearest))
             {
-                name = common.NamePrefix + name;
+                prefix = common.NamePrefix + prefix;
                 style = style.Over(common.Style);
             }
-        return new EntryKeyword(name, virtualPath, style);
+        return new KeywordDefault(Recursive: false, prefix, style);
     }
 
     /// <summary>The virtual path of the directory above, or null for the root.</summary>

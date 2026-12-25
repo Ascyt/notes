@@ -84,8 +84,9 @@ public static partial class ConfigText
     /// (null). Null if the text can't be edited.
     /// </summary>
     public static string? SetKeywords(string text, string? file, string keywords)
-        => file is null ? SetProperty(text, KeywordsParser.KeywordsKey, keywords.Replace("\n", "\n    "))
-            : SetFileProperty(WithFiles(text), file, KeywordsParser.KeywordsKey, keywords);
+        => file is null ? SetProperty(text, KeywordsParser.KeywordsKey, Indented(text, KeywordsParser.KeywordsKey, keywords))
+            : SetFileProperty(WithFiles(text), file, KeywordsParser.KeywordsKey,
+                Indented(GetFileBody(text, file) ?? "{}", KeywordsParser.KeywordsKey, keywords));
 
     /// <summary>The keywords of an entry as they are written in the text of a <c>.keywords.json</c>, or null if it has none.</summary>
     public static string? GetKeywords(string text, string? file)

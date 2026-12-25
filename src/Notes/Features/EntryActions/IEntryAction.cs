@@ -20,6 +20,12 @@ public enum AccessNeeded
     /// <summary>The user may also save it. Otherwise 403 for who may open it, and as <see cref="SeesConfiguration"/> for everyone else.</summary>
     ChangesConfiguration,
 
+    /// <summary>
+    /// The user may change the keywords of the entry (<see cref="Auth.AccessTree.GetKeywordsAccess"/>). Otherwise as
+    /// <see cref="ChangesConfiguration"/>.
+    /// </summary>
+    ChangesKeywords,
+
     /// <summary>The user is an admin, who may see and change the permissions. Nobody else is told that there is such a thing.</summary>
     ManagesPermissions,
 }
