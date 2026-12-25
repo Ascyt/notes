@@ -11,7 +11,7 @@ public sealed class ToolbarGroupsTests
         ToolbarButtons buttons = new(new ToolbarTexts());
         _Toolbar toolbar = new()
         {
-            Buttons = [buttons.Save(), buttons.ZoomIn(), buttons.Preferences(), buttons.Commits(), buttons.History(), buttons.Download(isFile: true), buttons.Edit()]
+            Buttons = [buttons.Save(), buttons.ZoomIn(), buttons.Preferences(isInUse: false), buttons.Commits(), buttons.History(), buttons.Download(isFile: true), buttons.Edit()]
         };
 
         Assert.Equal(["save-button zoom-in-button", "preferences-button", "commits-button history-button", "download-button", "edit-button"],

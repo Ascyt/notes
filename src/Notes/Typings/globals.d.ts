@@ -396,6 +396,7 @@ interface Document {
 
 declare var setButtonDisabled: (button: HTMLElement, reason: string | null | undefined) => void;
 declare var setButtonBusy: (button: HTMLElement, busy: boolean) => void;
+declare var showSettingsInUse: (button: HTMLElement, isInUse: boolean) => void;
 declare var whileBusy: <T>(work: (cover: BusyCover) => Promise<T> | T, options?: BusyOptions) => Promise<T>;
 declare var isBusy: () => boolean;
 declare var decodeAddress: (address: string) => string;
@@ -510,6 +511,7 @@ interface LocalPreferences {
 }
 
 interface PageOptions {
+    readonly entryPath: string;
     value(name: string): unknown;
     disabledReason(name: string): string | null;
     save(values: Record<string, unknown>): void;

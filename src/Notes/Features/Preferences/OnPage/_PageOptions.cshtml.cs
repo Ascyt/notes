@@ -26,6 +26,9 @@ public sealed class _PageOptions
     /// <summary>What applies on the page.</summary>
     public const string Script = "Features/Preferences/OnPage/page-options.js";
 
+    /// <summary>The color of the button that leads to the preferences of the entry, for the pages that have it.</summary>
+    public const string ButtonScript = "Features/Preferences/OnPage/preferences-button.js";
+
     /// <summary>The paths the options are looked for at, the most specific first, with a leading <c>/</c> (for the local preferences).</summary>
     public required IReadOnlyList<string> Paths { get; init; }
 

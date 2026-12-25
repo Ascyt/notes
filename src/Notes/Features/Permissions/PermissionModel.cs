@@ -140,6 +140,18 @@ public sealed record PermsBlock(
         None, None, None);
 
     /// <summary>
+    /// Whether it says anything but what the app writes for every new entry: to inherit, and to be listed for who is logged in
+    /// (<see cref="ConfigText.DefaultListed"/>).
+    /// </summary>
+    public bool SetsSomething
+        => !Inherit || ListedAllow.Any(principal => principal != Principal.LoggedIn)
+            || new[]
+            {
+                RwAllow, RwReadOnly, RwDeny, CdAllow, CdCreateOnly, CdDeny, HistoryAllow, HistoryExistingOnly, HistoryDeny, ListedDeny,
+                ConfigAllow, ConfigReadOnly, ConfigDeny, KeywordsAllow, KeywordsReadOnly, KeywordsDeny
+            }.Any(list => list.Count > 0);
+
+    /// <summary>
     /// What the block says about the configuration of the entry for the user, or null if it says nothing about it. Decided like
     /// <see cref="DecideRead"/>.
     /// </summary>

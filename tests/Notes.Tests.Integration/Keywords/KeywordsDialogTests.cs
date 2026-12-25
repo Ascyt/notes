@@ -107,11 +107,11 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         foreach (string part in new[] { "default", "includeFrom", "files", "version" })
             await AssertStatus(HttpStatusCode.BadRequest, await SaveAsync(Users.Alice, "/docs/a.md", (part, "null")));
 
-        // None any more: the button is gray again, and the entry of the file gone
+        // None any more: the button isn't green any more, and the entry of the file gone
         Assert.Matches("keywords-button[^>]*text-success", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md")));
         await AssertStatus(HttpStatusCode.OK, await SaveAsync(Users.Alice, "/docs/a.md", ("keywords", " ")));
         Assert.DoesNotContain("a.md", Tree.ReadKeywords("docs"));
-        Assert.Matches("keywords-button[^>]*text-secondary", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md")));
+        Assert.Matches("keywords-button[^>]*text-body", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md")));
     }
 
     [Fact]

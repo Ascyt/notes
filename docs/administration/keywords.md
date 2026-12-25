@@ -20,7 +20,7 @@ A file shows the same to everyone who may read what it mentions, so keywords are
 
 ## The keywords button
 
-The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with everything about keywords that is set for the entry. It is green if anything is, and gray otherwise.
+The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`) opens a dialog with everything about keywords that is set for the entry. It is green if anything is, [like the buttons of the other settings](../usage/organizing.md#the-settings-of-an-entry).
 
 ![The keywords of a directory](../screenshots/keywords-desktop.png)
 
@@ -35,7 +35,7 @@ The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`)
 3. The default values of a file are put together from all the directories above it, in the same format, as if a single one had set them. Which directories they are from isn't said.
 4. The dialog of a directory doesn't show the keywords of its files. Those are in the dialog of each file.
 5. Saving checks the parts that were changed, says what is wrong at the part it is in, and changes nothing else in the `.keywords.json`: its comments and layout stay. If there is no file yet, one is made. The dialog closes once everything is saved. If two people save the same part, the later one counts.
-6. If the `.keywords.json` isn't valid, nothing in it counts, so the button is gray. The dialog says so, and what is wrong in a part that it shows can be put right there. If it isn't JSON at all, or of a later version, it has to be put right on the server.
+6. If the `.keywords.json` isn't valid, nothing in it counts. The dialog says so, and what is wrong in a part that it shows can be put right there. If it isn't JSON at all, or of a later version, it has to be put right on the server.
 
 Who has the button is up to the [permissions](permissions.md#what-they-mean): with `keywordsAllow` everything can be changed, with `keywordsReadonly` the dialog opens without Save and its text can't be changed, and for everyone else there is no button. An earlier state has none either. This is only about the dialog. Whoever can read an entry can use and see its keywords in files, whatever these lists say.
 

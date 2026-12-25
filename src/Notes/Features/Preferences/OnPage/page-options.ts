@@ -1,6 +1,7 @@
 // The options the page applies itself (theme, editor, zoom, autoSave, downloadArchive), as they apply on this page: what the server decided
 // (#page-options), with the local preferences (local-preferences.ts) where they come first, and what only the browser can infer.
 //
+//   pageOptions.entryPath                    the path of the page's entry, as in the local preferences
 //   pageOptions.value('zoom')                what applies now
 //   pageOptions.disabledReason('zoom')       why the page can't set it otherwise (forced, or set in the address), or null
 //   pageOptions.save({ zoom: 120 })          what the user chose on the page, as a local preference for everywhere
@@ -59,6 +60,7 @@
     }
 
     window.pageOptions = {
+        entryPath: options.paths[0],
         value,
         disabledReason: name => settingOf(name).disabledReason,
         save,

@@ -4,6 +4,7 @@ using Notes.Features.Auth;
 using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Toolbar;
 using Notes.Features.Editor;
+using Notes.Features.EntrySettings;
 using Notes.Features.Helpers;
 using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
@@ -84,8 +85,8 @@ public class FileView : PageModel
     /// <summary>What the user may do with the keywords of the file: nothing in an earlier state.</summary>
     public KeywordsAccess KeywordsAccess { get; init; } = KeywordsAccess.None;
 
-    /// <summary>Whether anything is set about them.</summary>
-    public bool HasKeywords { get; init; }
+    /// <summary>Which of its settings have anything set, for the color of the buttons that lead there.</summary>
+    public SettingsInUse SettingsInUse { get; init; } = SettingsInUse.None;
 
     /// <summary>
     /// For an image, video or audio file: the media before and after it in the grid of its directory (in the state that is shown), which the

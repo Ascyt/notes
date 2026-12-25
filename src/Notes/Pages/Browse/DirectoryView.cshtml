@@ -47,16 +47,16 @@
             toolbarButtons.Add(Buttons.ZipEntry(Model.IsEncryptedArchive));
     }
     if (Model.IsAdmin)
-        toolbarButtons.Add(Buttons.Permissions(isFile: false));
+        toolbarButtons.Add(Buttons.Permissions(isFile: false, Model.SettingsInUse.Permissions));
     if (Model.ConfigAccess >= ConfigAccess.Read)
-        toolbarButtons.Add(Buttons.Config(isFile: false, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
+        toolbarButtons.Add(Buttons.Config(isFile: false, Model.SettingsInUse.Configuration, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (Model.KeywordsAccess >= KeywordsAccess.Read)
-        toolbarButtons.Add(Buttons.Keywords(isFile: false, Model.HasKeywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
+        toolbarButtons.Add(Buttons.Keywords(isFile: false, Model.SettingsInUse.Keywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
     if (Model.ListDefinitionAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.ListDefinition(isList: !Model.ListDefinition.IsMissing, canChange: Model.ListDefinitionAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
     {
-        toolbarButtons.Add(Buttons.Preferences());
+        toolbarButtons.Add(Buttons.Preferences(Model.SettingsInUse.Preferences));
         toolbarButtons.Add(Buttons.Information(isFile: false));
     }
     // (Only an admin may ask for what isn't listed, and only where there is some)
@@ -86,6 +86,7 @@
 @if (!Model.ShowsEarlierState)
 {
     <script component-asset="@Notes.Features.Information._InformationModal.Script"></script>
+    <script component-asset="@Notes.Features.Preferences.OnPage._PageOptions.ButtonScript"></script>
 }
 @if (Model.KeywordsAccess >= KeywordsAccess.Read)
 {

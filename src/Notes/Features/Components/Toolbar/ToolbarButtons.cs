@@ -5,6 +5,9 @@ namespace Notes.Features.Components.Toolbar;
 /// </summary>
 public sealed class ToolbarButtons(ToolbarTexts texts)
 {
+    /// <summary>What leads to settings is green where anything is set (docs/usage/organizing.md, The settings of an entry).</summary>
+    private static ToolbarTone ToneOfSettings(bool isInUse) => isInUse ? ToolbarTone.Success : ToolbarTone.Normal;
+
     /// <summary>
     /// To the directory above the entry, leftmost; disabled where the breadcrumb starts. It has the keys of the breadcrumb's link there
     /// (<see cref="Breadcrumb._Breadcrumb.HasUpButton"/>).
@@ -158,9 +161,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// the other buttons, which are disabled with a reason): nobody else is to know that such a page exists.
     /// </summary>
     /// <param name="isFile">Whether the permissions are of a file (otherwise of a directory).</param>
-    public ToolbarButton Permissions(bool isFile)
+    /// <param name="isInUse">Whether anything is set there (as for all settings, see <see cref="EntrySettings.SettingsInUse"/>).</param>
+    public ToolbarButton Permissions(bool isFile, bool isInUse)
         => new(Id: "perms-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-user-shield",
-            Label: texts.EditPermissions(isFile), Key: "+C", Href: "?perms", HasPeek: true);
+            Label: texts.EditPermissions(isFile), Key: "+C", Href: "?perms", HasPeek: true, Tone: ToneOfSettings(isInUse));
 
     /// <summary>
     /// The way to the configuration page. Only for those who may open the configuration, and like <see cref="Permissions"/> not there at all for
@@ -168,18 +172,18 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     /// <param name="isFile">Whether the configuration is of a file (otherwise of a directory).</param>
     /// <param name="canChange">Whether the user may also change it.</param>
-    public ToolbarButton Config(bool isFile, bool canChange)
+    public ToolbarButton Config(bool isFile, bool isInUse, bool canChange)
         => new(Id: "config-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-gear",
-            Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config", HasPeek: true);
+            Label: canChange ? texts.EditConfiguration(isFile) : texts.ViewConfiguration(isFile), Key: "c", Href: "?config", HasPeek: true,
+            Tone: ToneOfSettings(isInUse));
 
     /// <summary>
     /// Opens the keywords of the entry (_KeywordsModal.ts). Only for those who may see how they are set, and like <see cref="Permissions"/> not
     /// there at all for anyone else.
     /// </summary>
-    /// <param name="hasSome">Whether anything is set about them.</param>
-    public ToolbarButton Keywords(bool isFile, bool hasSome, bool canChange)
+    public ToolbarButton Keywords(bool isFile, bool isInUse, bool canChange)
         => new(Id: "keywords-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-hashtag", Label: texts.Keywords(isFile, canChange), Key: "k",
-            Tone: hasSome ? ToolbarTone.Success : ToolbarTone.Secondary);
+            Tone: ToneOfSettings(isInUse));
 
     /// <summary>
     /// The way to the definition that makes a directory a list (docs/administration/lists.md): for everyone where there is one, otherwise only for
@@ -187,15 +191,17 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// </summary>
     public ToolbarButton ListDefinition(bool isList, bool canChange)
         => new(Id: "list-definition-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-clipboard-list",
-            Label: !isList ? texts.MakeList : canChange ? texts.EditListDefinition : texts.ViewListDefinition, Key: "l", Href: "?listdef", HasPeek: true);
+            Label: !isList ? texts.MakeList : canChange ? texts.EditListDefinition : texts.ViewListDefinition, Key: "l", Href: "?listdef", HasPeek: true,
+            Tone: ToneOfSettings(isList));
 
     /// <summary>
     /// The way to the preferences of the entry (docs/preferences/editing.md), for everyone: what they set for it and what applies. Not in earlier
     /// states, which have no options.
     /// </summary>
-    public ToolbarButton Preferences()
+    /// <param name="isInUse">Whether the user set any for the entry in their account. Those in the browser are added by preferences-button.ts.</param>
+    public ToolbarButton Preferences(bool isInUse)
         => new(Id: "preferences-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-sliders",
-            Label: texts.Preferences, Key: "p", Href: "?preferences", HasPeek: true);
+            Label: texts.Preferences, Key: "p", Href: "?preferences", HasPeek: true, Tone: ToneOfSettings(isInUse));
 
     /// <summary>Opens what there is to know about the entry (information.ts). Not in earlier states, which have no times and sizes of their own.</summary>
     public ToolbarButton Information(bool isFile)

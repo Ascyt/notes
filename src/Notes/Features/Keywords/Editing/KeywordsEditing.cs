@@ -33,7 +33,7 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
     public bool HasSome(string physicalPath)
     {
         (string directory, string? file) = Split(physicalPath);
-        return store.Get(directory).Keywords.HasSome(file);
+        return store.Get(directory).HasKeywords(file);
     }
 
     public _KeywordsModal ViewFor(ClaimsPrincipal user, string physicalPath)

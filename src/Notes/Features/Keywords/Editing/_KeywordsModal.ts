@@ -137,8 +137,7 @@
             const isJson = response?.headers.get('Content-Type')?.startsWith('application/json');
             if (response?.ok) {
                 const { hasSome, warning }: { hasSome: boolean; warning: string | null } = await response.json();
-                button.classList.toggle('text-success', hasSome);
-                button.classList.toggle('text-secondary', !hasSome);
+                showSettingsInUse(button, hasSome);
                 isSaved = true;
                 bootstrap.Modal.getOrCreateInstance(dialog).hide();
                 notify(warning ?? texts.saved, warning ? 'warning' : 'success');

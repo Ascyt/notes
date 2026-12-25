@@ -60,6 +60,8 @@ Everything is gray (Bootstrap's secondary styles, low emphasis), unless it is so
 - a button that deletes something, but only while it is hovered or focused (`btn-danger-on-hover`),
 - a warning that something went wrong.
 
+In the toolbar, the buttons have the color of text, as gray ones look like they can't be used. Green is for what is switched on (auto-save), and for [settings](../usage/organizing.md#the-settings-of-an-entry) where anything is set.
+
 ### 10. Nobody is left wondering why
 
 What a user may not do at all isn't offered to them: someone who may change nothing in a directory doesn't see Upload or Delete there, and someone without the history doesn't see its button. A control that is there but can't be used right now, or not here, is disabled and always says why (as its tooltip, from `data-disabled-reason`): nothing selected yet, nothing to save, one entry in the directory that may not be deleted. Where hiding would make no sense, things are shown and say why they can't be used: an entry that can't be opened is still listed with a lock, as its name is visible anyway (see the security specification). What someone may not even know exists is never shown or named (see [principle 4](#4-nothing-about-how-the-site-is-run-is-shown-to-users)). An error says what went wrong and, where it helps, what can be done about it.

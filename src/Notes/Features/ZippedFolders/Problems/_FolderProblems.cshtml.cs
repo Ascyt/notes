@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Notes.Features.EntrySettings;
 
 namespace Notes.Features.ZippedFolders.Problems;
 
@@ -64,4 +65,7 @@ public class _FolderProblems : PageModel
     public bool CanSolve { get; init; }
 
     public bool IsWholePage { get; init; }
+
+    /// <summary>Which of its settings have anything set, for the color of the buttons that lead there.</summary>
+    public SettingsInUse SettingsInUse { get; init; } = SettingsInUse.None;
 }

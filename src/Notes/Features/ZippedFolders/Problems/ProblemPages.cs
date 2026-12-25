@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Auth.Locking;
+using Notes.Features.EntrySettings;
 using Notes.Features.Helpers;
 
 namespace Notes.Features.ZippedFolders.Problems;
@@ -11,7 +12,7 @@ namespace Notes.Features.ZippedFolders.Problems;
 /// </summary>
 public sealed class ProblemPages(ArchivedFolders archives, FolderProblemFinder problemFinder, UnzippedCopies copies,
     FolderPasswords folderPasswords, ProblemsForUsers forUsers, AccessTree tree, LockedUsers lockedUsers, ArchiveSettingsResolver resolver,
-    ProblemTexts texts, ILogger<ProblemPages> logger)
+    ProblemTexts texts, SettingsInUseReader settingsInUse, ILogger<ProblemPages> logger)
 {
     /// <summary>How many entries next to an archive are named.</summary>
     private const int MaxNamed = 20;
@@ -37,6 +38,7 @@ public sealed class ProblemPages(ArchivedFolders archives, FolderProblemFinder p
             Address = VirtualPaths.ToAddress(display),
             CanSolve = canSolve,
             IsWholePage = isClosed,
+            SettingsInUse = settingsInUse.Of(user, folder, isDirectory: true),
             // (What keeps it closed first)
             Problems = [.. problems.OrderByDescending(problem => problem.KeepsItClosed)
                 .Select(problem => canSolve ? ForAdmin(folder, problem, isClosed) : ForReader(user, problem))]

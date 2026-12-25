@@ -22,6 +22,9 @@ public sealed record FileEntry(string Name, string? PasswordHash = null)
 
     /// <summary>The file's own <c>forcedOptions</c>; <c>{}</c> where it has none.</summary>
     public OptionsBlock ForcedOptions { get; init; } = OptionsBlock.Empty;
+
+    /// <summary>Whether anyone set anything for the file. (How its unzipping goes is only noted here by the app.)</summary>
+    public bool SetsSomething => PasswordHash is not null || !Options.IsEmpty || !ForcedOptions.IsEmpty;
 }
 
 /// <summary>
@@ -72,6 +75,12 @@ public sealed class FolderConfig(bool gitignore, IReadOnlyList<FileEntry> files,
     /// <summary><see cref="OwnArchive"/>, or <see cref="ArchiveSettings.Disabled"/> if there is none.</summary>
     public ArchiveSettings Archive { get; } = archive ?? ArchiveSettings.Disabled;
 
+    /// <summary>
+    /// Whether it sets anything for the folder itself, but for <see cref="Gitignore"/>: that is always written, so only a value that isn't that
+    /// of the folder above says something.
+    /// </summary>
+    public bool SetsSomething => PasswordHash is not null || Archive.Enabled || !Options.IsEmpty || !ForcedOptions.IsEmpty;
+
     public IEnumerable<FileEntry> Files => _files.Values;
 
     public FileEntry? FindFile(string name)
@@ -97,6 +106,9 @@ public sealed record FolderConfigState(FolderConfig? Config, IReadOnlyList<strin
 
     /// <summary>Why the keywords that are there can't be used; empty if they are valid or there are none.</summary>
     public IReadOnlyList<string> KeywordsErrors { get; init; } = [];
+
+    /// <summary>Whether anything is set about the keywords of a file in the folder, or of the folder itself (null). One that isn't valid counts.</summary>
+    public bool HasKeywords(string? file) => KeywordsErrors.Count > 0 || Keywords.HasSome(file);
 
     /// <summary>There is a configuration file, but it is not valid.</summary>
     public bool IsInvalid => Errors.Count > 0;

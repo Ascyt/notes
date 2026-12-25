@@ -140,6 +140,7 @@ public static class NotesHosting
         _ = services.AddMarkdown();
         _ = services.AddLists();
         _ = services.AddKeywordsEditing();
+        _ = services.AddSingleton<Features.EntrySettings.SettingsInUseReader>();
         _ = services.AddMedia();
         _ = services.AddInformation();
         _ = services.AddHistory();

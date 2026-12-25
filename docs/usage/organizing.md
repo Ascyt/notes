@@ -53,6 +53,15 @@ The page is loaded again afterwards, with the selection as it was.
 
 Before anything is copied, moved or deleted, everything is checked; if something isn't allowed, nothing happens and the message says what is in the way. Copying leaves out what may not be read. While it runs, the card shows how far it is, also in other tabs.
 
+## The settings of an entry
+
+The next sections are about the buttons in the toolbar that lead to what is set for a file or directory: its permissions, its configuration, its keywords, its preferences, and the definition of a list. Each is green if anything is set there, and has the color of text otherwise:
+
+1. Only what is set for the entry itself counts, not what it has from a directory above, nor what a directory's files have set. Those have buttons of their own.
+2. What the app writes into these files by itself sets nothing: a `.config.json` or `.perms.json` as it is made for a new directory leaves the buttons as they are. `gitignore` counts where it is something else than what the directories above say.
+3. Preferences count if the user set them for this entry, in their account or in the browser.
+4. A file with settings that isn't valid counts as something that is set, as there is something to look at.
+
 ## Permissions
 
 Admins have an icon of a user with a shield (or Shift+C) in the toolbar, which opens the permissions of the file or directory in an editor. How they are written is in [Permissions](../administration/permissions.md).
@@ -67,4 +76,4 @@ The clipboard of a directory opens the [definition](../administration/lists.md) 
 
 ## Keywords
 
-The hash next to it (or `k`) opens the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory: the names that other files can mention it by. For a directory, it also has what its keywords have in common, and whose keywords its files can use. It is green where anything is set, and there for whoever the permissions let see the keywords.
+The hash next to it (or `k`) opens the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory: the names that other files can mention it by. For a directory, it also has what its keywords have in common, and whose keywords its files can use. It is there for whoever the permissions let see the keywords.

@@ -7,6 +7,7 @@ using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Selection;
 using Notes.Features.Components.Toolbar;
 using Notes.Features.Configuration;
+using Notes.Features.EntrySettings;
 using Notes.Features.Helpers;
 using Notes.Features.HistoryViewing.Commits;
 using Notes.Features.HistoryViewing.Requests;
@@ -187,8 +188,8 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>What the user may do with the keywords of the directory: nothing in an earlier state.</summary>
     public KeywordsAccess KeywordsAccess { get; init; } = KeywordsAccess.None;
 
-    /// <summary>Whether anything is set about them.</summary>
-    public bool HasKeywords { get; init; }
+    /// <summary>Which of its settings have anything set, for the color of the buttons that lead there.</summary>
+    public SettingsInUse SettingsInUse { get; init; } = SettingsInUse.None;
 
     /// <summary>
     /// The parameter with which an admin asks to see also the entries that aren't listed for them, marked (everyone else is refused it).

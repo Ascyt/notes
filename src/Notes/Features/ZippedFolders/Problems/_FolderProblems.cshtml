@@ -18,7 +18,8 @@
     }"/>
     @if (Model.CanSolve)
     {
-        <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = [Buttons.Permissions(isFile: false), Buttons.Config(isFile: false, canChange: true)] }"/>
+        <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = [Buttons.Permissions(isFile: false, Model.SettingsInUse.Permissions),
+            Buttons.Config(isFile: false, Model.SettingsInUse.Configuration, canChange: true)] }"/>
     }
 }
 

@@ -13,7 +13,7 @@ public enum ToolbarTone
     Warning,
     /// <summary>Gray: a toggle that is off.</summary>
     Secondary,
-    /// <summary>Green: a toggle that is on.</summary>
+    /// <summary>Green: a toggle that is on, or the way to settings where anything is set.</summary>
     Success
 }
 

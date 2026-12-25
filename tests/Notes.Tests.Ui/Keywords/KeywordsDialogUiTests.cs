@@ -30,7 +30,7 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
         Permit();
         Tree.Keywords("", Cfg.Keywords("\"default\": { \"namePrefix\": \"@\" }"));
         await OpenAsync("/docs");
-        await Expect(Page.Locator("#keywords-button")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-secondary"));
+        await Expect(Page.Locator("#keywords-button")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("text-body"));
         await OpenDialogAsync(3);
         await ExpectDisabledWithReason(Save);
 

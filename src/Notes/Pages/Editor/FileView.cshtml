@@ -65,14 +65,14 @@
     // The permissions and the configuration (only there for admins, and for those who may open it), then the history (its changes, then the choice of a time), left of the other views
     // and the download
     if (Model.IsAdmin)
-        toolbarButtons.Add(Buttons.Permissions(isFile: true));
+        toolbarButtons.Add(Buttons.Permissions(isFile: true, Model.SettingsInUse.Permissions));
     if (Model.ConfigAccess >= ConfigAccess.Read)
-        toolbarButtons.Add(Buttons.Config(isFile: true, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
+        toolbarButtons.Add(Buttons.Config(isFile: true, Model.SettingsInUse.Configuration, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (Model.KeywordsAccess >= KeywordsAccess.Read)
-        toolbarButtons.Add(Buttons.Keywords(isFile: true, Model.HasKeywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
+        toolbarButtons.Add(Buttons.Keywords(isFile: true, Model.SettingsInUse.Keywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
     {
-        toolbarButtons.Add(Buttons.Preferences());
+        toolbarButtons.Add(Buttons.Preferences(Model.SettingsInUse.Preferences));
         toolbarButtons.Add(Buttons.Information(isFile: true));
     }
     if (Model.HistoryButton.IsShown)
@@ -101,6 +101,7 @@
 @if (!Model.ShowsEarlierState)
 {
     <script component-asset="@Notes.Features.Information._InformationModal.Script"></script>
+    <script component-asset="@Notes.Features.Preferences.OnPage._PageOptions.ButtonScript"></script>
 }
 @if (Model.KeywordsAccess >= KeywordsAccess.Read)
 {

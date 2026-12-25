@@ -38,6 +38,12 @@ window.setButtonBusy = function (button, busy) {
     refreshButton(button);
 };
 
+// A button that leads to settings is green where anything is set, as the server makes it (ToolbarButtons.ToneOfSettings)
+window.showSettingsInUse = function (button, isInUse) {
+    button.classList.toggle('text-success', isInUse);
+    button.classList.toggle('text-body', !isInUse);
+};
+
 // Something long that the page waits for (renaming, preparing an archive) shows that it is working, and the page asks before it is left
 // meanwhile, as its answer would be lost. With blockPage, the page is covered until it is done (_BusyOverlay), with what is going on:
 //
