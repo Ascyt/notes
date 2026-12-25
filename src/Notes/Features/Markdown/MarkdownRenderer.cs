@@ -11,6 +11,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Notes.Features.Editor;
 using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.References;
@@ -132,7 +133,7 @@ public static class MarkdownRenderer
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null, IReadOnlyDictionary<string, ListDefinition>? lists = null)
     {
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
-        MarkdownDocument document = Read(source, references, time, out MarkdownPipeline pipeline);
+        MarkdownDocument document = Read(source, references, lists, time, out MarkdownPipeline pipeline);
         SourcePositions positions = new(source);
         bool hasMath = false, hasDiagrams = false, hasAbbreviations = false;
         foreach (MarkdownObject node in document.Descendants())
@@ -160,12 +161,8 @@ public static class MarkdownRenderer
                 case MathInline or MathBlock:
                     hasMath = true;
                     break;
-                case FieldBlock field when lists?.GetValueOrDefault(source.PartAt(field.Written.Start).File.Directory)?.Find(field.Written.Name) is { } known:
-                    field.InList = known;
-                    // (Its description is shown as what an abbreviation stands for)
-                    hasAbbreviations |= known.Description is not null;
-                    break;
-                case AbbreviationInline:
+                // (The description of a field is shown as what an abbreviation stands for)
+                case AbbreviationInline or FieldBlock { InList.Description: not null }:
                     hasAbbreviations = true;
                     break;
                 case FencedCodeBlock code when string.Equals(code.Info, DiagramLanguage, StringComparison.OrdinalIgnoreCase):
@@ -194,70 +191,101 @@ public static class MarkdownRenderer
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null)
     {
         RenderingTime time = new(mostTime);
-        MarkdownDocument document = Read(source, references, time, out _);
+        MarkdownDocument document = Read(source, references, lists: null, time, out _);
         return new CommonMarkTranslator(source, document, addresses, PlainHtmlPipeline, time).Translate(mostCharacters);
     }
 
-    /// <summary>Parses the text, and settles what depends on more than one place in it: the numbers of lists, the names of sections, the references.</summary>
+    /// <summary>Parses the text, and settles what depends on more than one place in it: the numbers of lists, the names of sections, the references, the values of items.</summary>
     private static MarkdownDocument Read(MarkdownSource source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references,
-        RenderingTime time, out MarkdownPipeline pipeline)
+        IReadOnlyDictionary<string, ListDefinition>? lists, RenderingTime time, out MarkdownPipeline pipeline)
     {
         string markdown = source.Text;
         KeywordsInText? keywords = KeywordsInText.Among(references, source);
         pipeline = PipelineFor(keywords);
-        MarkdownDocument document = Parse(markdown, pipeline, keywords, time);
+        MarkdownDocument document = Parse(source, pipeline, keywords, time);
         CountingLists.Count(document, markdown);
         MarkdownLists.SplitAtBlankLines(document, markdown, time);
         MarkdownSections.MakeNamesUnique(document);
         FieldsBlock.Group(document);
+        ItemValues.ShowByType(document, source, lists);
         foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
         {
             ReferenceTarget? target = null;
-            reference.IsLookedUp = references?.TryGetValue(
-                reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory), out target) == true;
+            string directory = source.PartAt(reference.TextPosition).File.Directory;
+            reference.IsLookedUp = references?.TryGetValue(reference.Reference.In(directory), out target) == true;
+            reference.InField = ItemValues.FieldOf(reference);
+            if (target is not null && reference.InField is { } inField && !ItemReferences.LeadsWhereItShould(target, inField, directory))
+                target = null;
             reference.Target = target;
             // (A link leads to the file in any case, but there is nothing to put in place)
             if (target is { LacksSection: true } && reference.Type == ReferenceType.Inplace)
                 reference.Target = null;
-            if (reference.Target?.Keyword is { } keyword)
+            if (reference is { Target: { } shown, InField: { } field })
+                ShowAs(reference, ItemReferences.TitleOf(shown, field));
+            else if (reference.Target?.Keyword is { } keyword)
                 ShowKeyword(reference, keyword);
         }
+        ItemValues.ShowMissing(document, source, lists);
         return document;
     }
 
-    private static MarkdownDocument Parse(string markdown, MarkdownPipeline pipeline, KeywordsInText? keywords, RenderingTime time)
+    private static MarkdownDocument Parse(MarkdownSource source, MarkdownPipeline pipeline, KeywordsInText? keywords, RenderingTime time)
     {
         MarkdownParserContext context = time.ToParserContext();
         ReferenceParser.SetKeywords(context, keywords);
-        return Markdig.Markdown.Parse(markdown, pipeline, context);
+        FieldsExtension.SetValues(context, source.Values);
+        return Markdig.Markdown.Parse(source.Text, pipeline, context);
     }
 
     /// <summary>Shows the keyword as its configuration says.</summary>
     private static void ShowKeyword(ReferenceInline reference, KeywordDisplay keyword)
     {
-        // (One with a text of its own, as a link has it, keeps that)
-        if (keyword.Title is { } title && reference.Written is not null && reference.FirstChild is LiteralInline shown)
-            shown.Content = new StringSlice(title);
+        ShowAs(reference, keyword.Title);
         if (!keyword.IncludeWhitespace)
             SurroundingWhitespace.Remove(reference);
     }
+
+    /// <param name="title">Null for what is written.</param>
+    private static void ShowAs(ReferenceInline reference, string? title)
+    {
+        // (One with a text of its own, as a link has it, keeps that)
+        if (title is not null && reference.Written is not null && reference.FirstChild is LiteralInline shown)
+            shown.Content = new StringSlice(title);
+    }
+
+    /// <inheritdoc cref="ReferencesIn(MarkdownSource, TimeSpan, KeywordsInText?)"/>
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+        ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null) => ReferencesIn(new MarkdownSource(markdown), mostTime, keywords);
 
     /// <summary>The references and the sections of the text.</summary>
     /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
     public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
-        ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null)
+        ReferencesIn(MarkdownSource source, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
-        MarkdownDocument document = Parse(markdown, PipelineFor(keywords), keywords, time);
+        string markdown = source.Text;
+        MarkdownDocument document = Parse(source, PipelineFor(keywords), keywords, time);
         MarkdownSections.MakeNamesUnique(document);
         return ([.. ReferenceParser.ReferencesOf(document, keywords).Select(reference =>
         {
             (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
             return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
-                !reference.IsInLink && IsWrittenAt(reference, markdown));
+                !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference));
         })], MarkdownSections.Of(document, markdown));
+    }
+
+    private static FieldAround? FieldAround(ReferenceInline reference)
+    {
+        ContainerInline? outermost = reference.Parent;
+        while (outermost?.Parent is { } above)
+            outermost = above;
+        if (outermost?.ParentBlock is not { } block || MarkdownSections.AroundOf(block) is not { Written: var written })
+            return null;
+        // (In a file that is put in place as a value, it is as outside of a field)
+        return written.IsPutIn ? null
+            : new FieldAround(written.Name, !written.IsLonger && reference.Span.Start == written.Value.Start && reference.Span.End + 1 == written.Value.End);
     }
 
     /// <summary>Whether the reference is where it says to be. It always should: this is so that no mistake there cuts up a text.</summary>

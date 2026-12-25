@@ -6,6 +6,7 @@ using Markdig.Parsers;
 using Markdig.Renderers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown.Fields;
 
@@ -21,26 +22,33 @@ internal sealed class FieldsExtension : IMarkdownExtension
     public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
     {
         if (renderer is HtmlRenderer htmlRenderer)
+        {
             htmlRenderer.ObjectRenderers.AddIfNotAlready<FieldsRenderer>();
+            htmlRenderer.ObjectRenderers.AddIfNotAlready<ItemValues.Renderer>();
+        }
     }
 
+    /// <summary>What the parser of a text is given, so that the files that are put in place as values are taken as such.</summary>
+    public static void SetValues(MarkdownParserContext context, IReadOnlyList<SectionExtent> values) => context.Properties[typeof(SectionExtent)] = values;
+
     /// <summary>The fields of the text that is being parsed, looked for once.</summary>
-    private static WrittenFields FieldsOf(MarkdownDocument document, string text)
+    private static WrittenFields FieldsOf(BlockProcessor processor)
     {
+        MarkdownDocument document = processor.Document;
         if (document.GetData(typeof(WrittenFields)) is WrittenFields known)
             return known;
-        WrittenFields found = new(text);
+        WrittenFields found = new(processor.Line.Text, processor.Context?.Properties.GetValueOrDefault(typeof(SectionExtent)) as IReadOnlyList<SectionExtent>);
         document.SetData(typeof(WrittenFields), found);
         return found;
     }
 
-    /// <summary>Makes a <see cref="FieldBlock"/> of each field at the outermost level.</summary>
+    /// <summary>Makes a <see cref="FieldBlock"/> of each field at the outermost level (<see cref="EndWhatIsBefore"/>).</summary>
     private sealed class FieldParser : BlockParser
     {
         public override BlockState TryOpen(BlockProcessor processor)
         {
             if (processor.Line.Start != processor.CurrentLineStartPosition
-                || FieldsOf(processor.Document, processor.Line.Text).At(processor.Line.Start) is not { } written || !EndWhatIsBefore(processor))
+                || FieldsOf(processor).At(processor.Line.Start) is not { } written || !EndWhatIsBefore(processor, written))
                 return BlockState.None;
 
             FieldBlock field = new(this, written) { Line = processor.LineIndex, Span = new SourceSpan(written.Start, written.End - 1) };
@@ -62,13 +70,15 @@ internal sealed class FieldsExtension : IMarkdownExtension
 
         /// <summary>
         /// Closes what the line would go on with otherwise (a footnote, a definition), as a field is at the outermost level. False if it is in
-        /// something whose lines have no indent, which it can't end.
+        /// something whose lines have no indent, which it can't end. In a file that is put in place as a value, the outermost level is that value.
         /// </summary>
-        private static bool EndWhatIsBefore(BlockProcessor processor)
+        private static bool EndWhatIsBefore(BlockProcessor processor, WrittenField written)
         {
             List<Block> open = [];
             for (ContainerBlock? container = processor.CurrentContainer; container is not (null or MarkdownDocument); container = container.Parent)
             {
+                if (container is FieldBlock { Written: { IsPutIn: true } around } && written.Start < around.Value.End)
+                    break;
                 // (A list or a quote that the line doesn't go on with isn't open any more)
                 if (container is { IsOpen: true } and (CustomContainer or Figure or FieldBlock))
                     return false;

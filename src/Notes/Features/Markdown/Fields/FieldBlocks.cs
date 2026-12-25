@@ -1,6 +1,6 @@
 using Markdig.Parsers;
 using Markdig.Syntax;
-using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
 
 namespace Notes.Features.Markdown.Fields;
 
@@ -30,29 +30,32 @@ internal sealed class FieldsBlock() : ContainerBlock(null)
     /// <summary>
     /// Puts those that follow each other into one. (An empty line between them keeps them apart, as it does with the items of a list.)
     /// </summary>
-    public static void Group(MarkdownDocument document)
+    /// <param name="container">The text, or a value that is a file put in place, which has fields of its own.</param>
+    public static void Group(ContainerBlock container)
     {
-        if (!document.Any(block => block is FieldBlock))
+        if (!container.Any(block => block is FieldBlock))
             return;
         // (All at once: taking them out one by one would move the rest of the blocks on for each)
-        Block[] blocks = [.. document];
-        document.Clear();
+        Block[] blocks = [.. container];
+        container.Clear();
         FieldsBlock? group = null;
         foreach (Block block in blocks)
         {
             if (block is not FieldBlock field)
             {
                 group = null;
-                document.Add(block);
+                container.Add(block);
                 continue;
             }
             if (group?.LastChild is not FieldBlock before || before.Written.LastLine + 1 != field.Written.FirstLine)
             {
                 group = new FieldsBlock { Span = field.Span, Line = field.Line, IsOpen = false };
-                document.Add(group);
+                container.Add(group);
             }
             group.Add(field);
             group.Span.End = field.Span.End;
+            if (field.Written.IsPutIn)
+                Group(field);
         }
     }
 }

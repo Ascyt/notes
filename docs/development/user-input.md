@@ -180,7 +180,7 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | A user's preferences | 1 MiB of text; 10,000 paths; a display name of 64 characters | |
 | Options | A title of 255 characters (of an entry or a redirect); 1,000 redirects in one block, a target of 2048 characters | |
 | Keywords | 255 characters with their prefix, a title of 255; 1,000 of one entry, 100 directories in `useKeywordsFrom` | |
-| The definition of a list | 1 MiB of text; 100 fields, a name of 64 characters, a title of 255, a description of 1,000; 1,000 values of a choice, each of 255 characters; 100 directories in `to` | |
+| The definition of a list | 1 MiB of text; 100 fields, a name of 64 characters, a title of 255, a description of 1,000; 1,000 values of a choice, each of 255 characters; 100 directories in `to`, each of 4,096 bytes | |
 | Fields of a file | 1,000 values; what comes after is ordinary text | |
 | Paths a file mentions | 1,000 different ones are looked up, the rest are ordinary text | `MarkdownPreviews` |
 | Files put in place in a file | 100, at most `Config:Limits:MaxInplaceDepth` (5) inside each other; all of it within the limits of rendered Markdown. Looking for references in all of them takes 5 seconds at most, otherwise the file is shown as its source | `InplaceFiles` |
@@ -227,7 +227,8 @@ Requests run at the same time, and a check is only worth something if what it ch
 | Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
 | Keywords in a configuration, their names, the directories of `useKeywordsFrom` | `src/Notes/Features/Keywords/*` (`KeywordsParser`, `KeywordNames`, `KeywordSources`) |
 | References in a file, and the files put in place in it | `src/Notes/Features/Markdown/References/*` (`EntryReference`, `ReferenceParser`, `InplaceFiles`) |
-| Fields in a file | `src/Notes/Features/Markdown/Fields/*` (`WrittenFields` finds them, `FieldsRenderer` shows them) |
+| Fields in a file | `src/Notes/Features/Markdown/Fields/*` (`WrittenFields` finds them, `FieldsRenderer` shows them, `ItemValues` by their types) |
+| The values of an item | `src/Notes/Features/Lists/Fields/ListFieldType.cs` (reads them), `ListField.cs` (limits), `ItemReferences.cs` |
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |

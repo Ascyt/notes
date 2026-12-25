@@ -33,9 +33,13 @@
 }
 
 .item-value {
-  // Several lines of a value, as they are written
+  // Exactly as they are written: several lines, several spaces
   .item-value-as-written {
-    white-space: pre-line;
+    white-space: pre-wrap;
+  }
+
+  .value-that-does-not-fit {
+    color: var(--bs-form-invalid-color);
   }
 
   // The space between the values and to the edges is that of the table

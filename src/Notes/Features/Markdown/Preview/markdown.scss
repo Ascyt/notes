@@ -129,8 +129,14 @@ html.has-edit-here-at-pointer * {
     text-underline-offset: 0.2em;
   }
 
-  .reference-not-found {
-    color: var(--bs-danger-text-emphasis);
+  .reference-not-found,
+  .value-that-does-not-fit {
+    color: var(--bs-form-invalid-color);
+  }
+
+  // The value of a field that is no Markdown: every space counts
+  .value-as-written {
+    white-space: pre-wrap;
   }
 
   table {
@@ -222,6 +228,17 @@ html.has-edit-here-at-pointer * {
 
       > :last-child {
         margin-bottom: 0;
+      }
+    }
+
+    // An item inside of another one: where it ends has to be seen, and its name isn't as large as that of the file
+    > .markdown-field-in-place {
+      margin-top: 0.25rem;
+      padding-left: 0.75rem;
+      border-left: 2px solid var(--bs-border-color);
+
+      :is(h1, h2, h3) {
+        font-size: 1.15rem;
       }
     }
 

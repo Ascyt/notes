@@ -97,7 +97,9 @@ internal static class KeywordsParser
         return new KeywordDefault(ReadBoolean(properties, RecursiveKey, DefaultKey, errors) ?? false, prefix, ParseStyle(properties, DefaultKey, errors));
     }
 
-    private static KeywordStyle ParseStyle(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors)
+    /// <summary>How a keyword is shown, or the references in a field of a list (<see cref="Lists.Fields.ListFieldReader"/>).</summary>
+    /// <param name="typeAt">Where the type is, if it isn't a property of what is at the path.</param>
+    public static KeywordStyle ParseStyle(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors, string? typeAt = null)
     {
         ReferenceType? type = null;
         if (properties.TryGetValue(TypeKey, out JsonElement typeValue))
@@ -105,7 +107,7 @@ internal static class KeywordsParser
             if (typeValue.ValueKind == JsonValueKind.String && EntryReference.Types.TryGetValue(typeValue.GetString()!, out ReferenceType known))
                 type = known;
             else
-                errors.Add(errors.Texts.NotAKeywordType(StrictJson.Join(path, TypeKey), EntryReference.Types.Keys));
+                errors.Add(errors.Texts.NotAKeywordType(typeAt ?? StrictJson.Join(path, TypeKey), EntryReference.Types.Keys));
         }
 
         Written<string?>? title = null;

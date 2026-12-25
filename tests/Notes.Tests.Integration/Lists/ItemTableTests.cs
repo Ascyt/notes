@@ -43,7 +43,7 @@ public sealed partial class ItemTableTests : IntegrationTest
         string page = await PageAsync(Users.Alice);
 
         Assert.Equal([("mixed/view.md", "longer, "), ("mixed/open.md", "1990, Rex|Tom"), ("mixed/keep.md", ", "), ("locked.md", "")], RowsOf(page));
-        Assert.Matches("""text-danger">longer</div>""", page);
+        Assert.Matches("""value-that-does-not-fit">longer</div>""", page);
         Assert.Contains("title=\"When\">Birthday</a>", page);
         Assert.Equal(["mixed/keep.txt"], PathsOf(page, "files"));
         Assert.Equal(["closed"], PathsOf(page, "directories"));
@@ -84,6 +84,24 @@ public sealed partial class ItemTableTests : IntegrationTest
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/mixed?preferences", """{ "ordering": { "by": "field:born", "direction": "asc" } }"""));
         RunnerAnswer answer = (await RunnerAnswer.ReadAsync(await Client.GetAsync(Users.Alice, "/mixed?runner=./"), Cancellation))!;
         Assert.Equal(["open.md", "keep.md", "view.md"], answer.Results.Select(result => result.Name));
+    }
+
+    [Fact]
+    public async Task Values_are_shown_and_ordered_by_their_types()
+    {
+        _ = Tree.File("mixed/" + ListDefinitions.FileName, ListDefinitions.Of("""
+            "size": { "type": "int", "max": 100 }, "size2": { "type": "choice", "values": ["small", "large"] }, "done": "bool", "code": "string"
+            """));
+        _ = Tree.File("mixed/open.md", "size:: 10\nsize2:: large\ndone:: true\ncode:: **a**");
+        _ = Tree.File("mixed/view.md", "size:: 9\nsize2:: small\ndone:: perhaps\ncode:: <b>");
+        _ = Tree.File("mixed/keep.md", "size:: 101\nsize2:: medium");
+        string page = await PageAsync(Users.Alice, "/mixed?ordering.by=field:size&ordering.direction=asc");
+
+        Assert.Equal([("mixed/view.md", "9, small, perhaps, &lt;b&gt;"), ("mixed/open.md", "10, large, , **a**"), ("mixed/keep.md", "101, medium, , "), ("locked.md", "")],
+            RowsOf(page));
+        Assert.Single(Regex.Matches(page, "fa-check\" role=\"img\" aria-label=\"true\""));
+        Assert.Matches("value-that-does-not-fit\">101<", page);
+        Assert.Equal("mixed/view.md", PathsOf(await PageAsync(Users.Alice, "/mixed?ordering.by=field:size2&ordering.direction=asc"))[0]);
     }
 
     [Fact]

@@ -14,7 +14,13 @@ public sealed record WrittenReference(string Directory, string Text, bool IsKeyw
 /// <param name="End">The first character after it.</param>
 /// <param name="SpaceBefore">How many spaces are directly before it, and <paramref name="SpaceAfter"/> after it.</param>
 /// <param name="CanBeReplaced">Whether a file can be put in its place: not in the text of a link or the description of an image.</param>
-public sealed record FoundReference(EntryReference Reference, int TextPosition, int Start, int End, int SpaceBefore, int SpaceAfter, bool CanBeReplaced);
+/// <param name="Field">The field it is in, or null.</param>
+public sealed record FoundReference(EntryReference Reference, int TextPosition, int Start, int End, int SpaceBefore, int SpaceAfter, bool CanBeReplaced,
+    FieldAround? Field = null);
+
+/// <summary>The field that a reference is in.</summary>
+/// <param name="IsWhole">Whether the reference is all of the value.</param>
+public sealed record FieldAround(string Name, bool IsWhole);
 
 /// <summary>What was found in a text: its references, in order, and its sections, by their names.</summary>
 /// <param name="Sections">Where each is in the text: in several places if it is a field with several values.</param>

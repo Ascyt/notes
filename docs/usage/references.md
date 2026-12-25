@@ -115,6 +115,8 @@ Line breaks at the start and the end of the text that is put in are left out, so
 - Only its first line is indented as the reference is. In a list, text of several lines ends the item.
 - Link definitions, abbreviations and footnotes are shared by all of the text.
 
+In a list, a field of the type `reference` can put a whole item in place as its value, which [stays in the field](../administration/lists.md#how-a-reference-is-shown).
+
 Only where things lead is kept from the file they were written in: the links, images, paths and keywords of the text that is put in are those of its own directory (a link to a `#section` stays one within the page, which has the headings of both). So is the [pencil](viewing-and-editing.md#markdown): next to a part that starts in the other file, it opens the editor of that file.
 
 A text that is put in can have references `inplace` of its own, up to 5 deep (an admin can change that, see [Limits](../administration/limits.md)). One that would put in what it is in itself (a file that puts in itself, or two that put in each other) is shown as a link; a file can put in another section of its own. A link, too, is whatever is more than 100 in one file or makes it larger than may be [rendered](../administration/limits.md). So it always ends.

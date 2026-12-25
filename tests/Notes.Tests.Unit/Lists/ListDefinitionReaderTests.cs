@@ -1,5 +1,7 @@
 using Notes.Features.Configuration;
 using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
+using Notes.Features.Markdown.References;
 
 namespace Notes.Tests.Unit.Lists;
 
@@ -35,15 +37,81 @@ public sealed class ListDefinitionReaderTests
     [Fact]
     public void The_definition_that_is_offered_is_valid_and_what_its_comments_show_too()
     {
-        string offered = new ListDefinitionSchema(new ListTexts()).EmptyDefinition();
+        string offered = new ListDefinitionSchema(new ListTexts(), new ConfigTexts()).EmptyDefinition();
         Assert.Empty(ListsInTest.Reader.Read(offered).Value!.Fields);
 
-        // Without its outer comments, it has the field
+        // Without its outer comments, it has the fields
         string uncommented = string.Join('\n', offered.Split('\n').Select(line => line.StartsWith("        // ") ? line["        // ".Length..] : line));
         ParseResult<ListDefinition> read = ListsInTest.Reader.Read(uncommented);
         Assert.Empty(read.Errors);
-        Assert.Equal("Birthday", Assert.Single(read.Value!.Fields).Title);
+        Assert.Equal(["Birthday", null, null], read.Value!.Fields.Select(field => field.Title));
+        // It has everything there is
+        Assert.All(new ListDefinitionSchemaKeys(), key => Assert.Contains($"\"{key}\"", offered));
     }
+
+    /// <summary>The properties of a field that the schema knows.</summary>
+    private sealed class ListDefinitionSchemaKeys : List<string>
+    {
+        public ListDefinitionSchemaKeys() => AddRange(System.Text.Json.Nodes.JsonNode.Parse(new ListDefinitionSchema(new ListTexts(), new ConfigTexts()).Json)!
+            ["properties"]!["fields"]!["additionalProperties"]!["anyOf"]![1]!["properties"]!.AsObject().Select(property => property.Key));
+    }
+
+    [Fact]
+    public void What_belongs_to_a_type_is_read_by_it()
+    {
+        ListDefinition definition = ListsInTest.Define("""
+            "size": { "type": "decimal", "min": 0, "max": "9.50", "default": 1.50 },
+            "born": { "type": "DateOnly", "min": "1900-01-01", "default": "1990-04-12" },
+            "status": { "type": "choice", "values": ["family", "a friend"], "default": "a friend" },
+            "done": { "type": "bool", "default": false },
+            "pets": { "type": "reference", "to": ["/dogs", "../cats", "."], "referenceType": "inplace", "many": true, "default": ["./rex.md:link", "@tom"] },
+            "job": { "type": "reference", "referenceType": { "type": "default", "title": "Job", "editorColor": "#aabbcc", "previewColor": null } }
+            """);
+
+        ListField size = definition.Find("size")!, pets = definition.Find("pets")!, job = definition.Find("job")!;
+        Assert.Equal((0m, 9.50m, "1.50"), (size.Min!.Value, size.Max!.Value, size.Defaults[0]));
+        Assert.Equal(new DateOnly(1900, 1, 1), definition.Find("born")!.Min!.Value);
+        Assert.Equal(["family", "a friend"], definition.Find("status")!.Values);
+        Assert.Equal("false", definition.Find("done")!.Defaults[0]);
+        Assert.Equal(["/dogs", "../cats", "."], pets.To);
+        Assert.Equal((ReferenceType.Inplace, null), (pets.ReferenceStyle.Type, pets.ReferenceStyle.Title));
+        Assert.Equal((ReferenceType.Default, "Job"), (job.ReferenceStyle.Type, job.ReferenceStyle.Title!.Value));
+        Assert.Null(definition.Find("born")!.ReferenceStyle.Type);
+    }
+
+    [Theory]
+    // What the type doesn't have
+    [InlineData("\"type\": \"string\", \"max\": \"b\"", ".max")]
+    [InlineData("\"type\": \"line\", \"values\": [\"a\"]", ".values")]
+    [InlineData("\"type\": \"line\", \"to\": [\"/a\"]", ".to")]
+    [InlineData("\"type\": \"choice\", \"values\": [\"a\"], \"referenceType\": \"link\"", ".referenceType")]
+    [InlineData("\"type\": \"choice\"", "")]
+    // What doesn't fit it
+    [InlineData("\"type\": \"int\", \"min\": 1.5", ".min")]
+    [InlineData("\"type\": \"int\", \"min\": true", ".min")]
+    [InlineData("\"type\": \"int\", \"min\": 5, \"max\": 4", ".min")]
+    [InlineData("\"type\": \"DateOnly\", \"max\": 2026", ".max")]
+    [InlineData("\"type\": \"int\", \"max\": 5, \"default\": 6", ".default")]
+    [InlineData("\"type\": \"int\", \"default\": \"six\"", ".default")]
+    [InlineData("\"type\": \"string\", \"default\": 6", ".default")]
+    [InlineData("\"type\": \"choice\", \"values\": [\"a\"], \"default\": \"A\"", ".default")]
+    [InlineData("\"type\": \"reference\", \"default\": \"two words\"", ".default")]
+    [InlineData("\"type\": \"choice\", \"values\": []", ".values")]
+    [InlineData("\"type\": \"choice\", \"values\": \"a\"", ".values")]
+    [InlineData("\"type\": \"choice\", \"values\": [\"a\", \"b\", \"a\"]", ".values[2]")]
+    [InlineData("\"type\": \"choice\", \"values\": [\"a\\nb\"]", ".values[0]")]
+    [InlineData("\"type\": \"choice\", \"values\": [\" a\"]", ".values[0]")]
+    [InlineData("\"type\": \"choice\", \"values\": [1]", ".values[0]")]
+    [InlineData("\"type\": \"reference\", \"to\": [\"/a//b\"]", ".to[0]")]
+    [InlineData("\"type\": \"reference\", \"to\": []", ".to")]
+    [InlineData("\"type\": \"reference\", \"referenceType\": \"card\"", ".referenceType")]
+    [InlineData("\"type\": \"reference\", \"referenceType\": null", ".referenceType")]
+    [InlineData("\"type\": \"reference\", \"referenceType\": { \"type\": \"card\" }", ".referenceType.type")]
+    [InlineData("\"type\": \"reference\", \"referenceType\": { \"previewColor\": \"red\" }", ".referenceType.previewColor")]
+    // What only a keyword can have
+    [InlineData("\"type\": \"reference\", \"referenceType\": { \"includeWhitespace\": false }", ".referenceType.includeWhitespace")]
+    public void What_does_not_belong_to_the_type_or_fit_it_is_said(string properties, string where)
+        => Assert.StartsWith($"fields.x{where}:", Assert.Single(ListsInTest.Reader.Read(ListDefinitions.Of($"\"x\": {{ {properties} }}")).Errors));
 
     [Theory]
     [InlineData("\"born\": \"markdown\"", "fields.born")]

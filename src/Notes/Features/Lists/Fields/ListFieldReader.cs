@@ -1,0 +1,213 @@
+using System.Text.Json;
+using Notes.Features.Configuration;
+using Notes.Features.Helpers;
+using Notes.Features.Keywords;
+using Notes.Features.Markdown.Fields;
+using Notes.Features.Preferences.Options;
+
+namespace Notes.Features.Lists.Fields;
+
+/// <summary>Reads what a definition says about one field (docs/administration/lists.md, A field), for <see cref="ListDefinitionReader"/>.</summary>
+internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, ConfigProblems errors)
+{
+    public const string TypeKey = "type";
+    public const string TitleKey = "title";
+    public const string DescriptionKey = "description";
+    public const string RequiredKey = "required";
+    public const string ManyKey = "many";
+    public const string DefaultKey = "default";
+    public const string ColumnKey = "column";
+    public const string MinKey = "min";
+    public const string MaxKey = "max";
+    public const string ValuesKey = "values";
+    public const string ToKey = "to";
+    public const string ReferenceTypeKey = "referenceType";
+
+    public const int MaxDescriptionLength = 1000;
+    public const int MaxValues = 1000;
+    public const int MaxValueLength = 255;
+    public const int MaxDirectories = 100;
+    public const int MaxDirectoryBytes = 4096;
+
+    private static readonly string[] Keys =
+        [TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, ColumnKey, MinKey, MaxKey, ValuesKey, ToKey, ReferenceTypeKey];
+
+    /// <summary>Of a keyword, what a reference in a field can have too: the rest would do nothing there.</summary>
+    public static readonly string[] ReferenceStyleKeys =
+        [KeywordsParser.TypeKey, KeywordsParser.TitleKey, KeywordsParser.EditorColorKey, KeywordsParser.PreviewColorKey];
+
+    /// <summary>The field, or null (and why is reported) if anything about it is wrong.</summary>
+    public ListField? Read(string name, JsonElement element, string where)
+    {
+        int before = errors.Count;
+        // "phone": "line" is the same as "phone": { "type": "line" }
+        Dictionary<string, JsonElement>? properties = [];
+        if (element.ValueKind == JsonValueKind.Object)
+            properties = errors.ReadObject(element, where, Keys, required: [TypeKey]);
+        else if (element.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(texts.NotAField(where));
+            return null;
+        }
+        bool isOnlyType = element.ValueKind == JsonValueKind.String;
+        if (properties is null || ReadType(isOnlyType ? element : properties[TypeKey], isOnlyType ? where : StrictJson.Join(where, TypeKey)) is not { } type)
+            return null;
+
+        foreach (string key in properties.Keys.Where(key => !IsFor(type, key)))
+            errors.Add(texts.NotForTheType(StrictJson.Join(where, key), type.Name));
+        if (errors.Count > before)
+            return null;
+
+        ListField field = new(name, type)
+        {
+            Title = ReadText(properties, TitleKey, where, OptionsParser.MaxTitleLength),
+            Description = ReadText(properties, DescriptionKey, where, MaxDescriptionLength),
+            IsRequired = ReadBoolean(properties, RequiredKey, where) ?? false,
+            IsMany = ReadBoolean(properties, ManyKey, where) ?? false,
+            IsColumn = ReadBoolean(properties, ColumnKey, where) ?? type.IsColumnByDefault,
+            Min = ReadLimit(properties, MinKey, type, where),
+            Max = ReadLimit(properties, MaxKey, type, where),
+            Values = ReadList(properties, ValuesKey, MaxValues, where, IsValue, at => texts.NotAChoice(at, MaxValueLength)),
+            To = ReadList(properties, ToKey, MaxDirectories, where, path => KeywordSources.IsPath(path, MaxDirectoryBytes), texts.NotADirectory),
+            ReferenceStyle = ReadReferenceStyle(properties, where)
+        };
+        if (field is { Min: { } min, Max: { } max } && ListFieldType.Compare(min.Value, max.Value) > 0)
+            errors.Add(texts.MinAboveMax(StrictJson.Join(where, MinKey)));
+        if (type == ListFieldType.Choice && !properties.ContainsKey(ValuesKey))
+            errors.Add(texts.NeedsValues(where));
+        // (What fits depends on all of the above)
+        if (errors.Count == before)
+            field = field with { Defaults = ReadDefaults(properties, field, where) };
+        return errors.Count == before ? field : null;
+    }
+
+    private static bool IsFor(ListFieldType type, string key) => key switch
+    {
+        MinKey or MaxKey => type.HasLimits,
+        ValuesKey => type == ListFieldType.Choice,
+        ToKey or ReferenceTypeKey => type == ListFieldType.Reference,
+        _ => true
+    };
+
+    private ListFieldType? ReadType(JsonElement element, string where)
+    {
+        ListFieldType? type = element.ValueKind != JsonValueKind.String ? null
+            : ListFieldType.All.FirstOrDefault(known => element.ValueEquals(known.Name));
+        if (type is null)
+            errors.Add(texts.NotAType(where, ListFieldType.All.Select(known => known.Name)));
+        return type;
+    }
+
+    private string? ReadText(Dictionary<string, JsonElement> properties, string key, string where, int maxLength)
+    {
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return null;
+        if (element.ValueKind == JsonValueKind.String && element.GetString() is { } text && OptionsParser.IsTitle(text, maxLength))
+            return text;
+        errors.Add(texts.NotATitle(StrictJson.Join(where, key), maxLength));
+        return null;
+    }
+
+    private bool? ReadBoolean(Dictionary<string, JsonElement> properties, string key, string where)
+    {
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return null;
+        if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            return element.GetBoolean();
+        errors.Add(configTexts.NotABoolean(StrictJson.Join(where, key)));
+        return null;
+    }
+
+    /// <summary>A value as it is written in a file: a text, or what JSON has for values of the type (<c>5</c>, <c>true</c>). Null for anything else.</summary>
+    private static string? WrittenOf(JsonElement value, ListFieldType type) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number when type.IsNumber => value.GetRawText(),
+        JsonValueKind.True or JsonValueKind.False when type.Display == ValueDisplay.Switch => value.GetRawText(),
+        _ => null
+    };
+
+    private FieldLimit? ReadLimit(Dictionary<string, JsonElement> properties, string key, ListFieldType type, string where)
+    {
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return null;
+        if (WrittenOf(element, type)?.Trim() is { } written && type.Read(written) is { } value)
+            return new FieldLimit(written, value);
+        errors.Add(texts.NotAValue(StrictJson.Join(where, key), texts.IsNotA(type.Name)));
+        return null;
+    }
+
+    /// <summary>What can be the whole value of a field that is one line.</summary>
+    private static bool IsValue(string text) => OptionsParser.IsTitle(text, MaxValueLength) && text.Trim() == text;
+
+    private List<string> ReadList(Dictionary<string, JsonElement> properties, string key, int max, string where, Func<string, bool> isAllowed,
+        Func<string, string> problem)
+    {
+        List<string> list = [];
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return list;
+        where = StrictJson.Join(where, key);
+        if (element.ValueKind != JsonValueKind.Array)
+            errors.Add(configTexts.NotAnArray(where));
+        else if (element.GetArrayLength() == 0)
+            errors.Add(texts.EmptyList(where));
+        else if (element.GetArrayLength() > max)
+            errors.Add(configTexts.TooManyItems(where, max));
+        else
+            foreach ((int index, JsonElement item) in element.EnumerateArray().Index())
+            {
+                string at = $"{where}[{index}]";
+                if (item.ValueKind != JsonValueKind.String || item.GetString() is not { } text || !isAllowed(text))
+                    errors.Add(problem(at));
+                else if (list.Contains(text))
+                    errors.Add(texts.ListedTwice(at));
+                else
+                    list.Add(text);
+            }
+        return list;
+    }
+
+    private KeywordStyle ReadReferenceStyle(Dictionary<string, JsonElement> properties, string where)
+    {
+        if (!properties.TryGetValue(ReferenceTypeKey, out JsonElement element))
+            return new KeywordStyle();
+        where = StrictJson.Join(where, ReferenceTypeKey);
+        // "inplace" is the same as { "type": "inplace" }
+        if (element.ValueKind == JsonValueKind.String)
+            return KeywordsParser.ParseStyle(new() { [KeywordsParser.TypeKey] = element }, where, errors, typeAt: where);
+        return errors.ReadObject(element, where, ReferenceStyleKeys, required: []) is { } style
+            ? KeywordsParser.ParseStyle(style, where, errors) : new KeywordStyle();
+    }
+
+    private List<string> ReadDefaults(Dictionary<string, JsonElement> properties, ListField field, string where)
+    {
+        List<string> defaults = [];
+        if (!properties.TryGetValue(DefaultKey, out JsonElement element))
+            return defaults;
+        where = StrictJson.Join(where, DefaultKey);
+        if (element.ValueKind == JsonValueKind.Array && field.IsMany)
+            foreach ((int index, JsonElement value) in element.EnumerateArray().Index())
+                Add(value, $"{where}[{index}]");
+        else
+            Add(element, where);
+        return defaults;
+
+        void Add(JsonElement value, string at)
+        {
+            if (WrittenOf(value, field.Type) is not { } text)
+                errors.Add(element.ValueKind == JsonValueKind.Array && !field.IsMany ? texts.OnlyOneDefault(at) : configTexts.NotAString(at));
+            // (An empty one is an empty field, as without a default)
+            else if (!string.IsNullOrWhiteSpace(text))
+            {
+                text = text.ReplaceLineEndings("\n").Trim();
+                bool isLonger = field.Type.TakesLongerValues || text.Contains('\n');
+                if (field.MisfitOf(new FieldValue(field.Name, text, isLonger, 1, IsCut: false)) is { } misfit)
+                    errors.Add(texts.NotAValue(at, texts.WhyNot(field, misfit)));
+                else if (!FieldValue.IsReadBack(field.Name, text, isLonger))
+                    errors.Add(texts.DefaultCantBeWritten(at));
+                else
+                    defaults.Add(text);
+            }
+        }
+    }
+}

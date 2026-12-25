@@ -1,3 +1,5 @@
+using Notes.Features.Lists.Fields;
+
 namespace Notes.Features.Lists.Table;
 
 /// <summary>What the page of a list shows of its items next to their names (docs/usage/lists.md, The page of a list), for who looks at it.</summary>
@@ -21,6 +23,7 @@ public sealed record ItemRow(IReadOnlyList<IReadOnlyList<ShownValue>> Cells, IRe
 
 /// <summary>A value in a cell.</summary>
 /// <param name="Text">As it is written.</param>
-/// <param name="Html">Its Markdown, rendered; null where it is shown as it is written.</param>
+/// <param name="Html">What it is rendered as; null where it is shown as it is written.</param>
 /// <param name="Fits">Whether it is one of the type of its field.</param>
-public sealed record ShownValue(string Text, string? Html, bool Fits);
+/// <param name="IsSwitch">Whether its field is a <c>bool</c>.</param>
+public sealed record ShownValue(string Text, string? Html, bool Fits, bool IsSwitch);

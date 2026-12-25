@@ -25,7 +25,7 @@ The Markdown files directly in the list are its items, each a row of the table. 
 - **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise.
 - **Several values** are below each other in their cell. A field that is empty or isn't there is an empty cell.
 - **Values are shown as in the rendered file**, with their formulas and [references](references.md). Two things are shorter: of a value of more than about 1,000 characters only the start is there, with "…" after it, and a file that would be put [in place](references.md#in-place) is a link.
-- **A value that doesn't fit its type** is shown as it is written, in red.
+- **A value that doesn't fit its type** is shown as it is written, in red. So it is in the rendered file, except for a longer value where only one line is allowed: that stays Markdown there.
 - **An item that the user may not open** has its name and its lock, and no values.
 
 Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.md#directories).
@@ -34,7 +34,7 @@ Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.m
 
 A click on the head of a column orders the items by it, another click turns the order around. This opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order). Where the configuration [forces](../preferences/layers.md) an order, the heads don't change it.
 
-Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
+Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet, a reference by the alphabet as it is written. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
 
 ## A new item
 
@@ -67,7 +67,7 @@ An item follows the definition if:
 
 **An item that doesn't is saved all the same**, by Save and by auto-save. Nothing written is ever refused or lost because of the definition, and nobody has to finish an item at once. Such items are there in any case: the definition changes, files are uploaded or changed on the server.
 
-Whoever may change the item sees a notice above it, in the editor and in the rendered file, with each reason and its line: "Line 3: `born` is not a `DateOnly`". A click on a reason goes to the line, and the code editor underlines it. The notice follows what is written, and goes away once the item follows the definition. Others don't see the notice, as they can't do anything about it.
+Whoever may change the item sees a notice above it, in the editor and in the rendered file, with each reason and its line: "Line 3: `born` is not a valid `DateOnly`, such as `2026-12-13`". A click on a reason goes to the line, and the code editor underlines it. The notice follows what is written, and goes away once the item follows the definition. Others don't see the notice, as they can't do anything about it.
 
 In the table, such an item has a mark after its name, also only for whoever may change it.
 

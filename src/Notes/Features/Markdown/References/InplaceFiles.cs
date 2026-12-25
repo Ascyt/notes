@@ -1,6 +1,8 @@
 using System.Text;
 using Notes.Features.Editor.Live;
 using Notes.Features.Helpers;
+using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 
@@ -15,7 +17,7 @@ public sealed record StitchedText(MarkdownSource Source, IReadOnlySet<WrittenRef
 /// place). What isn't put in (it leads nowhere, puts in itself, is too much) stays as it is written, and is rendered as a link or in red.
 /// </summary>
 /// <remarks>Whether the reader may see a file is asked of <see cref="ReferenceResolver"/> for each one, so it is to be asked in their request.</remarks>
-public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments documents, LimitsConfig limits, ILogger<InplaceFiles> logger)
+public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments documents, ItemsInText items, LimitsConfig limits, ILogger<InplaceFiles> logger)
 {
     /// <summary>How many files are put into one text, together with those inside of others.</summary>
     public const int MostFiles = 100;
@@ -24,11 +26,20 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
     /// <returns>The text with the files in it, or null if looking for references takes too long.</returns>
     public async Task<StitchedText?> PutInAsync(MarkdownSource source, MarkdownPage page, Func<MarkdownSource, Task<ReferencesFound>> find)
     {
-        Stitching stitching = new(resolver, limits, ReadAsync, page, find, Encoding.UTF8.GetByteCount(source.Text));
+        Stitching stitching = new(this, resolver, items, limits, ReadAsync, page, find, Encoding.UTF8.GetByteCount(source.Text));
         if (!await stitching.AddPageAsync(source))
             return null;
         return new StitchedText(stitching.HasFiles ? stitching.ToSource(source.Parts[0].File) : source, stitching.WithoutSection);
     }
+
+    /// <summary>Whether the reference may be one that a file is put in the place of, as far as can be told without knowing where it leads.</summary>
+    /// <param name="directory">The virtual path of the directory of the file it is written in.</param>
+    public bool MayBePutIn(FoundReference reference, string directory, MarkdownPage page)
+        => reference.CanBeReplaced && AsDefined(reference, directory, page) is { } defined && resolver.MayBeInplace(directory, defined);
+
+    /// <summary>The reference with the type its field gives it, or null for one that its field doesn't show as a reference.</summary>
+    private EntryReference? AsDefined(FoundReference reference, string directory, MarkdownPage page)
+        => ItemReferences.AsDefined(reference.Reference, items.FieldOf(directory, reference.Field, page), reference.Field?.IsWhole == true);
 
     /// <summary>The text of the file as its own page shows it, or null if it can't be put in.</summary>
     private async Task<string?> ReadAsync(string physicalPath, long mostBytes)
@@ -54,11 +65,12 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
 
     /// <summary>One text that is being put together.</summary>
     /// <param name="bytes">How large the text of the page's file is.</param>
-    private sealed class Stitching(ReferenceResolver resolver, LimitsConfig limits, Func<string, long, Task<string?>> readAsync, MarkdownPage page,
+    private sealed class Stitching(InplaceFiles files, ReferenceResolver resolver, ItemsInText items, LimitsConfig limits, Func<string, long, Task<string?>> readAsync, MarkdownPage page,
         Func<MarkdownSource, Task<ReferencesFound>> find, long bytes)
     {
         private readonly StringBuilder _text = new();
         private readonly List<SourcePart> _parts = [];
+        private readonly List<SectionExtent> _values = [];
         private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
         private readonly Dictionary<WrittenReference, ReferenceTarget?> _targets = [];
         private long _bytes = bytes;
@@ -72,7 +84,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         public IReadOnlySet<WrittenReference> WithoutSection => _withoutSection;
 
         public MarkdownSource ToSource(SourceFile file)
-            => new(_text.ToString(), _parts.Count > 0 ? _parts : [new SourcePart(0, file, 1, 1)]);
+            => new(_text.ToString(), _parts.Count > 0 ? _parts : [new SourcePart(0, file, 1, 1)], [.. _values.OrderBy(value => value.Start)]);
 
         /// <summary>Adds the text of the page's file, with what is put in place in it. False if finding that takes too long.</summary>
         public Task<bool> AddPageAsync(MarkdownSource source)
@@ -88,11 +100,12 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
             if (await FindInAsync(physicalPath, text, file) is not { } found)
                 return false;
             List<FoundReference> wanted = [.. found.References
-                .Where(reference => reference.CanBeReplaced && resolver.MayBeInplace(file.Directory, reference.Reference)
+                .Where(reference => files.MayBePutIn(reference, file.Directory, page)
                     && reference.Start >= extent.Start && reference.End <= extent.End)
                 .OrderBy(reference => reference.Start)];
             LookUp(wanted, file);
 
+            bool isAtLineStart = _text.Length == 0 || _text[^1] is '\r' or '\n';
             PartAdder adder = new(_text, _parts, text, file);
             adder.Skip(extent.Start);
             foreach (FoundReference reference in wanted)
@@ -100,14 +113,16 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 WrittenReference written = reference.Reference.In(file.Directory);
                 IReadOnlyList<Opened> opened = [.. around, new Opened(physicalPath, reference.Start)];
                 if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile } target
-                    || (reference.Reference.Type ?? target.Keyword?.Type) != ReferenceType.Inplace
+                    || !IsInplace(reference, target, file.Directory, out bool isValue)
+                    // (A field is only one at the start of a line, where the text it is in may not have been put)
+                    || (isValue && !isAtLineStart && text.AsSpan(extent.Start, reference.Start - extent.Start).IndexOfAny('\r', '\n') < 0)
                     || _filesIn >= MostFiles || opened.Count > limits.MaxInplaceDepth || ++_tried > MarkdownPreviews.MostPaths)
                     continue;
 
-                (int start, int end) = target.Keyword is { IncludeWhitespace: false }
+                (int start, int end) = target.Keyword is { IncludeWhitespace: false } && !isValue
                     ? (reference.Start - reference.SpaceBefore, reference.End + reference.SpaceAfter) : (reference.Start, reference.End);
                 int referenceBytes = Encoding.UTF8.GetByteCount(text.AsSpan(reference.Start, reference.End - reference.Start));
-                long room = limits.MaxRenderedMarkdownBytes - _bytes + referenceBytes;
+                long room = limits.MaxRenderedMarkdownBytes - _bytes + referenceBytes - (isValue ? ValueStart.Length + ValueEnd.Length : 0);
                 if (!MarkdownTitles.IsMarkdown(shownFile))
                 {
                     string image = ImageOf(target, shownFile);
@@ -115,7 +130,11 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                         continue;
                     Take(Encoding.UTF8.GetByteCount(image) - referenceBytes);
                     adder.AddUpTo(start);
+                    if (isValue)
+                        StartValue(adder);
                     adder.AddInstead(image);
+                    if (isValue)
+                        EndValue(adder);
                     adder.Skip(end);
                     continue;
                 }
@@ -150,6 +169,8 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
 
                 Take(contentBytes - referenceBytes);
                 adder.AddUpTo(start);
+                if (isValue)
+                    StartValue(adder);
                 for (int i = 0; i < extents.Count; i++)
                 {
                     if (i > 0)
@@ -157,10 +178,37 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                     if (!await AddAsync(shownFile, content, shownSource, extents[i], opened))
                         return false;
                 }
+                if (isValue)
+                    EndValue(adder);
                 adder.Skip(end);
             }
             adder.AddUpTo(extent.End);
             return true;
+        }
+
+        /// <param name="isValue">Whether it is all of the value of a field of the type <c>reference</c>, which then is a longer one.</param>
+        private bool IsInplace(FoundReference reference, ReferenceTarget target, string directory, out bool isValue)
+        {
+            ListField? field = items.FieldOf(directory, reference.Field, page) is { Type.Display: ValueDisplay.Reference } known ? known : null;
+            isValue = field is not null;
+            return ItemReferences.TypeOf(reference.Reference, target, field) == ReferenceType.Inplace
+                && (field is null || ItemReferences.LeadsWhereItShould(target, field, directory));
+        }
+
+        // A value that is put in is on lines of its own, up to one with only "::"
+        private const string ValueStart = "\n", ValueEnd = "\n::";
+        private readonly Stack<int> _valueStarts = [];
+
+        private void StartValue(PartAdder adder)
+        {
+            adder.AddInstead(ValueStart);
+            _valueStarts.Push(_text.Length);
+        }
+
+        private void EndValue(PartAdder adder)
+        {
+            _values.Add(new SectionExtent(_valueStarts.Pop(), _text.Length + 1));
+            adder.AddInstead(ValueEnd);
         }
 
         private void Take(int bytes)
@@ -223,44 +271,5 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                     : name.Append('\\').Append(c);
             return $"![{name}](<{target.Address}>)";
         }
-    }
-
-    /// <summary>Adds the text of one file piece by piece, and keeps where in the file it is.</summary>
-    private sealed class PartAdder(StringBuilder whole, List<SourcePart> parts, string text, SourceFile file)
-    {
-        private int _line = 1, _lineStart;
-
-        /// <summary>How far the text of the file was added or skipped.</summary>
-        public int Position { get; private set; }
-
-        public void AddUpTo(int end)
-        {
-            if (end <= Position)
-                return;
-            StartPart();
-            _ = whole.Append(text, Position, end - Position);
-            Skip(end);
-        }
-
-        /// <summary>Adds something that isn't in the file itself.</summary>
-        public void AddInstead(string content)
-        {
-            StartPart();
-            _ = whole.Append(content);
-        }
-
-        public void Skip(int end)
-        {
-            for (; Position < end; Position++)
-            {
-                bool isInsideBreak = text[Position] == '\r' && Position + 1 < text.Length && text[Position + 1] == '\n';
-                if (text[Position] is not ('\r' or '\n') || isInsideBreak)
-                    continue;
-                _line++;
-                _lineStart = Position + 1;
-            }
-        }
-
-        private void StartPart() => parts.Add(new SourcePart(whole.Length, file, _line, Position - _lineStart + 1));
     }
 }

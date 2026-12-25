@@ -10,9 +10,13 @@
             {
                 <div class="markdown-body">@Html.Raw(value.Html)</div>
             }
+            else if (value is { IsSwitch: true, Fits: true })
+            {
+                <div>@Html.Raw(Notes.Features.Markdown.Fields.ItemValues.SwitchHtml(value.Text))</div>
+            }
             else
             {
-                <div class="item-value-as-written @(value.Fits ? null : "text-danger")">@value.Text</div>
+                <div class="item-value-as-written @(value.Fits ? null : "value-that-does-not-fit")">@value.Text</div>
             }
         }
     </td>

@@ -1,9 +1,10 @@
 namespace Notes.Features.Markdown.References;
 
 /// <summary>What the configuration says about how a keyword is shown.</summary>
+/// <param name="Type">What it shows, or null where that isn't said.</param>
 /// <param name="Title">What it is shown as, or null for what is written.</param>
 /// <param name="IncludeWhitespace">Whether the spaces around it stay.</param>
-public sealed record KeywordDisplay(ReferenceType Type, string? Title, bool IncludeWhitespace);
+public sealed record KeywordDisplay(ReferenceType? Type, string? Title, bool IncludeWhitespace);
 
 /// <summary>Where a reference leads, for who reads it.</summary>
 /// <param name="Address">The address it is a link to.</param>
@@ -18,6 +19,15 @@ public sealed record ReferenceTarget(string Address, string? ShownFile = null)
 
     /// <summary>For a reference by a keyword.</summary>
     public KeywordDisplay? Keyword { get; init; }
+
+    /// <summary>The virtual path of the entry ("" for the root), or null for another site.</summary>
+    public string? EntryPath { get; init; }
+
+    /// <summary>Whether the reader may open the entry. (Otherwise a password locks it, and nothing is said of it.)</summary>
+    public bool IsOpen { get; init; }
+
+    /// <summary>What the listing shows the entry as. Only looked up for a field of a list, which shows its references by it.</summary>
+    public string? EntryTitle { get; init; }
 
     /// <summary>The section it names, or null for none.</summary>
     public string? Section { get; init; }

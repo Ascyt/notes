@@ -33,7 +33,8 @@ internal static class KeywordsSchema
         };
     }
 
-    private static Dictionary<string, object> Style(ConfigTexts texts) => new()
+    /// <summary>What says how a keyword is shown.</summary>
+    public static Dictionary<string, object> Style(ConfigTexts texts) => new()
     {
         [KeywordsParser.TypeKey] = new Dictionary<string, object> { ["enum"] = EntryReference.Types.Keys.ToArray(), ["description"] = texts.SchemaKeywordType },
         [KeywordsParser.TitleKey] = new Dictionary<string, object>

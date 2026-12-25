@@ -1,3 +1,5 @@
+using Notes.Features.Lists.Fields;
+
 namespace Notes.Features.Lists;
 
 /// <summary>
@@ -24,7 +26,22 @@ public class ListTexts
         => $"{where}: must be a text of at most {maxLength} characters, not only spaces, without control or invisible characters.";
 
     public virtual string OnlyOneDefault(string where) => $"{where}: must be a single value, as the field doesn't have \"many\".";
-    public virtual string DefaultHasSeveralLines(string where, string type) => $"{where}: has several lines, which a \"{type}\" can't have.";
+
+    /// <summary>A default or a limit that isn't one of the values of the field.</summary>
+    /// <param name="why">As <see cref="WhyNot"/> says it, with names in backticks.</param>
+    public virtual string NotAValue(string where, string why) => $"{where}: {why.Replace('`', '"')}.";
+
+    public virtual string NotForTheType(string where, string type) => $"{where}: is nothing that a \"{type}\" can have.";
+    public virtual string MinAboveMax(string where) => $"{where}: is above \"max\".";
+    public virtual string NeedsValues(string where) => $"{where}: needs \"values\", the list of what can be chosen.";
+    public virtual string EmptyList(string where) => $"{where}: has nothing in it.";
+    public virtual string ListedTwice(string where) => $"{where}: is there more than once.";
+
+    public virtual string NotAChoice(string where, int maxLength)
+        => $"{where}: must be a text of one line, at most {maxLength} characters, without space around it and without control or invisible characters.";
+
+    public virtual string NotADirectory(string where)
+        => $"{where}: must be the path of a directory, from the root (\"/dogs\") or from this one (\"./dogs\", \"../dogs\").";
 
     public virtual string DefaultCantBeWritten(string where)
         => $"{where}: has a line in it that ends the field (another field, or code that isn't closed), so it can't be written into an item.";
@@ -38,11 +55,15 @@ public class ListTexts
     /// <summary>Said to whoever may change it, on the page of the directory and above the editor; why comes below.</summary>
     public virtual string SavedIsInvalid => "The definition of this list is not valid, so it is shown as an ordinary directory:";
 
-    // The field in the comments of the definition that a directory without one is offered. The name has to be one that a field can have.
+    // The fields in the comments of the definition that a directory without one is offered. Each name has to be one that a field can have.
 
     public virtual string DefaultFieldName => "born";
     public virtual string DefaultFieldTitle => "Birthday";
     public virtual string DefaultFieldDescription => "When the person was born";
+    public virtual string DefaultChoiceName => "status";
+    public virtual IReadOnlyList<string> DefaultChoiceValues => ["family", "friend", "work"];
+    public virtual string DefaultReferenceName => "employer";
+    public virtual string DefaultReferenceDirectory => "/companies";
 
     // What each part means, in the editor
 
@@ -54,12 +75,33 @@ public class ListTexts
     public virtual string SchemaType => "What the values are:";
     public virtual string SchemaTypeLine => "One line of Markdown.";
     public virtual string SchemaTypeText => "Markdown of any length.";
+    public virtual string SchemaTypeString => "One line, shown exactly as it is written.";
+    public virtual string SchemaTypeChar => "A single character.";
+    public virtual string SchemaTypeChoice => "One of the values that \"values\" lists.";
+    public virtual string SchemaTypeWholeNumber(string min, string max) => $"A whole number from {min} to {max}.";
+    public virtual string SchemaTypeDecimal => "A number with a decimal point, exact to 28 digits: 19.99";
+    public virtual string SchemaTypeFloatingPoint(int digits) => $"A floating-point number with about {digits} exact digits: 6.02e23";
+    public virtual string SchemaTypeBool => "true or false.";
+    public virtual string SchemaTypeDateOnly => "A day: 2026-12-13";
+    public virtual string SchemaTypeDateTime => "A day and a time: 2026-12-13T10:42, with a Z at the end for UTC.";
+    public virtual string SchemaTypeReference => "A path or a keyword that leads to an entry.";
     public virtual string SchemaTitle => "What the field is called where it is shown. Without it: its name.";
     public virtual string SchemaDescription => "What the field is for, as the tooltip of its title.";
     public virtual string SchemaRequired => "true: an item without a value doesn't follow the definition. It is saved all the same.";
     public virtual string SchemaMany => "true: the field may have several values.";
     public virtual string SchemaDefault => "What a new item has, written as in a file. With \"many\", it may be a list of values.";
     public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, for a \"text\" false.";
+    public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";
+    public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime.";
+    public virtual string SchemaValues => "What can be chosen, in the order the items are ordered by. Only for a \"choice\", which needs it.";
+
+    public virtual string SchemaTo
+        => "The directories the entry may be in, from the root (\"/dogs\") or from this one (\"./dogs\", \"../dogs\"). Without it: any. Only for a \"reference\".";
+
+    public virtual string SchemaReferenceType
+        => "How the reference is shown: \"default\" (with a card), \"link\" (without it) or \"inplace\" (what is in the entry), or an object with more. Only for a \"reference\".";
+
+    public virtual string SchemaReferenceTitle => "What the reference is shown as. null, and without it: the title of the entry.";
 
     // What keeps an item from following the definition
 
@@ -71,7 +113,41 @@ public class ListTexts
     public virtual string MoreReasons(int count) => count == 1 ? "and 1 more" : $"and {count} more";
     public virtual string HasNoValue(string field) => $"`{field}` has no value";
     public virtual string IsMissing(string field) => $"`{field}` is missing";
-    public virtual string HasSeveralLines(string field, string type) => $"`{field}` has several lines, which a `{type}` can't have";
+
+    /// <param name="why">As <see cref="WhyNot"/> says it.</param>
+    public virtual string DoesNotFit(string field, string why) => $"`{field}` {why}";
+
+    /// <summary>Why a value is none of the field, as the end of a sentence about it, with names and values in backticks.</summary>
+    public string WhyNot(ListField field, Misfit misfit) => misfit switch
+    {
+        Misfit.SeveralLines => HasSeveralLines(field.Type.Name),
+        Misfit.NoneOfTheValues => IsNoneOf(field.Values),
+        Misfit.TooSmall => IsBelow(field.Min!.Written),
+        Misfit.TooLarge => IsAbove(field.Max!.Written),
+        _ => IsNotA(field.Type.Name)
+    };
+
+    public virtual string HasSeveralLines(string type) => $"has several lines, which a `{type}` can't have";
+    public virtual string IsBelow(string min) => $"is below `{min}`";
+    public virtual string IsAbove(string max) => $"is above `{max}`";
+
+    public virtual string IsNoneOf(IReadOnlyList<string> values)
+    {
+        const int most = 10;
+        string named = string.Join(", ", values.Take(most).Select(value => $"`{value}`"));
+        return $"is none of {named}" + (values.Count > most ? $" and {values.Count - most} more" : "");
+    }
+
+    /// <summary>For what is written another way than most would guess, with an example.</summary>
+    public virtual string IsNotA(string type) => $"is not a valid `{type}`" + type switch
+    {
+        "bool" => ", which is `true` or `false`",
+        "DateOnly" => ", such as `2026-12-13`",
+        "DateTime" => ", such as `2026-12-13T10:42`",
+        "reference" => ", which is a path (`./rex.md`) or a keyword",
+        _ => ""
+    };
+
     public virtual string IsThereTwice(string field) => $"`{field}` may have only one value";
     public virtual string IsNoField(string field) => $"`{field}` is no field of the list";
 }

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Notes.Features.Helpers;
 using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Preview;
 using Notes.Features.Markdown.References;
@@ -57,7 +58,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     /// <summary>A text with the files put in place in it, and where its references lead for the reader (null if it has none).</summary>
     private sealed record PreparedText(MarkdownSource Source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? References)
     {
-        public string SourceHash => HashOf((Source.Text, Source.Parts));
+        public string SourceHash => HashOf((Source.Text, Source.Parts, Source.Values));
         public string ReferencesHash => References is null ? "" : HashOf(References.ToList());
     }
 
@@ -75,8 +76,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         if (await PrepareAsync(markdown, page) is not { } prepared)
             return TooSlow(markdown);
 
-        // (An earlier state of a list is shown as an ordinary directory)
-        IReadOnlyDictionary<string, ListDefinition>? lists = items is null || page.IsEarlierState ? null : items.DefinitionsFor(prepared.Source);
+        IReadOnlyDictionary<string, ListDefinition>? lists = items?.DefinitionsFor(prepared.Source, page);
         Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash,
             lists is { Count: > 0 } ? HashOf(lists) : "");
         return await DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References, lists));
@@ -91,7 +91,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     {
         if (Encoding.UTF8.GetByteCount(markdown) > limits.MaxRenderedMarkdownBytes)
             return MarkdownTranslation.None(texts.TooLargeToTranslate(ByteSizes.Format(limits.MaxRenderedMarkdownBytes)));
-        if (await PrepareAsync(markdown, page) is not { } prepared)
+        if (await PrepareAsync(markdown, page with { ShowsFieldsByLists = false }) is not { } prepared)
             return MarkdownTranslation.None(texts.TooSlowToTranslate);
 
         Uri pageAddress = new(siteAddress + (resolver?.SourceFileOf(page.PhysicalPath).Address ?? "/"));
@@ -109,7 +109,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         {
             ReferencesFound found = await FindReferencesAsync(source);
             if (inplace is not null && page is { PutsFilesInPlace: true, IsEarlierState: false } && !found.TookTooLong
-                && found.References.Any(reference => reference.CanBeReplaced && resolver.MayBeInplace(source.Parts[0].File.Directory, reference.Reference)))
+                && found.References.Any(reference => inplace.MayBePutIn(reference, source.Parts[0].File.Directory, page)))
             {
                 if (await inplace.PutInAsync(source, page, FindReferencesAndSectionsAsync) is not { } stitched)
                     return null;
@@ -119,11 +119,23 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             if (found.TookTooLong)
                 return null;
             if (found.References.Count > 0)
-                references = resolver.Resolve([.. found.References
+            {
+                Dictionary<WrittenReference, ReferenceTarget?> targets = resolver.Resolve([.. found.References
                     .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File.Directory))
                     .Distinct().Take(MostPaths)], page)
                     .ToDictionary(found => found.Key, found => withoutSection.Contains(found.Key) && found.Value is not null
                         ? found.Value with { LacksSection = true } : found.Value);
+                // The fields of lists show a reference by the title of the entry
+                foreach (FoundReference reference in found.References.Where(reference => reference.Field?.IsWhole == true))
+                {
+                    string directory = source.PartAt(reference.TextPosition).File.Directory;
+                    WrittenReference written = reference.Reference.In(directory);
+                    if (items?.FieldOf(directory, reference.Field, page)?.Type.Display == ValueDisplay.Reference
+                        && targets.GetValueOrDefault(written) is { EntryTitle: null } target)
+                        targets[written] = resolver.WithTitle(target, page.Reader);
+                }
+                references = targets;
+            }
         }
         return new PreparedText(source, references);
     }
@@ -141,8 +153,8 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     private Task<ReferencesFound> FindReferencesAndSectionsAsync(MarkdownSource source)
     {
         (KeywordsInText Keywords, string Version)? keywords = resolver?.KeywordsIn(source);
-        ReferencesKey key = new(HashOf(source.Text), keywords is null ? "" : HashOf((keywords.Value.Version, source.Parts)));
-        return DoOnceAsync(key, source.Text.Length, () => ReferencesIn(source.Text, keywords?.Keywords));
+        ReferencesKey key = new(HashOf((source.Text, source.Values)), keywords is null ? "" : HashOf((keywords.Value.Version, source.Parts)));
+        return DoOnceAsync(key, source.Text.Length, () => ReferencesIn(source, keywords?.Keywords));
     }
 
     /// <summary>
@@ -177,13 +189,13 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         }
     }
 
-    private static ReferencesFound ReferencesIn(string markdown, KeywordsInText? keywords)
+    private static ReferencesFound ReferencesIn(MarkdownSource source, KeywordsInText? keywords)
     {
         long started = Stopwatch.GetTimestamp();
         try
         {
             (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
-                = MarkdownRenderer.ReferencesIn(markdown, MostTime, keywords);
+                = MarkdownRenderer.ReferencesIn(source, MostTime, keywords);
             return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started));
         }
         catch (RenderingTookTooLongException)

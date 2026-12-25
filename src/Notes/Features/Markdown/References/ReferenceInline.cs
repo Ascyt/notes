@@ -1,4 +1,5 @@
 using Markdig.Syntax.Inlines;
+using Notes.Features.Lists.Fields;
 
 namespace Notes.Features.Markdown.References;
 
@@ -35,8 +36,11 @@ public sealed class ReferenceInline : ContainerInline
     /// <summary>Whether it was looked up. One that wasn't (a text with too many) is ordinary text.</summary>
     public bool IsLookedUp { get; set; }
 
-    /// <summary>What it shows: the type written after it, otherwise that of its keyword.</summary>
-    public ReferenceType Type => Reference.Type ?? Target?.Keyword?.Type ?? ReferenceType.Default;
+    /// <summary>The field of a list that it is the value of (one of the type <c>reference</c>), or null.</summary>
+    public ListField? InField { get; set; }
+
+    /// <summary>What it shows.</summary>
+    public ReferenceType Type => ItemReferences.TypeOf(Reference, Target, InField);
 
     /// <summary>Where it leads for who reads it, or null if nowhere.</summary>
     public ReferenceTarget? Target { get; set; }

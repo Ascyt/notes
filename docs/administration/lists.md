@@ -34,6 +34,8 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 The name of an item is no field: it is the title of the file, its `# Heading`.
 
+A property that the type of the field doesn't have, such as `min` of a `line`, is an error. The values in `default`, `min` and `max` are texts, as in a file (`"1.50"`); numbers and `bool`s may also be written as JSON has them (`1.50`, `true`).
+
 ### A field
 
 | Property | Value | Where it isn't written |
@@ -43,7 +45,7 @@ The name of an item is no field: it is the title of the file, its `# Heading`.
 | `description` | What it is for, as the tooltip of its title | None |
 | `required` | `true`: an item without a value doesn't follow the definition | `false` |
 | `many` | `true`: it may have several values | `false` |
-| `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type | Empty |
+| `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
 | `column` | Whether it is a column of the table | `true`, for `text` `false` |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
@@ -66,7 +68,7 @@ Each type has the C# type its values have in code, so that what works with the i
 | `char` | A single character, as C# counts them (most emoji are two) | `char` |
 | `choice` | One of its `values`, written exactly like that | `string` |
 
-Only `text` takes a longer value. In any other type, it doesn't fit.
+Only `text` takes a longer value. In any other type, it doesn't fit. Only `line` and `text` are Markdown: everything else is shown exactly as it is written, but for `bool` and `reference`.
 
 ### Numbers
 
@@ -88,9 +90,9 @@ Only `text` takes a longer value. In any other type, it doesn't fit.
 | `bool` | `true` or `false`, shown as a check mark or a cross | `bool` |
 | `DateOnly` | A day by ISO 8601: `2026-12-13` | The same |
 | `DateTime` | A day and a time by ISO 8601: `2026-12-13T10:42`, with seconds if needed (`2026-12-13T10:42:15`), and with a `Z` at the end for UTC. Without one it is the time of the server's time zone, which is how the two are compared | The same |
-| `reference` | One [reference](../usage/references.md#how-a-reference-is-written) to an entry, by a path or a keyword | The entry |
+| `reference` | One [reference](../usage/references.md#how-a-reference-is-written) to an entry, by a path or a keyword, also with a section, a type, or in angle brackets. Not a link with a text of its own (`[Rex](./rex.md)`) | The entry |
 
-A **reference** is shown as a link with the title of the entry, unless [`referenceType`](#how-a-reference-is-shown) says otherwise. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)).
+A **reference** is shown as a link with the title of the entry (what the listing shows it as), unless [`referenceType`](#how-a-reference-is-shown) says otherwise. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)), and one that only counts in angle brackets needs them here too. What a [password](passwords.md) locks is a link without the title.
 
 ### How a reference is shown
 
@@ -122,7 +124,9 @@ born:: 1990-04-12
 address:: ./addresses/vienna.md
 ```
 
-shows the `street` and the `city` of `vienna.md` below `address`. Several items can share one, and it is written in one place only. An item put in can put in others, as deep and as many as [anywhere](../usage/references.md#in-place); one that would put in itself, such as a person who is their own ancestor, is a link there. So it always ends.
+shows the `street` and the `city` of `vienna.md` below `address`, with a line at the side as far as the inner item goes. Whatever is in it stays in the field: a code block that isn't closed ends there, and a `::` ends nothing outside. Where both items have a field of the same name, the [section](../usage/fields.md#a-field-on-its-own) of that name is the one of the outer item.
+
+Several items can share one, and it is written in one place only. An item put in can put in others, as deep and as many as [anywhere](../usage/references.md#in-place); one that would put in itself, such as a person who is their own ancestor, is a link there. So it always ends.
 
 In [the table](../usage/lists.md#the-page-of-a-list), a reference `inplace` is a link, as a whole file has no room in a cell.
 

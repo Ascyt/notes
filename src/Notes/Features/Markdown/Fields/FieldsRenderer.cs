@@ -43,7 +43,7 @@ internal sealed class FieldsRenderer : HtmlObjectRenderer<FieldsBlock>
         StringBuilder? html = (renderer.Writer as StringWriter)?.GetStringBuilder();
         if (field.Written.IsLonger)
         {
-            _ = renderer.WriteLine("<dd class=\"markdown-longer-field\">");
+            _ = renderer.WriteLine(field.Written.IsPutIn ? "<dd class=\"markdown-longer-field markdown-field-in-place\">" : "<dd class=\"markdown-longer-field\">");
             int start = html?.Length ?? 0;
             renderer.WriteChildren(field);
             _ = renderer.EnsureLine();

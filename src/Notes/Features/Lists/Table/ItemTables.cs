@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using Notes.Features.Auth;
+using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.Titles;
@@ -27,6 +28,8 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
     public async Task<ItemTable> OfAsync(ListDefinition definition, IEnumerable<string> items, ClaimsPrincipal user, string siteHost)
     {
         ListField[] columns = [.. definition.Fields.Where(field => field.IsColumn)];
+        // (By names that nothing else in a text has)
+        ListDefinition asColumns = new([.. columns.Select((column, i) => column with { Name = NameOf(i) })]);
         Dictionary<string, ItemRow> rows = new(StringComparer.OrdinalIgnoreCase);
         foreach (string path in items)
         {
@@ -35,7 +38,8 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
             IReadOnlyList<ItemProblem> problems = checker.ProblemsOf(fields, definition);
             if (problems.Count > 0 && !tree.GetAccess(user, path, isDirectory: false).CanWrite)
                 problems = [];
-            rows[path] = new ItemRow(await CellsOfAsync(fields, columns, new MarkdownPage(path, user, siteHost) { PutsFilesInPlace = false }), problems);
+            MarkdownPage page = new(path, user, siteHost) { PutsFilesInPlace = false, Definition = asColumns };
+            rows[path] = new ItemRow(await CellsOfAsync(fields, columns, page), problems);
         }
         return new ItemTable(columns, rows);
     }
@@ -45,7 +49,7 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
         FieldValue[][] values = [.. columns.Select(column => fields
             .Where(value => !value.IsEmpty && string.Equals(value.Name, column.Name, StringComparison.OrdinalIgnoreCase)).ToArray())];
 
-        // All that are Markdown at once, each column as a field of its own, whose name nothing else has
+        // All that are rendered at once, each column as a field of its own
         StringBuilder text = new();
         for (int i = 0; i < columns.Length; i++)
             foreach (FieldValue value in values[i].Where(value => IsRendered(columns[i], value)))
@@ -53,16 +57,16 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
         IReadOnlyDictionary<string, List<string>>? rendered = text.Length == 0 ? null : (await previews.RenderAsync(text.ToString(), page)).FieldValues;
 
         return [.. columns.Select((column, i) => CellOf(column, values[i], rendered?.GetValueOrDefault(NameOf(i)) ?? []))];
-
-        static string NameOf(int column) => $"column-{column}";
     }
 
+    private static string NameOf(int column) => $"column-{column}";
+
     /// <summary>
-    /// Whether the value is shown as Markdown: not one that doesn't fit its field, nor the start of one that isn't whole Markdown by itself
-    /// (code that isn't closed any more).
+    /// Whether the value is rendered: not one that is shown as it is written or that doesn't fit its field, nor the start of one that isn't whole
+    /// Markdown by itself (code that isn't closed any more).
     /// </summary>
     private static bool IsRendered(ListField column, FieldValue value)
-        => column.Type.Fits(value) && (!value.IsCut || FieldValue.IsReadBack(value.Name, Shown(value), value.IsLonger));
+        => column.Type.Display is ValueDisplay.Markdown or ValueDisplay.Reference && column.Fits(value) && (!value.IsCut || FieldValue.IsReadBack(value.Name, Shown(value), value.IsLonger));
 
     private static string Shown(FieldValue value) => value.IsCut ? value.Text + Ellipsis : value.Text;
 
@@ -73,7 +77,7 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
         bool wasRendered = rendered.Count == values.Count(value => IsRendered(column, value));
         int next = 0;
         return [.. values.Select(value => new ShownValue(Shown(value),
-            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Type.Fits(value)))];
+            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Fits(value), column.Type.Display == ValueDisplay.Switch))];
     }
 
     /// <summary>Without the paragraph around a single line, and without ids, which only the page of the file itself may have.</summary>

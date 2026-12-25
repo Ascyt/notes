@@ -51,7 +51,7 @@ public sealed class ListingArranger(EntryOptions options, MarkdownFileIndex file
             return entry;
         FieldValue? value = files.FieldsOf(physicalPath)
             ?.FirstOrDefault(value => !value.IsEmpty && string.Equals(value.Name, field.Name, StringComparison.OrdinalIgnoreCase));
-        return value is null ? entry : entry with { Value = new OrderedValue(field.Type, value.Text, field.Type.Fits(value)) };
+        return value is null ? entry : entry with { Value = new OrderedValue(field.OrderOf(value)) };
     }
 
     /// <summary>One kind of entries (directories, lists, files or media) in the order of the listing: the pinned first, each part in the order.</summary>

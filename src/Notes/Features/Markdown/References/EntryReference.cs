@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Notes.Features.Keywords;
 
 namespace Notes.Features.Markdown.References;
 
@@ -43,6 +44,24 @@ public sealed partial record EntryReference(string Text, ReferenceType? Type, bo
         bool isPath = text.StartsWith("./", StringComparison.Ordinal) || text.StartsWith("../", StringComparison.Ordinal)
             || (text.Length > 1 && text[0] == '/' && text[1] != '/');
         return isPath ? new EntryReference(text, type) : null;
+    }
+
+    /// <summary>
+    /// The reference that the text is as a whole, by a path or by what can be a keyword, or null. Whether there is such a keyword is another
+    /// question, which depends on who asks.
+    /// </summary>
+    public static EntryReference? ParseWhole(string written)
+    {
+        bool isInBrackets = written is ['<', .., '>'];
+        string text = isInBrackets ? written[1..^1].Trim() : written;
+        if (text == "" || text.Any(char.IsWhiteSpace) || (!isInBrackets && LengthWithoutPunctuation(text) != text.Length))
+            return null;
+        if (ParsePath(text) is { } path)
+            return text.All(MayContain) ? path : null;
+        (string keyword, ReferenceType? type) = SplitType(text);
+        // (A section may follow. What a keyword starts with may be a # as well.)
+        int section = keyword.IndexOf('#', Math.Min(1, keyword.Length));
+        return KeywordNames.IsValid(section < 0 ? keyword : keyword[..section]) ? new EntryReference(keyword, type, IsKeyword: true, isInBrackets) : null;
     }
 
     /// <summary>

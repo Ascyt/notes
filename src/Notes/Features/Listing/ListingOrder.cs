@@ -1,4 +1,4 @@
-using Notes.Features.Lists;
+using Notes.Features.Lists.Fields;
 using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
 
@@ -18,8 +18,9 @@ public sealed record OrderedEntry(string Name, string ShownName, bool IsDirector
 }
 
 /// <summary>What an item is ordered by where that is a field: the first value it has.</summary>
-/// <param name="Fits">Whether it is one of the type: those that aren't come after the others, by their names.</param>
-public sealed record OrderedValue(ListFieldType Type, string Text, bool Fits);
+/// <param name="Value">What it is by its type (<see cref="ListField.OrderOf"/>), or null if it is none its field can have: those come after the
+/// others, by their names.</param>
+public sealed record OrderedValue(object? Value);
 
 /// <summary>
 /// The order of one part of a listing (<c>ordering</c>: by what, which way). Every part is ordered on its own (directories, files, media, and the
@@ -66,8 +67,8 @@ public sealed record ListingOrder(string By, bool Descending)
 
     private static int RankOf(OrderedValue? value) => value switch
     {
-        { Fits: true } => 0,
-        { Fits: false } => 1,
+        { Value: not null } => 0,
+        { Value: null } => 1,
         null => 2
     };
 
@@ -82,7 +83,7 @@ public sealed record ListingOrder(string By, bool Descending)
         "size" when a.Info is FileInfo fileA && b.Info is FileInfo fileB => fileA.Length.CompareTo(fileB.Length),
         "type" when !a.IsDirectory && !b.IsDirectory
             => StringComparer.OrdinalIgnoreCase.Compare(Path.GetExtension(a.Name), Path.GetExtension(b.Name)),
-        _ when a.Value is { Fits: true } valueA && b.Value is { Fits: true } valueB => valueA.Type.Compare(valueA.Text, valueB.Text),
+        _ when a.Value is { Value: { } valueA } && b.Value is { Value: { } valueB } => ListFieldType.Compare(valueA, valueB),
         _ => 0
     };
 }

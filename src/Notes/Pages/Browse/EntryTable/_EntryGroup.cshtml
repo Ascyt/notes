@@ -25,7 +25,7 @@
                 else
                 {<partial name="/Features/Lists/Table/_ItemHead.cshtml" model="nameHead"/>}
             </th>
-            @foreach (Notes.Features.Lists.ListField column in Model.Table?.Columns ?? [])
+            @foreach (Notes.Features.Lists.Fields.ListField column in Model.Table?.Columns ?? [])
             {
                 _ItemHead head = Model.HeadOf(column.Title ?? column.Name, column.Description, ListingOrder.ByField(column.Name));
                 <th class="fw-normal small text-secondary" aria-sort="@head.AriaSort">

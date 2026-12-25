@@ -15,29 +15,41 @@ internal static class MarkdownSections
 
     /// <summary>
     /// Gives a heading whose name is taken already (by a name set for another one, which Markdig doesn't look at) one with a number, so that the
-    /// link to each heading leads to that heading. The fields of one name get theirs the same way, all of them the same.
+    /// link to each heading leads to that heading. The fields of one name get theirs the same way, all of them the same. Those of a file that is
+    /// put in place as a value are other fields than those around it, and get what is left.
     /// </summary>
     public static void MakeNamesUnique(MarkdownDocument document)
     {
         HashSet<string> taken = new(StringComparer.Ordinal);
         Dictionary<string, int> lastNumbers = new(StringComparer.Ordinal); // (so that many of the same name don't take forever)
-        Dictionary<string, string> fieldNames = new(StringComparer.Ordinal);
+        Dictionary<(FieldBlock?, string), string> fieldNames = [];
+        List<(FieldBlock Field, FieldBlock Around)> inValues = [];
         HashSet<string> shownFields = new(StringComparer.Ordinal);
         foreach (MarkdownObject node in document.Descendants())
         {
             if (node is FieldBlock field)
             {
-                if (!fieldNames.TryGetValue(field.Key, out string? name))
-                    fieldNames[field.Key] = name = taken.Add(field.Key) ? field.Key : FreeName(field.Key);
-                field.SectionName = name;
-                // (An empty one isn't in the page, so the first with a value is where the section starts there)
-                if (field.HasValue && shownFields.Add(name))
-                    field.GetAttributes().Id = name;
+                if (AroundOf(field) is { } around)
+                    inValues.Add((field, around));
+                else
+                    NameField(field, null);
                 continue;
             }
             if (node.TryGetAttributes() is not { Id: { } id } attributes || taken.Add(id) || node is not HeadingBlock)
                 continue;
             attributes.Id = FreeName(id);
+        }
+        foreach ((FieldBlock field, FieldBlock around) in inValues)
+            NameField(field, around);
+
+        void NameField(FieldBlock field, FieldBlock? around)
+        {
+            if (!fieldNames.TryGetValue((around, field.Key), out string? name))
+                fieldNames[(around, field.Key)] = name = taken.Add(field.Key) ? field.Key : FreeName(field.Key);
+            field.SectionName = name;
+            // (An empty one isn't in the page, so the first with a value is where the section starts there)
+            if (field.HasValue && shownFields.Add(name))
+                field.GetAttributes().Id = name;
         }
 
         string FreeName(string name)
@@ -50,6 +62,15 @@ internal static class MarkdownSections
             lastNumbers[name] = number;
             return free;
         }
+    }
+
+    /// <summary>The field whose value the block is in, or null.</summary>
+    public static FieldBlock? AroundOf(Block block)
+    {
+        for (ContainerBlock? around = block.Parent; around is not null; around = around.Parent)
+            if (around is FieldBlock field)
+                return field;
+        return null;
     }
 
     /// <summary>What is in each section, by its name (after <see cref="MakeNamesUnique"/>): one part, or each value of a field.</summary>

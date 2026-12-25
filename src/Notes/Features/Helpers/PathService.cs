@@ -43,6 +43,10 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
                 ? entry
                 : null);
 
+    /// <summary>Everything in the directory, listed once per request: the table of a list finds the references of each of its items by itself.</summary>
+    private Listing ListingOnce(string directory)
+        => locations.ShownEntriesIn(directory) is { } shown ? Listing.Of(shown) : lookups?.Get("listing", directory, Listing.Of) ?? Listing.Of(directory);
+
     public IReadOnlyList<FileSystemInfo?> FindEntries(IReadOnlyList<string> virtualPaths)
     {
         // What was found in each directory, by name, for all of the paths
@@ -55,7 +59,7 @@ public sealed class PathService(EntryLocations locations, RequestLookups? lookup
                 return known;
 
             if (!listings.TryGetValue(directory, out Listing? listing))
-                listings[directory] = listing = locations.ShownEntriesIn(directory) is { } shown ? Listing.Of(shown) : Listing.Of(directory);
+                listings[directory] = listing = ListingOnce(directory);
 
             // Looked at for links only once, not for every path that goes through it
             FileSystemInfo? entry = listing.Find(name);

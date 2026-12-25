@@ -3,6 +3,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Keywords;
+using Notes.Features.Listing;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
@@ -18,7 +19,7 @@ namespace Notes.Features.Markdown.References;
 /// </summary>
 /// <remarks>Asks for the permissions of the reader and the passwords their browser has unlocked, so it is to be asked in their request.</remarks>
 public sealed class ReferenceResolver(IPathService paths, EntryLocations locations, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    RedirectFollower redirects, KeywordIndex keywords)
+    RedirectFollower redirects, KeywordIndex keywords, ListingArranger listing)
 {
     /// <summary>
     /// The keywords that may be meant in the text, whoever reads it, and what tells them apart from others (for a cache); null if there are none.
@@ -70,7 +71,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. meaning.Keywords.Select(keyword => keyword.VirtualPath)]);
         foreach ((EntryKeyword keyword, FileSystemInfo? entry) in meaning.Keywords.Zip(found))
         {
-            KeywordDisplay display = new(keyword.Type, keyword.Title, keyword.IncludeWhitespace);
+            KeywordDisplay display = new(keyword.Style.Type, keyword.Title, keyword.IncludeWhitespace);
             if (entry is not null && tree.CanOpen(page.Reader, entry))
                 yield return (page.IsEarlierState ? LinkTo(keyword.VirtualPath, meaning.Fragment)
                     : TargetOf(page.Reader, entry, keyword.VirtualPath, meaning.Fragment)!) with { Keyword = display };
@@ -143,15 +144,28 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
 
     /// <summary>A link that says nothing of what is there: its address is the path as it is written.</summary>
     private static ReferenceTarget LinkTo(string virtualPath, string fragment)
-        => new(VirtualPaths.ToAddress(virtualPath) + fragment) { Section = EntryReference.SectionOf(fragment) };
+        => new(VirtualPaths.ToAddress(virtualPath) + fragment) { EntryPath = virtualPath, Section = EntryReference.SectionOf(fragment) };
+
+    /// <summary>The target with what the listing shows its entry as, for who reads it.</summary>
+    public ReferenceTarget WithTitle(ReferenceTarget target, ClaimsPrincipal reader)
+    {
+        if (target is not { IsOpen: true, EntryPath: { } virtualPath } || paths.ToPhysicalPath(virtualPath) is not { } physicalPath)
+            return target;
+        string? title = listing.LookOf(reader, physicalPath, isDirectory: Directory.Exists(physicalPath), canRead: true).Title;
+        return target with { EntryTitle = title ?? (virtualPath == "" ? null : Path.GetFileName(virtualPath)) };
+    }
 
     private ReferenceTarget? TargetOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, string fragment)
     {
-        if (tree.CanOpen(reader, entry))
-            return new ReferenceTarget(VirtualPaths.ToAddress(paths.ToVirtualPath(entry.FullName)) + fragment,
-                entry is FileInfo && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf)) ? entry.FullName : null)
-                { Section = EntryReference.SectionOf(fragment) };
-        return OnlyPasswordLocks(reader, entry.FullName) ? LinkTo(virtualPath, fragment) : null;
+        if (!tree.CanOpen(reader, entry))
+            return OnlyPasswordLocks(reader, entry.FullName) ? LinkTo(virtualPath, fragment) : null;
+        string entryPath = paths.ToVirtualPath(entry.FullName);
+        bool canBeShown = entry is FileInfo
+            && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf));
+        return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + fragment, canBeShown ? entry.FullName : null)
+        {
+            EntryPath = entryPath, IsOpen = true, Section = EntryReference.SectionOf(fragment)
+        };
     }
 
     /// <summary>
@@ -176,15 +190,18 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
     {
         FollowedAddress followed = redirects.Follow(reader, virtualPath);
         if (followed.OtherSite is not null)
-            return LinkTo(virtualPath, fragment); // (the app sends the browser there)
+            return LinkTo(virtualPath, fragment) with { EntryPath = null }; // (the app sends the browser there)
         if (followed.LeadsNowhere || (followed.VirtualPath == virtualPath && followed.Query == ""))
             return null;
 
         ReferenceTarget? target = paths.FindEntries([followed.VirtualPath])[0] is { } entry
             ? TargetOf(reader, entry, followed.VirtualPath, "")
             : TargetOfMissing(reader, followed.VirtualPath, "");
-        return target is null ? null : new ReferenceTarget(target.Address + followed.Query + fragment,
-            followed.Query == "" ? target.ShownFile : null) { Section = EntryReference.SectionOf(fragment) };
+        return target is null ? null : target with
+        {
+            Address = target.Address + followed.Query + fragment, ShownFile = followed.Query == "" ? target.ShownFile : null,
+            Section = EntryReference.SectionOf(fragment)
+        };
     }
 
     /// <summary>

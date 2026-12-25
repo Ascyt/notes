@@ -1,13 +1,12 @@
 using Notes.Features.Listing;
-using Notes.Features.Lists;
 
 namespace Notes.Tests.Unit.Listing;
 
 /// <summary>The order of a list by a field (docs/usage/lists.md, Order).</summary>
 public sealed class FieldOrderTests
 {
-    private static OrderedEntry Item(string name, string? value, bool fits = true, bool canRead = true)
-        => new(name, name, IsDirectory: false, canRead, Info: null) { Value = value is null ? null : new OrderedValue(ListFieldType.Line, value, fits) };
+    private static OrderedEntry Item(string name, object? value, bool fits = true, bool canRead = true)
+        => new(name, name, IsDirectory: false, canRead, Info: null) { Value = value is null ? null : new OrderedValue(fits ? value : null) };
 
     private static readonly OrderedEntry[] Items =
     [

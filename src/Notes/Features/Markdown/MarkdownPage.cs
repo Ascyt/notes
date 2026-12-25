@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Notes.Features.Lists;
 
 namespace Notes.Features.Markdown;
 
@@ -12,4 +13,10 @@ public sealed record MarkdownPage(string PhysicalPath, ClaimsPrincipal Reader, s
 {
     /// <summary>Whether references that put a file in place do so. Otherwise they are links to it.</summary>
     public bool PutsFilesInPlace { get; init; } = true;
+
+    /// <summary>Whether fields are shown as the lists of their files say.</summary>
+    public bool ShowsFieldsByLists { get; init; } = true;
+
+    /// <summary>What says how the fields are shown in place of the list of the file, or null.</summary>
+    public ListDefinition? Definition { get; init; }
 }

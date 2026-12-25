@@ -17,7 +17,8 @@ public sealed record SourcePlace(SourceFile File, int Line, int Column);
 /// A text that is rendered, and which files it is from: more than one once others are put in place in it
 /// (<see cref="References.InplaceFiles"/>).
 /// </summary>
-public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts)
+/// <param name="values">Files that were put in place as the values of fields, in order (<see cref="Values"/>).</param>
+public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts, IReadOnlyList<SectionExtent>? values = null)
 {
     // The editors count line breaks like this too (\r\n, \r and \n alike), so the position is the same in both
     private readonly Lazy<List<int>> _lineStarts = new(() => LineStarts(text));
@@ -31,6 +32,12 @@ public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts)
 
     /// <summary>In order; the first one starts at 0.</summary>
     public IReadOnlyList<SourcePart> Parts => parts;
+
+    /// <summary>
+    /// Where the files are that are put in place as the values of fields: each from the line after the name up to the <c>::</c> that ends it. They
+    /// may have fields of their own, which would end a value that is written in a file.
+    /// </summary>
+    public IReadOnlyList<SectionExtent> Values { get; } = values ?? [];
 
     /// <summary>The part the place in the text is in.</summary>
     public SourcePart PartAt(int position)

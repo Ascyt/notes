@@ -1,3 +1,4 @@
+using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown.Fields;
 
 namespace Notes.Features.Lists;
@@ -38,8 +39,8 @@ public sealed class ItemChecker(ListDefinitionStore definitions, ListTexts texts
             if (value.IsEmpty)
                 continue;
             _ = withValue.Add(field.Name);
-            if (!field.Type.Fits(value))
-                problems.Add(new ItemProblem(value.Line, texts.HasSeveralLines(field.Name, field.Type.Name)));
+            if (field.MisfitOf(value) is { } misfit)
+                problems.Add(new ItemProblem(value.Line, texts.DoesNotFit(field.Name, texts.WhyNot(field, misfit))));
         }
 
         // (A field that isn't there is nowhere: its reason goes to the start of the file)
