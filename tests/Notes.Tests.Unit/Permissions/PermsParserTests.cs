@@ -32,7 +32,9 @@ public sealed class PermsParserTests
                     "historyExistingOnly": ["a"],         // may see earlier states of what exists now
                     "historyDeny":  ["u:bob"],            // may not
                     "configAllow":  ["g:team-a"],         // may edit the configuration
-                    "configReadonly": ["a"]               // may see it
+                    "configReadonly": ["a"],              // may see it
+                    "keywordsAllow": ["g:team-a"],        // may edit the keywords
+                    "keywordsReadonly": ["l"]             // may see them
                 },
                 "files": [                               // required: one entry per file, kept up to date by the app
                     { "name": "plan.md", "perms": { "inherit": true } },
@@ -51,6 +53,8 @@ public sealed class PermsParserTests
         Assert.Contains("u:bob", result.Value.Perms.HistoryDeny);
         Assert.Contains("g:team-a", result.Value.Perms.ConfigAllow);
         Assert.Contains("a", result.Value.Perms.ConfigReadOnly);
+        Assert.Contains("g:team-a", result.Value.Perms.KeywordsAllow);
+        Assert.Contains("l", result.Value.Perms.KeywordsReadOnly);
         Assert.False(result.Value.FindFile("SECRET.md")!.Inherit);
         Assert.Null(result.Value.FindFile("other.md"));
     }
@@ -93,6 +97,7 @@ public sealed class PermsParserTests
     [InlineData("""{ "perms": { "inherit": true, "historyAllow": ["l"], "historyExistingOnly": ["l"] }, "files": [] }""", "exclude each other")]
     [InlineData("""{ "perms": { "inherit": true, "historyExistingOnly": ["r:x"], "historyDeny": ["r:x"] }, "files": [] }""", "exclude each other")]
     [InlineData("""{ "perms": { "inherit": true, "configAllow": ["g:a"], "configDeny": ["g:a"] }, "files": [] }""", "exclude each other")]
+    [InlineData("""{ "perms": { "inherit": true, "keywordsReadonly": ["g:a"], "keywordsDeny": ["g:a"] }, "files": [] }""", "exclude each other")]
     [InlineData("""{ "perms": { "inherit": true, "configReadOnly": ["g:a"] }, "files": [] }""", "unknown property")]
     [InlineData("""{ "perms": { "inherit": true }, "gitignore": false, "files": [] }""", "unknown property")]
     [InlineData("""{ "perms": { "inherit": true }, "files": [ { "name": ".perms.json", "perms": { "inherit": true } } ] }""", "not a name a file can have")]
@@ -119,6 +124,7 @@ public sealed class PermsParserTests
     [InlineData("cdAllow")]
     [InlineData("cdCreateOnly")]
     [InlineData("configAllow")]
+    [InlineData("keywordsAllow")]
     public void A_can_never_be_given_anything_that_changes_the_notes(string list)
     {
         AssertInvalid($$"""{ "perms": { "inherit": true, "{{list}}": ["a"] }, "files": [] }""", "can't be in this list");
@@ -135,6 +141,8 @@ public sealed class PermsParserTests
     [InlineData("historyDeny")]
     [InlineData("configReadonly")]
     [InlineData("configDeny")]
+    [InlineData("keywordsReadonly")]
+    [InlineData("keywordsDeny")]
     public void A_may_be_allowed_to_read_or_see_the_history_or_be_denied(string list)
         => Assert.True(Folder($$"""{ "perms": { "inherit": true, "{{list}}": ["a"] }, "files": [] }""").IsValid);
 
@@ -149,14 +157,17 @@ public sealed class PermsParserTests
     [InlineData("historyExistingOnly")]
     [InlineData("historyDeny")]
     [InlineData("configAllow")]
+    [InlineData("keywordsAllow")]
     [InlineData("configReadonly")]
     [InlineData("configDeny")]
+    [InlineData("keywordsReadonly")]
+    [InlineData("keywordsDeny")]
     public void L_may_be_in_every_list(string list)
         => Assert.True(Folder($$"""{ "perms": { "inherit": true, "{{list}}": ["l"] }, "files": [] }""").IsValid);
 
     [Fact]
     public void A_principal_may_be_in_one_list_of_each_kind()
-        => Assert.True(Folder("""{ "perms": { "inherit": true, "rwDeny": ["g:a"], "cdAllow": ["g:a"], "historyAllow": ["g:a"], "configReadonly": ["g:a"] }, "files": [] }""").IsValid);
+        => Assert.True(Folder("""{ "perms": { "inherit": true, "rwDeny": ["g:a"], "cdAllow": ["g:a"], "historyAllow": ["g:a"], "configReadonly": ["g:a"], "keywordsAllow": ["g:a"] }, "files": [] }""").IsValid);
 
     [Fact]
     public void A_file_entry_may_have_history_lists_of_its_own()

@@ -100,10 +100,11 @@ public sealed class PrincipalTests
     private static PermsBlock Block(string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,
         string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null,
         string[]? listedAllow = null, string[]? listedDeny = null, string[]? configAllow = null, string[]? configReadOnly = null,
-        string[]? configDeny = null)
+        string[]? configDeny = null, string[]? keywordsAllow = null, string[]? keywordsReadOnly = null, string[]? keywordsDeny = null)
         => new(true, Set(rwAllow ?? []), Set(rwReadOnly ?? []), Set(rwDeny ?? []), Set(cdAllow ?? []), Set(cdCreateOnly ?? []), Set(cdDeny ?? []),
             Set(historyAllow ?? []), Set(historyExistingOnly ?? []), Set(historyDeny ?? []), Set(listedAllow ?? []), Set(listedDeny ?? []),
-            Set(configAllow ?? []), Set(configReadOnly ?? []), Set(configDeny ?? []));
+            Set(configAllow ?? []), Set(configReadOnly ?? []), Set(configDeny ?? []),
+            Set(keywordsAllow ?? []), Set(keywordsReadOnly ?? []), Set(keywordsDeny ?? []));
 
     private static readonly PrincipalSet Alice = PrincipalSet.Of(Principals.User("alice", groups: ["a", "b"]));
 
@@ -130,7 +131,12 @@ public sealed class PrincipalTests
         Assert.Equal(ConfigAccess.None, Block(configAllow: ["g:a"], configDeny: ["g:b"]).DecideConfig(Alice));
         Assert.Equal(ConfigAccess.ReadAndWrite, Block(configAllow: ["g:a"], configReadOnly: ["g:b"]).DecideConfig(Alice));
         Assert.Equal(ConfigAccess.Read, Block(configReadOnly: ["g:b"]).DecideConfig(Alice));
-        Assert.Null(Block(rwAllow: ["g:a"]).DecideConfig(Alice));
+        Assert.Null(Block(rwAllow: ["g:a"], keywordsAllow: ["g:a"]).DecideConfig(Alice));
+
+        Assert.Equal(KeywordsAccess.None, Block(keywordsAllow: ["g:a"], keywordsDeny: ["g:b"]).DecideKeywords(Alice));
+        Assert.Equal(KeywordsAccess.ReadAndWrite, Block(keywordsAllow: ["g:a"], keywordsReadOnly: ["g:b"]).DecideKeywords(Alice));
+        Assert.Equal(KeywordsAccess.Read, Block(keywordsReadOnly: ["g:b"]).DecideKeywords(Alice));
+        Assert.Null(Block(rwAllow: ["g:a"], configAllow: ["g:a"]).DecideKeywords(Alice));
 
         Assert.False(Block(listedAllow: ["g:a"], listedDeny: ["g:b"]).DecideListed(Alice));
         Assert.True(Block(listedAllow: ["l"]).DecideListed(Alice));

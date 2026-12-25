@@ -21,16 +21,18 @@ public static class PermsParser
     private static readonly string[] CdKeys = ["cdAllow", "cdCreateOnly", "cdDeny"];
     private static readonly string[] HistoryKeys = ["historyAllow", "historyExistingOnly", "historyDeny"];
     private static readonly string[] ListedKeys = [ListedAllowKey, ListedDenyKey];
-    private static readonly string[] ConfigKeys = ["configAllow", "configReadonly", "configDeny"];
+    /// <summary>In the same order as <see cref="KeywordsKeys"/>.</summary>
+    internal static readonly string[] ConfigKeys = ["configAllow", "configReadonly", "configDeny"];
+    internal static readonly string[] KeywordsKeys = ["keywordsAllow", "keywordsReadonly", "keywordsDeny"];
 
     /// <summary>The lists there are, in the order they are written in.</summary>
-    public static readonly string[] ListKeys = [.. RwKeys, .. CdKeys, .. HistoryKeys, .. ListedKeys, .. ConfigKeys];
+    public static readonly string[] ListKeys = [.. RwKeys, .. CdKeys, .. HistoryKeys, .. ListedKeys, .. ConfigKeys, .. KeywordsKeys];
 
     /// <summary>
-    /// The lists that give the right to change something (write, create, delete, edit the configuration), which "everyone" (including those not
+    /// The lists that give the right to change something (write, create, delete, edit the configuration or the keywords), which "everyone" (including those not
     /// logged in) can't be in.
     /// </summary>
-    public static readonly string[] NoAnonymousKeys = ["rwAllow", "cdAllow", "cdCreateOnly", "configAllow"];
+    public static readonly string[] NoAnonymousKeys = ["rwAllow", "cdAllow", "cdCreateOnly", "configAllow", "keywordsAllow"];
 
     /// <summary>
     /// Reads the permissions of a folder: <c>{ "version": "...", "perms": {...}, "files": [ { "name": "...", "perms": {...} } ] }</c>.
@@ -92,7 +94,7 @@ public static class PermsParser
         }
 
         // A principal can be in one list of each kind, not in several: what is allowed and denied can't both be meant.
-        // (It may be in an rw, a cd, a history, a listed and a config list: they are about different things.)
+        // (It may be in an rw, a cd, a history, a listed, a config and a keywords list: they are about different things.)
         Dictionary<string, HashSet<string>> lists = [];
         foreach (string key in ListKeys)
         {
@@ -101,7 +103,7 @@ public static class PermsParser
             lists[key] = list ?? [];
         }
 
-        foreach (string[] exclusive in new[] { RwKeys, CdKeys, HistoryKeys, ListedKeys, ConfigKeys })
+        foreach (string[] exclusive in new[] { RwKeys, CdKeys, HistoryKeys, ListedKeys, ConfigKeys, KeywordsKeys })
             valid &= CheckExclusive(lists, exclusive, path, errors);
 
         // Someone who is not logged in must never be able to change anything: they may be allowed to see, or denied, and that is all
@@ -114,7 +116,8 @@ public static class PermsParser
         return valid
             ? new PermsBlock(inherit, lists["rwAllow"], lists["rwReadOnly"], lists["rwDeny"], lists["cdAllow"], lists["cdCreateOnly"],
                 lists["cdDeny"], lists["historyAllow"], lists["historyExistingOnly"], lists["historyDeny"],
-                lists[ListedAllowKey], lists[ListedDenyKey], lists["configAllow"], lists["configReadonly"], lists["configDeny"])
+                lists[ListedAllowKey], lists[ListedDenyKey], lists["configAllow"], lists["configReadonly"], lists["configDeny"],
+                lists["keywordsAllow"], lists["keywordsReadonly"], lists["keywordsDeny"])
             : null;
     }
 

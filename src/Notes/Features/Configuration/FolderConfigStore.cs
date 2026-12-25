@@ -194,20 +194,23 @@ public sealed partial class FolderConfigStore(EntryLocations locations, OwnFileS
     /// The text of the folder's permissions, as <see cref="ReadText"/> gives that of its configuration: of its file, or out of a
     /// configuration from before they had one. Null if there are none.
     /// </summary>
-    public string? ReadPermsText(string physicalDirectory) => ReadSplitOff(physicalDirectory, OwnFile.Permissions, reader.PermsMigrator);
+    public string? ReadPermsText(string physicalDirectory) => ReadSplitOff(physicalDirectory, OwnFile.Permissions);
 
     /// <summary>The text of the folder's keywords, as <see cref="ReadPermsText"/> gives that of its permissions.</summary>
-    public string? ReadKeywordsText(string physicalDirectory) => ReadSplitOff(physicalDirectory, OwnFile.Keywords, reader.KeywordsMigrator);
+    public string? ReadKeywordsText(string physicalDirectory) => ReadSplitOff(physicalDirectory, OwnFile.Keywords);
 
-    private string? ReadSplitOff(string physicalDirectory, OwnFile file, ConfigMigrator migrator)
-        => (InOldConfig(physicalDirectory).GetValueOrDefault(file) ?? files.ReadText(physicalDirectory, file)) is { } text
-            ? migrator.Migrate(text).Text
-            : null;
+    private string? ReadSplitOff(string physicalDirectory, OwnFile file)
+        => InOldConfig(physicalDirectory).GetValueOrDefault(file)
+            ?? (files.ReadText(physicalDirectory, file) is { } text ? reader.MigratorOf(file)!.Migrate(text).Text : null);
 
-    /// <summary>What the folder's configuration on disk still has in it that belongs into other files, as the texts of these.</summary>
-    private IReadOnlyDictionary<OwnFile, string> InOldConfig(string physicalDirectory)
-        => files.ReadText(physicalDirectory, OwnFile.Configuration) is { } text ? reader.ConfigMigrator.Migrate(text).SplitOff
-            : new Dictionary<OwnFile, string>();
+    /// <summary>
+    /// What the folder's configuration on disk still has in it that belongs into other files, as the texts of these in the current versions of
+    /// their formats (each was split off in the version of that time).
+    /// </summary>
+    private Dictionary<OwnFile, string> InOldConfig(string physicalDirectory)
+        => files.ReadText(physicalDirectory, OwnFile.Configuration) is { } text
+            ? reader.ConfigMigrator.Migrate(text).SplitOff.ToDictionary(moved => moved.Key, moved => reader.MigratorOf(moved.Key)!.Migrate(moved.Value).Text)
+            : [];
 
     /// <summary>
     /// Replaces the folder's configuration file, in one step (what is read meanwhile is the old file or the new one, never half of it). The
@@ -232,7 +235,7 @@ public sealed partial class FolderConfigStore(EntryLocations locations, OwnFileS
 
     private void WriteSplitOff(string physicalDirectory, OwnFile file, string text)
     {
-        IReadOnlyDictionary<OwnFile, string> inOldConfig = InOldConfig(physicalDirectory);
+        Dictionary<OwnFile, string> inOldConfig = InOldConfig(physicalDirectory);
         foreach ((OwnFile other, string moved) in inOldConfig)
             if (other != file)
                 WriteFile(physicalDirectory, other, moved);

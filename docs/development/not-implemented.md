@@ -44,12 +44,12 @@ Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The defi
 
 - **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
 - **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, but for the colors of `referenceType`: these are read and checked, and change nothing, as those of [keywords](#references-and-keywords). Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
+- **The permissions** of the keywords (`keywordsAllow`, `keywordsReadonly`, `keywordsDeny`), with the version 1.1.0 of `.perms.json` that copies them from the `config` lists. Nothing asks for them yet (`AccessTree.GetKeywordsAccess`), as there is no button.
 - **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
 
 Not built yet, in the order it is planned in:
 
-1. **The permissions** `keywordsAllow`, `keywordsReadonly` and `keywordsDeny`, with the version 1.1.0 of `.perms.json` that copies them from the `config` lists.
-2. **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog, which also checks the directories that are put into `includeFrom` (`KeywordSources.ProblemsOf`).
+1. **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog, which also checks the directories that are put into `includeFrom` (`KeywordSources.ProblemsOf`).
 
 Not specified yet, only kept in mind:
 

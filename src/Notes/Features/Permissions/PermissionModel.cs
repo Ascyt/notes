@@ -108,7 +108,7 @@ public sealed class PrincipalSet
 }
 
 /// <summary>
-/// The permissions one <c>perms</c> block gives: fourteen lists of principals, and whether what the block says nothing about is decided by the
+/// The permissions one <c>perms</c> block gives: seventeen lists of principals, and whether what the block says nothing about is decided by the
 /// block above it. The lists are the spellings of <see cref="Principal.Normalize"/>.
 /// </summary>
 /// <param name="Inherit">Whether, for a principal none of the lists mention, the permissions of the folder (for a folder: the one above it)
@@ -128,12 +128,16 @@ public sealed record PermsBlock(
     IReadOnlySet<string> ListedDeny,
     IReadOnlySet<string> ConfigAllow,
     IReadOnlySet<string> ConfigReadOnly,
-    IReadOnlySet<string> ConfigDeny)
+    IReadOnlySet<string> ConfigDeny,
+    IReadOnlySet<string> KeywordsAllow,
+    IReadOnlySet<string> KeywordsReadOnly,
+    IReadOnlySet<string> KeywordsDeny)
 {
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
 
     /// <summary>What a block without any list says: nothing, and the block above decides.</summary>
-    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None, None, None, None, None, None);
+    public static PermsBlock Inheriting { get; } = new(true, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None);
 
     /// <summary>
     /// What the block says about the configuration of the entry for the user, or null if it says nothing about it. Decided like
@@ -146,6 +150,19 @@ public sealed record PermsBlock(
         if (user.IsAnyOf(ConfigAllow))
             return ConfigAccess.ReadAndWrite;
         return user.IsAnyOf(ConfigReadOnly) ? ConfigAccess.Read : null;
+    }
+
+    /// <summary>
+    /// What the block says about the keywords of the entry for the user, or null if it says nothing about them. Decided like
+    /// <see cref="DecideRead"/>, whatever it says about the configuration.
+    /// </summary>
+    public KeywordsAccess? DecideKeywords(PrincipalSet user)
+    {
+        if (user.IsAnyOf(KeywordsDeny))
+            return KeywordsAccess.None;
+        if (user.IsAnyOf(KeywordsAllow))
+            return KeywordsAccess.ReadAndWrite;
+        return user.IsAnyOf(KeywordsReadOnly) ? KeywordsAccess.Read : null;
     }
 
     /// <summary>

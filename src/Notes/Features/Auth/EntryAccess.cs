@@ -77,6 +77,22 @@ public enum ConfigAccess
 }
 
 /// <summary>
+/// What may be done with the keywords of an entry, which say how others can mention it. Each level includes the one before. Both also need the
+/// entry to be openable, see <see cref="AccessTree.GetKeywordsAccess"/>. Not about using them: whoever may read the entry can.
+/// </summary>
+public enum KeywordsAccess
+{
+    /// <summary>The entry has no keywords to look at, as far as the user is told.</summary>
+    None,
+
+    /// <summary>What is set about them may be seen.</summary>
+    Read,
+
+    /// <summary>It may also be changed.</summary>
+    ReadAndWrite,
+}
+
+/// <summary>
 /// Everything a user may do with one path. More may be added here; it is all found out by a single <see cref="IEntryAccess.GetAccess"/>.
 /// </summary>
 /// <param name="Listed">
@@ -84,7 +100,7 @@ public enum ConfigAccess
 /// may neither be read nor is listed is hidden, and answered like a missing path (see <see cref="AccessTree.IsKnown(ClaimsPrincipal, string)"/>).
 /// </param>
 public sealed record EntryAccessInfo(ReadAccess Read, CreateAccess Create, HistoryAccess History = HistoryAccess.None, bool Listed = true,
-    ConfigAccess Config = ConfigAccess.None)
+    ConfigAccess Config = ConfigAccess.None, KeywordsAccess Keywords = KeywordsAccess.None)
 {
     public static EntryAccessInfo None { get; } = new(ReadAccess.None, CreateAccess.None);
 
@@ -133,7 +149,7 @@ public interface IEntryAccess
     /// <summary>
     /// Whether the user may see and change everything that is set for each folder and file, the permissions among it, rather than just live by
     /// it: whether they are an admin. Answered once for all of the entries: it is not up to the entry. (Others may be given the
-    /// configuration of single entries: <see cref="EntryAccessInfo.Config"/>.)
+    /// configuration or the keywords of single entries: <see cref="EntryAccessInfo.Config"/>, <see cref="EntryAccessInfo.Keywords"/>.)
     /// </summary>
     bool CanManageConfiguration(ClaimsPrincipal user);
 }
@@ -151,13 +167,13 @@ public interface IEntryAccess
 /// </remarks>
 /// <remarks>
 /// A locked user (<see cref="Locking.LockedUsers"/>) keeps what they may read and see of the history, but writes, creates and deletes nothing,
-/// and changes no configuration.
+/// and changes no configuration and no keywords.
 /// </remarks>
 public sealed class EntryAccess(EntryLocations locations, FolderConfigStore store, PasswordLocks passwordLocks, RequestLookups? lookups = null,
     Locking.LockedUsers? lockedUsers = null) : IEntryAccess
 {
     private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted,
-        Config: ConfigAccess.ReadAndWrite);
+        Config: ConfigAccess.ReadAndWrite, Keywords: KeywordsAccess.ReadAndWrite);
 
     public bool CanManageConfiguration(ClaimsPrincipal user)
         => user.IsInRole(AppAccess.AdminRole);
@@ -213,14 +229,16 @@ public sealed class EntryAccess(EntryLocations locations, FolderConfigStore stor
             ?? HistoryAccess.None;
         ConfigAccess config = layers.Select(perms => perms.DecideConfig(principals)).FirstOrDefault(decision => decision is not null)
             ?? ConfigAccess.None;
+        KeywordsAccess keywords = layers.Select(perms => perms.DecideKeywords(principals)).FirstOrDefault(decision => decision is not null)
+            ?? KeywordsAccess.None;
         bool listed = DecideListed(layers, principals);
         if (locked)
             return EntryAccessInfo.None with { Listed = listed };
         // A locked user only reads
         if (lockedUsers?.IsLocked(user) == true)
             return new EntryAccessInfo(read > ReadAccess.Read ? ReadAccess.Read : read, CreateAccess.None, history, listed,
-                config > ConfigAccess.Read ? ConfigAccess.Read : config);
-        return new EntryAccessInfo(read, create, history, listed, config);
+                config > ConfigAccess.Read ? ConfigAccess.Read : config, keywords > KeywordsAccess.Read ? KeywordsAccess.Read : keywords);
+        return new EntryAccessInfo(read, create, history, listed, config, keywords);
     }
 
     /// <summary>

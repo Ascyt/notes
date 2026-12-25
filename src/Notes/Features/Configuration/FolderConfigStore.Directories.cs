@@ -41,10 +41,8 @@ public sealed partial class FolderConfigStore
     private bool MigrateFile(FileInfo file)
     {
         OwnFile kind = OwnFile.Of(file.Name)!;
-        ConfigMigrator? migrator = kind == OwnFile.Configuration ? reader.ConfigMigrator
-            : kind == OwnFile.Permissions ? reader.PermsMigrator
-            : kind == OwnFile.Keywords ? reader.KeywordsMigrator
-            : otherFormats?.FirstOrDefault(format => format.File == kind)?.Migrator;
+        ConfigMigrator? migrator = reader.MigratorOf(kind)
+            ?? otherFormats?.FirstOrDefault(format => format.File == kind)?.Migrator;
         if (migrator is null)
             return false;
         try

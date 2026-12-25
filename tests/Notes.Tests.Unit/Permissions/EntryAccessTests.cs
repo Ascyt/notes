@@ -11,7 +11,7 @@ public sealed class EntryAccessTests : IDisposable
 
     private static readonly EntryAccessInfo Everything = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete);
     private static readonly EntryAccessInfo AdminAccess = new(ReadAccess.ReadAndWrite, CreateAccess.CreateAndDelete, HistoryAccess.ExistingAndDeleted,
-        Config: ConfigAccess.ReadAndWrite);
+        Config: ConfigAccess.ReadAndWrite, Keywords: KeywordsAccess.ReadAndWrite);
     private static readonly EntryAccessInfo ReadOnly = new(ReadAccess.Read, CreateAccess.None);
 
     [Fact]

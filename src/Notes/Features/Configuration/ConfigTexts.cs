@@ -349,10 +349,16 @@ public class ConfigTexts : OptionTexts
         "configAllow" => "May open and change the configuration (.config.json; never the permissions). Needs read access (rw).",
         "configReadonly" => "May open the configuration, without the hashes of passwords, but not change it. Needs read access (rw).",
         "configDeny" => "Has no access to the configuration, as without any of the config lists. Beats configAllow and configReadonly.",
+        "keywordsAllow" => "May open and change the keywords (.keywords.json): its own, and for a folder also what those in it have in common, and "
+            + "whose keywords can be used here. Needs read access (rw).",
+        "keywordsReadonly" => "May open the keywords, but not change them. Needs read access (rw).",
+        "keywordsDeny" => "Has no access to how the keywords are set, as without any of the keywords lists. Beats keywordsAllow and "
+            + "keywordsReadonly. In files, the keywords work for whoever may read the entry they are of.",
         _ => ""
     };
 
     /// <summary>After each of <see cref="SchemaList"/>.</summary>
     public virtual string SchemaOneListOfEach
-        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists, one of the listed lists and one of the config lists.";
+        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists, one of the listed lists, one of the config "
+           + "lists and one of the keywords lists.";
 }

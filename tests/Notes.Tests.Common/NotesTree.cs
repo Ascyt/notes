@@ -154,7 +154,7 @@ public static class Cfg
     public static JsonObject Perms(bool inherit = true, string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,
         string[]? cdAllow = null, string[]? cdCreateOnly = null, string[]? cdDeny = null, string[]? historyAllow = null, string[]? historyExistingOnly = null, string[]? historyDeny = null,
         string[]? listedAllow = null, string[]? listedDeny = null, string[]? configAllow = null, string[]? configReadonly = null,
-        string[]? configDeny = null)
+        string[]? configDeny = null, string[]? keywordsAllow = null, string[]? keywordsReadonly = null, string[]? keywordsDeny = null)
     {
         JsonObject perms = new() { ["inherit"] = inherit };
         void Add(string key, string[]? list)
@@ -177,6 +177,9 @@ public static class Cfg
         Add("configAllow", configAllow);
         Add("configReadonly", configReadonly);
         Add("configDeny", configDeny);
+        Add("keywordsAllow", keywordsAllow);
+        Add("keywordsReadonly", keywordsReadonly);
+        Add("keywordsDeny", keywordsDeny);
         return perms;
     }
 

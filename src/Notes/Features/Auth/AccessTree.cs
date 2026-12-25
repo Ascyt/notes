@@ -63,6 +63,15 @@ public sealed class AccessTree(EntryLocations locations, IPathService path, IEnt
             : ConfigAccess.None;
 
     /// <summary>
+    /// What the user may do with the keywords of the entry, decided as <see cref="GetConfigAccess"/> is, but by lists of their own: neither of the
+    /// two gives anything of the other.
+    /// </summary>
+    public KeywordsAccess GetKeywordsAccess(ClaimsPrincipal user, string physicalPath)
+        => access.CanManageConfiguration(user) ? KeywordsAccess.ReadAndWrite
+            : CanOpen(user, physicalPath) ? access.GetAccess(user, physicalPath).Keywords
+            : KeywordsAccess.None;
+
+    /// <summary>
     /// Whether the user is shown the names of entries they may not read (with a lock). Logged-in users are: they could find out that such
     /// an entry exists anyway, by trying to create, upload, copy, move or rename something onto its name. Anonymous users can't change
     /// anything, so they have no such way, and what they may not read is hidden from them like what is inside it.

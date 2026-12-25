@@ -15,12 +15,13 @@ public static partial class ConfigText
         "Who may do what in this folder. Subfolders and files start from these permissions.",
         "\"inherit\": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.",
         "Principals: \"u:<user name>\", \"g:<group>\", \"r:<role>\", \"l\" for all who are logged in, or \"a\" for all users (who may",
-        "only be allowed to read, and to see the history and the configuration).",
+        "only be allowed to read, and to see the history, the configuration and the keywords).",
         "Admins may always do everything (but open what a password protects without it).",
         "Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),",
         "historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states),",
         "listedAllow, listedDeny (shown in the listing of the folder above; its address works either way for whoever may read it),",
-        "configAllow, configReadonly, configDeny (edit or see the configuration, .config.json; nobody else may, also without configDeny)."
+        "configAllow, configReadonly, configDeny (edit or see the configuration, .config.json; nobody else may, also without configDeny).",
+        KeywordsListsComment
     ];
 
     /// <summary>How the lines start that the app wrote above <c>perms</c> in a configuration, in any version. The new file has its own.</summary>

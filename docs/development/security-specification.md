@@ -94,7 +94,7 @@ Asked with `AccessTree.GetConfigAccess`, which also needs the entry to be openab
 | `Read` | `keywordsReadonly` | The dialog may be opened. |
 | `ReadAndWrite` | `keywordsAllow` | They may also be changed. Never by anonymous users, nor locked ones. |
 
-Without `Read` on the entry there are no keywords of it either. Independent of [config](#config-the-configuration-of-the-entry): neither level gives anything of the other. It is about how keywords are set, not about using them (see [References](#references)).
+Asked with `AccessTree.GetKeywordsAccess`: without `Read` on the entry there are no keywords of it either. Independent of [config](#config-the-configuration-of-the-entry): neither level gives anything of the other. It is about how keywords are set, not about using them (see [References](#references)).
 
 - **The names of files stay where they are.** The dialog of a directory has nothing of its files' keywords, not even that there are some, so it tells of no entry the user may not know. What can't be shown for another reason (a file that isn't valid) says so without naming one, but for admins.
 - **`includeFrom` is shown as it is written**, also where it names directories that the user may not open: whoever gives `keywordsReadonly` on a directory gives that.

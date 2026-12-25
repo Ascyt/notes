@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Notes.Features.Auth;
 using Notes.Features.Auth.Locking;
 using Notes.Features.Editor.Live;
 using Notes.Features.Live;
@@ -55,10 +56,16 @@ public sealed class LockedUsersTests() : IntegrationTest(new NotesAppFactory()),
     {
         LiveClient admins = await PageAsync(Users.Admin);
         _ = await PageAsync(Users.Alice);
+        Tree.Perms("team", Cfg.PermsText(Cfg.Perms(configAllow: ["u:alice"], keywordsAllow: ["u:alice"])));
+        AccessTree access = App.Services.GetRequiredService<AccessTree>();
+        (ConfigAccess, KeywordsAccess) SettingsAccess() => (access.GetConfigAccess(Users.Alice.ToPrincipal(), Tree.Physical("team")),
+            access.GetKeywordsAccess(Users.Alice.ToPrincipal(), Tree.Physical("team")));
+        Assert.Equal((ConfigAccess.ReadAndWrite, KeywordsAccess.ReadAndWrite), SettingsAccess());
 
         Assert.Equal((true, true), await SetLockedAsync(admins, "alice-id", true));
 
         // Reads as before
+        Assert.Equal((ConfigAccess.Read, KeywordsAccess.Read), SettingsAccess());
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs/a.md"));
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs"));
         // Changes nothing: no save, no new entry, no delete, no rename

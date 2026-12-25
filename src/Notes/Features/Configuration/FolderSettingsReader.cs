@@ -20,6 +20,13 @@ public sealed class FolderSettingsReader(ConfigMigrator configMigrator, PermsMig
 
     public KeywordsMigrator KeywordsMigrator { get; } = keywordsMigrator;
 
+    /// <summary>What brings that kind of file up to date; null for one without settings.</summary>
+    public ConfigMigrator? MigratorOf(OwnFile file)
+        => file == OwnFile.Configuration ? ConfigMigrator
+            : file == OwnFile.Permissions ? PermsMigrator
+            : file == OwnFile.Keywords ? KeywordsMigrator
+            : null;
+
     /// <param name="configText">The text of the <c>.config.json</c>, or null if there is none.</param>
     /// <param name="permsText">
     /// The text of the <c>.perms.json</c>, or null if there is none. A configuration from before there was one has the permissions in it, which
