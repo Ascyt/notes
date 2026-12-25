@@ -390,16 +390,17 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
 
     /// <summary>
     /// A copy has no keywords, as they would be there twice (docs/administration/keywords.md). Taken out while it is staged, so that they never
-    /// are. A configuration that isn't valid JSON is left as it is: nothing in it counts.
+    /// are. The rest of what is set about them stays.
     /// </summary>
     private static void TakeKeywordsOut(Step step)
     {
         foreach (InsideEntry entry in step.Item.Contents.Where(entry => !entry.IsDirectory
-                     && OwnFile.Configuration.Is(Path.GetFileName(entry.RelativePath))))
+                     && OwnFile.Keywords.Is(Path.GetFileName(entry.RelativePath))))
         {
             string copy = Path.Combine(step.Staged, entry.RelativePath);
             string text = File.ReadAllText(copy);
-            if (Configuration.ConfigText.WithoutKeywords(text) is { } without && without != text)
+            string without = Configuration.ConfigText.WithoutKeywords(text);
+            if (without != text)
                 File.WriteAllText(copy, without);
         }
     }

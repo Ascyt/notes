@@ -314,8 +314,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             }
             KeepFileEntriesInStep(kind, physicalTarget, plan.Items);
             CarryPasswords(notUndone is null ? passwords : [.. passwords.Where(password => Path.Exists(password.Destination))]);
-            if (kind != TransferKind.Delete)
-                keywords.KeepInStep(keywordsBefore, physicalTarget, plan.Items);
+            keywords.Carry(keywordsBefore);
             history.AfterChange(user, changed, kind == TransferKind.Delete ? HistoryChangeKind.Delete : HistoryChangeKind.Change);
             if (notUndone is not null)
                 throw notUndone;

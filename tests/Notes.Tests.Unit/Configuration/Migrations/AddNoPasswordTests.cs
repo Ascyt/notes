@@ -71,7 +71,7 @@ public sealed class AddNoPasswordTests
     {
         MigrationResult result = Migrator.Migrate("""{ "version": "1.3.0", "perms": { "inherit": true }, "gitignore": false, "files": [] }""");
 
-        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "useKeywordsFrom", "keywordDefault", "keywords", "files"],JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"],JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
         _ = Parsed(result.Text);
     }
 
@@ -81,7 +81,7 @@ public sealed class AddNoPasswordTests
         MigrationResult result = Migrator.Migrate("""{ "perms": { "inherit": true }, "files": [ { "name": "a.md", "perms": { "inherit": true } } ] }""");
 
         Assert.Null(result.Error);
-        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "useKeywordsFrom", "keywordDefault", "keywords", "files"],JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"],JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
         Assert.NotNull(Parsed(result.Text).FindFile("a.md"));
     }
 

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Notes.Features.OwnFiles;
 using Semver;
 
 namespace Notes.Features.Configuration.Migrations;
@@ -41,17 +43,29 @@ public interface ITextConfigMigration : IConfigMigration
 }
 
 /// <summary>
-/// A migration that moves something out of the <c>.config.json</c> into the <c>.perms.json</c> next to it. What it splits off counts as the
-/// permissions wherever the old configuration is read, until both files are written (<see cref="FolderConfigStore"/>).
+/// A migration that moves something out of the <c>.config.json</c> into another file next to it. What it splits off counts in place of that
+/// file wherever the old configuration is read, until both files are written (<see cref="FolderConfigStore"/>).
 /// </summary>
 public interface ISplittingConfigMigration : ITextConfigMigration
 {
+    /// <summary>The kind of file it goes into.</summary>
+    OwnFile Into { get; }
+
     /// <summary>
-    /// The text of the <c>.perms.json</c>, in the format of <see cref="PermsVersions"/> at the time of the migration, from the text as it is
-    /// before the migration. Something in it that isn't valid must stay so: the folder was closed by it, and must not be opened.
+    /// The text of that file, in the version of its format at the time of the migration, from the text as it is before the migration. Null if
+    /// there is nothing to move. Something in it that isn't valid must stay so, and never be guessed at.
     /// </summary>
     /// <exception cref="InvalidOperationException">If the text is not what the migration can work with. Nothing is saved then.</exception>
-    string SplitOffPerms(string text);
+    string? SplitOff(string text);
+
+    /// <summary>The change made to an object, for where a comment is in the way of taking something out of the text: the comments go.</summary>
+    protected static string ApplyWithoutComments(ISplittingConfigMigration migration, string text)
+    {
+        if (JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) is not JsonObject root)
+            throw new InvalidOperationException("The text can't be read as a configuration.");
+        migration.Apply(root);
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+    }
 }
 
 /// <summary>
@@ -61,5 +75,5 @@ public static class ConfigMigrations
 {
     public static IReadOnlyList<IConfigMigration> All { get; } = [new AddGitignore(), new AddNoPassword(), new AddDisabledArchive(),
         new AddDefaultListed(), new AddNoOptions(), new RenameDisplayNameToTitle(), new MovePermsToOwnFile(),
-        new RenameNewFolderName(), new AddNoKeywords()];
+        new RenameNewFolderName(), new AddNoKeywords(), new MoveKeywordsToOwnFile()];
 }

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.OwnFiles;
 using Notes.Features.Permissions;
 
 namespace Notes.Tests.Unit.Configuration.Migrations;
@@ -46,7 +47,7 @@ public sealed class AddDefaultListedTests
         MigrationResult result = Migrator.Migrate(old);
 
         Assert.Null(result.Error);
-        string perms = result.Perms!;
+        string perms = result.SplitOff[OwnFile.Permissions];
         Assert.Contains("\"rwAllow\": [\"g:team\"], // the team\n        \"listedAllow\": [\"l\"]\n    },", perms);
         Assert.Contains("{ \"name\": \"a.md\", \"perms\": { \"inherit\": true, \"listedAllow\": [\"l\"] } }", perms);
         // One that says something about being listed already is left as it is

@@ -6,6 +6,7 @@ using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
 using Notes.Features.Operations;
+using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 using Notes.Pages.ConfigEditor;
@@ -31,7 +32,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
     Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
-    Keywords.KeywordSources keywordSources,
     ZippedFolders.Problems.ProblemsForUsers problems, ILogger<ConfigHandler> logger)
     : IEntryPostAction
 {
@@ -57,12 +57,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             defaultText = ConfigText.DefaultFileBody();
             // (An entry that has nothing but its name is shown as the default, whose comments say what could be in it)
             string? body = saved is null ? null : ConfigText.GetFileBody(saved, Path.GetFileName(physicalPath));
-            // (An empty list of keywords is the app's doing: it is shown in the default)
-            string? withoutEmptyList = body is null ? null : ConfigText.GetProperty(body, Keywords.KeywordsParser.KeywordsKey) == "[]"
-                ? ConfigText.RemoveProperties(body, [Keywords.KeywordsParser.KeywordsKey]) : body;
-            contents = withoutEmptyList is not null && ConfigText.IsEmptyObject(withoutEmptyList)
-                ? withoutEmptyList == body ? defaultText : ConfigText.SetProperty(defaultText, Keywords.KeywordsParser.KeywordsKey, "[]")!
-                : body is null ? defaultText : forUsers.FileShownTo(user, physicalPath, body);
+            contents = body is null || ConfigText.IsEmptyObject(body) ? defaultText : forUsers.FileShownTo(user, physicalPath, body);
         }
         else
         {
@@ -136,9 +131,11 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             return Failed(StatusCodes.Status400BadRequest, ParseResult<FolderConfig>.Failed(errors).ErrorText);
         }
 
-        // (It is for an admin to say what becomes of permissions that come with it, not for the editor of the configuration)
-        if (migrated.Perms is not null)
+        // (It is for an admin to say what becomes of permissions that come with it, not for the editor of the configuration. Keywords would be lost)
+        if (migrated.SplitOff.ContainsKey(OwnFile.Permissions))
             return Failed(StatusCodes.Status400BadRequest, texts.PermsHaveTheirOwnFile(ConfigParser.VersionKey, migrator.Current.ToString()));
+        if (migrated.SplitOff.ContainsKey(OwnFile.Keywords))
+            return Failed(StatusCodes.Status400BadRequest, texts.KeywordsHaveTheirOwnFile(ConfigParser.VersionKey, migrator.Current.ToString()));
 
         // The entries the user wasn't shown are part of it as they are
         ParseResult<CompletedConfig> whole = forUsers.Complete(context.User, folder, migrated.Text, store.ReadText(folder));
@@ -165,9 +162,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             return Failed(StatusCodes.Status400BadRequest, string.Join("\n", redirectProblems));
 
         FolderConfig? before = store.Get(folder).Config;
-        IReadOnlyList<string> keywordProblems = keywordSources.ProblemsOf(context.User, virtualFolder, parsed.Value!.Keywords, before?.Keywords);
-        if (keywordProblems.Count > 0)
-            return Failed(StatusCodes.Status400BadRequest, string.Join("\n", keywordProblems));
         if (RefusedPasswordChange(context, folder, before, parsed.Value!, ConfigText.FolderPassword(text)) is { } refused)
             return refused;
         if (RefusedArchiveChange(context.User, folderPath, before?.OwnArchive, parsed.Value!.OwnArchive) is { } refusedArchive)
@@ -192,7 +186,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         foreach (string name in (files ?? new HashSet<string>()).Order(StringComparer.OrdinalIgnoreCase)
                      .Where(name => parsed.Value!.FindFile(name) is null))
             text = ConfigText.AddFile(text, name) ?? text;
-        text = store.WithEmptyKeywordLists(folder, text, parsed.Value!.Keywords.Default);
 
         // What was added must not have broken it: a configuration that doesn't hold up closes the folder to everyone but admins
         ParseResult<FolderConfig> completed = ConfigParser.ParseFolder(text, files, texts);
@@ -241,8 +234,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 context.Response.Headers[ConfigWarningHeader] = Uri.EscapeDataString(texts.ArchiveInsideArchive);
         }
 
-        if (before?.Keywords.Default is { Recursive: true } != completed.Value!.Keywords.Default is { Recursive: true })
-            KeepEmptyKeywordListsBelow(context.User, folderPath);
         encryptionChanges.AfterSave(folderPath, encryption, completed.Value!.PasswordHash);
         // (Archiving or its password may be what solves a problem, or brings one to light)
         _ = problemFinder.LookForProblems(folderPath);
@@ -342,27 +333,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
     }
 
-    /// <summary>
-    /// After the folder's <c>keywordDefault</c> began or stopped to be for everything below it: the empty lists of keywords in the
-    /// configurations there follow. The app does this whoever saved, so it asks for no permission, and one that can't be written is only logged.
-    /// </summary>
-    private void KeepEmptyKeywordListsBelow(ClaimsPrincipal user, string folderPath)
-    {
-        foreach (string directory in store.DirectoriesWithSettings().Where(directory => locations.IsSameOrInside(directory, folderPath)))
-            try
-            {
-                if (store.Get(directory).Config is not { } below || store.ReadText(directory) is not { } current)
-                    continue;
-                string updated = store.WithEmptyKeywordLists(directory, current, below.Keywords.Default);
-                if (updated != current)
-                    Write(user, directory, updated);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                logger.LogError(e, "Could not keep the empty lists of keywords in {directory}", directory);
-            }
-    }
-
     private IActionResult SaveFile(HttpContext context, string physicalPath, string text)
     {
         ParseResult<FileEntry> parsed = ConfigParser.ParseFileBody(text, texts, allowsPlainPasswords: true);
@@ -392,7 +362,6 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 texts.FolderInvalid + "\n"
                 + whole.ErrorText);
 
-        updated = store.WithEmptyKeywordLists(folder, updated, whole.Value!.Keywords.Default);
         Write(context.User, folder, updated);
         UnlockNewPasswords(context, folder, before, whole.Value!);
         return Saved(ConfigText.GetFileBody(updated, name) ?? text);

@@ -4,7 +4,7 @@ using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Keywords;
 
-/// <summary>The part of the schema of a configuration that is about keywords (<see cref="ConfigSchema"/>).</summary>
+/// <summary>The schemas of the parts of a <c>.keywords.json</c>, and of how a keyword is shown, which the definition of a list has too (<see cref="Lists.ListDefinitionSchema"/>).</summary>
 internal static class KeywordsSchema
 {
     public static Dictionary<string, object> Keywords(ConfigTexts texts)
@@ -15,12 +15,12 @@ internal static class KeywordsSchema
         return ListOf(properties, ConfigParser.NameKey, KeywordsParser.MaxPerEntry, "array", texts.SchemaKeywords);
     }
 
-    public static Dictionary<string, object> UseFrom(ConfigTexts texts)
+    public static Dictionary<string, object> IncludeFrom(ConfigTexts texts)
         => ListOf(new()
         {
             [KeywordsParser.PathKey] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = 1, ["description"] = texts.SchemaKeywordSourcePath },
             [KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordSourceRecursive)
-        }, KeywordsParser.PathKey, KeywordsParser.MaxSources, new[] { "array", "null" }, texts.SchemaUseKeywordsFrom);
+        }, KeywordsParser.PathKey, KeywordsParser.MaxSources, new[] { "array", "null" }, texts.SchemaIncludeFrom);
 
     public static Dictionary<string, object> Default(ConfigTexts texts)
     {

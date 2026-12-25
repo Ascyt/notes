@@ -9,13 +9,9 @@ public sealed class EarlierStateReferenceTests(NotesAppFactory app) : HistorySta
     public async Task Every_reference_is_a_link_and_only_keywords_are_looked_up()
     {
         SetRoot(historyAllow: ["g:team"]);
-        Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, "useKeywordsFrom": [{ "path": "." }, { "path": "/vault" }],
-              "files": [{ "name": "a.md", "keywords": [{ "name": "@a", "type": "inplace" }, { "name": "@titled", "title": "The first" }] }] }
-            """);
-        Tree.File("vault/.config.json", $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, "files": [{ "name": "secret.md", "keywords": [{ "name": "@secret" }] }] }
-            """);
+        Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/vault\" }]",
+            ("a.md", """{ "name": "@a", "type": "inplace" }, { "name": "@titled", "title": "The first" }""")));
+        Tree.Keywords("vault", Cfg.Keywords("", ("secret.md", """{ "name": "@secret" }""")));
         Tree.File("docs/page.md", "./a.md ./a.md:inplace ./missing.md /vault/secret.md\n\n@a @titled @secret");
         DateTimeOffset then = CommitNow();
         Tree.File("docs/page.md", "changed");

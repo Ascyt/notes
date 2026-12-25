@@ -33,8 +33,8 @@ public sealed partial class FolderConfigStore
         logger.LogInformation("Found {count} file(s) with configurations, permissions and the like in {location}", found.Count,
             location.PhysicalPath);
 
-        // (A folder's configuration before its permissions: it may still have those that count in it)
-        return found.OrderBy(file => OwnFile.Permissions.Is(file.Name)).Count(MigrateFile);
+        // (A folder's configuration before the others: it may still have what counts in it)
+        return found.OrderBy(file => !OwnFile.Configuration.Is(file.Name)).Count(MigrateFile);
     }
 
     /// <summary>Brings the file up to date on disk. Whether it had to be rewritten.</summary>
@@ -43,6 +43,7 @@ public sealed partial class FolderConfigStore
         OwnFile kind = OwnFile.Of(file.Name)!;
         ConfigMigrator? migrator = kind == OwnFile.Configuration ? reader.ConfigMigrator
             : kind == OwnFile.Permissions ? reader.PermsMigrator
+            : kind == OwnFile.Keywords ? reader.KeywordsMigrator
             : otherFormats?.FirstOrDefault(format => format.File == kind)?.Migrator;
         if (migrator is null)
             return false;
@@ -51,8 +52,8 @@ public sealed partial class FolderConfigStore
             MigrationResult migrated = migrator.Migrate(OwnFileStore.Read(file.FullName));
             if (migrated.Error is not null)
                 logger.LogError("{path} was not migrated: {error}", file.FullName, migrated.Error);
-            // (Only settings can be from before there were versions. Any other file without one is wrong, and stays so until it is saved right)
-            if (!migrated.Changed || (!kind.IsSettings && migrated.From == ConfigVersions.Zero))
+            // (Only these two can be from before there were versions. Any other file without one is wrong, and stays so until it is saved right)
+            if (!migrated.Changed || (kind != OwnFile.Configuration && kind != OwnFile.Permissions && migrated.From == ConfigVersions.Zero))
                 return false;
 
             string directory = file.DirectoryName!;
@@ -60,6 +61,8 @@ public sealed partial class FolderConfigStore
                 WriteText(directory, migrated.Text);
             else if (kind == OwnFile.Permissions)
                 WritePermsText(directory, migrated.Text);
+            else if (kind == OwnFile.Keywords)
+                WriteKeywordsText(directory, migrated.Text);
             else
                 files.Write(directory, kind, migrated.Text);
             logger.LogInformation("Migrated {path} from {from} to {to}", file.FullName, migrated.From, migrator.Current);
@@ -141,10 +144,10 @@ public sealed partial class FolderConfigStore
             Dictionary<string, FileInfo> foundByPath = found.ToDictionary(file => file.FullName, StringComparer.OrdinalIgnoreCase);
             foreach ((string directory, Cached cached) in _cache)
             {
-                (Stamp? config, Stamp? perms) = (Stamp.Of(foundByPath.GetValueOrDefault(ConfigPathOf(directory))),
-                    Stamp.Of(foundByPath.GetValueOrDefault(PermsPathOf(directory))));
-                // (With neither it is of another location, or both were deleted: below)
-                if ((config is not null || perms is not null) && (cached.Config != config || cached.Perms != perms))
+                Stamp?[] now = [.. new[] { ConfigPathOf(directory), PermsPathOf(directory), KeywordsPathOf(directory) }
+                    .Select(path => Stamp.Of(foundByPath.GetValueOrDefault(path)))];
+                // (With none it is of another location, or all were deleted: below)
+                if (now.Any(stamp => stamp is not null) && !now.SequenceEqual([cached.Config, cached.Perms, cached.Keywords]))
                     _ = _cache.TryRemove(directory, out _);
             }
             // Deleted: what was read of it is forgotten too

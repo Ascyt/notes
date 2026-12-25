@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Semver;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
 
 namespace Notes.Tests.Unit.Configuration;
 
@@ -173,7 +174,7 @@ public sealed class FolderConfigStoreTests : IDisposable
     private FolderConfigStore StoreOf(params IConfigMigration[] steps)
         => new(_notes.Locations, _notes.OwnFiles, new FolderSettingsReader(
                 new ConfigMigrator(ConfigVersions.Parse("2.3.0"), [.. steps, new MovePermsToOwnFile()], NullLogger<ConfigMigrator>.Instance),
-                new PermsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance);
+                new PermsMigrator(NullLogger<ConfigMigrator>.Instance), new KeywordsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance);
 
     [Fact]
     public void A_file_without_a_version_is_read_as_the_current_one()

@@ -6,11 +6,11 @@ using Notes.Features.Helpers;
 
 namespace Notes.Features.Keywords;
 
-/// <summary>The directories that <c>useKeywordsFrom</c> lists: how they are written, and what saving them checks.</summary>
+/// <summary>The directories that <c>includeFrom</c> lists: how they are written, and what saving them checks.</summary>
 public sealed class KeywordSources(IPathService paths, AccessTree tree, ConfigTexts texts)
 {
     /// <summary>
-    /// Whether the text is a path as they are written: from the root, or from the directory of the configuration. Whether it leads anywhere is
+    /// Whether the text is a path as they are written: from the root, or from the directory they are set in. Whether it leads anywhere is
     /// another question (<see cref="PathOf"/>).
     /// </summary>
     internal static bool IsPath(string path, int? maxBytes = null)
@@ -45,18 +45,18 @@ public sealed class KeywordSources(IPathService paths, AccessTree tree, ConfigTe
     /// </summary>
     public IReadOnlyList<string> ProblemsOf(ClaimsPrincipal user, string virtualDirectory, DirectoryKeywords sent, DirectoryKeywords? before)
     {
-        HashSet<string> known = [.. (before?.UseFrom ?? []).Select(source => source.Path)];
+        HashSet<string> known = [.. (before?.IncludeFrom ?? []).Select(source => source.Path)];
         List<string> problems = [];
-        foreach ((int index, KeywordSource source) in (sent.UseFrom ?? []).Index())
+        foreach ((int index, KeywordSource source) in (sent.IncludeFrom ?? []).Index())
         {
             if (known.Contains(source.Path) || PathOf(source.Path, virtualDirectory) is { } path && MayUse(user, path, virtualDirectory))
                 continue;
-            problems.Add(texts.KeywordSourceNotFound($"{KeywordsParser.UseFromKey}[{index}].{KeywordsParser.PathKey}", source.Path));
+            problems.Add(texts.KeywordSourceNotFound($"{KeywordsParser.IncludeFromKey}[{index}].{KeywordsParser.PathKey}", source.Path));
         }
         return problems;
     }
 
-    // (The directory itself is there, and whoever changes its configuration may open it)
+    // (The directory itself is there, and whoever changes its keywords may open it)
     private bool MayUse(ClaimsPrincipal user, string virtualPath, string virtualDirectory)
         => string.Equals(virtualPath, virtualDirectory, StringComparison.OrdinalIgnoreCase)
             || (paths.FindEntries([virtualPath])[0] is DirectoryInfo directory && tree.CanOpen(user, directory));

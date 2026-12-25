@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
 using Notes.Features.Helpers;
 using Notes.Features.OwnFiles;
 using Semver;
@@ -31,7 +32,7 @@ public sealed class OwnFileTests : IDisposable
 
     private FolderConfigStore StoreWithNewerFormat()
         => new(_notes.Locations, _notes.OwnFiles,
-            new FolderSettingsReader(_notes.Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance,
+            new FolderSettingsReader(_notes.Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance), new KeywordsMigrator(NullLogger<ConfigMigrator>.Instance)), NullLogger<FolderConfigStore>.Instance,
             otherFormats: [new OwnFileFormat(OwnFile.ListDefinition,
                 new ConfigMigrator(new SemVersion(1, 1, 0), [new RenameFields()], NullLogger<ConfigMigrator>.Instance))]);
 

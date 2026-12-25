@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using LibGit2Sharp;
 using Microsoft.Extensions.DependencyInjection;
+using Notes.Features.Configuration;
 using Notes.Features.History;
 using Notes.Features.ZippedFolders;
 
@@ -812,21 +813,12 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     public async Task Keywords_of_what_is_directly_in_it_count_while_it_is_zipped_and_those_further_inside_do_not()
     {
         await ArchiveVaultAsync();
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?config", $$"""
-            {
-                "version": "{{Cfg.Version}}",
-                "gitignore": false,
-                "archive": { "enabled": true, "filetype": "7z", "compressionLevel": 1 },
-                "keywords": [{ "name": "thevault" }],
-                "files": [{ "name": "note.md", "keywords": [{ "name": "thenote", "title": "The note" }] }]
-            }
-            """));
-        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault/deeper?config", $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, "files": [{ "name": "more.md", "keywords": [{ "name": "themore" }] }] }
-            """));
-        Tree.Config("docs", $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, "useKeywordsFrom": [{ "path": "vault", "recursive": true }], "files": [] }
-            """);
+        FolderConfigStore configs = App.Services.GetRequiredService<FolderConfigStore>();
+        configs.WriteKeywordsText(Outer, Cfg.Keywords("\"keywords\": [{ \"name\": \"thevault\" }]", ("note.md", """{ "name": "thenote", "title": "The note" }""")));
+        configs.WriteKeywordsText(Path.Combine(Archives.MountedAt(Outer)!.PhysicalPath, "deeper"), Cfg.Keywords("", ("more.md", """{ "name": "themore" }""")));
+        // (Next to the archive, not in it, so that they count while it is zipped)
+        Assert.True(Tree.IsFile("docs/vault/.keywords.json"));
+        Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"vault\", \"recursive\": true }]"));
         _ = Tree.File("docs/keywords.md", "thevault, thenote, <thenote:inplace> and themore.");
 
         string unzipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md"));

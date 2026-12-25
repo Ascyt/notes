@@ -159,7 +159,7 @@ public sealed class ZippedContentsReader(EntryLocations locations, FolderArchive
         HashSet<string> withTwo = new(StringComparer.OrdinalIgnoreCase);
         IReadOnlyList<ArchiveEntry> entries = ArchiveReading.ReadSome(archived.ArchivePath, archived.Format, archive.Password,
             entry => !entry.IsDirectory && !IsOwnData(entry)
-                     && OwnFile.IsSettingsFile(Path.GetFileName(entry.Path)),
+                     && (OwnFile.Configuration.Is(Path.GetFileName(entry.Path)) || OwnFile.Permissions.Is(Path.GetFileName(entry.Path))),
             (entry, contents) =>
             {
                 using StreamReader reader = new(contents, Encoding.UTF8);

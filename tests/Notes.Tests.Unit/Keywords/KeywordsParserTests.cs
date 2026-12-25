@@ -4,44 +4,44 @@ using Notes.Features.Markdown.References;
 
 namespace Notes.Tests.Unit.Keywords;
 
-/// <summary>How the settings of keywords are read from a configuration (docs/administration/keywords.md).</summary>
+/// <summary>How the settings of keywords are read from a .keywords.json (docs/administration/keywords.md).</summary>
 public sealed class KeywordsParserTests
 {
-    private static ParseResult<FolderConfig> Parse(string settings, string file = "")
-        => ConfigParser.ParseFolder($$"""{ "version": "{{Cfg.Version}}", "gitignore": false, {{(settings == "" ? "" : settings + ",")}} "files": [{ "name": "a.md"{{file}} }] }""", null);
+    private static ParseResult<DirectoryKeywords> Parse(string settings, string file = "")
+        => KeywordsParser.Parse($$"""{ "version": "{{KeywordsVersions.Current}}", {{(settings == "" ? "" : settings + ",")}} "files": [{ "name": "a.md"{{file}} }] }""");
 
     [Fact]
     public void Everything_is_optional()
     {
-        foreach (string settings in new[] { "", "\"useKeywordsFrom\": null, \"keywordDefault\": null, \"keywords\": []" })
+        foreach (string settings in new[] { "", "\"includeFrom\": null, \"default\": null, \"keywords\": []" })
         {
-            FolderConfig config = Parse(settings).Value!;
-            Assert.Null(config.Keywords.UseFrom);
-            Assert.Null(config.Keywords.Default);
-            Assert.Empty(config.Keywords.Own);
-            Assert.Empty(config.FindFile("a.md")!.Keywords);
+            DirectoryKeywords said = Parse(settings).Value!;
+            Assert.Null(said.IncludeFrom);
+            Assert.Null(said.Default);
+            Assert.Empty(said.Own);
+            Assert.Empty(said.Of("a.md"));
         }
     }
 
     [Fact]
     public void Everything_that_is_written_is_read()
     {
-        FolderConfig config = Parse("""
-            "useKeywordsFrom": [{ "path": "." }, { "path": "/people", "recursive": true }],
-            "keywordDefault": { "recursive": true, "namePrefix": "@", "type": "link", "previewColor": null },
+        DirectoryKeywords said = Parse("""
+            "includeFrom": [{ "path": "." }, { "path": "/people", "recursive": true }],
+            "default": { "recursive": true, "namePrefix": "@", "type": "link", "previewColor": null },
             "keywords": [{ "name": "team", "inherit": false, "type": "inplace", "title": "The team", "includeWhitespace": false,
                 "requireExplicitTag": true, "editorColor": "#1a7F37", "previewColor": "#000001" }]
             """, ", \"keywords\": [{ \"name\": \"C#\" }, { \"name\": \"x\", \"title\": null }]").Value!;
 
-        Assert.Equal([new KeywordSource(".", false), new KeywordSource("/people", true)], config.Keywords.UseFrom);
-        Assert.Equal(new KeywordDefault(true, "@", new KeywordStyle { Type = ReferenceType.Link, PreviewColor = new Written<KeywordColor?>(null) }), config.Keywords.Default);
+        Assert.Equal([new KeywordSource(".", false), new KeywordSource("/people", true)], said.IncludeFrom);
+        Assert.Equal(new KeywordDefault(true, "@", new KeywordStyle { Type = ReferenceType.Link, PreviewColor = new Written<KeywordColor?>(null) }), said.Default);
         Assert.Equal(new Keyword("team", false, new KeywordStyle
         {
             Type = ReferenceType.Inplace, Title = new Written<string?>("The team"), IncludeWhitespace = false, RequireExplicitTag = true,
             EditorColor = new KeywordColor(0x1a7f37), PreviewColor = new Written<KeywordColor?>(new KeywordColor(1))
-        }), Assert.Single(config.Keywords.Own));
+        }), Assert.Single(said.Own));
         Assert.Equal([new Keyword("C#", true, new KeywordStyle()), new Keyword("x", true, new KeywordStyle { Title = new Written<string?>(null) })],
-            config.FindFile("a.md")!.Keywords);
+            said.Of("a.md"));
     }
 
     [Theory]
@@ -57,12 +57,12 @@ public sealed class KeywordsParserTests
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"editorColor\": null }]", "keywords[0].editorColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"previewColor\": \"#12345g\" }]", "keywords[0].previewColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"inherit\": 1 }]", "keywords[0].inherit:")]
-    [InlineData("\"keywordDefault\": { \"namePrefix\": \"a b\" }", "keywordDefault.namePrefix:")]
-    [InlineData("\"keywordDefault\": { \"name\": \"x\" }", "keywordDefault.name:")]
-    [InlineData("\"useKeywordsFrom\": [{ \"recursive\": true }]", "useKeywordsFrom[0].path:")]
-    [InlineData("\"useKeywordsFrom\": [{ \"path\": \"/a/../b\" }]", "useKeywordsFrom[0].path:")]
-    [InlineData("\"useKeywordsFrom\": [{ \"path\": \"a//b\" }]", "useKeywordsFrom[0].path:")]
-    [InlineData("\"useKeywordsFrom\": [{ \"path\": \"\" }]", "useKeywordsFrom[0].path:")]
+    [InlineData("\"default\": { \"namePrefix\": \"a b\" }", "default.namePrefix:")]
+    [InlineData("\"default\": { \"name\": \"x\" }", "default.name:")]
+    [InlineData("\"includeFrom\": [{ \"recursive\": true }]", "includeFrom[0].path:")]
+    [InlineData("\"includeFrom\": [{ \"path\": \"/a/../b\" }]", "includeFrom[0].path:")]
+    [InlineData("\"includeFrom\": [{ \"path\": \"a//b\" }]", "includeFrom[0].path:")]
+    [InlineData("\"includeFrom\": [{ \"path\": \"\" }]", "includeFrom[0].path:")]
     public void Anything_else_is_an_error_that_says_where(string settings, string where)
         => Assert.StartsWith(where, Assert.Single(Parse(settings).Errors));
 
@@ -70,8 +70,8 @@ public sealed class KeywordsParserTests
     public void An_entry_of_a_file_has_keywords_and_nothing_else_of_it()
     {
         Assert.StartsWith("files[0].keywords[0].name:", Assert.Single(Parse("", ", \"keywords\": [{ \"name\": \"a/b\" }]").Errors));
-        Assert.StartsWith("files[0].keywordDefault:", Assert.Single(Parse("", ", \"keywordDefault\": null").Errors));
-        Assert.True(ConfigParser.ParseFileBody("{ \"keywords\": [{ \"name\": \"x\" }] }").IsValid);
+        Assert.StartsWith("files[0].default:", Assert.Single(Parse("", ", \"default\": null").Errors));
+        Assert.StartsWith("version:", Assert.Single(KeywordsParser.Parse("{}").Errors));
     }
 
     [Theory]

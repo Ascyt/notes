@@ -21,16 +21,22 @@ public sealed class AddNoKeywordsTests
     [Fact]
     public void They_are_added_with_a_comment_each_and_nothing_else_changes()
     {
+        string text = new AddNoKeywords().ApplyToText(Old).ReplaceLineEndings("\n");
+
+        foreach (string line in new[] { "    \"useKeywordsFrom\": null,", "    \"keywordDefault\": null,", "    \"keywords\": [],", "    \"gitignore\": true, // mine", "    // the files" })
+            Assert.Contains("\n" + line, text);
+        Assert.Equal(6, text.Split('\n').Count(line => line.StartsWith("    // ")) - 1);
+    }
+
+    /// <summary>2.6.0 takes them out again: with nothing set, nothing of them is left, and there is no file for them.</summary>
+    [Fact]
+    public void They_leave_nothing_behind()
+    {
         MigrationResult result = new ConfigMigrator(ConfigVersions.Current, ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance).Migrate(Old);
 
         Assert.Null(result.Error);
-        foreach (string line in new[] { "    \"useKeywordsFrom\": null,", "    \"keywordDefault\": null,", "    \"keywords\": [],", "    \"gitignore\": true, // mine", "    // the files" })
-            Assert.Contains("\n" + line, result.Text.ReplaceLineEndings("\n"));
-        // As a new configuration has them, comments included
-        string[] added = [.. result.Text.ReplaceLineEndings("\n").Split('\n').Except(Old.ReplaceLineEndings("\n").Split('\n')).Where(line => !line.Contains("version"))];
-        Assert.Contains(string.Join('\n', added), ConfigText.Default([], ConfigVersions.Current));
-        ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
-        Assert.True(parsed.IsValid, parsed.ErrorText);
+        Assert.Empty(result.SplitOff);
+        Assert.Equal(Old.Replace("2.4.0", Cfg.Version).ReplaceLineEndings("\n"), result.Text.ReplaceLineEndings("\n"));
     }
 
     [Fact]

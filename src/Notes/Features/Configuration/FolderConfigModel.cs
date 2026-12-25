@@ -22,9 +22,6 @@ public sealed record FileEntry(string Name, string? PasswordHash = null)
 
     /// <summary>The file's own <c>forcedOptions</c>; <c>{}</c> where it has none.</summary>
     public OptionsBlock ForcedOptions { get; init; } = OptionsBlock.Empty;
-
-    /// <summary>The names that markdown files can mention the file by (docs/administration/keywords.md).</summary>
-    public IReadOnlyList<Keyword> Keywords { get; init; } = [];
 }
 
 /// <summary>
@@ -55,13 +52,9 @@ public sealed record ArchiveSettings(bool Enabled, ArchiveFormat Format, Archive
 /// </param>
 /// <param name="Options">The folder's <c>options</c> (docs/preferences/layers.md); <c>{}</c> where it has none.</param>
 /// <param name="ForcedOptions">The folder's <c>forcedOptions</c>; <c>{}</c> where it has none.</param>
-/// <param name="Keywords">What the folder says about keywords (docs/administration/keywords.md).</param>
 public sealed class FolderConfig(bool gitignore, IReadOnlyList<FileEntry> files, string? passwordHash = null,
-    ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null,
-    DirectoryKeywords? keywords = null)
+    ArchiveSettings? archive = null, OptionsBlock? options = null, OptionsBlock? forcedOptions = null)
 {
-    public DirectoryKeywords Keywords { get; } = keywords ?? DirectoryKeywords.None;
-
     public OptionsBlock Options { get; } = options ?? OptionsBlock.Empty;
 
     public OptionsBlock ForcedOptions { get; } = forcedOptions ?? OptionsBlock.Empty;
@@ -85,12 +78,12 @@ public sealed class FolderConfig(bool gitignore, IReadOnlyList<FileEntry> files,
         => _files.GetValueOrDefault(name);
 }
 
-/// <summary>What the two files with the settings of a folder say: its configuration, and its permissions.</summary>
+/// <summary>What the files with the settings of a folder say: its configuration, its permissions and its keywords.</summary>
 /// <param name="Config">The configuration, if there is a valid one.</param>
 /// <param name="Errors">Why the <c>.config.json</c> that is there can't be used; empty if it is valid or there is none.</param>
 public sealed record FolderConfigState(FolderConfig? Config, IReadOnlyList<string> Errors)
 {
-    /// <summary>There is neither file: the folder says nothing, and the one above it decides.</summary>
+    /// <summary>There is none of the files: the folder says nothing, and the one above it decides.</summary>
     public static FolderConfigState Missing { get; } = new(null, []);
 
     /// <summary>The permissions, if there are valid ones.</summary>
@@ -99,12 +92,19 @@ public sealed record FolderConfigState(FolderConfig? Config, IReadOnlyList<strin
     /// <summary>Why the permissions that are there can't be used; empty if they are valid or there are none.</summary>
     public IReadOnlyList<string> PermsErrors { get; init; } = [];
 
+    /// <summary>What the folder says about keywords (docs/administration/keywords.md): nothing where that can't be used, or isn't there.</summary>
+    public DirectoryKeywords Keywords { get; init; } = DirectoryKeywords.None;
+
+    /// <summary>Why the keywords that are there can't be used; empty if they are valid or there are none.</summary>
+    public IReadOnlyList<string> KeywordsErrors { get; init; } = [];
+
     /// <summary>There is a configuration file, but it is not valid.</summary>
     public bool IsInvalid => Errors.Count > 0;
 
     /// <summary>
-    /// One of the two files is not valid. Nobody but admins gets anything wherever it applies: a folder is never left open because someone
-    /// broke one of its files (the configuration may have said that there is a password).
+    /// The configuration or the permissions are not valid. Nobody but admins gets anything wherever it applies: a folder is never left open
+    /// because someone broke one of these files (the configuration may have said that there is a password). Keywords give nobody access, so
+    /// they close nothing.
     /// </summary>
     public bool IsClosed => IsInvalid || PermsErrors.Count > 0;
 }

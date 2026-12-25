@@ -11,7 +11,7 @@ namespace Notes.Features.Configuration;
 public static class ConfigurationServices
 {
     /// <summary>
-    /// The <c>.config.json</c> and <c>.perms.json</c> of each folder and their editors. Files from older versions of their formats
+    /// The <c>.config.json</c>, <c>.perms.json</c> and <c>.keywords.json</c> of each folder, and the editors of the first two. Files from older versions of their formats
     /// (<see cref="ConfigVersions.Current"/>, <see cref="PermsVersions.Current"/>) are migrated when read. Migrations that don't fit the version
     /// don't let the app start.
     /// </summary>
@@ -23,6 +23,8 @@ public static class ConfigurationServices
         _ = services.AddSingleton(provider => new ConfigMigrator(ConfigVersions.Current, ConfigMigrations.All,
             provider.GetRequiredService<ILogger<ConfigMigrator>>(), provider.GetRequiredService<ConfigTexts>()));
         _ = services.AddSingleton(provider => new PermsMigrator(
+            provider.GetRequiredService<ILogger<ConfigMigrator>>(), provider.GetRequiredService<ConfigTexts>()));
+        _ = services.AddSingleton(provider => new Keywords.KeywordsMigrator(
             provider.GetRequiredService<ILogger<ConfigMigrator>>(), provider.GetRequiredService<ConfigTexts>()));
         _ = services.AddSingleton<FolderSettingsReader>();
         _ = services.AddSingleton<ConfigForUsers>();

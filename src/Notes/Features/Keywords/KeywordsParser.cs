@@ -7,11 +7,11 @@ using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Keywords;
 
-/// <summary>Reads the settings of keywords in a configuration (docs/administration/keywords.md), as strictly as the rest of it.</summary>
-internal static class KeywordsParser
+/// <summary>Reads the text of a <c>.keywords.json</c> (docs/administration/keywords.md), as strictly as that of a configuration.</summary>
+public static class KeywordsParser
 {
-    public const string UseFromKey = "useKeywordsFrom";
-    public const string DefaultKey = "keywordDefault";
+    public const string IncludeFromKey = "includeFrom";
+    public const string DefaultKey = "default";
     public const string KeywordsKey = "keywords";
 
     public const string InheritKey = "inherit";
@@ -28,17 +28,43 @@ internal static class KeywordsParser
     /// <summary>The most keywords one entry may have.</summary>
     public const int MaxPerEntry = 1000;
 
-    /// <summary>The most directories <c>useKeywordsFrom</c> may list.</summary>
+    /// <summary>The most directories <c>includeFrom</c> may list.</summary>
     public const int MaxSources = 100;
 
     private static readonly string[] StyleKeys = [TypeKey, TitleKey, IncludeWhitespaceKey, RequireExplicitTagKey, EditorColorKey, PreviewColorKey];
 
-    /// <summary>What the root of a configuration says about keywords. What isn't right is reported, and left out.</summary>
-    public static DirectoryKeywords ParseDirectory(Dictionary<string, JsonElement> root, ConfigProblems errors, int? maxPathBytes)
-        => new(ParseSources(root, errors, maxPathBytes), ParseDefault(root, errors), ParseKeywords(root, "", errors));
+    /// <param name="maxPathBytes">
+    /// The longest path a directory in <c>includeFrom</c> may have (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
+    /// </param>
+    public static ParseResult<DirectoryKeywords> Parse(string text, ConfigTexts? texts = null, int? maxPathBytes = null)
+    {
+        ConfigProblems errors = new(texts);
+        using JsonDocument? document = errors.Open(text);
+        // (Everything can be left out but the version: without it, it can't be told which one the text is written for)
+        if (document is null || errors.ReadObject(document.RootElement, "",
+                [ConfigParser.VersionKey, IncludeFromKey, DefaultKey, KeywordsKey, ConfigParser.FilesKey], required: [ConfigParser.VersionKey]) is not { } root)
+            return ParseResult<DirectoryKeywords>.Failed(errors);
+
+        errors.CheckVersion(root);
+        List<KeywordSource>? includeFrom = ParseSources(root, errors, maxPathBytes);
+        KeywordDefault? common = ParseDefault(root, errors);
+        IReadOnlyList<Keyword> own = ParseKeywords(root, "", errors);
+        Dictionary<string, IReadOnlyList<Keyword>> ofFiles = new(StringComparer.OrdinalIgnoreCase);
+        // (An entry may be of a file that is gone: it does nothing then)
+        if (root.TryGetValue(ConfigParser.FilesKey, out JsonElement files))
+            foreach ((string path, string? name, Dictionary<string, JsonElement> entry) in errors.ReadFiles(files, [ConfigParser.NameKey, KeywordsKey],
+                         required: [ConfigParser.NameKey], existingFiles: null))
+            {
+                IReadOnlyList<Keyword> keywords = ParseKeywords(entry, path, errors);
+                if (name is not null)
+                    ofFiles[name] = keywords;
+            }
+        return errors.Count > 0 ? ParseResult<DirectoryKeywords>.Failed(errors)
+            : ParseResult<DirectoryKeywords>.Ok(new DirectoryKeywords(includeFrom, common, own, ofFiles));
+    }
 
     /// <summary>The <c>keywords</c> of an object (the root, a file's entry); none where it has none.</summary>
-    public static IReadOnlyList<Keyword> ParseKeywords(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors)
+    private static IReadOnlyList<Keyword> ParseKeywords(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors)
     {
         if (!properties.TryGetValue(KeywordsKey, out JsonElement list))
             return [];
@@ -64,10 +90,10 @@ internal static class KeywordsParser
 
     private static List<KeywordSource>? ParseSources(Dictionary<string, JsonElement> root, ConfigProblems errors, int? maxPathBytes)
     {
-        if (!root.TryGetValue(UseFromKey, out JsonElement list) || list.ValueKind == JsonValueKind.Null)
+        if (!root.TryGetValue(IncludeFromKey, out JsonElement list) || list.ValueKind == JsonValueKind.Null)
             return null;
         List<KeywordSource> sources = [];
-        foreach ((string at, JsonElement element) in ItemsOf(list, UseFromKey, MaxSources, errors))
+        foreach ((string at, JsonElement element) in ItemsOf(list, IncludeFromKey, MaxSources, errors))
         {
             if (errors.ReadObject(element, at, [PathKey, RecursiveKey], required: [PathKey]) is not { } source)
                 continue;
@@ -99,7 +125,7 @@ internal static class KeywordsParser
 
     /// <summary>How a keyword is shown, or the references in a field of a list (<see cref="Lists.Fields.ListFieldReader"/>).</summary>
     /// <param name="typeAt">Where the type is, if it isn't a property of what is at the path.</param>
-    public static KeywordStyle ParseStyle(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors, string? typeAt = null)
+    internal static KeywordStyle ParseStyle(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors, string? typeAt = null)
     {
         ReferenceType? type = null;
         if (properties.TryGetValue(TypeKey, out JsonElement typeValue))

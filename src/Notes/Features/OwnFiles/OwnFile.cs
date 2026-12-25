@@ -13,6 +13,9 @@ public sealed class OwnFile
     /// <summary>What makes the directory a list (docs/administration/lists.md).</summary>
     public static OwnFile ListDefinition { get; } = new(".listdef.json", isSettings: false);
 
+    /// <summary>The keywords of the directory and of its files (docs/administration/keywords.md), which have permissions of their own.</summary>
+    public static OwnFile Keywords { get; } = new(".keywords.json", isSettings: true);
+
     /// <summary>The configuration of the directory, such as its options (docs/administration/configuration.md).</summary>
     public static OwnFile Configuration { get; } = new(".config.json", isSettings: true);
 
@@ -20,7 +23,7 @@ public sealed class OwnFile
     /// All there are. The permissions first, for whoever puts them somewhere one by one: the directory is then never there without them. The
     /// configuration last: with it there, all of them are.
     /// </summary>
-    public static IReadOnlyList<OwnFile> All { get; } = [Permissions, ListDefinition, Configuration];
+    public static IReadOnlyList<OwnFile> All { get; } = [Permissions, ListDefinition, Keywords, Configuration];
 
     public static IReadOnlyList<string> Names { get; } = [.. All.Select(file => file.Name)];
 
@@ -33,9 +36,9 @@ public sealed class OwnFile
     public string Name { get; }
 
     /// <summary>
-    /// Whether it decides who may do what. Then only an admin's copy or download takes it along, and an archive that is unzipped never brings
-    /// one in. Any other goes along with its directory, whoever copies, moves, downloads or unzips it, so it must not hold anything that who
-    /// may open the directory may not know, or that gives access to anything.
+    /// Whether it decides who may do what, or says what not everyone who may open the directory may know. Then only an admin's copy or download
+    /// takes it along, and an archive that is unzipped never brings one in. Any other goes along with its directory, whoever copies, moves,
+    /// downloads or unzips it, so it must not hold anything that who may open the directory may not know, or that gives access to anything.
     /// </summary>
     public bool IsSettings { get; }
 

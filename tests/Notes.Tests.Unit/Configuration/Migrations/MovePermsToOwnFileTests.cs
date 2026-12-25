@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
+using Notes.Features.OwnFiles;
 using Notes.Features.Permissions;
 
 namespace Notes.Tests.Unit.Configuration.Migrations;
@@ -12,7 +14,7 @@ public sealed class MovePermsToOwnFileTests
 {
     private static readonly ConfigMigrator Migrator = new(ConfigVersions.Current, ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance);
 
-    private static readonly FolderSettingsReader Reader = new(Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance));
+    private static readonly FolderSettingsReader Reader = new(Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance), new KeywordsMigrator(NullLogger<ConfigMigrator>.Instance));
 
     private const string Old = """
         {
@@ -68,12 +70,12 @@ public sealed class MovePermsToOwnFileTests
         foreach (string moved in new[] { "// ask bob before changing this", "// on purpose", "// b only" })
         {
             Assert.DoesNotContain(moved, result.Text);
-            Assert.Contains(moved, result.Perms);
+            Assert.Contains(moved, result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
         }
         // The app's own comment is there once, as the current version has it
-        Assert.Equal(2, result.Perms!.Split("// Who may do what").Length);
-        Assert.Contains("configAllow", result.Perms);
-        Assert.DoesNotContain("passwordHash", result.Perms);
+        Assert.Equal(2, result.SplitOff[OwnFile.Permissions].Split("// Who may do what").Length);
+        Assert.Contains("configAllow", result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
+        Assert.DoesNotContain("passwordHash", result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
     }
 
     [Fact]
@@ -105,7 +107,7 @@ public sealed class MovePermsToOwnFileTests
         Assert.True(Reader.Read(old, Cfg.PermsText(Cfg.Perms())).IsClosed);
 
         MigrationResult result = Migrator.Migrate(old);
-        Assert.True(Reader.Read(result.Text, result.Perms).IsClosed);
+        Assert.True(Reader.Read(result.Text, result.SplitOff.GetValueOrDefault(OwnFile.Permissions)).IsClosed);
     }
 
     [Theory]

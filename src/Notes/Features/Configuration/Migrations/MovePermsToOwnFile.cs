@@ -1,5 +1,5 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using Notes.Features.OwnFiles;
 using Notes.Features.Permissions;
 using Semver;
 
@@ -17,20 +17,13 @@ public sealed class MovePermsToOwnFile : ISplittingConfigMigration
     public SemVersion Version => new(2, 3, 0);
     public string Description => "\"perms\" moves into .perms.json";
 
-    public string SplitOffPerms(string text)
+    public OwnFile Into => OwnFile.Permissions;
+
+    public string SplitOff(string text)
         => ConfigText.SplitOffPerms(text, PermsVersion) ?? throw new InvalidOperationException("The text can't be read as a configuration.");
 
     public string ApplyToText(string text)
-    {
-        if (ConfigText.RemovePerms(text) is { } withoutPerms)
-            return withoutPerms;
-
-        // Where a comment is in the way of taking them out of the text, the comments go
-        if (JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) is not JsonObject root)
-            throw new InvalidOperationException("The text can't be read as a configuration.");
-        Apply(root);
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
-    }
+        => ConfigText.RemovePerms(text) ?? ISplittingConfigMigration.ApplyWithoutComments(this, text);
 
     public void Apply(JsonObject root)
     {

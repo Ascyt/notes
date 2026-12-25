@@ -31,7 +31,7 @@ public sealed class AddGitignoreTests
         MigrationResult result = Migrator.Migrate("""{ "version": "1.0.0", "perms": { "inherit": true }, "files": [] }""");
 
         // (password and archive come from the migrations to 1.4.0 and 1.5.0, and so on)
-        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "useKeywordsFrom", "keywordDefault", "keywords", "files"], JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"], JsonNode.Parse(result.Text)!.AsObject().Select(property => property.Key));
     }
 
     [Fact]

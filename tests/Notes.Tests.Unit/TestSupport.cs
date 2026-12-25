@@ -6,6 +6,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
 using Notes.Features.Helpers;
 using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
@@ -24,7 +25,7 @@ public sealed class TempNotes : IDisposable
         Locations = new EntryLocations(Config);
         Paths = new PathService(Locations);
         OwnFiles = new OwnFileStore(Locations, NullLogger<OwnFileStore>.Instance);
-        Store = new FolderConfigStore(Locations, OwnFiles, new FolderSettingsReader(Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance)),
+        Store = new FolderConfigStore(Locations, OwnFiles, new FolderSettingsReader(Migrator, new PermsMigrator(NullLogger<ConfigMigrator>.Instance), new KeywordsMigrator(NullLogger<ConfigMigrator>.Instance)),
             NullLogger<FolderConfigStore>.Instance);
         // The request whose unlocks count: a test sets one (Request), none means nothing is unlocked
         PasswordsConfig passwords = new();

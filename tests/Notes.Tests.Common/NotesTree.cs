@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
 using Notes.Features.OwnFiles;
 
 namespace Notes.Tests.Common;
@@ -60,6 +61,9 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
     /// <summary>Writes the permissions of the directory as they are.</summary>
     public void Perms(string directoryVirtualPath, string text) => WriteSettings(directoryVirtualPath, ".perms.json", text);
 
+    /// <summary>Writes the keywords of the directory as they are (see <see cref="Cfg.Keywords"/> to make the text).</summary>
+    public void Keywords(string directoryVirtualPath, string text) => WriteSettings(directoryVirtualPath, ".keywords.json", text);
+
     private void WriteSettings(string directoryVirtualPath, string fileName, string text)
     {
         string physical = Path.Combine(Dir(directoryVirtualPath), fileName);
@@ -75,6 +79,8 @@ public sealed class NotesTree(string root, Action? configsChanged = null, Action
     public string? ReadConfig(string directoryVirtualPath) => ReadSettings(directoryVirtualPath, ".config.json");
 
     public string? ReadPerms(string directoryVirtualPath) => ReadSettings(directoryVirtualPath, ".perms.json");
+
+    public string? ReadKeywords(string directoryVirtualPath) => ReadSettings(directoryVirtualPath, ".keywords.json");
 
     private string? ReadSettings(string directoryVirtualPath, string fileName)
     {
@@ -133,6 +139,16 @@ public static class Cfg
 
     /// <summary>The same of the permissions.</summary>
     public static string PermsVersion { get; } = PermsVersions.Current.ToString();
+
+    /// <summary>The text of a <c>.keywords.json</c>.</summary>
+    /// <param name="settings">Its properties besides <c>files</c>, as JSON without the braces.</param>
+    /// <param name="files">Files, each with what is in its list.</param>
+    public static string Keywords(string settings = "", params (string Name, string Keywords)[] files)
+        => $$"""
+            { "version": "{{KeywordsVersions.Current}}", {{(settings == "" ? "" : settings + ", ")}}"files": [
+              {{string.Join(",\n  ", files.Select(file => $"{{ \"name\": \"{file.Name}\", \"keywords\": [{file.Keywords}] }}"))}}
+            ] }
+            """;
 
     /// <summary>A <c>perms</c> block.</summary>
     public static JsonObject Perms(bool inherit = true, string[]? rwAllow = null, string[]? rwReadOnly = null, string[]? rwDeny = null,

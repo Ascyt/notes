@@ -124,11 +124,9 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
             > Best asked before noon.
             """);
         _ = Tree.File("docs/people/price.md", "12 €");
-        Tree.Config("docs/people", $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, "keywordDefault": { "namePrefix": "@" },
-              "files": [{ "name": "john.md", "keywords": [{ "name": "johndoe" }] }, { "name": "price.md", "keywords": [{ "name": "price", "type": "inplace" }] }] }
-            """);
-        Tree.Config("docs", $$"""{ "version": "{{Cfg.Version}}", "gitignore": false, "useKeywordsFrom": [{ "path": "./people" }], "files": [] }""");
+        Tree.Keywords("docs/people", Cfg.Keywords("\"default\": { \"namePrefix\": \"@\" }",
+            ("john.md", """{ "name": "johndoe" }"""), ("price.md", """{ "name": "price", "type": "inplace" }""")));
+        Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"./people\" }]"));
         _ = Tree.File("docs/garden.md", """
             # The garden
 

@@ -32,7 +32,7 @@ public sealed record KeywordStyle
     };
 }
 
-/// <summary>A keyword of an entry, as its configuration has it.</summary>
+/// <summary>A keyword of an entry, as it is written.</summary>
 /// <param name="Name">Without the prefix that directories above may put before it.</param>
 /// <param name="Inherit">Whether the <see cref="KeywordDefault"/>s above count for it.</param>
 public sealed record Keyword(string Name, bool Inherit, KeywordStyle Style);
@@ -42,15 +42,22 @@ public sealed record Keyword(string Name, bool Inherit, KeywordStyle Style);
 public sealed record KeywordDefault(bool Recursive, string NamePrefix, KeywordStyle Style);
 
 /// <summary>A directory whose keywords files can use.</summary>
-/// <param name="Path">As it is written: from the root (<c>/people</c>), or from the directory of the configuration (<c>.</c>, <c>../people</c>).</param>
+/// <param name="Path">As it is written: from the root (<c>/people</c>), or from the directory it is set in (<c>.</c>, <c>../people</c>).</param>
 /// <param name="Recursive">Whether the keywords of everything below it count too.</param>
 public sealed record KeywordSource(string Path, bool Recursive);
 
-/// <summary>What the configuration of a directory says about keywords.</summary>
-/// <param name="UseFrom">Where the keywords that the files in it and below can use are from; null is as the directory above.</param>
+/// <summary>What the <c>.keywords.json</c> of a directory says.</summary>
+/// <param name="IncludeFrom">Where the keywords that the files in it and below can use are from; null is as the directory above.</param>
 /// <param name="Default">What the keywords in it have in common, or null for nothing.</param>
 /// <param name="Own">The keywords of the directory itself.</param>
-public sealed record DirectoryKeywords(IReadOnlyList<KeywordSource>? UseFrom, KeywordDefault? Default, IReadOnlyList<Keyword> Own)
+/// <param name="OfFiles">Those of the files directly in it, by their names (in any case).</param>
+public sealed record DirectoryKeywords(IReadOnlyList<KeywordSource>? IncludeFrom, KeywordDefault? Default, IReadOnlyList<Keyword> Own,
+    IReadOnlyDictionary<string, IReadOnlyList<Keyword>> OfFiles)
 {
-    public static DirectoryKeywords None { get; } = new(null, null, []);
+    public static DirectoryKeywords None { get; } = new(null, null, [], new Dictionary<string, IReadOnlyList<Keyword>>());
+
+    public bool SaySomething => IncludeFrom is not null || Default is not null || Own.Count > 0 || OfFiles.Values.Any(keywords => keywords.Count > 0);
+
+    /// <summary>Those of a file in the directory, or of the directory itself (null).</summary>
+    public IReadOnlyList<Keyword> Of(string? file) => file is null ? Own : OfFiles.GetValueOrDefault(file) ?? [];
 }

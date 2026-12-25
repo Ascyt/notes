@@ -1,3 +1,4 @@
+using Notes.Features.Keywords;
 using Notes.Features.Passwords;
 using Notes.Features.Permissions;
 using Notes.Features.Preferences.Options;
@@ -159,6 +160,11 @@ public class ConfigTexts : OptionTexts
         => $"perms: the permissions are no longer part of the configuration (since version 2.3.0), but have a file of their own, .perms.json, "
            + $"which admins edit with the shield button. Remove every \"{PermsParser.PermsKey}\" and set \"{versionKey}\" to \"{current}\". Nothing was saved.";
 
+    /// <summary>The same for the keywords.</summary>
+    public virtual string KeywordsHaveTheirOwnFile(string versionKey, string current)
+        => $"keywords: they are no longer part of the configuration (since version 2.6.0), but have a file of their own, .keywords.json. Remove "
+           + $"every \"{ConfigText.OldIncludeFromKey}\", \"{ConfigText.OldDefaultKey}\" and \"{KeywordsParser.KeywordsKey}\" and set \"{versionKey}\" to \"{current}\". Nothing was saved.";
+
     /// <summary>Turning on onLowestLevel changes the configurations of all folders below.</summary>
     public virtual string LowestLevelNeedsAllBelow
         => "archive.onLowestLevel: this changes the configuration of every folder below, and there is one whose configuration you may not "
@@ -242,7 +248,7 @@ public class ConfigTexts : OptionTexts
 
     public virtual string SchemaGitignore
         => "Whether the files of this folder and of its subfolders are left out of the history (what a subfolder sets in its own "
-            + "configuration counts there instead). Configurations and permissions are always kept.";
+            + "configuration counts there instead). Configurations, permissions and keywords are always kept.";
 
     public virtual string SchemaArchive
         => "Whether this folder is kept in an archive (_.7z or _.zip in it), which is unzipped while it is used and zipped again after a while. "
@@ -266,7 +272,7 @@ public class ConfigTexts : OptionTexts
 
     public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
 
-    public virtual string SchemaUseKeywordsFrom
+    public virtual string SchemaIncludeFrom
         => "The directories whose keywords the files here and below can use, instead of those the folder above says. null: as the folder above; []: none. "
            + "Where no folder says anything, files can use the keywords of their own folder.";
 
@@ -282,8 +288,8 @@ public class ConfigTexts : OptionTexts
         => "Put before the name of every keyword: with \"@\", the name johndoe is the keyword @johndoe. Those of several folders are put together, the outermost first.";
 
     public virtual string SchemaKeywords => "Names that Markdown files can mention this entry by, such as @johndoe. Each is an object with at least a name: [{ \"name\": \"@johndoe\", \"type\": \"link\" }].";
-    public virtual string SchemaKeywordName => "The keyword, without the prefix that a keywordDefault above puts before it. Case matters.";
-    public virtual string SchemaKeywordInherit => "false leaves out everything that a keywordDefault above sets, the prefix included. Default true.";
+    public virtual string SchemaKeywordName => "The keyword, without the prefix that a default above puts before it. Case matters.";
+    public virtual string SchemaKeywordInherit => "false leaves out everything that a default above sets, the prefix included. Default true.";
 
     public virtual string SchemaKeywordType
         => "How it is shown: default (a card with what is in the entry), link, or inplace (what is in the entry takes its place). Default \"default\".";

@@ -31,7 +31,7 @@ Also:
 Specified in [References in files](../usage/references.md), [Keywords](../administration/keywords.md) and the [security specification](security-specification.md#references). Built so far:
 
 - Paths (`./a.md`, `/docs/a.md`), in angle brackets, with a type, and as the target of a link with a type: found, looked up for who reads the file, and shown as a link or in red.
-- [Keywords](../administration/keywords.md) with all of their settings, but for the colors: these are read and checked, and change nothing. They are still in the configuration (see [below](#fields-lists-and-the-keywords-button)).
+- [Keywords](../administration/keywords.md) with all of their settings, but for the colors: these are read and checked, and change nothing. They are in [`.keywords.json`](../administration/keywords.md), and what an old configuration has of them moves there. Until there is [the button](#fields-lists-and-the-keywords-button), nothing in the app edits them: they can only be changed in the file, on the server.
 - What the app does for keywords by itself: keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
 - The [card](../usage/references.md#the-card) of a reference.
@@ -48,9 +48,8 @@ Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The defi
 
 Not built yet, in the order it is planned in:
 
-1. **[`.keywords.json`](../administration/keywords.md)**, with the version 2.6.0 of the configuration that moves the keywords into it. Until then they are in `.config.json`, as `useKeywordsFrom`, `keywordDefault` and `keywords`, and the app writes `"keywords": []` into the entries of the files that a `keywordDefault` reaches, which goes away with this.
-2. **The permissions** `keywordsAllow`, `keywordsReadonly` and `keywordsDeny`, with the version 1.1.0 of `.perms.json` that copies them from the `config` lists. Until then, the `config` lists decide.
-3. **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog.
+1. **The permissions** `keywordsAllow`, `keywordsReadonly` and `keywordsDeny`, with the version 1.1.0 of `.perms.json` that copies them from the `config` lists.
+2. **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog, which also checks the directories that are put into `includeFrom` (`KeywordSources.ProblemsOf`).
 
 Not specified yet, only kept in mind:
 

@@ -237,8 +237,10 @@ public sealed class PermissionsPageTests(NotesAppFactory app) : IntegrationTest(
     [Theory]
     [InlineData(".config.json")]
     [InlineData(".perms.json")]
+    [InlineData(".keywords.json")]
     public async Task Files_with_settings_can_not_be_reached_by_any_other_way(string name)
     {
+        Tree.Keywords("mixed", Cfg.Keywords());
         foreach (TestUser user in new[] { Users.Admin, Users.Alice })
         {
             await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/mixed/" + name));

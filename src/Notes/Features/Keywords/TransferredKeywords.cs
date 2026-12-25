@@ -21,30 +21,19 @@ public sealed class TransferredKeywords(FolderConfigStore configs, EntryLocation
     public sealed class Before
     {
         internal List<Moved> Entries { get; } = [];
-
-        /// <summary>The directories (where they go) that other <c>keywordDefault</c>s may reach than before.</summary>
-        internal List<string> ReachedByOthers { get; } = [];
     }
 
     public Before Find(TransferKind kind, string physicalTarget, IEnumerable<TransferItem> items)
     {
         Before before = new();
-        if (kind == TransferKind.Delete)
+        if (kind != TransferKind.Move)
             return before;
 
-        bool isTargetReached = configs.Get(physicalTarget).Config?.Keywords.Default is { Recursive: true }
-            || configs.IsBelowRecursiveKeywordDefault(physicalTarget);
         foreach (TransferItem item in items)
         {
             string destination = Path.Combine(physicalTarget, item.Name);
-            // (A copy's lists were emptied, also where there should be none)
-            if (item.IsDirectory && (kind == TransferKind.Copy || configs.IsBelowRecursiveKeywordDefault(item.Source) != isTargetReached))
-                before.ReachedByOthers.Add(destination);
-            if (kind == TransferKind.Copy)
-                continue;
-
             Add(item.Source, destination, item.IsDirectory);
-            // (Those inside it are in the configurations in it, which stay behind where the user may not manage them)
+            // (Those inside it are in files with settings, which only come along where the user may manage them)
             foreach (InsideEntry inside in item.Contents)
                 Add(inside.Path, Path.Combine(destination, inside.RelativePath), inside.IsDirectory);
         }
@@ -60,20 +49,12 @@ public sealed class TransferredKeywords(FolderConfigStore configs, EntryLocation
         }
     }
 
-    /// <summary>To be called once the entries are where they go, and have their entries in the configurations there.</summary>
-    public void KeepInStep(Before before, string physicalTarget, IEnumerable<TransferItem> items)
+    /// <summary>To be called once the entries are where they go, and have their entries in the settings there.</summary>
+    public void Carry(Before before)
     {
         // (What failed halfway may be only partly there)
         foreach (Moved moved in before.Entries.Where(moved => Path.Exists(moved.Path)))
             if (!configs.KeywordsCarried(moved.Directory, moved.File, moved.Keywords))
                 logger.LogError("{destination} was moved, but could not be given the keywords it had", moved.Path);
-
-        if (items.Any(item => !item.IsDirectory))
-            configs.KeepEmptyKeywordLists(physicalTarget);
-        if (before.ReachedByOthers.Count == 0)
-            return;
-        foreach (string directory in configs.DirectoriesWithSettings())
-            if (before.ReachedByOthers.Any(moved => locations.IsSameOrInside(directory, moved)))
-                configs.KeepEmptyKeywordLists(directory);
     }
 }

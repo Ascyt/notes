@@ -6,15 +6,15 @@ namespace Notes.Features.Keywords;
 
 /// <summary>
 /// The keywords of all entries, and which of them the files of a directory can use (docs/administration/keywords.md, Using keywords). Made from
-/// the configurations when it is first asked for after one of them changed. They are in memory (<see cref="FolderConfigStore"/> reads all of them
-/// when the app starts), so only what an operation changed since is read from disk, once.
+/// the settings of all directories when it is first asked for after some changed. They are in memory (<see cref="FolderConfigStore"/> reads all of
+/// them when the app starts), so only what an operation changed since is read from disk, once.
 /// </summary>
 /// <remarks>Knows nothing of who may read what: that is asked where a keyword is used (<see cref="Markdown.References.ReferenceResolver"/>).</remarks>
 public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locations)
 {
-    /// <summary>All that the configurations said at one time.</summary>
+    /// <summary>All that the directories said at one time.</summary>
     /// <param name="Directories">The directories that say something about keywords, by their virtual path.</param>
-    private sealed record Snapshot(long SettingsVersion, IReadOnlyDictionary<string, FolderConfig> Directories)
+    private sealed record Snapshot(long SettingsVersion, IReadOnlyDictionary<string, DirectoryKeywords> Directories)
     {
         /// <summary>What was asked for so far: by the directory that says which keywords count, or whose own do.</summary>
         public ConcurrentDictionary<string, KeywordSet> Sets { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +31,7 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
             return KeywordSet.Empty;
 
         for (string? directory = virtualDirectory; directory is not null; directory = ParentOf(directory))
-            if (snapshot.Directories.GetValueOrDefault(directory)?.Keywords.UseFrom is { } sources)
+            if (snapshot.Directories.GetValueOrDefault(directory)?.IncludeFrom is { } sources)
                 return snapshot.Sets.GetOrAdd(directory, _ => new KeywordSet(KeywordsFrom(snapshot, sources, directory)));
 
         // (The set of a directory that lists others is kept under its path too, but is never asked for here)
@@ -49,16 +49,13 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
             long version = store.SettingsVersion;
             if (_snapshot is { } built && built.SettingsVersion == version)
                 return built;
-            Dictionary<string, FolderConfig> directories = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, DirectoryKeywords> directories = new(StringComparer.OrdinalIgnoreCase);
             foreach (string directory in store.DirectoriesWithSettings())
-                if (store.Get(directory).Config is { } config && SaysSomething(config) && IsEntry(directory))
-                    directories[locations.ToVirtualPath(directory)] = config;
+                if (store.Get(directory).Keywords is { SaySomething: true } said && IsEntry(directory))
+                    directories[locations.ToVirtualPath(directory)] = said;
             return _snapshot = new Snapshot(version, directories);
         }
     }
-
-    private static bool SaysSomething(FolderConfig config)
-        => config.Keywords is not { UseFrom: null, Default: null, Own.Count: 0 } || config.Files.Any(file => file.Keywords.Count > 0);
 
     /// <summary>
     /// Whether the settings in the directory (physical) are those of an entry: not of what a bridge hides. (An archived directory's stay next to
@@ -79,27 +76,27 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
                 keywords.AddRange(own.Select(keyword => Resolve(snapshot, virtualPath, keyword)).Where(keyword => KeywordNames.IsValid(keyword.Name))
                     .DistinctBy(keyword => keyword.Name));
         }
-        void TakeFilesOf(string directory, FolderConfig config)
+        void TakeFilesOf(string directory, DirectoryKeywords said)
         {
-            foreach (FileEntry file in config.Files)
-                Take(directory == "" ? file.Name : directory + "/" + file.Name, file.Keywords);
+            foreach ((string file, IReadOnlyList<Keyword> own) in said.OfFiles)
+                Take(directory == "" ? file : directory + "/" + file, own);
         }
 
         foreach (KeywordSource source in sources)
         {
             if (KeywordSources.PathOf(source.Path, listedIn) is not { } from)
                 continue;
-            if (!source.Recursive && snapshot.Directories.TryGetValue(from, out FolderConfig? itself))
+            if (!source.Recursive && snapshot.Directories.TryGetValue(from, out DirectoryKeywords? itself))
             {
-                Take(from, itself.Keywords.Own);
+                Take(from, itself.Own);
                 TakeFilesOf(from, itself);
             }
-            foreach ((string directory, FolderConfig config) in snapshot.Directories)
+            foreach ((string directory, DirectoryKeywords said) in snapshot.Directories)
                 if (source.Recursive ? IsSameOrBelow(directory, from) : string.Equals(ParentOf(directory), from, StringComparison.OrdinalIgnoreCase))
                 {
-                    Take(directory, config.Keywords.Own);
+                    Take(directory, said.Own);
                     if (source.Recursive)
-                        TakeFilesOf(directory, config);
+                        TakeFilesOf(directory, said);
                 }
         }
         return keywords;
@@ -112,7 +109,7 @@ public sealed class KeywordIndex(FolderConfigStore store, EntryLocations locatio
         KeywordStyle style = keyword.Style;
         string? nearest = keyword.Inherit ? ParentOf(virtualPath) : null;
         for (string? above = nearest; above is not null; above = ParentOf(above))
-            if (snapshot.Directories.GetValueOrDefault(above)?.Keywords.Default is { } common && (common.Recursive || above == nearest))
+            if (snapshot.Directories.GetValueOrDefault(above)?.Default is { } common && (common.Recursive || above == nearest))
             {
                 name = common.NamePrefix + name;
                 style = style.Over(common.Style);

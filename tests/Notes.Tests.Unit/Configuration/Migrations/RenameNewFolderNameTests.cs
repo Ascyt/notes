@@ -35,8 +35,7 @@ public sealed class RenameNewFolderNameTests
         MigrationResult result = Migrator.Migrate(Old);
 
         Assert.Null(result.Error);
-        // (What the next migration adds comes on top)
-        Assert.Equal(ConfigText.AddNoKeywords(New), result.Text);
+        Assert.Equal(New, result.Text);
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
     }

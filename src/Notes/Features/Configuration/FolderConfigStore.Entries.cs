@@ -17,16 +17,14 @@ public sealed partial class FolderConfigStore
             .Where(name => !OwnFile.IsOwnFile(name) && !ZippedFolders.ArchivedFolder.IsArchiveFileName(name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    // ---- Keeping the entries in step, in both files. A folder without one of them stays without it, and a failure here never fails what
+    // ---- Keeping the entries in step, in all of the files. A folder without one of them stays without it, and a failure here never fails what
     // ---- was done to the files: the entry is then missing (the file has the settings of the folder) or has its old name, until it is saved.
 
     /// <summary>A file was created in the folder (or came into it): it gets an entry that changes nothing, unless it has one already.</summary>
     public void FileAdded(string physicalDirectory, string name)
     {
         EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
-        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name) is { } added
-            ? WithEmptyKeywordLists(physicalDirectory, added, Get(physicalDirectory).Config?.Keywords.Default)
-            : null);
+        Update(physicalDirectory, "add", text => ConfigText.AddFile(text, name));
         UpdatePerms(physicalDirectory, "add", text => ConfigText.AddFilePerms(text, name));
     }
 
@@ -87,6 +85,8 @@ public sealed partial class FolderConfigStore
             ? ConfigText.RemoveFileProperties(renamed, newName, ConfigParser.UnzipKeys)
             : null);
         UpdatePerms(physicalDirectory, "rename", text => ConfigText.RenameFile(text, oldName, newName));
+        // (Only now, not before the file is moved: nobody gets access by a keyword, and the two names would both have it)
+        UpdateKeywords(physicalDirectory, "rename", text => HasFiles(text) ? ConfigText.RenameFile(text, oldName, newName) : text);
     }
 
     /// <summary>A file was deleted from the folder (or moved out of it).</summary>
@@ -95,6 +95,7 @@ public sealed partial class FolderConfigStore
         EntriesChanged?.Invoke(Path.Combine(physicalDirectory, name));
         Update(physicalDirectory, "remove", text => ConfigText.RemoveFile(text, name));
         UpdatePerms(physicalDirectory, "remove", text => ConfigText.RemoveFile(text, name));
+        UpdateKeywords(physicalDirectory, "remove", text => HasFiles(text) ? ConfigText.RemoveFile(text, name) : text);
     }
 
     // ---- Passwords travel with what they protect, unlike the permissions: a copy must not be a way around one. What was copied without its
@@ -136,7 +137,7 @@ public sealed partial class FolderConfigStore
         try
         {
             string text = ConfigText.Default(FileNamesOf(physicalDirectory), reader.ConfigMigrator.Current, IsLeftOutOfHistory(physicalDirectory));
-            WriteText(physicalDirectory, WithEmptyKeywordLists(physicalDirectory, text, own: null));
+            WriteText(physicalDirectory, text);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -161,6 +162,16 @@ public sealed partial class FolderConfigStore
     /// <summary>Done after <see cref="Update"/>, which moves the permissions out of an old configuration.</summary>
     private void UpdatePerms(string physicalDirectory, string what, Func<string, string?> edit)
         => UpdateFile(PermsPathOf(physicalDirectory), reader.PermsMigrator, text => WritePermsText(physicalDirectory, text), what, edit);
+
+    /// <summary>As <see cref="UpdatePerms"/>. Most folders have no keywords, which is known without a look at the disk.</summary>
+    private void UpdateKeywords(string physicalDirectory, string what, Func<string, string?> edit)
+    {
+        if (files.MayHave(physicalDirectory, OwnFile.Keywords))
+            UpdateFile(KeywordsPathOf(physicalDirectory), reader.KeywordsMigrator, text => WriteKeywordsText(physicalDirectory, text), what, edit);
+    }
+
+    /// <summary>Whether the keywords (their text) have any <c>files</c>, which they needn't.</summary>
+    private static bool HasFiles(string text) => ConfigText.FileNames(text) is not null;
 
     private void UpdateFile(string path, ConfigMigrator migrator, Action<string> write, string what, Func<string, string?> edit)
     {

@@ -17,13 +17,10 @@ public sealed class KeywordIndexTests : IDisposable
 
     public void Dispose() => _notes.Dispose();
 
-    private void Config(string directory, string settings, params (string Name, string Keywords)[] files)
+    private void Keywords(string directory, string settings, params (string Name, string Keywords)[] files)
     {
         _ = _notes.Files.Dir(directory);
-        _notes.Store.WriteText(_notes.Files.Physical(directory), $$"""
-            { "version": "{{Cfg.Version}}", "gitignore": false, {{(settings == "" ? "" : settings + ",")}}
-              "files": [{{string.Join(',', files.Select(file => $"{{ \"name\": \"{file.Name}\", \"keywords\": [{file.Keywords}] }}"))}}] }
-            """);
+        _notes.Store.WriteKeywordsText(_notes.Files.Physical(directory), Cfg.Keywords(settings, files));
     }
 
     private static string Named(string name, string more = "") => $"{{ \"name\": \"{name}\"{more} }}";
@@ -36,10 +33,10 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void Without_a_list_it_is_those_of_the_own_directory()
     {
-        Config("docs", $"\"keywords\": [{Named("docs")}]", ("a.md", Named("a")));
-        Config("docs/sub", $"\"keywords\": [{Named("sub")}]", ("b.md", Named("b")));
-        Config("docs/sub/deep", $"\"keywords\": [{Named("deep")}]");
-        Config("other", $"\"keywords\": [{Named("other")}]");
+        Keywords("docs", $"\"keywords\": [{Named("docs")}]", ("a.md", Named("a")));
+        Keywords("docs/sub", $"\"keywords\": [{Named("sub")}]", ("b.md", Named("b")));
+        Keywords("docs/sub/deep", $"\"keywords\": [{Named("deep")}]");
+        Keywords("other", $"\"keywords\": [{Named("other")}]");
         string[] all = ["docs", "a", "sub", "b", "deep", "other"];
 
         // Its own, of its files, and of the directories in it
@@ -52,13 +49,13 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void A_list_counts_below_until_another_one()
     {
-        Config("people", "", ("john.md", Named("john")));
-        Config("people/old", "", ("jane.md", Named("jane")));
-        Config("terms", $"\"keywords\": [{Named("terms")}]");
-        Config("projects", "\"useKeywordsFrom\": [{ \"path\": \"/people\", \"recursive\": true }, { \"path\": \"../terms\" }, { \"path\": \"/gone\" }, { \"path\": \"../../above\" }]",
+        Keywords("people", "", ("john.md", Named("john")));
+        Keywords("people/old", "", ("jane.md", Named("jane")));
+        Keywords("terms", $"\"keywords\": [{Named("terms")}]");
+        Keywords("projects", "\"includeFrom\": [{ \"path\": \"/people\", \"recursive\": true }, { \"path\": \"../terms\" }, { \"path\": \"/gone\" }, { \"path\": \"../../above\" }]",
             ("p.md", Named("p")));
-        Config("projects/none", "\"useKeywordsFrom\": []");
-        Config("projects/own", "\"useKeywordsFrom\": [{ \"path\": \".\" }]", ("o.md", Named("o")));
+        Keywords("projects/none", "\"includeFrom\": []");
+        Keywords("projects/own", "\"includeFrom\": [{ \"path\": \".\" }]", ("o.md", Named("o")));
         string[] all = ["john", "jane", "terms", "p", "o"];
 
         const string Listed = "jane=/people/old/jane.md john=/people/john.md terms=/terms";
@@ -72,11 +69,11 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void Prefixes_are_put_together_and_the_nearest_decides_the_rest()
     {
-        Config("family", $"\"keywordDefault\": {{ \"recursive\": true, \"namePrefix\": \"john.\", \"type\": \"link\", \"title\": \"T\" }}, \"keywords\": [{Named("own")}]");
-        Config("family/relatives", "\"keywordDefault\": { \"namePrefix\": \"doe.\", \"type\": \"inplace\" }");
-        Config("family/relatives/pets", $"\"keywords\": [{Named("something")}, {Named("alone", ", \"inherit\": false")}]",
+        Keywords("family", $"\"default\": {{ \"recursive\": true, \"namePrefix\": \"john.\", \"type\": \"link\", \"title\": \"T\" }}, \"keywords\": [{Named("own")}]");
+        Keywords("family/relatives", "\"default\": { \"namePrefix\": \"doe.\", \"type\": \"inplace\" }");
+        Keywords("family/relatives/pets", $"\"keywords\": [{Named("something")}, {Named("alone", ", \"inherit\": false")}]",
             ("cat.md", Named("cat", ", \"title\": null")));
-        Config("", "\"useKeywordsFrom\": [{ \"path\": \"/\", \"recursive\": true }]");
+        Keywords("", "\"includeFrom\": [{ \"path\": \"/\", \"recursive\": true }]");
 
         Assert.Equal("alone=/family/relatives/pets john.cat=/family/relatives/pets/cat.md john.doe.something=/family/relatives/pets own=/family",
             UsableIn("", "john.doe.something", "john.cat", "own", "alone", "something", "john.doe.cat", "john.own"));
@@ -90,7 +87,7 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void Two_entries_with_the_same_are_both_there_and_an_entry_counts_once()
     {
-        Config("docs", "\"useKeywordsFrom\": [{ \"path\": \".\" }, { \"path\": \"/docs\", \"recursive\": true }]", ("a.md", Named("x")), ("b.md", Named("x")));
+        Keywords("docs", "\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/docs\", \"recursive\": true }]", ("a.md", Named("x")), ("b.md", Named("x")));
 
         Assert.Equal("x=/docs/a.md x=/docs/b.md", UsableIn("docs", "x"));
     }
@@ -98,7 +95,7 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void A_name_that_breaks_a_rule_with_its_prefix_does_not_count()
     {
-        Config("docs", $"\"keywordDefault\": {{ \"namePrefix\": \"{new string('p', 200)}\" }}", ("a.md", Named(new string('n', 55)) + "," + Named(new string('n', 56))));
+        Keywords("docs", $"\"default\": {{ \"namePrefix\": \"{new string('p', 200)}\" }}", ("a.md", Named(new string('n', 55)) + "," + Named(new string('n', 56))));
 
         Assert.Single(_index.UsableIn("docs").MeaningsOf(new string('p', 200) + new string('n', 55), false));
         Assert.Empty(_index.UsableIn("docs").MeaningsOf(new string('p', 200) + new string('n', 56), false));
@@ -107,10 +104,10 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void Changes_count_at_once()
     {
-        Config("docs", "", ("a.md", Named("x")));
+        Keywords("docs", "", ("a.md", Named("x")));
         Assert.Equal("x=/docs/a.md", UsableIn("docs", "x", "y"));
 
-        Config("docs", "", ("a.md", Named("y")));
+        Keywords("docs", "", ("a.md", Named("y")));
         Assert.Equal("y=/docs/a.md", UsableIn("docs", "x", "y"));
 
         _ = _notes.Files.File("docs/a.md", "a");
@@ -127,7 +124,7 @@ public sealed class KeywordIndexTests : IDisposable
     [Fact]
     public void A_text_means_the_longest_name_first()
     {
-        Config("docs", "", ("a.md", Named("C#")), ("b.md", Named("C")), ("c.md", Named("tag", ", \"requireExplicitTag\": true")));
+        Keywords("docs", "", ("a.md", Named("C#")), ("b.md", Named("C")), ("c.md", Named("tag", ", \"requireExplicitTag\": true")));
         KeywordSet set = _index.UsableIn("docs");
 
         Assert.Equal([("docs/a.md", "#x"), ("docs/b.md", "##x")], set.MeaningsOf("C##x", false).Select(meaning => (meaning.Keywords[0].VirtualPath, meaning.Fragment)));

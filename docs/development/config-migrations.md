@@ -4,7 +4,7 @@ How the format of `.config.json` is changed without breaking the files of existi
 
 `.perms.json` works the same, with a version and migrations of its own: `PermsVersions.Current` and `PermsMigrations.All` in place of `ConfigVersions.Current` and `ConfigMigrations.All`. So does `.listdef.json`, with `ListDefinitionVersions.Current` and the migrations given to `ListDefinitionMigrator`, and so does any other of [the app's own files](own-files.md). Only the first two can be from before there were versions: any other file without a version is invalid, and isn't changed.
 
-A migration that moves something out of `.config.json` into `.perms.json` implements `ISplittingConfigMigration` (`MovePermsToOwnFile` is the one there is): `SplitOffPerms` gives the text of the `.perms.json`. The keywords move into `.keywords.json` in the same way. Wherever an old configuration is read (on disk, in an archive, in an earlier state of the history), what it splits off counts as the permissions next to it, until the two files are written.
+A migration that moves something out of `.config.json` into another file next to it implements `ISplittingConfigMigration` (`MovePermsToOwnFile` and `MoveKeywordsToOwnFile` do): `Into` says which file, and `SplitOff` gives its text, or null if there is nothing to move. Wherever an old configuration is read (on disk, in an archive, in an earlier state of the history), what it splits off counts in place of that file, until both are written.
 
 ## Adding a migration
 

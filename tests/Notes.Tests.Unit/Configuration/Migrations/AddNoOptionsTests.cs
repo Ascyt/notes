@@ -46,9 +46,9 @@ public sealed class AddNoOptionsTests
         Assert.Null(result.Error);
         Assert.Contains("// mine", result.Text);
         Assert.Contains("\"archive\": { \"enabled\": false }, // not zipped\n", result.Text);
-        Assert.Matches(@"// not zipped\n(    //[^\n]*\n)+    ""options"": \{\},\n(    //[^\n]*\n)+    ""forcedOptions"": \{\},\n(    .*\n)+    // the files\n",
+        Assert.Matches(@"// not zipped\n(    //[^\n]*\n)+    ""options"": \{\},\n(    //[^\n]*\n)+    ""forcedOptions"": \{\},\n    // the files\n",
             result.Text);
-        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "useKeywordsFrom", "keywordDefault", "keywords", "files"], Keys(result.Text));
+        Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"], Keys(result.Text));
         FolderConfig config = Parsed(result.Text);
         Assert.True(config.Options.IsEmpty);
         Assert.True(config.ForcedOptions.IsEmpty);

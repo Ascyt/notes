@@ -1,26 +1,32 @@
 using Notes.Features.Configuration.Migrations;
+using Notes.Features.Keywords;
+using Notes.Features.OwnFiles;
 using Notes.Features.Permissions;
 
 namespace Notes.Features.Configuration;
 
 /// <summary>
-/// Reads what the two files with the settings of a folder say (<c>.config.json</c> and <c>.perms.json</c>), wherever their texts come from: the
-/// disk (<see cref="FolderConfigStore"/>), an archive, or an earlier state of the history. Both are brought up to the current version of their
-/// format first, in memory.
+/// Reads what the files with the settings of a folder say (<c>.config.json</c>, <c>.perms.json</c> and <c>.keywords.json</c>), wherever their
+/// texts come from: the disk (<see cref="FolderConfigStore"/>), an archive, or an earlier state of the history. Each is brought up to the current
+/// version of its format first, in memory.
 /// </summary>
 /// <param name="texts">How what is wrong is worded (the site's); the app's own without.</param>
-public sealed class FolderSettingsReader(ConfigMigrator configMigrator, PermsMigrator permsMigrator, ConfigTexts? texts = null)
+public sealed class FolderSettingsReader(ConfigMigrator configMigrator, PermsMigrator permsMigrator, KeywordsMigrator keywordsMigrator,
+    ConfigTexts? texts = null)
 {
     public ConfigMigrator ConfigMigrator { get; } = configMigrator;
 
     public PermsMigrator PermsMigrator { get; } = permsMigrator;
+
+    public KeywordsMigrator KeywordsMigrator { get; } = keywordsMigrator;
 
     /// <param name="configText">The text of the <c>.config.json</c>, or null if there is none.</param>
     /// <param name="permsText">
     /// The text of the <c>.perms.json</c>, or null if there is none. A configuration from before there was one has the permissions in it, which
     /// then count instead of these.
     /// </param>
-    public FolderConfigState Read(string? configText, string? permsText)
+    /// <param name="keywordsText">The same of the <c>.keywords.json</c>. Left out where keywords don't matter (in an archive, in the history).</param>
+    public FolderConfigState Read(string? configText, string? permsText, string? keywordsText = null)
     {
         ParseResult<FolderConfig>? config = null;
         if (configText is not null)
@@ -29,7 +35,8 @@ public sealed class FolderSettingsReader(ConfigMigrator configMigrator, PermsMig
             config = migrated.Error is not null
                 ? ParseResult<FolderConfig>.Failed([migrated.Error])
                 : ConfigParser.ParseFolder(migrated.Text, existingFiles: null, texts);
-            permsText = migrated.Perms ?? permsText;
+            permsText = migrated.SplitOff.GetValueOrDefault(OwnFile.Permissions) ?? permsText;
+            keywordsText = migrated.SplitOff.GetValueOrDefault(OwnFile.Keywords) ?? keywordsText;
         }
 
         ParseResult<FolderPerms>? perms = null;
@@ -41,6 +48,20 @@ public sealed class FolderSettingsReader(ConfigMigrator configMigrator, PermsMig
                 : PermsParser.ParseFolder(migrated.Text, existingFiles: null, texts);
         }
 
-        return new FolderConfigState(config?.Value, config?.Errors ?? []) { Perms = perms?.Value, PermsErrors = perms?.Errors ?? [] };
+        ParseResult<DirectoryKeywords>? keywords = null;
+        if (keywordsText is not null)
+        {
+            MigrationResult migrated = KeywordsMigrator.Migrate(keywordsText);
+            // (Without a version it can't be told which one it is written for: that is said, not filled in)
+            keywords = migrated.Error is not null
+                ? ParseResult<DirectoryKeywords>.Failed([migrated.Error])
+                : KeywordsParser.Parse(migrated.From == ConfigVersions.Zero ? keywordsText : migrated.Text, texts);
+        }
+
+        return new FolderConfigState(config?.Value, config?.Errors ?? [])
+        {
+            Perms = perms?.Value, PermsErrors = perms?.Errors ?? [],
+            Keywords = keywords?.Value ?? DirectoryKeywords.None, KeywordsErrors = keywords?.Errors ?? []
+        };
     }
 }

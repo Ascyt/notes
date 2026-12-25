@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Notes.Features.Components.Archive;
 using Notes.Features.Helpers;
-using Notes.Features.Keywords;
 using Notes.Features.Passwords;
 using Notes.Features.Preferences.Options;
 
@@ -80,7 +79,7 @@ public static class ConfigParser
     /// an error: it was written there by hand, and only its hash may be kept.
     /// </param>
     /// <param name="maxPathBytes">
-    /// The longest path a redirect or a directory with keywords may have (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
+    /// The longest path a redirect may have (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
     /// </param>
     public static ParseResult<FolderConfig> ParseFolder(string text, IReadOnlySet<string>? existingFiles, ConfigTexts? texts = null,
         bool allowsPlainPasswords = false, int? maxPathBytes = null)
@@ -91,8 +90,7 @@ public static class ConfigParser
             return ParseResult<FolderConfig>.Failed(errors);
 
         Dictionary<string, JsonElement>? root = errors.ReadObject(document.RootElement, "",
-            [VersionKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, OptionsKey, ForcedOptionsKey,
-                KeywordsParser.UseFromKey, KeywordsParser.DefaultKey, KeywordsParser.KeywordsKey, FilesKey],
+            [VersionKey, GitignoreKey, PasswordKey, PasswordHashKey, ArchiveKey, OptionsKey, ForcedOptionsKey, FilesKey],
             required: [GitignoreKey, FilesKey]);
         if (root is null)
             return ParseResult<FolderConfig>.Failed(errors);
@@ -115,7 +113,6 @@ public static class ConfigParser
         if (archive is { Enabled: true, Encrypted: true } && !hasPassword)
             errors.Add(errors.Texts.EncryptedNeedsPassword(ArchiveKey + "." + ArchiveEncryptedKey, PasswordKey));
         (OptionsBlock? options, OptionsBlock? forcedOptions) = ParseOptions(root, "", OptionsPlace.Directory, errors, maxPathBytes);
-        DirectoryKeywords keywords = KeywordsParser.ParseDirectory(root, errors, maxPathBytes);
         List<FileEntry> files = [];
         foreach ((string path, string? name, Dictionary<string, JsonElement> entry) in errors.ReadFiles(root[FilesKey], [NameKey, .. FileKeys],
                      required: [NameKey], existingFiles))
@@ -125,12 +122,11 @@ public static class ConfigParser
         return errors.Count > 0 || archive is null || options is null || forcedOptions is null
             ? ParseResult<FolderConfig>.Failed(errors)
             : ParseResult<FolderConfig>.Ok(new FolderConfig(gitignore, files, passwordHash, archiveIsSet ? archive : null, options,
-                forcedOptions, keywords));
+                forcedOptions));
     }
 
     /// <summary>What a file's entry may have besides its name, all of it optional.</summary>
-    private static readonly string[] FileKeys = [PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey,
-        KeywordsParser.KeywordsKey];
+    private static readonly string[] FileKeys = [PasswordKey, PasswordHashKey, UnzipPendingKey, UnzipErrorKey, OptionsKey, ForcedOptionsKey];
 
     private static FileEntry? ParseEntry(Dictionary<string, JsonElement> entry, string name, string path, ConfigProblems errors,
         bool allowsPlainPasswords, int? maxPathBytes)
@@ -138,10 +134,9 @@ public static class ConfigParser
         string? passwordHash = ParsePassword(entry, path, allowsPlainPasswords, errors);
         (bool unzipPending, string? unzipError) = ParseUnzip(entry, path, errors);
         (OptionsBlock? options, OptionsBlock? forcedOptions) = ParseOptions(entry, path, OptionsPlace.File, errors, maxPathBytes);
-        IReadOnlyList<Keyword> keywords = KeywordsParser.ParseKeywords(entry, path, errors);
         return options is null || forcedOptions is null ? null : new FileEntry(name, passwordHash)
         {
-            UnzipPending = unzipPending, UnzipError = unzipError, Options = options, ForcedOptions = forcedOptions, Keywords = keywords
+            UnzipPending = unzipPending, UnzipError = unzipError, Options = options, ForcedOptions = forcedOptions
         };
     }
 
