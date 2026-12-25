@@ -264,7 +264,8 @@ interface TextPiece {
 type MarkdownMark = 'bold' | 'italic' | 'underline' | 'strikethrough' | 'highlight' | 'code' | 'subscript' | 'superscript';
 type MarkdownSpanType = MarkdownMark | 'math' | 'link' | 'image';
 type MarkdownLineKind = `heading-${1 | 2 | 3 | 4 | 5 | 6}` | 'numbered-list' | 'bullet-list' | 'task-list' | 'quote' | 'code-block';
-type MarkdownInsertion = 'table' | 'line' | 'alert' | 'box' | 'math' | 'diagram' | 'footnote' | 'caption' | 'abbreviation' | 'in-place';
+type MarkdownInsertion = 'table' | 'line' | 'alert' | 'box' | 'math' | 'diagram' | 'footnote' | 'caption' | 'abbreviation' | 'field'
+    | 'longer-field' | 'in-place';
 
 /** A text between marks, with where its marks are. */
 interface MarkdownSpan {

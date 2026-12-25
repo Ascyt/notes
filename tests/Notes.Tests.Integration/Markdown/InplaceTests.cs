@@ -53,6 +53,20 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task The_values_of_a_field_are_put_in_without_its_name()
+    {
+        _ = Tree.File("docs/john.md", "phone:: *123*\npet:: rex\nstatus::\npet:: tom\nabout::\n\none\n\ntwo\n::\nabout:: three\nself:: <./john.md#self:inplace>");
+
+        Assert.Contains("<p>Call <em>123</em>.</p>", await ShownWithoutPlacesAsync("Call <./john.md#phone:inplace>."));
+        Assert.Contains("<p>rex<br />\ntom</p>", await ShownWithoutPlacesAsync("./john.md#pet:inplace"));
+        Assert.Matches("<p>one</p>\\s*(<!--block-->)?<p>two</p>\\s*(<!--block-->)?<p>three</p>", await ShownWithoutPlacesAsync("./john.md#about:inplace"));
+        Assert.Contains("<p>()</p>", await ShownWithoutPlacesAsync("(<./john.md#status:inplace>)"));
+        Assert.Contains("<dd>123</dd>", (await ShownWithoutPlacesAsync("call:: <./john.md#phone:inplace>")).Replace("<em>", "").Replace("</em>", ""));
+        // It would never end
+        Assert.Contains("john.md#self", await ShownWithoutPlacesAsync("./john.md#self:inplace"));
+    }
+
+    [Fact]
     public async Task What_it_leads_to_stays_that_of_its_own_directory()
     {
         _ = Tree.File("team/deep/part.md", "[a](b.md) [c](../c.md#d) [e](/e.md) [f](#f) [g](https://example.com/) [h](?edit) ![i](i.png) [j][r] ./more.md ../plan.md\n\n[r]: ./r.md");

@@ -76,7 +76,7 @@ In the code editor, marks written without any text yet have a box between them: 
 - **The box goes away** when the cursor leaves it in any other way (an arrow key, a click) and with Escape, which closes all of them at once. The arrow keys do nothing special. The text stays, and the marks with it.
 - **One that is still empty** when it is left takes its marks with it, so that no `****` stays behind.
 - **In a list**, Tab leaves the box first; without one, it indents the item as always.
-- **A link** has two: Ctrl+K puts the cursor where the text goes, Tab goes on to the address, and Tab again past the link. What was selected is its text already (or its address, if it is one), and the cursor starts in what is missing. What the Insert menu writes has a box for each part to fill in, too.
+- **A link** has two: Ctrl+K puts the cursor where the text goes, Tab goes on to the address, and Tab again past the link. What was selected is its text already (or its address, if it is one), and the cursor starts in what is missing. What the Insert menu writes has a box for each part to fill in, too. The value of a [field](fields.md) goes up to the end of its line, so Enter leaves its box as well.
 - **Someone else typing** in the same file doesn't disturb a box: it moves along with the text around it.
 
 These are the code editor's own snippets. The simple editor, a plain text field, has no boxes: the marks are written with the cursor between them, and the same shortcut at the end of the text goes past them.

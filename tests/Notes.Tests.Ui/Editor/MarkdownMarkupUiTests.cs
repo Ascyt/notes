@@ -110,7 +110,23 @@ public sealed class MarkdownMarkupUiTests(UiFixture fixture) : UiTest(fixture), 
         ("alert", "‹a\nb›", "> [!NOTE]\n> a\n> b\n\n|"),
         ("footnote", "a[^1] b|\n\n[^1]: x", "a[^1] b[^2]\n\n[^1]: x\n\n[^2]: |"),
         ("abbreviation", "the ‹HTML› x", "the HTML x\n\n*[HTML]: |"),
+        ("field", "|", "|:: "),
+        ("field", "a ‹1990 › b", "a \n|:: 1990\n b"),
+        ("field", "‹a\nb›", "|::\na\nb\n::"),
+        ("longer-field", "a|\nb", "a\n|::\n\n::\nb"),
         ("in-place", "|", "<./|:inplace>"));
+
+    [Fact]
+    public async Task Lists_that_count_themselves_and_fields_are_colored()
+    {
+        _ = Tree.File("docs/colors.md", ". item\nborn:: 1990\nstd::vector\n::\n");
+        await OpenAsync("/docs/colors.md?edit&editor=code");
+        await WaitForEditorAsync();
+
+        // (Once Monaco has loaded what it knows of the language)
+        foreach (string colored in new[] { ".", "born::", "::" })
+            _ = await Page.WaitForFunctionAsync("text => [...document.querySelectorAll('#editor .view-line span span')].some(span => span.textContent.trim() === text)", colored);
+    }
 
     [Fact]
     public async Task What_the_cursor_is_in()

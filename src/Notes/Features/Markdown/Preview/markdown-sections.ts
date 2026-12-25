@@ -1,7 +1,7 @@
-// The sections of a rendered markdown file: a link after each heading that puts its section into the address bar, and going to the section
-// that the address names (#prices).
+// The sections of a rendered markdown file: a link after each heading (and the name of each field) that puts its section into the address bar,
+// and going to the section that the address names (#prices).
 //
-//   markdownSections.addLinks(headings)   puts the link after each of the headings
+//   markdownSections.addLinks(headings)   puts the link after each of the headings and names
 //   markdownSections.ofAddress()          what the address names, or null
 //   markdownSections.goTo(section)        scrolls to it
 //
@@ -82,7 +82,7 @@
 
     // A tapped heading shows its link, until something else is tapped (there is no pointing at it on a touch screen)
     document.addEventListener('click', function (e) {
-        const tapped = e.target instanceof Element ? e.target.closest('#markdown-preview :is(h1, h2, h3, h4, h5, h6)') : null;
+        const tapped = e.target instanceof Element ? e.target.closest('#markdown-preview :is(h1, h2, h3, h4, h5, h6, .markdown-fields > dt)') : null;
         for (const heading of preview.querySelectorAll('.is-tapped'))
             heading.classList.toggle('is-tapped', heading === tapped);
         tapped?.classList.add('is-tapped');

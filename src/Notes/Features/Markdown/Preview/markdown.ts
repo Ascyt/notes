@@ -127,7 +127,7 @@
     // ---- All of it ----
 
     function render(elements: Element[]): Promise<void> {
-        markdownSections.addLinks(all<HTMLElement>(elements, 'h1, h2, h3, h4, h5, h6'));
+        markdownSections.addLinks(all<HTMLElement>(elements, 'h1, h2, h3, h4, h5, h6, .markdown-fields > dt'));
         // (Bootstrap's script comes at the end of the page, after this one)
         if (typeof bootstrap === 'undefined')
             document.addEventListener('DOMContentLoaded', () => renderAbbreviations(elements), { once: true });

@@ -80,6 +80,25 @@
         };
     }
 
+    // On a line of its own (or several), with what is selected as its value. The name comes first, as it isn't there yet.
+    function insertField(text: string, { start, end }: TextSelection, isLonger: boolean): TextChange {
+        const value = text.slice(start, end).trim();
+        const gapBefore = /(?:^|\n)$/.test(text.slice(0, start)) ? '' : '\n';
+        const gapAfter = /^(?:\n|$)/.test(text.slice(end)) ? '' : '\n';
+        const isInLines = isLonger || value.includes('\n');
+        const written = isInLines ? `::\n${value}\n::` : `:: ${value}`;
+        const at = start + gapBefore.length;
+        return {
+            edits: [{ from: start, to: end, text: gapBefore + written + gapAfter }],
+            selection: { start: at, end: at },
+            places: {
+                offsets: [0, ...value === '' ? [':: '.length] : []].map(place => gapBefore.length + place),
+                isFramed: !isInLines && gapBefore + gapAfter === '',
+                removesWhenEmpty: value === ''
+            }
+        };
+    }
+
     // ---- Links ----
 
     const looksLikeAddress = (text: string) => /^(?:https?:\/\/|mailto:|www\.|\.{0,2}\/)\S+$/i.test(text);
@@ -128,6 +147,8 @@
             switch (what) {
                 case 'footnote': return insertFootnote(text, selection);
                 case 'abbreviation': return insertAbbreviation(text, selection);
+                case 'field': return insertField(text, selection, false);
+                case 'longer-field': return insertField(text, selection, true);
                 case 'in-place': return insertInPlace(text, selection);
                 default: return insertBlock(text, selection, BLOCKS[what]!);
             }

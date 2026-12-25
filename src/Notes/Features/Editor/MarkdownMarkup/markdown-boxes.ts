@@ -9,11 +9,14 @@
 //   - marks that are still empty when their box is left are taken away
 //   - snippets go on after they were undone, or their marks switched off: Tab passes over what is left of them, and does what it does otherwise
 //     if there is nothing after the cursor
+//   - a place may be at the edge of what was written (the name of a field is), where text typed in it still belongs to the box
 (function () {
     interface Box {
         decoration: string; // Monaco's id of the range it is in, which moves with the text
         written: string;    // what was written: still the same is empty
         removesWhenEmpty: boolean;
+        isOpenAtStart: boolean; // the first place is the very start
+        isOpenAtEnd: boolean;   // the last place is the very end: it goes up to the end of the line
     }
 
     const NOT_ON_A_LIST_OF_SUGGESTIONS = 'editorTextFocus && inSnippetMode && !suggestWidgetVisible';
@@ -43,17 +46,36 @@
             isWorking = false;
         }
         const start = model.getPositionAt(from), end = model.getPositionAt(from + written.length);
+        const isOpenAtStart = offsets[0] === 0, isOpenAtEnd = offsets.at(-1) === text.length;
+        const { AlwaysGrowsWhenTypingAtEdges, GrowsOnlyWhenTypingBefore, GrowsOnlyWhenTypingAfter, NeverGrowsWhenTypingAtEdges }
+            = monaco.editor.TrackedRangeStickiness;
         const [decoration] = editor.deltaDecorations([], [{
             range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column),
             options: {
                 className: isFramed ? 'markdown-box' : undefined,
-                stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges
+                stickiness: isOpenAtStart ? (isOpenAtEnd ? AlwaysGrowsWhenTypingAtEdges : GrowsOnlyWhenTypingBefore)
+                    : isOpenAtEnd ? GrowsOnlyWhenTypingAfter : NeverGrowsWhenTypingAtEdges
             }
         }]);
-        boxes.push({ decoration, written, removesWhenEmpty });
+        boxes.push({ decoration, written, removesWhenEmpty, isOpenAtStart, isOpenAtEnd });
     }
 
     const isBefore = (a: MonacoPosition, b: MonacoPosition) => a.lineNumber < b.lineNumber || (a.lineNumber === b.lineNumber && a.column < b.column);
+
+    const isAt = (a: MonacoPosition, b: MonacoPosition) => a.lineNumber === b.lineNumber && a.column === b.column;
+
+    function isCursorIn(editor: MonacoCodeEditor, box: Box, range: MonacoRange): boolean {
+        const start = { lineNumber: range.startLineNumber, column: range.startColumn };
+        const end = { lineNumber: range.endLineNumber, column: range.endColumn };
+        // (Enter at the end goes on below it)
+        const lines = (text: string) => text.split('\n').length;
+        if (isAt(start, end) || (box.isOpenAtEnd && lines(editor.getModel()!.getValueInRange(range)) > lines(box.written)))
+            return false;
+        return editor.getSelections()!.every(function ({ startLineNumber, startColumn, endLineNumber, endColumn }) {
+            const from = { lineNumber: startLineNumber, column: startColumn }, to = { lineNumber: endLineNumber, column: endColumn };
+            return (isBefore(start, from) || (box.isOpenAtStart && isAt(start, from))) && (isBefore(to, end) || (box.isOpenAtEnd && isAt(to, end)));
+        });
+    }
 
     // The boxes the cursor isn't in any more go, from the inside out (all of them with isLeavingAll), and with them the marks that are still empty
     function closeLeft(editor: MonacoCodeEditor, isLeavingAll: boolean): void {
@@ -64,12 +86,7 @@
         try {
             for (const box of [...boxes].reverse()) {
                 const range = model.getDecorationRange(box.decoration);
-                const start = range && { lineNumber: range.startLineNumber, column: range.startColumn };
-                const end = range && { lineNumber: range.endLineNumber, column: range.endColumn };
-                const isIn = start && end && isBefore(start, end)
-                    && editor.getSelections()!.every(({ startLineNumber, startColumn, endLineNumber, endColumn }) =>
-                        isBefore(start, { lineNumber: startLineNumber, column: startColumn }) && isBefore({ lineNumber: endLineNumber, column: endColumn }, end));
-                if (isIn && !isLeavingAll)
+                if (range && !isLeavingAll && isCursorIn(editor, box, range))
                     continue;
                 boxes.splice(boxes.indexOf(box), 1);
                 editor.deltaDecorations([box.decoration], []);
@@ -101,8 +118,10 @@
         } finally {
             isWorking = false;
         }
+        // (A box that is open at its end is left without moving)
+        const isLeaving = boxes.some(box => box.isOpenAtEnd);
         closeLeft(editor, !snippetsOf(editor).isInSnippet());
-        if (!hasMoved)
+        if (!hasMoved && !isLeaving)
             markdownLists.onTabInMonaco(editor);
     }
 

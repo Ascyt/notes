@@ -51,7 +51,7 @@ Nothing in code (inline or a block), math, a diagram, a quote, a list or a box (
 
 ## How a field is shown
 
-The rendered file shows the name in low emphasis and the value next to it, or below it on a phone and where the value is a longer one. Fields that follow each other directly are lined up, and several values of one name are shown together under that name once.
+The rendered file shows the name in low emphasis and the value next to it, or below it on a phone and where the value is a longer one. Fields that follow each other directly are lined up, and several values of one name among them are shown together under that name once. An empty line between two fields keeps them apart, as it does with the items of a [list](writing-markdown.md#lists).
 
 - **The value is Markdown** and may have [references](references.md) in it, as the rest of the file. In a list, the type of the field [may say otherwise](../administration/lists.md#types).
 - **An empty field isn't shown.** It is only there in the editor.
@@ -67,14 +67,15 @@ A field is a [section](viewing-and-editing.md#sections) of the file, by its name
 | `@johndoe#phone` | Shows only the value of the field in the [card](references.md#the-card) |
 | `<@johndoe#phone:inplace>` | [Puts the value in place](references.md#in-place), without the name |
 
-- A field that has several values is one section, which starts at the first. In place, each of its values is on a line of its own.
+- A field that has several values is one section, which starts at the first. In place, each of its values is on a line of its own, or a paragraph of its own where one of them has several lines.
 - Where a heading and a field have the same name, the name leads to the one that comes first in the file, as with two headings.
 - An empty field is a section without anything in it.
+- Another file [put in place](references.md#in-place) in a value is as if it were written there: of several lines, only the first is in a value of one line. A longer value takes in all of them, unless one looks like a field.
 
 ## In the editors
 
 - The Insert menu of the [editor toolbar](writing-markdown.md#the-editor-toolbar) has **Field** and **Longer field**. In the code editor both have a [box](writing-markdown.md#boxes) for the name and one for the value.
-- The code editor colors the name and the `::`, and [folds](writing-markdown.md#folding) a longer value.
+- The code editor colors the name and the `::`, and [folds](writing-markdown.md#folding) a longer value. The colors go line by line, so what looks like a field in a box (`:::`) has them too.
 
 ## Elsewhere
 

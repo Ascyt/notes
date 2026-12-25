@@ -1,0 +1,54 @@
+using Markdig.Parsers;
+using Markdig.Syntax;
+
+namespace Notes.Features.Markdown.Fields;
+
+/// <summary>One value of a field: a paragraph without the element of one, or any blocks if it is a longer one. Nothing for an empty field.</summary>
+internal sealed class FieldBlock(BlockParser parser, WrittenField written) : ContainerBlock(parser)
+{
+    public WrittenField Written => written;
+
+    /// <summary>The same for all fields of one name, whose case doesn't matter.</summary>
+    public string Key { get; } = written.Name.ToLowerInvariant();
+
+    /// <summary>The name of the section that all values of the field are (<see cref="Rendering.MarkdownSections.MakeNamesUnique"/>).</summary>
+    public string? SectionName { get; set; }
+
+    public bool HasValue => Count > 0;
+
+    /// <summary>Where the value is in the HTML that was written with it (<see cref="FieldsRenderer"/>).</summary>
+    public Range? InHtml { get; set; }
+}
+
+/// <summary>Fields that directly follow each other, which are shown together.</summary>
+internal sealed class FieldsBlock() : ContainerBlock(null)
+{
+    /// <summary>
+    /// Puts those that follow each other into one. (An empty line between them keeps them apart, as it does with the items of a list.)
+    /// </summary>
+    public static void Group(MarkdownDocument document)
+    {
+        if (!document.Any(block => block is FieldBlock))
+            return;
+        // (All at once: taking them out one by one would move the rest of the blocks on for each)
+        Block[] blocks = [.. document];
+        document.Clear();
+        FieldsBlock? group = null;
+        foreach (Block block in blocks)
+        {
+            if (block is not FieldBlock field)
+            {
+                group = null;
+                document.Add(block);
+                continue;
+            }
+            if (group?.LastChild is not FieldBlock before || before.Written.LastLine + 1 != field.Written.FirstLine)
+            {
+                group = new FieldsBlock { Span = field.Span, Line = field.Line, IsOpen = false };
+                document.Add(group);
+            }
+            group.Add(field);
+            group.Span.End = field.Span.End;
+        }
+    }
+}

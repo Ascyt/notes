@@ -61,6 +61,17 @@ public sealed class SectionUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     }
 
     [Fact]
+    public async Task A_field_is_a_section_with_a_link_after_its_name()
+    {
+        _ = Tree.File("docs/fields.md", $"{Long}Phone:: 123\nborn:: 1990\n\n{Long}");
+        await OpenAsync("/docs/fields.md#phone");
+        await WaitUntilAtTopAsync("user-content-phone");
+        await Page.Locator("dt", new PageLocatorOptions { HasText = "born" }).HoverAsync();
+        await Page.Locator("dt:has-text('born') .markdown-section-link").ClickAsync();
+        await WaitForHashAsync("#born");
+    }
+
+    [Fact]
     public async Task A_section_in_the_address_wins_over_where_the_file_was_left_but_not_when_going_back()
     {
         MakeFile();

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Notes.Features.Markdown.Cards;
 
-/// <summary>The part of a rendered file that a card shows: its start, or a section, and no more than could fit.</summary>
+/// <summary>The part of a rendered file that a card shows: its start, a section, or the value of a field, and no more than could fit.</summary>
 internal static partial class CardBlocks
 {
     /// <summary>Of the HTML, after which no further block is added: several times what the largest card has room for.</summary>
@@ -16,22 +16,31 @@ internal static partial class CardBlocks
     private static partial Regex Id();
 
     /// <param name="section">The name of the section, or "" for none. One that isn't there shows the file from its start.</param>
-    public static IReadOnlyList<string> Of(IReadOnlyList<string> blocks, string section)
+    public static IReadOnlyList<string> Of(RenderedMarkdown rendered, string section)
     {
+        if (rendered.FieldValues.TryGetValue(section, out List<string>? values))
+            return AsManyAsFit(values);
+
+        IReadOnlyList<string> blocks = rendered.Blocks;
         int start = section == "" ? -1 : blocks.TakeWhile(block => !HasId(block, MarkdownAttributes.IdPrefix + section)).Count();
         // (Only a heading has something that ends: anything else that has the name is where the card starts)
         int level = start >= 0 && start < blocks.Count ? LevelOf(blocks[start]) : 0;
         if (start < 0 || start >= blocks.Count)
             start = 0;
 
+        return AsManyAsFit(blocks.Skip(start).TakeWhile((block, i) => i == 0 || level == 0 || !(LevelOf(block) is > 0 and int next && next <= level)));
+    }
+
+    private static List<string> AsManyAsFit(IEnumerable<string> blocks)
+    {
         List<string> shown = [];
         int characters = 0;
-        for (int i = start; i < blocks.Count && characters < MostCharacters; i++)
+        foreach (string block in blocks)
         {
-            if (i > start && level > 0 && LevelOf(blocks[i]) is > 0 and int next && next <= level)
+            if (characters >= MostCharacters)
                 break;
-            shown.Add(blocks[i]);
-            characters += blocks[i].Length;
+            shown.Add(block);
+            characters += block.Length;
         }
         return shown;
     }

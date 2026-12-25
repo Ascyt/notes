@@ -37,6 +37,8 @@ public class EditorToolbarTexts
     public virtual string Footnote => "Footnote";
     public virtual string Caption => "Image with a caption";
     public virtual string Abbreviation => "Abbreviation";
+    public virtual string Field => "Field";
+    public virtual string LongerField => "Longer field";
     public virtual string InPlace => "Another file, in place";
 
     public virtual string Help => "Help for this editor";

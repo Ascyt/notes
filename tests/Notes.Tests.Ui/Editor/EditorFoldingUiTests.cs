@@ -37,6 +37,13 @@ public sealed class EditorFoldingUiTests(UiFixture fixture) : UiTest(fixture), I
             ("::: note\na\n:::\nb", "1-3"),
             (":::: a\n::: b\nc\n:::\nd\n::::\ne", "1-6 2-4"),
             ("# a\n\n::: b\n# c\nd\n:::\n\ne", "1-8 3-6 4-5"),
+            // Longer fields, unless they are never closed, or another field is between
+            ("a::\n# b\nc\n::\nd", "1-4 2-3"),
+            ("# a\nb:: 1\nc::\nd\n\n::\ne", "1-7 3-6"),
+            ("a::\nb\nc:: 1\n::", ""),
+            ("a::\nb", ""),
+            ("a::\n```\n::\nb:: 1\n```\n::", "1-6 2-5"),
+            ("::: x\na::\nb\n::\n:::", "1-5"),
             // Items, with what is further in
             ("- a\n  - b\n    c\n- d\n\n  e\n\nf", "1-3 2-3 4-6"),
             (". a\n\t. b\n1. c", "1-2"),

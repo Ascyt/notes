@@ -47,6 +47,19 @@ public sealed class ReferenceCardTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task Of_a_field_only_its_values_are_shown()
+    {
+        Tree.File("docs/john.md", "# John\n\nphone:: *123*\nborn:: 1990\n\ntext\n\nPhone::\n- 456\n::");
+
+        string card = await CardOf("/docs/john.md?card=phone");
+
+        Assert.Contains("<p><em>123</em></p>", card);
+        Assert.Contains("456", card);
+        foreach (string other in new[] { "John", "1990", "text", "phone<" })
+            Assert.DoesNotContain(other, card);
+    }
+
+    [Fact]
     public async Task No_more_is_sent_of_a_long_file_than_could_be_seen()
     {
         Tree.File("docs/long.md", string.Concat(Enumerable.Range(0, 20_000).Select(i => $"line {i}\n\n")));

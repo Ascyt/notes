@@ -40,13 +40,12 @@ Not built yet: the colors, which are `previewColor` in the rendered file, and re
 
 ### Fields, lists and the keywords button
 
-Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). None of it is built yet. The order it is planned in:
+Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far: **fields** in every Markdown file, as far as they have nothing to do with lists (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors). The order the rest is planned in:
 
-1. **Fields** in every Markdown file: how they are written and shown, as sections, in Markdown for elsewhere, and in the editors.
-2. **The definition** (`.listdef.json`, `?listdef`) with the types `line` and `text`, new items, and the notice of an item that doesn't follow it. Until then, `.listdef.json` is a name like any other, which a file can have.
-3. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
-4. **The other types.**
-5. **The keywords button.** It needs nothing of the others and may come earlier.
+1. **The definition** (`.listdef.json`, `?listdef`) with the types `line` and `text`, new items, and the notice of an item that doesn't follow it. Until then, `.listdef.json` is a name like any other, which a file can have.
+2. **The table**, with the values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
+3. **The other types.**
+4. **The keywords button.** It needs nothing of the others and may come earlier.
 
 Not specified yet, only kept in mind:
 

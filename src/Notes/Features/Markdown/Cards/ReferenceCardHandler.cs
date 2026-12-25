@@ -33,7 +33,7 @@ public sealed class ReferenceCardHandler(MarkdownPreviews previews, LiveDocument
             if (await documents.CurrentTextOfAsync(request.PhysicalPath) is not { } text)
                 return new NotFoundResult();
             RenderedMarkdown rendered = await previews.RenderAsync(text, new MarkdownPage(request.PhysicalPath, request.User, request.Request.Host.Host));
-            card = new _ReferenceCard { Blocks = CardBlocks.Of(rendered.Blocks, request.Value) };
+            card = new _ReferenceCard { Blocks = CardBlocks.Of(rendered, request.Value) };
         }
         return answers.Of(request.Context, new FragmentView("/Features/Markdown/Cards/_ReferenceCard.cshtml", card));
     }

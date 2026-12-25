@@ -187,9 +187,13 @@ interface MonacoApi {
         EditorOption: { wordWrap: number; lineHeight: number };
         OverlayWidgetPositionPreference: { TOP_CENTER: number };
         ContentWidgetPositionPreference: { EXACT: number };
-        TrackedRangeStickiness: { NeverGrowsWhenTypingAtEdges: number };
+        TrackedRangeStickiness: {
+            AlwaysGrowsWhenTypingAtEdges: number; NeverGrowsWhenTypingAtEdges: number;
+            GrowsOnlyWhenTypingBefore: number; GrowsOnlyWhenTypingAfter: number;
+        };
         defineTheme(name: string, theme: { base: string; inherit: boolean; rules: object[]; colors: Record<string, string> }): void;
         setTheme(theme: string): void;
+        colorize(text: string, language: string, options: object): Promise<string>;
         create(element: HTMLElement, options: MonacoConstructionOptions): MonacoCodeEditor;
         createDiffEditor(element: HTMLElement, options: MonacoEditorOptions): MonacoDiffEditor;
         createModel(value: string, language?: string, uri?: unknown): MonacoModel;

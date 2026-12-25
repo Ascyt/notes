@@ -11,6 +11,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Notes.Features.Editor;
 using Notes.Features.Markdown.CommonMark;
+using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
 
@@ -28,6 +29,9 @@ public sealed record RenderedMarkdown(string Html, bool HasMath, bool HasDiagram
     /// blocks that changed (<see cref="Preview.Live.PreviewChange.Between"/>).
     /// </summary>
     public IReadOnlyList<string> Blocks { get; init; } = [];
+
+    /// <summary>The HTML of the values of each field, without its name, by the name of its section: what its card shows.</summary>
+    public IReadOnlyDictionary<string, List<string>> FieldValues { get; init; } = new Dictionary<string, List<string>>();
 
     /// <summary>
     /// The version of what is shown, by which an open page tells whether it has the same (<see cref="Preview.Live.LivePreviews"/>). Not that of
@@ -99,6 +103,7 @@ public static class MarkdownRenderer
                 .Use<SourcePositions.CodeBlockExtension>() // after the highlighting, whose output it puts into an element of its own
                 .Use<MarkdownMedia>(); // an image that is a video or audio file gets a player
         return builder
+            .Use<FieldsExtension>()
             .Use(new ReferenceExtension(keywordStarts)) // (before what else starts with "<")
             .UseGenericAttributes() // last, as Markdig asks
             .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
@@ -165,8 +170,9 @@ public static class MarkdownRenderer
                 positions.Mark(block);
         }
 
-        IReadOnlyList<string> blocks = RenderBlocks(document, pipeline, time);
-        return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks };
+        Dictionary<string, List<string>> fieldValues = new(StringComparer.Ordinal);
+        IReadOnlyList<string> blocks = RenderBlocks(document, pipeline, time, fieldValues);
+        return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks, FieldValues = fieldValues };
     }
 
     /// <summary>
@@ -196,6 +202,7 @@ public static class MarkdownRenderer
         CountingLists.Count(document, markdown);
         MarkdownLists.SplitAtBlankLines(document, markdown, time);
         MarkdownSections.MakeNamesUnique(document);
+        FieldsBlock.Group(document);
         foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
         {
             ReferenceTarget? target = null;
@@ -232,8 +239,8 @@ public static class MarkdownRenderer
     /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, SectionExtent> Sections) ReferencesIn(
-        string markdown, TimeSpan mostTime, KeywordsInText? keywords = null)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+        ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
         MarkdownDocument document = Parse(markdown, PipelineFor(keywords), keywords, time);
@@ -260,7 +267,9 @@ public static class MarkdownRenderer
     /// The HTML of each block at the top, one after the other with the same renderer, which is what rendering the whole document does. Blocks
     /// that show nothing (the definitions of links) are left out.
     /// </summary>
-    private static List<string> RenderBlocks(MarkdownDocument document, MarkdownPipeline pipeline, RenderingTime time)
+    /// <param name="fieldValues">Gets what the fields have in it on its own (<see cref="RenderedMarkdown.FieldValues"/>).</param>
+    private static List<string> RenderBlocks(MarkdownDocument document, MarkdownPipeline pipeline, RenderingTime time,
+        Dictionary<string, List<string>> fieldValues)
     {
         using StringWriter writer = new();
         HtmlRenderer renderer = new(writer);
@@ -274,6 +283,8 @@ public static class MarkdownRenderer
             StringBuilder written = writer.GetStringBuilder();
             if (written.Length > 0)
                 blocks.Add(written.ToString());
+            if (block is FieldsBlock fields)
+                FieldsRenderer.AddValuesOf(fields, written, fieldValues);
             _ = written.Clear();
         }
         return blocks;

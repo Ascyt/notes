@@ -1,4 +1,4 @@
-// What folds in a Markdown file (docs/usage/writing-markdown.md, Folding): sections, lines (---), code blocks, boxes and list items.
+// What folds in a Markdown file (docs/usage/writing-markdown.md, Folding): sections, lines (---), code blocks, boxes, longer fields and list items.
 //
 //   markdownFolding.rangesOf(text)   the first and the last line of each (counted from 1), the first of which stays in sight
 //   markdownFolding.register()       tells the code editor, for all Markdown it shows
@@ -6,6 +6,8 @@
     const { blocksOf, outlineOf, splitLine } = markdownStructure;
     const TAB_SIZE = 4;
     const BOX = /^ {0,3}(:{3,})[ \t]*(.*)$/;
+    const FIELD = /^\p{L}[\p{L}\p{M}\p{Nd}_-]{0,63}::(?: +[^ \t]|([ \t]*$))/u;
+    const FIELD_END = /^::[ \t]*$/;
 
     const widthOf = (indent: string) => [...indent].reduce((width, c) => c === '\t' ? width + TAB_SIZE - width % TAB_SIZE : width + 1, 0);
 
@@ -41,6 +43,28 @@
         return { boxes, boxOf };
     }
 
+    // The longer fields (docs/usage/fields.md), as boxes whose sections end with them: from a name alone on its line to a "::", with no other field
+    // between. The server reads them the same way (WrittenFields.cs).
+    function addFields(lines: string[], isCode: boolean[], boxes: Box[], boxOf: Box[]): void {
+        let first: number | null = null;
+        lines.forEach(function (line, i) {
+            if (isCode[i] || boxOf[i].parent !== null)
+                return;
+            const field = FIELD.exec(line);
+            if (field)
+                first = field[1] !== undefined ? i : null;
+            else if (first !== null && FIELD_END.test(line)) {
+                const whole = boxOf[i];
+                const box: Box = { first, last: i, fence: Infinity, parent: whole };
+                boxes.push(box);
+                for (let inside = first + 1; inside < i; inside++)
+                    if (boxOf[inside] === whole)
+                        boxOf[inside] = box;
+                first = null;
+            }
+        });
+    }
+
     function rangesOf(text: string): TextLines[] {
         const lines = text.split('\n');
         const isBlank = (i: number) => lines[i].trim() === '';
@@ -68,7 +92,9 @@
             from += line.length + 1;
         });
 
-        const { boxes, boxOf } = readBoxes(lines, lines.map((_, i) => blockStart[i] !== undefined));
+        const isCode = lines.map((_, i) => blockStart[i] !== undefined);
+        const { boxes, boxOf } = readBoxes(lines, isCode);
+        addFields(lines, isCode, boxes, boxOf);
         for (const { first, last } of boxes)
             add(first, Math.min(last, lines.length - 1));
 

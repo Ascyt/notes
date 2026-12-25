@@ -125,12 +125,12 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 // (Of a section, only its own size counts, which isn't known before)
                 if (await TextOfAsync(shownFile, section is null ? room : limits.MaxRenderedMarkdownBytes) is not { } content)
                     continue;
-                SectionExtent? contentExtent = new(0, content.Length);
+                IReadOnlyList<SectionExtent>? extents = [new SectionExtent(0, content.Length)];
                 if (section is not null)
                 {
                     if (await FindInAsync(shownFile, content, shownSource) is not { } inContent)
                         return false;
-                    if (!inContent.Sections.TryGetValue(section, out contentExtent))
+                    if (!inContent.Sections.TryGetValue(section, out extents))
                     {
                         _ = _withoutSection.Add(written);
                         continue;
@@ -138,17 +138,25 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 }
                 // What a reference is in itself can't be put in its place: it would never end
                 if (opened.Any(open => open.PhysicalPath == shownFile && (section is null
-                        || (open.Position >= contentExtent.Start && open.Position < contentExtent.End))))
+                        || extents.Any(part => open.Position >= part.Start && open.Position < part.End))))
                     continue;
-                contentExtent = WithoutLineBreaksAround(content, contentExtent);
-                int contentBytes = Encoding.UTF8.GetByteCount(content.AsSpan(contentExtent.Start, contentExtent.End - contentExtent.Start));
+                extents = [.. extents.Select(part => WithoutLineBreaksAround(content, part))];
+                // The values of a field are each on a line of their own, or paragraphs if one of them has several lines
+                string between = extents.Any(part => content.AsSpan(part.Start, part.End - part.Start).ContainsAny('\r', '\n')) ? "\n\n" : "\n";
+                int contentBytes = extents.Sum(part => Encoding.UTF8.GetByteCount(content.AsSpan(part.Start, part.End - part.Start)))
+                    + between.Length * Math.Max(0, extents.Count - 1);
                 if (contentBytes > room)
                     continue;
 
                 Take(contentBytes - referenceBytes);
                 adder.AddUpTo(start);
-                if (!await AddAsync(shownFile, content, shownSource, contentExtent, opened))
-                    return false;
+                for (int i = 0; i < extents.Count; i++)
+                {
+                    if (i > 0)
+                        adder.AddInstead(between);
+                    if (!await AddAsync(shownFile, content, shownSource, extents[i], opened))
+                        return false;
+                }
                 adder.Skip(end);
             }
             adder.AddUpTo(extent.End);

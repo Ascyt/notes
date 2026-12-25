@@ -10,7 +10,7 @@ public sealed class MarkdownSectionsTests
 {
     private static string SectionOf(string markdown, string name)
     {
-        SectionExtent extent = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).Sections[name];
+        SectionExtent extent = Assert.Single(MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).Sections[name]);
         return markdown[extent.Start..extent.End];
     }
 

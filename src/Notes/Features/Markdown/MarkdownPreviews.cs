@@ -177,7 +177,8 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         long started = Stopwatch.GetTimestamp();
         try
         {
-            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, SectionExtent> sections) = MarkdownRenderer.ReferencesIn(markdown, MostTime, keywords);
+            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
+                = MarkdownRenderer.ReferencesIn(markdown, MostTime, keywords);
             return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started));
         }
         catch (RenderingTookTooLongException)

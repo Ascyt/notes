@@ -1,47 +1,72 @@
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
+using Notes.Features.Markdown.Fields;
 
 namespace Notes.Features.Markdown.Rendering;
 
-/// <summary>What is in a section of a text: from the line after its heading to where the next section begins.</summary>
+/// <summary>What is in a section of a text: from the line after its heading to where the next section begins, or a value of a field.</summary>
 /// <param name="End">The first character after it.</param>
 public sealed record SectionExtent(int Start, int End);
 
-/// <summary>The sections of a markdown file: its headings and what is below them (docs/usage/viewing-and-editing.md, Sections).</summary>
+/// <summary>The sections of a markdown file: its headings and what is below them, and its fields (docs/usage/viewing-and-editing.md, Sections).</summary>
 internal static class MarkdownSections
 {
     private const int HighestLevel = 6;
 
     /// <summary>
     /// Gives a heading whose name is taken already (by a name set for another one, which Markdig doesn't look at) one with a number, so that the
-    /// link to each heading leads to that heading.
+    /// link to each heading leads to that heading. The fields of one name get theirs the same way, all of them the same.
     /// </summary>
     public static void MakeNamesUnique(MarkdownDocument document)
     {
         HashSet<string> taken = new(StringComparer.Ordinal);
         Dictionary<string, int> lastNumbers = new(StringComparer.Ordinal); // (so that many of the same name don't take forever)
+        Dictionary<string, string> fieldNames = new(StringComparer.Ordinal);
+        HashSet<string> shownFields = new(StringComparer.Ordinal);
         foreach (MarkdownObject node in document.Descendants())
         {
+            if (node is FieldBlock field)
+            {
+                if (!fieldNames.TryGetValue(field.Key, out string? name))
+                    fieldNames[field.Key] = name = taken.Add(field.Key) ? field.Key : FreeName(field.Key);
+                field.SectionName = name;
+                // (An empty one isn't in the page, so the first with a value is where the section starts there)
+                if (field.HasValue && shownFields.Add(name))
+                    field.GetAttributes().Id = name;
+                continue;
+            }
             if (node.TryGetAttributes() is not { Id: { } id } attributes || taken.Add(id) || node is not HeadingBlock)
                 continue;
-            int number = lastNumbers.GetValueOrDefault(id);
+            attributes.Id = FreeName(id);
+        }
+
+        string FreeName(string name)
+        {
+            int number = lastNumbers.GetValueOrDefault(name);
             string free;
             do
-                free = $"{id}-{++number}";
+                free = $"{name}-{++number}";
             while (!taken.Add(free));
-            lastNumbers[id] = number;
-            attributes.Id = free;
+            lastNumbers[name] = number;
+            return free;
         }
     }
 
-    /// <summary>What is in each section, by its name (after <see cref="MakeNamesUnique"/>).</summary>
-    public static IReadOnlyDictionary<string, SectionExtent> Of(MarkdownDocument document, string markdown)
+    /// <summary>What is in each section, by its name (after <see cref="MakeNamesUnique"/>): one part, or each value of a field.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Of(MarkdownDocument document, string markdown)
     {
-        Dictionary<string, SectionExtent> sections = new(StringComparer.Ordinal);
+        Dictionary<string, IReadOnlyList<SectionExtent>> sections = new(StringComparer.Ordinal);
+        foreach (IGrouping<string, FieldBlock> values in document.Descendants<FieldBlock>().GroupBy(field => field.SectionName!))
+            sections[values.Key] = [.. values.Where(field => field.HasValue).Select(field => field.Written.Value)];
         foreach (ContainerBlock container in document.Descendants<ContainerBlock>().Prepend(document))
         {
             // From the last one up: where the next heading of each level (or a higher one) begins, up to which a section goes
-            int end = container == document ? markdown.Length : Math.Min(container.Span.End + 1, markdown.Length);
+            int end = container switch
+            {
+                MarkdownDocument => markdown.Length,
+                FieldBlock field => field.Written.Value.End,
+                _ => Math.Min(container.Span.End + 1, markdown.Length)
+            };
             int[] nextStarts = [.. Enumerable.Repeat(end, HighestLevel + 1)];
             for (int i = container.Count - 1; i >= 0; i--)
             {
@@ -49,7 +74,7 @@ internal static class MarkdownSections
                     continue;
                 int start = Math.Min(AfterLine(markdown, heading.Span.End), nextStarts[heading.Level]);
                 if (heading.TryGetAttributes()?.Id is { } name)
-                    _ = sections.TryAdd(name, new SectionExtent(start, nextStarts[heading.Level]));
+                    _ = sections.TryAdd(name, [new SectionExtent(start, nextStarts[heading.Level])]);
                 for (int level = heading.Level; level <= HighestLevel; level++)
                     nextStarts[level] = LineOf(markdown, heading.Span.Start);
             }

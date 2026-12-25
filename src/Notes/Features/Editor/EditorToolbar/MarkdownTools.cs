@@ -50,6 +50,8 @@ public sealed class MarkdownTools(EditorToolbarTexts texts)
         new("abbreviation", "fa-solid fa-font", texts.Abbreviation),
         new("subscript", "fa-solid fa-subscript", texts.Subscript),
         new("superscript", "fa-solid fa-superscript", texts.Superscript),
+        new("field", "fa-solid fa-i-cursor", texts.Field),
+        new("longer-field", "fa-solid fa-align-left", texts.LongerField),
         new("in-place", "fa-solid fa-file-import", texts.InPlace)
     ];
 }

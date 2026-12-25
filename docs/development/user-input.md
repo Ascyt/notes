@@ -226,6 +226,7 @@ Requests run at the same time, and a check is only worth something if what it ch
 | Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
 | Keywords in a configuration, their names, the directories of `useKeywordsFrom` | `src/Notes/Features/Keywords/*` (`KeywordsParser`, `KeywordNames`, `KeywordSources`) |
 | References in a file, and the files put in place in it | `src/Notes/Features/Markdown/References/*` (`EntryReference`, `ReferenceParser`, `InplaceFiles`) |
+| Fields in a file | `src/Notes/Features/Markdown/Fields/*` (`WrittenFields` finds them, `FieldsRenderer` shows them) |
 | Options in the address | `src/Notes/Features/Preferences/Resolution/AddressOptions.cs`, checked by `EntryOptions.TakeAddress` |
 | A user's preferences, and the folder named after their id | `src/Notes/Features/Preferences/Users/UserPreferencesParser.cs`, `src/Notes/Features/Auth/UserFolders.cs` |
 | The bodies of the preferences of an entry and of the account page | `src/Notes/Features/Preferences/Editing/PreferencesHandler.cs`, `src/Notes/Pages/App/Account.cshtml.cs`, read by `src/Notes/Features/Helpers/BodyText.cs` |

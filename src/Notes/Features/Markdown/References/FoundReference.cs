@@ -17,10 +17,12 @@ public sealed record WrittenReference(string Directory, string Text, bool IsKeyw
 public sealed record FoundReference(EntryReference Reference, int TextPosition, int Start, int End, int SpaceBefore, int SpaceAfter, bool CanBeReplaced);
 
 /// <summary>What was found in a text: its references, in order, and its sections, by their names.</summary>
+/// <param name="Sections">Where each is in the text: in several places if it is a field with several values.</param>
 /// <param name="Took">How long looking for them took.</param>
 /// <param name="TookTooLong">Whether it was given up.</param>
-public sealed record ReferencesFound(IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, SectionExtent> Sections, TimeSpan Took, bool TookTooLong = false)
+public sealed record ReferencesFound(IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections,
+    TimeSpan Took, bool TookTooLong = false)
 {
     public static ReferencesFound Nothing(TimeSpan took, bool tookTooLong = false)
-        => new([], new Dictionary<string, SectionExtent>(), took, tookTooLong);
+        => new([], new Dictionary<string, IReadOnlyList<SectionExtent>>(), took, tookTooLong);
 }

@@ -44,6 +44,44 @@ public sealed class MarkdownBoxesUiTests(UiFixture fixture) : UiTest(fixture), I
             Assert.False(await Page.EvaluateAsync<bool>("() => window.editor.getContribution('snippetController2').isInSnippet()"), "no snippet is left");
     }
 
+    private async Task InsertAsync(string tool)
+    {
+        await Page.Keyboard.PressAsync("Alt+Shift+I");
+        await Page.Locator($"[data-markdown-tool='{tool}']").ClickAsync();
+    }
+
+    [Fact]
+    public async Task A_field_has_a_place_for_its_name_and_one_for_its_value()
+    {
+        await OpenEditorAsync("|");
+
+        await InsertAsync("field");
+        await PressAsync("\"city\"");
+        await ExpectAsync("city|:: ", boxes: 1);
+        await PressAsync("Tab", "\"Vienna\"");
+        await ExpectAsync("city:: Vienna|", boxes: 1);
+        await PressAsync("Tab");
+        await ExpectAsync("city:: Vienna|", boxes: 0);
+
+        await PressAsync("Enter");
+        await InsertAsync("field");
+        await PressAsync("\"a\"", "Tab", "\"b\"", "Enter");
+        await ExpectAsync("city:: Vienna\na:: b\n|", boxes: 0);
+
+        await InsertAsync("longer-field");
+        await PressAsync("\"c\"", "Tab", "\"d\"", "Enter", "\"e\"", "Tab", "\"!\"");
+        await ExpectAsync("city:: Vienna\na:: b\nc::\nd\ne\n::!|", boxes: 0);
+    }
+
+    [Fact]
+    public async Task A_field_without_a_name_and_a_value_goes_again()
+    {
+        await OpenEditorAsync("|");
+        await InsertAsync("field");
+        await PressAsync("Tab", "Tab");
+        await ExpectAsync("|", boxes: 0);
+    }
+
     [Fact]
     public async Task Tab_leaves_a_box_and_the_one_around_it_after_it()
     {

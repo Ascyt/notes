@@ -1,6 +1,8 @@
 using System.Text;
+using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Markdown.Fields;
 
 namespace Notes.Features.Markdown.Titles;
 
@@ -16,6 +18,9 @@ public static class MarkdownTitles
     /// </summary>
     private const int ReadLength = 16 * 1024;
 
+    /// <summary>Knows fields, so that a heading in the value of one isn't taken for one of the file.</summary>
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().Use<FieldsExtension>().Build();
+
     public static bool IsMarkdown(string name)
         => Path.GetExtension(name).Equals(".md", StringComparison.OrdinalIgnoreCase);
 
@@ -28,7 +33,7 @@ public static class MarkdownTitles
         HeadingBlock? heading;
         try
         {
-            heading = Markdig.Markdown.Parse(start).OfType<HeadingBlock>().FirstOrDefault(block => block.Level == 1);
+            heading = Markdig.Markdown.Parse(start, Pipeline).OfType<HeadingBlock>().FirstOrDefault(block => block.Level == 1);
         }
         catch (Exception)
         {

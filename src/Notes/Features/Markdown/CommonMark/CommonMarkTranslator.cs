@@ -11,6 +11,7 @@ using Markdig.Extensions.Tables;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Media;
@@ -83,6 +84,9 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
                 break;
             case FooterBlock footer:
                 WriteAsSmall(footer);
+                break;
+            case FieldsBlock fields:
+                FieldsTranslation.Write(fields, _edits);
                 break;
             case LinkReferenceDefinition definition:
                 WriteAddress(definition.Url, definition.UrlSpan, _usedByImages.Contains(definition), definition.Span.Start);
@@ -283,6 +287,10 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
         {
             case EmojiInline emoji: // (which is a literal, too)
                 _edits.Replace(start, end, emoji.Content.ToString());
+                break;
+            case FieldAsTextInline: // (its backslash means nothing there)
+                _edits.Delete(start, start + 1);
+                KeepHtmlAsText(start + 1, end);
                 break;
             case LiteralInline:
                 KeepHtmlAsText(start, end);

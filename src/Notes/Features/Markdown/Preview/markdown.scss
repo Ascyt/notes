@@ -100,14 +100,14 @@ html.has-edit-here-at-pointer * {
   cursor: pointer !important;
 }
 
-// The link to a section, after its heading (markdown-sections.ts)
+// The link to a section, after its heading or the name of its field (markdown-sections.ts)
 .markdown-section-link {
   margin-left: 0.5rem;
   font-size: 0.6em;
   color: var(--bs-secondary-color);
   opacity: 0;
 
-  :is(h1, h2, h3, h4, h5, h6):is(:hover, .is-tapped) > &,
+  :is(h1, h2, h3, h4, h5, h6, dt):is(:hover, .is-tapped) > &,
   &:focus-visible {
     opacity: 1;
   }
@@ -195,6 +195,47 @@ html.has-edit-here-at-pointer * {
   ul.contains-task-list {
     padding-left: 1.25rem;
     list-style: none;
+  }
+
+  // Fields (name:: value): the names in a column as wide as the widest of them, the values next to it
+  .markdown-fields {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    > dt {
+      grid-column: 1;
+      font-weight: normal;
+      color: var(--bs-secondary-color);
+    }
+
+    > dd {
+      grid-column: 2;
+      margin-bottom: 0;
+    }
+
+    // Below its name, over the whole width
+    > .markdown-longer-field {
+      grid-column: 1 / -1;
+      margin-bottom: 0.5rem;
+
+      > :last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    @include on-phone {
+      display: block;
+
+      > dd {
+        margin-bottom: 0.5rem;
+      }
+    }
+
+    > dd:last-child {
+      margin-bottom: 0;
+    }
   }
 
   .footnotes {
