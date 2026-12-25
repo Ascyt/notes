@@ -1,4 +1,4 @@
-// The editor of a text file: the code editor (Monaco, see editor.ts) or the simple view, a plain text field for phones, saving, and
+// The editor of a text file: the code editor (Monaco, see editor.ts) or the simple one for phones (CodeMirror, see simple-editor.ts), saving, and
 // what the components of the page (rename) ask of it. What the page knows about the file comes from #file-editor-options.
 // The toolbar's buttons run saveFile(), toggleSimpleView() and indentSimpleView(outdent), which are also there for other scripts; the
 // views (and the preview) share where the file is scrolled to (file-scroll-memory.ts). Which editor it opens in and whether auto-save is on are
@@ -34,7 +34,7 @@
     const canWrite = options.canWrite; // otherwise the editor is read-only and Save stays disabled
     const texts = textsOf('editor-texts');
     const monacoElement = document.getElementById('editor')!;
-    const simpleElement = document.getElementById('simple-editor') as HTMLTextAreaElement;
+    const simpleElement = simpleEditor.element;
     const viewButton = document.getElementById('simple-view-button')!;
     const saveButton = document.getElementById('save-button')!;
     const normalize = (text: string) => text.replace(/\r\n?/g, '\n');
@@ -42,7 +42,7 @@
     let monacoEditor: MonacoCodeEditor | null = null;  // only there once Monaco has loaded, which it does only when it is shown (it is a lot to load on a phone)
     let monacoLoading: Promise<MonacoCodeEditor> | null = null;
     let useSimple = pageOptions.value('editor') === 'simple';
-    let savedValue = normalize(options.contents); // what the file is, as far as this page knows (line breaks as \n, as in the text field)
+    let savedValue = normalize(options.contents); // what the file is, as far as this page knows (line breaks as \n, as in the simple editor)
     let savedVersion = options.version;           // and its version, which a save names
     // ?autosave=true or ?draft=false (the ways to the current state of a file that couldn't be saved): the page shows the file as it is, not a draft
     const usesDraft = canWrite && addressParameter('autosave') !== 'true' && addressParameter('draft') !== 'false';
@@ -52,13 +52,12 @@
     let restoresMonacoScroll = false; // the page opens with the code editor, and the address leads to no place in it
     let monacoScroller: SourceScroller | null = null;
     let tracksMonacoScroll = false;
-    const simpleScroller = sourceScrollers.ofTextArea(simpleElement);
+    const simpleScroller = sourceScrollers.ofSimple(simpleEditor);
     let liveSession: LiveEditing | null = null; // while auto-save is on
     let applyingRemote = false;                 // a change that came from the server is being put in: it isn't sent back
     // The versions of the code editor's text that such changes made: Monaco may tell of a change after it is made (while it tells of
     // another), when the flag above is down again
     const remoteVersions = new Set<number>();
-    let simpleKnownValue = '';                  // the simple view's text as of its last change that was sent
 
     // A draft from when the file was last left: shown instead, as made on the text it was made on. It stays private: auto-save doesn't
     // start (whatever its option says) until its button is clicked, which merges it with the file as it is now; Save
@@ -73,12 +72,11 @@
         dismissDraftOffer = notify(texts.draftRestored, 'info', { sticky: true, action: { text: texts.discardDraft, onClick: discardDraft } });
     }
 
-    simpleElement.value = initialText;
-    simpleElement.readOnly = !canWrite;
+    simpleEditor.setText(initialText);
     // Enter goes on with a list (markdown-lists.ts)
     const continuesLists = canWrite && options.language === 'markdown';
     if (continuesLists)
-        markdownLists.bindToTextArea(simpleElement);
+        markdownLists.bindToSimple(simpleEditor);
 
     // The names of parameters are compared ignoring case, as the server does
     function addressParameter(name: string): string | null {
@@ -185,7 +183,7 @@
         try {
             const text = await answer;
             savedValue = normalize(text); // (nothing that leaving the page would lose)
-            simpleElement.value = text; // (the code editor takes it from there if it isn't made yet)
+            simpleEditor.setText(text); // (the code editor takes it from there if it isn't made yet)
             monacoEditor?.setValue(text);
         } catch (e) {
             notify((e as Error).message || texts.unsavedNotTranslated, 'danger', { sticky: true });
@@ -226,8 +224,8 @@
 
     function selectAll(): void {
         if (useSimple || !monacoEditor) {
-            simpleElement.focus();
-            simpleElement.select();
+            simpleEditor.focus();
+            simpleEditor.select(0, simpleEditor.getText().length);
             return;
         }
         const model = monacoEditor.getModel()!;
@@ -238,7 +236,7 @@
 
     // The contents of whichever view is shown
     function currentValue(): string {
-        return useSimple || !monacoEditor ? simpleElement.value : monacoEditor.getValue();
+        return useSimple || !monacoEditor ? simpleEditor.getText() : monacoEditor.getValue();
     }
 
     function updateDirty(): void {
@@ -268,16 +266,11 @@
             monacoEditor.focus();
     });
     simpleElement.addEventListener('shortcut', function (e) {
-        e.preventDefault(); // not the default, which would select all of it
-        simpleElement.focus();
+        e.preventDefault();
+        simpleEditor.focus();
     });
-    simpleElement.addEventListener('input', function () {
-        if (liveSession && !applyingRemote) {
-            const value = simpleElement.value;
-            const change = TextOperation.between(simpleKnownValue, value);
-            simpleKnownValue = value;
-            liveSession.localChange(change);
-        }
+    simpleEditor.onChange(function (lengthBefore, changes) {
+        liveSession?.localChange(TextOperation.fromEditorChanges(lengthBefore, changes));
         updateDirty();
     });
 
@@ -285,6 +278,7 @@
     editorZoom.bindZoomKeys(simpleElement);
     editorZoom.onChange(function (factor) {
         simpleElement.style.fontSize = factor + 'rem';
+        simpleEditor.view.requestMeasure();
     });
 
     // ---- Saving ----
@@ -396,7 +390,7 @@
                     markdownFolding.register();
                     void markdownHighlighting.register();
                     if (!options.isTranslation)
-                        editorReferences.bind(editor, { text: options.contents, references: options.references, asksServer: canWrite });
+                        editorReferences.bindToMonaco(editor);
                 }
                 editorToolbar.bindToMonaco(editor);
                 return editor;
@@ -408,9 +402,9 @@
 
         // What was typed in the simple view meanwhile (sent from there already, with auto-save). The others' cursors drawn before wouldn't fit
         // the new text: they come again as they move
-        if (normalize(editor.getValue()) !== simpleElement.value) {
+        if (normalize(editor.getValue()) !== simpleEditor.getText()) {
             cursorsView?.clear();
-            whileApplyingRemote(() => editor.setValue(simpleElement.value));
+            whileApplyingRemote(() => editor.setValue(simpleEditor.getText()));
         }
         // Where the file was scrolled to when it was left, if the page opened with it (file-scroll-memory.ts). Once its text is in place, as
         // setting it scrolls to the top.
@@ -421,17 +415,19 @@
         }
         editor.focus();
         editorToolbar.update();
+        window.editorReferences?.update();
         sendCursors();
     }
 
     function showSimple(): void {
         if (monacoEditor)
-            simpleElement.value = monacoEditor.getValue();
-        simpleKnownValue = simpleElement.value;
+            simpleEditor.setText(monacoEditor.getValue());
         monacoElement.hidden = true;
         simpleElement.hidden = false;
+        simpleEditor.view.requestMeasure();
         fitEditorAboveKeyboard();
         editorToolbar.update();
+        window.editorReferences?.update();
     }
 
     // ---- Auto-save ----
@@ -466,7 +462,7 @@
                 if (!useSimple && monacoEditor)
                     applyToMonaco(monacoEditor, operation);
                 else
-                    applyToSimple(operation);
+                    simpleEditor.applyRemote(operation);
             });
             updateDirty();
         }
@@ -499,16 +495,6 @@
             const end = model.getPositionAt(edit.end);
             return { range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: edit.text };
         }));
-    }
-
-    // The cursor and the selection stay where they were in the text around them
-    function applyToSimple(operation: TextOperation): void {
-        const { selectionStart, selectionEnd, selectionDirection, scrollTop } = simpleElement;
-        const value = operation.apply(simpleElement.value);
-        simpleElement.value = value;
-        simpleKnownValue = value;
-        simpleElement.setSelectionRange(operation.transformIndex(selectionStart), operation.transformIndex(selectionEnd), selectionDirection || undefined);
-        simpleElement.scrollTop = scrollTop;
     }
 
     const autoSaveLabels: Record<LiveEditingState | 'off', string> = {
@@ -555,7 +541,6 @@
         });
         liveSession = session;
         endDraftOffer(); // (the draft is sent now)
-        simpleKnownValue = simpleElement.value;
         // The server has line breaks as \n, as the simple view does
         if (monacoEditor)
             whileApplyingRemote(() => monacoEditor!.getModel()?.setEOL(LF));
@@ -641,8 +626,8 @@
         if (!liveSession)
             return;
         if (useSimple) {
-            const { selectionStart, selectionEnd, selectionDirection } = simpleElement;
-            liveSession.moveCursors(selectionDirection === 'backward' ? [selectionEnd, selectionStart] : [selectionStart, selectionEnd]);
+            const { start, end, isBackward } = simpleEditor.getSelection();
+            liveSession.moveCursors(isBackward ? [end, start] : [start, end]);
             return;
         }
         const model = monacoEditor?.getModel();
@@ -655,9 +640,8 @@
         ]));
     }
 
-    // (The text field tells of its selection only through the document)
-    document.addEventListener('selectionchange', () => {
-        if (useSimple && document.activeElement === simpleElement)
+    simpleEditor.onCursorMove(() => {
+        if (useSimple)
             sendCursors();
     });
 
@@ -693,7 +677,7 @@
     // Only shown in the simple view. Disabled in the code editor too, so that their shortcuts are left to Monaco, which has the same.
     const indentButtons = ['indent-button', 'outdent-button'].map(id => document.getElementById(id)).filter((button): button is HTMLElement => button !== null);
     for (const button of indentButtons)
-        button.addEventListener('mousedown', e => e.preventDefault()); // the text field keeps the focus, and a phone its keyboard
+        button.addEventListener('mousedown', e => e.preventDefault()); // the editor keeps the focus, and a phone its keyboard
 
     function updateIndentButtons(): void {
         for (const button of indentButtons) {
@@ -705,13 +689,11 @@
     window.indentSimpleView = function (outdent) {
         if (!useSimple || !canWrite)
             return;
-        if (outdent)
-            textAreaIndent.outdent(simpleElement);
-        // A list item goes a level deeper as a whole, as Tab does with it (markdown-lists.ts)
-        else if (continuesLists && markdownLists.isInList(simpleElement))
-            textAreaIndent.indentLines(simpleElement);
-        else
-            textAreaIndent.indent(simpleElement);
+        const text = simpleEditor.getText(), selection = simpleEditor.getSelection();
+        // (A list item goes a level deeper as a whole, as Tab does with it, markdown-lists.ts)
+        const change = outdent ? textIndent.outdent : continuesLists && markdownLists.isInList(text, selection.start) ? textIndent.indentLines
+            : textIndent.indent;
+        simpleEditor.apply(change(text, selection));
     };
     onClickOf('indent-button', () => window.indentSimpleView(false));
     onClickOf('outdent-button', () => window.indentSimpleView(true));
@@ -782,7 +764,7 @@
         const isCramped = room < window.innerHeight * NORMAL_HEIGHT;
         // (Not one that is out of sight anyway: the file was scrolled away from it, or opened where it was left)
         const cursor = useSimple ? null : monacoEditor?.getPosition();
-        const wasCursorInView = !!cursor && monacoEditor!.getVisibleRanges().some(range =>
+        const wasCursorInView = useSimple ? simpleEditor.isCursorInView() : !!cursor && monacoEditor!.getVisibleRanges().some(range =>
             range.startLineNumber <= cursor.lineNumber && cursor.lineNumber <= range.endLineNumber);
         for (const element of [simpleElement, monacoElement])
             element.style.height = isCramped ? Math.max(MIN_HEIGHT, room) + 'px' : '';
@@ -790,7 +772,9 @@
         if (isCramped && shown.contains(document.activeElement)) {
             window.scrollTo(0, 0);
             // The cursor may now be under the new bottom of the editor
-            if (wasCursorInView) {
+            if (wasCursorInView && useSimple)
+                simpleEditor.revealCursor();
+            else if (wasCursorInView && cursor) {
                 monacoEditor!.layout();
                 monacoEditor!.revealPositionInCenterIfOutsideViewport(cursor);
             }
@@ -801,7 +785,7 @@
         window.visualViewport.addEventListener('resize', fitEditorAboveKeyboard);
     window.addEventListener('resize', fitEditorAboveKeyboard);
     // Opening the keyboard may come before or after the focus does
-    simpleElement.addEventListener('focus', fitEditorAboveKeyboard);
+    simpleElement.addEventListener('focusin', fitEditorAboveKeyboard);
     monacoElement.addEventListener('focusin', fitEditorAboveKeyboard);
 
     // ---- The other components of the page ----
@@ -831,6 +815,10 @@
     // unless the address leads to a place: the simple view once it is shown (it can't be measured before), Monaco once it is made. The other
     // one starts at the same part of the text when it is shown (toggleSimpleView).
     restoresMonacoScroll = !useSimple && !startPosition;
+    if (options.language === 'markdown' && !options.isTranslation) {
+        editorReferences.start({ text: options.contents, references: options.references, asksServer: canWrite });
+        editorReferences.bindToSimple(simpleEditor);
+    }
     updateViewButton();
     // (Not with a restored draft, which stays private until auto-save is turned on by hand)
     updateAutoSaveButton();
@@ -841,7 +829,7 @@
     if (useSimple) {
         showSimple();
         if (startPosition)
-            editorStartPosition.goToInTextArea(simpleElement, startPosition);
+            editorStartPosition.goToInSimple(simpleEditor, startPosition);
     }
     if (!options.isTranslation)
         fileScrollMemory.track(simpleScroller, useSimple && !startPosition);

@@ -2,22 +2,21 @@ using Microsoft.Playwright;
 
 namespace Notes.Tests.Ui.Editor;
 
-/// <summary>What helps typing in the editor of a file: the indent buttons of the simple view (text-area-indent.ts), and the code editor's suggestions.</summary>
+/// <summary>What helps typing in the editor of a file: the indent buttons of the simple view (text-indent.ts), and the code editor's suggestions.</summary>
 public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     // A file of its own for each test: the app keeps one that was edited live for a while after its page is gone, so a test could be shown the
     // text of the one before
     private readonly string _path = "docs/indent-" + Guid.NewGuid().ToString("N") + ".md";
 
-    private ILocator SimpleEditor => Page.Locator("#simple-editor");
     private ILocator IndentButton => Page.Locator("#indent-button");
     private ILocator OutdentButton => Page.Locator("#outdent-button");
 
     private async Task SelectAsync(int start, int end)
-        => _ = await Page.EvaluateAsync("([start, end]) => document.getElementById('simple-editor').setSelectionRange(start, end)", new[] { start, end });
+        => await SelectInSimpleEditorAsync(start, end);
 
     private async Task<int[]> SelectionAsync()
-        => await Page.EvaluateAsync<int[]>("() => { const field = document.getElementById('simple-editor'); return [field.selectionStart, field.selectionEnd]; }");
+        => await Page.EvaluateAsync<int[]>("() => { const { start, end } = simpleEditor.getSelection(); return [start, end]; }");
 
     [Fact]
     public async Task The_indent_buttons_are_only_there_in_the_simple_view()
@@ -43,16 +42,16 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
         await SelectAsync(1, 1);
 
         await IndentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("a   b\n");
+        await ExpectSimpleTextAsync("a   b\n");
         Assert.Equal(new[] { 4, 4 }, await SelectionAsync());
-        Assert.True(await Page.EvaluateAsync<bool>("() => document.activeElement === document.getElementById('simple-editor')"), "the field kept the focus");
+        await Expect(SimpleEditor).ToBeFocusedAsync();
 
         // Outdenting takes indents from the start of the line only (as Shift+Tab in the code editor), here two spaces back to the tab stop
         await OutdentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("a   b\n");
-        _ = await Page.EvaluateAsync("() => { const field = document.getElementById('simple-editor'); field.value = '      ab\\n'; field.setSelectionRange(7, 7); }");
+        await ExpectSimpleTextAsync("a   b\n");
+        _ = await Page.EvaluateAsync("() => { simpleEditor.setText('      ab\\n'); simpleEditor.select(7, 7); }");
         await OutdentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("    ab\n");
+        await ExpectSimpleTextAsync("    ab\n");
         Assert.Equal(new[] { 5, 5 }, await SelectionAsync());
     }
 
@@ -67,12 +66,12 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
         await SelectAsync(1, "one\ntwo\n\nth".Length);
 
         await IndentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("    one\n    two\n\n    three\n");
+        await ExpectSimpleTextAsync("    one\n    two\n\n    three\n");
         Assert.Equal(new[] { 5, "    one\n    two\n\n    th".Length }, await SelectionAsync());
         await Expect(Page.Locator("#save-button")).ToHaveAttributeAsync("data-disabled-reason", "");
 
         await OutdentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("one\ntwo\n\nthree\n");
+        await ExpectSimpleTextAsync("one\ntwo\n\nthree\n");
     }
 
     [Fact]
@@ -85,7 +84,7 @@ public sealed class EditorTypingUiTests(UiFixture fixture) : UiTest(fixture), IC
         await SelectAsync("\tone\n".Length, "\tone\n".Length);
 
         await IndentButton.ClickAsync();
-        await Expect(SimpleEditor).ToHaveValueAsync("\tone\n\ttwo\n");
+        await ExpectSimpleTextAsync("\tone\n\ttwo\n");
     }
 
     [Theory]

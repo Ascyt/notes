@@ -12,8 +12,14 @@ public static class EditorAssets
     /// <summary>Where the editor opens in a file: the place the preview was opened from.</summary>
     public const string StartPosition = "Features/Editor/editor-start-position.js";
 
+    /// <summary>CodeMirror, which the simple editor is made with (bundled by build-bundles.mjs).</summary>
+    public const string CodeMirror = "Features/Editor/Simple/codemirror.js";
+
+    /// <summary>The simple editor of the page of a file, for phones.</summary>
+    public const string SimpleEditor = "Features/Editor/Simple/simple-editor.js";
+
     /// <summary>Tab and Shift+Tab, and the indent buttons, in the simple editor.</summary>
-    public const string TextAreaIndent = "Features/Editor/text-area-indent.js";
+    public const string TextIndent = "Features/Editor/Simple/text-indent.js";
 
     /// <summary>Lists in Markdown carried on with Enter.</summary>
     public const string MarkdownLists = "Features/Editor/markdown-lists.js";
@@ -42,7 +48,7 @@ public static class EditorAssets
     /// <summary>The colors of lists that count by themselves, in the code editor.</summary>
     public const string MarkdownHighlighting = "Features/Editor/MarkdownMarkup/markdown-highlighting.js";
 
-    /// <summary>The colors of references, in the code editor.</summary>
+    /// <summary>The colors of references, in both editors.</summary>
     public const string References = "Features/Markdown/References/InEditor/editor-references.js";
 
     /// <summary>Folding in the code editor: the part the cursor is in, or everything.</summary>

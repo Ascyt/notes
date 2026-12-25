@@ -46,7 +46,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ClientAssetSource Include="Features/**/*.scss;Pages/**/*.scss;Styles/**/*.scss;Features/**/*.ts;Pages/**/*.ts;Typings/**/*.ts" />
+        <ClientAssetSource Include="Features/**/*.scss;Pages/**/*.scss;Styles/**/*.scss;Features/**/*.ts;Pages/**/*.ts;Typings/**/*.ts;Features/**/*.bundle.mjs" />
     </ItemGroup>
 
     <!-- The packages that build the styles and scripts, when package-lock.json says something other than what is installed -->
@@ -55,7 +55,7 @@
     </Target>
 
     <!-- Builds the CSS and JS of the components from their sources, when one of them changed. A type error in a script fails the build. -->
-    <Target Name="BuildClientAssets" DependsOnTargets="RestoreClientTools" Inputs="@(ClientAssetSource);package.json;tsconfig.json;build-styles.mjs" Outputs="$(IntermediateOutputPath)client-assets.stamp">
+    <Target Name="BuildClientAssets" DependsOnTargets="RestoreClientTools" Inputs="@(ClientAssetSource);package.json;package-lock.json;tsconfig.json;build-styles.mjs;build-bundles.mjs" Outputs="$(IntermediateOutputPath)client-assets.stamp">
         <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)" />
         <Touch Files="$(IntermediateOutputPath)client-assets.stamp" AlwaysCreate="true" />
     </Target>

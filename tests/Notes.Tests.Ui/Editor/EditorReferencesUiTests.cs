@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace Notes.Tests.Ui.Editor;
 
-/// <summary>The colors of references in the code editor (editor-references.ts).</summary>
+/// <summary>The colors of references in both editors (editor-references.ts).</summary>
 public sealed class EditorReferencesUiTests(UiFixture fixture) : UiTest(fixture), IClassFixture<UiFixture>
 {
     private ILocator Colored(string text) => Page.Locator("#editor .editor-reference", new PageLocatorOptions { HasTextString = text });
@@ -58,10 +58,33 @@ public sealed class EditorReferencesUiTests(UiFixture fixture) : UiTest(fixture)
         await Expect(Colored("@john")).ToHaveCountAsync(1);
 
         await Page.EvaluateAsync("toggleSimpleView()");
-        await Page.Locator("#simple-editor").FillAsync("Ask\n\n./john.md or @john");
+        await SimpleEditor.FillAsync("Ask\n\n./john.md or @john");
         await Page.EvaluateAsync("toggleSimpleView()");
 
         await Expect(Colored("./john.md")).ToHaveTextAsync("./john.md");
         await Expect(Colored("@john")).ToHaveTextAsync("@john");
+    }
+
+    [Fact]
+    public async Task The_simple_editor_has_the_same_colors_which_follow_what_is_typed()
+    {
+        Tree.File("docs/john.md", "# John");
+        Tree.File("docs/simple.md", "first line\r\nAsk @john, ./missing.md");
+        Tree.Keywords("docs", Cfg.Keywords("", ("john.md", "{ \"name\": \"@john\", \"editorColor\": \"#00008b\" }")));
+        await OpenAsync("/docs/simple.md?edit&editor=simple");
+        ILocator colored = Page.Locator("#simple-editor .editor-reference");
+        ILocator john = colored.Filter(new LocatorFilterOptions { HasTextString = "@john" });
+
+        await Page.EvaluateAsync("showTheme('light')");
+        await Expect(john).ToHaveTextAsync("@john");
+        await Expect(john).ToHaveCSSAsync("color", "rgb(0, 0, 139)");
+        await Expect(Page.Locator("#simple-editor .editor-reference-not-found")).ToHaveTextAsync("./missing.md");
+
+        await SimpleEditor.FocusAsync();
+        await Page.Keyboard.PressAsync("Control+End");
+        await Page.Keyboard.TypeAsync(" or ./john.md now");
+        await Expect(colored).ToHaveCountAsync(2);
+        await Expect(colored.Last).ToHaveTextAsync("./john.md");
+        await Expect(colored.Last).ToHaveCSSAsync("color", "rgb(25, 135, 84)");
     }
 }

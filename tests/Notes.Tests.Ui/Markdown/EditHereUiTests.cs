@@ -264,7 +264,7 @@ public sealed class EditHereUiTests(UiFixture fixture) : UiTest(fixture), IClass
         await Page.Mouse.ClickAsync(x, y);
         await button.ClickAsync();
         await Expect(Page.Locator("#simple-editor")).ToBeVisibleAsync();
-        _ = await Page.WaitForFunctionAsync("() => document.getElementById('simple-editor').selectionStart === '# Title\\n\\nFirst '.length");
+        _ = await Page.WaitForFunctionAsync("() => simpleEditor.getSelection().start === '# Title\\n\\nFirst '.length");
     }
 
     // ---- The preview

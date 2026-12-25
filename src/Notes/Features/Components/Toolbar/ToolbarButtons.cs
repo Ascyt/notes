@@ -84,7 +84,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "outdent-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-outdent", Label: texts.Outdent, Key: "^[", IsHidden: true);
 
     /// <summary>
-    /// Between the code editor (Monaco) and the simple view, a plain text field that works better on a phone. The page's script sets the
+    /// Between the code editor (Monaco) and the simple view, only the text, which works better on a phone. The page's script sets the
     /// icon and label to those of the view it leads to, and keeps the choice.
     /// </summary>
     public ToolbarButton SimpleView()

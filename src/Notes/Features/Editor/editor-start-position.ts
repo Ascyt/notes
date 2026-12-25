@@ -4,7 +4,7 @@
 //
 //   editorStartPosition.read()                          the place the address asks for ({ line, column, before }), or null
 //   editorStartPosition.goToInMonaco(editor, position)  puts the cursor there, in the middle of the editor
-//   editorStartPosition.goToInTextArea(field, position) the same in a text field
+//   editorStartPosition.goToInSimple(editor, position)  the same in the simple editor
 (function () {
     // How far a rendered character may be from the one before it in the markdown (the address of a link, markup), before it is taken
     // to be one that isn't written as itself (an emoji, math) and is skipped
@@ -72,23 +72,10 @@
             editor.focus();
         },
 
-        goToInTextArea(field, position) {
-            const offset = offsetOf(field.value, resolve(field.value, position));
-            field.focus({ preventScroll: true });
-            field.setSelectionRange(offset, offset);
-
-            // How far down the place is, with the lines wrapped as they are: a copy of the field holding only the text before it is that high
-            const measure = field.cloneNode() as HTMLTextAreaElement;
-            measure.removeAttribute('id');
-            measure.style.position = 'absolute';
-            measure.style.visibility = 'hidden';
-            measure.style.width = field.offsetWidth + 'px';
-            measure.style.height = '0';
-            measure.value = field.value.slice(0, offset);
-            field.after(measure);
-            const placeTop = measure.scrollHeight;
-            measure.remove();
-            field.scrollTop = Math.max(0, placeTop - field.clientHeight / 2);
+        goToInSimple(editor, position) {
+            const offset = offsetOf(editor.getText(), resolve(editor.getText(), position));
+            editor.focus();
+            editor.view.dispatch({ selection: { anchor: offset }, effects: CodeMirror.EditorView.scrollIntoView(offset, { y: 'center' }) });
         }
     };
 })();

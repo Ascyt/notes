@@ -89,7 +89,7 @@
         e.preventDefault();
         const place = { line: Number(reason.dataset.line), column: 1, before: '' };
         if (shownEditor.isSimple())
-            editorStartPosition.goToInTextArea(document.getElementById('simple-editor') as HTMLTextAreaElement, place);
+            editorStartPosition.goToInSimple(simpleEditor, place);
         else if (window.editor?.getModel?.())
             editorStartPosition.goToInMonaco(window.editor, place);
     });

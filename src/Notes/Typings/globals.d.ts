@@ -210,17 +210,47 @@ interface CreateDiffEditorOptions {
     readOnlyMessage?: string;
 }
 
-interface TextAreaIndent {
-    indent(field: HTMLTextAreaElement): void;
-    indentLines(field: HTMLTextAreaElement): void;
-    outdent(field: HTMLTextAreaElement): void;
-    replace(field: HTMLTextAreaElement, from: number, to: number, text: string, selectionStart: number, selectionEnd: number): void;
+interface TextIndent {
+    indent(text: string, selection: TextSelection): TextChange;
+    indentLines(text: string, selection: TextSelection): TextChange;
+    outdent(text: string, selection: TextSelection): TextChange;
+}
+
+/** A part of the text before a change that something else was put in the place of (as Monaco tells it). */
+interface EditorChange {
+    rangeOffset: number;
+    rangeLength: number;
+    text: string;
+}
+
+interface MarkedPart {
+    start: number;
+    end: number;
+    className: string;
+}
+
+interface SimpleEditor {
+    readonly view: CodeMirrorView;
+    readonly element: HTMLElement;
+    getText(): string;
+    setText(text: string): void;
+    applyRemote(operation: TextOperation): void;
+    apply(change: TextChange): void;
+    getSelection(): TextSelection & { isBackward: boolean };
+    select(start: number, end: number): void;
+    focus(): void;
+    addKeys(bindings: CodeMirrorKey[]): void;
+    mark(parts: MarkedPart[]): void;
+    isCursorInView(): boolean;
+    revealCursor(): void;
+    onChange(listener: (lengthBefore: number, changes: EditorChange[]) => void): void;
+    onCursorMove(listener: () => void): void;
 }
 
 interface MarkdownLists {
     onEnter(before: string, after: string): EnterAction | null;
-    isInList(field: HTMLTextAreaElement): boolean;
-    bindToTextArea(field: HTMLTextAreaElement): void;
+    isInList(text: string, offset: number): boolean;
+    bindToSimple(editor: SimpleEditor): void;
     bindToMonaco(editor: MonacoCodeEditor): void;
     onTabInMonaco(editor: MonacoCodeEditor): void;
 }
@@ -383,7 +413,10 @@ interface ColoredReference {
 }
 
 interface EditorReferences {
-    bind(editor: MonacoCodeEditor, options: { text: string; references: ColoredReference[]; asksServer: boolean }): void;
+    start(options: { text: string; references: ColoredReference[]; asksServer: boolean }): void;
+    bindToMonaco(editor: MonacoCodeEditor): void;
+    bindToSimple(editor: SimpleEditor): void;
+    update(): void;
 }
 
 declare var editorReferences: EditorReferences;
@@ -399,7 +432,7 @@ declare var editorToolbar: EditorToolbar;
 interface EditorStartPosition {
     read(): StartPlace | null;
     goToInMonaco(editor: MonacoCodeEditor, position: StartPlace): void;
-    goToInTextArea(field: HTMLTextAreaElement, position: StartPlace): void;
+    goToInSimple(editor: SimpleEditor, position: StartPlace): void;
 }
 
 // ---- What the scripts offer each other ----
@@ -599,7 +632,7 @@ declare var fileScrollMemory: FileScrollMemory;
 
 interface SourceScrollers {
     ofMonaco(editor: MonacoCodeEditor, element: HTMLElement): SourceScroller;
-    ofTextArea(field: HTMLTextAreaElement): SourceScroller;
+    ofSimple(editor: SimpleEditor): SourceScroller;
     ofPreview(preview: HTMLElement): SourceScroller;
     coveredHeight(): number;
 }
@@ -633,7 +666,8 @@ interface RemoteCursors {
 declare var remoteCursors: RemoteCursors;
 declare var editorCursorHistory: EditorCursorHistory;
 declare var editorGoToLine: EditorGoToLine;
-declare var textAreaIndent: TextAreaIndent;
+declare var textIndent: TextIndent;
+declare var simpleEditor: SimpleEditor;
 declare var markdownLists: MarkdownLists;
 declare var editorStartPosition: EditorStartPosition;
 

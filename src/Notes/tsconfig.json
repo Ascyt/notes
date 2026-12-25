@@ -3,6 +3,9 @@
   // top-level names (not modules), as the pages load them one by one with <script>, so there is no bundling and no import.
   "compilerOptions": {
     "target": "ES2022",
+    // (Only for the types of CodeMirror, which are in its packages)
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "strict": true,
     "noUnusedLocals": true,

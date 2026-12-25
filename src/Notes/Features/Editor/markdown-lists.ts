@@ -9,8 +9,8 @@
 // Below an item put into the middle of an ordered list, the numbers count on, if they counted up one by one.
 //
 // Shift+Enter is a plain line break. Tab on a list item indents the whole item (one level deeper), wherever in it the cursor is, and
-// Shift+Tab takes it a level back; elsewhere Tab stays what it is (in the simple view, it moves the focus on). For both editors of a file:
-//   markdownLists.bindToTextArea(field)   the simple view
+// Shift+Tab takes it a level back; elsewhere Tab stays what it is (in the simple editor, it moves the focus on). For both editors of a file:
+//   markdownLists.bindToSimple(editor)    the simple editor
 //   markdownLists.bindToMonaco(editor)    the code editor
 (function () {
     // Indent, then the bullet (also the dot that counts by itself) or number with its delimiter, the spaces after it, and the box of a task
@@ -63,10 +63,9 @@
         return edits;
     }
 
-    // Whether the line of the start of the field's selection is an item of a list
-    function isInList(field: HTMLTextAreaElement): boolean {
-        const text = field.value;
-        const lineStart = text.lastIndexOf('\n', field.selectionStart - 1) + 1;
+    // Whether the line of the place is an item of a list
+    function isInList(text: string, offset: number): boolean {
+        const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
         const nextBreak = text.indexOf('\n', lineStart);
         return LIST_ITEM.test(text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak));
     }
@@ -84,64 +83,50 @@
         isInList,
         onTabInMonaco,
 
-        bindToTextArea(field) {
-            // Tab and Shift+Tab on a list item: a level deeper or back (anywhere else they move the focus, as in any field)
-            field.addEventListener('keydown', function (e) {
-                if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || field.readOnly || !isInList(field))
-                    return;
-                e.preventDefault();
-                if (e.shiftKey)
-                    textAreaIndent.outdent(field);
-                else
-                    textAreaIndent.indentLines(field);
-            });
+        bindToSimple(editor) {
+            // A level deeper or back. (Anywhere else Tab moves the focus, as in any text field)
+            function indentItem(change: (text: string, selection: TextSelection) => TextChange): boolean {
+                const text = editor.getText(), selection = editor.getSelection();
+                if (!isInList(text, selection.start))
+                    return false;
+                editor.apply(change(text, selection));
+                return true;
+            }
 
-            // Which Enter it was isn't part of the input event, so the key is remembered
-            let withShift = false;
-            field.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter')
-                    withShift = e.shiftKey;
-            });
-
-            // The input, not the key: a phone's keyboard doesn't always tell which key it was, but it always says that it breaks the line
-            field.addEventListener('beforeinput', function (e) {
-                if (e.inputType !== 'insertLineBreak' || withShift || field.readOnly)
-                    return;
-                const text = field.value;
-                const start = field.selectionStart, end = field.selectionEnd;
+            function goOnWithList(): boolean {
+                const text = editor.getText();
+                const { start, end } = editor.getSelection();
                 if (text.slice(start, end).includes('\n'))
-                    return;
+                    return false;
                 const lineStart = text.lastIndexOf('\n', start - 1) + 1;
                 const nextBreak = text.indexOf('\n', end);
-                const lineEnd = nextBreak === -1 ? text.length : nextBreak;
-                const action = onEnter(text.slice(lineStart, start), text.slice(end, lineEnd));
+                const action = onEnter(text.slice(lineStart, start), text.slice(end, nextBreak === -1 ? text.length : nextBreak));
                 if (!action)
-                    return;
+                    return false;
+                if (action.endsList) {
+                    const at = lineStart + action.indent.length;
+                    editor.apply({ edits: [{ from: at, to: end, text: '' }], selection: { start: at, end: at } });
+                    return true;
+                }
 
-                e.preventDefault();
                 const below = nextBreak === -1 ? [] : text.slice(nextBreak + 1).split('\n');
-                const edits = action.endsList || !action.numbered ? [] : countOn(i => below[i] ?? null, action.numbered);
-                if (!action.endsList && edits.length > 0) {
-                    // With what is between the cursor and the last of them, as one change
-                    const changed = below.slice(0, edits[edits.length - 1].line + 1);
-                    const to = lineEnd + changed.reduce((length, line) => length + 1 + line.length, 0);
-                    for (const edit of edits)
-                        changed[edit.line] = changed[edit.line].slice(0, edit.from) + edit.text + changed[edit.line].slice(edit.to);
-                    const cursor = start + action.text.length;
-                    textAreaIndent.replace(field, start, to, [action.text + text.slice(end, lineEnd), ...changed].join('\n'), cursor, cursor);
-                    return;
+                const edits: TextEdit[] = [{ from: start, to: end, text: action.text }];
+                let line = 0, lineFrom = nextBreak + 1;
+                for (const edit of action.numbered ? countOn(i => below[i] ?? null, action.numbered) : []) {
+                    for (; line < edit.line; line++)
+                        lineFrom += below[line].length + 1;
+                    edits.push({ from: lineFrom + edit.from, to: lineFrom + edit.to, text: edit.text });
                 }
-                // Through the browser's own editing, so that Ctrl+Z undoes it (directly where that is gone)
-                const from = action.endsList ? lineStart + action.indent.length : start;
-                const insert = action.endsList ? '' : action.text;
-                field.setSelectionRange(from, end);
-                const done = document.execCommand && (insert === '' ? document.execCommand('delete') : document.execCommand('insertText', false,
-                    insert));
-                if (!done) {
-                    field.setRangeText(insert, from, end, 'end');
-                    field.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            });
+                const cursor = start + action.text.length;
+                editor.apply({ edits, selection: { start: cursor, end: cursor } });
+                return true;
+            }
+
+            // (Shift+Enter isn't one of them, so it stays a plain line break. A phone's keyboard that doesn't tell the key is seen to by CodeMirror)
+            editor.addKeys([
+                { key: 'Enter', run: goOnWithList },
+                { key: 'Tab', run: () => indentItem(textIndent.indentLines), shift: () => indentItem(textIndent.outdent) }
+            ]);
         },
 
         bindToMonaco(editor) {

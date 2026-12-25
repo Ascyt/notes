@@ -190,6 +190,17 @@ public abstract class UiTest : IAsyncLifetime
         }
     }
 
+    /// <summary>What is typed into in the simple editor of a file (#simple-editor is the frame around it).</summary>
+    protected ILocator SimpleEditor => Page.Locator("#simple-editor .cm-content");
+
+    protected Task<string> SimpleTextAsync() => Page.EvaluateAsync<string>("() => simpleEditor.getText()");
+
+    protected async Task ExpectSimpleTextAsync(string text)
+        => await Page.WaitForFunctionAsync("text => simpleEditor.getText() === text", text);
+
+    protected Task SelectInSimpleEditorAsync(int start, int end)
+        => Page.EvaluateAsync("([start, end]) => simpleEditor.select(start, end)", new[] { start, end });
+
     /// <summary>Waits for the Monaco editor of the page.</summary>
     protected async Task WaitForEditorAsync()
         => await Page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'"); // (window.editor alone is also the element with that id)

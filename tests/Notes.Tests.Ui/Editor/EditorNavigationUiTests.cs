@@ -157,15 +157,14 @@ public sealed class EditorNavigationUiTests(UiFixture fixture) : UiTest(fixture)
 
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
 
-        // The line at the top of the field, as it wraps the text
-        double simpleTopLine = await Page.EvaluateAsync<double>("""
-            () => {
-                const field = document.getElementById('simple-editor');
-                const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
-                const paddingTop = parseFloat(getComputedStyle(field).paddingTop);
-                return Math.floor((field.scrollTop - paddingTop) / lineHeight) + 1;
+        // The line at the top of what is shown
+        _ = await Page.WaitForFunctionAsync("""
+            line => {
+                const { view } = simpleEditor;
+                const box = view.scrollDOM.getBoundingClientRect();
+                const at = view.posAtCoords({ x: box.left + 20, y: box.top + 5 }, false);
+                return Math.abs(view.state.doc.lineAt(at).number - line) <= 2;
             }
-            """);
-        Assert.InRange(simpleTopLine, LineOfParagraph(70) - 2, LineOfParagraph(70) + 2);
+            """, LineOfParagraph(70));
     }
 }

@@ -56,7 +56,7 @@ public sealed partial class EditorToolbarUiTests(UiFixture fixture) : UiTest(fix
     public async Task Typing_goes_on_between_the_marks_and_past_them_with_the_same_shortcut()
     {
         await OpenEditorAsync("", isSimple: true);
-        await Page.Locator("#simple-editor").FocusAsync();
+        await SimpleEditor.FocusAsync();
 
         await Page.Keyboard.PressAsync("Control+b");
         await Page.Keyboard.TypeAsync("bold");
@@ -139,7 +139,7 @@ public sealed partial class EditorToolbarUiTests(UiFixture fixture) : UiTest(fix
     public async Task The_help_is_about_the_editor_that_is_shown_and_gives_the_focus_back()
     {
         await OpenEditorAsync("text", isSimple: true);
-        await Page.Locator("#simple-editor").FocusAsync();
+        await SimpleEditor.FocusAsync();
         await Page.Keyboard.PressAsync("Control+F1");
 
         ILocator help = Page.Locator("#editor-help-modal");
@@ -149,7 +149,7 @@ public sealed partial class EditorToolbarUiTests(UiFixture fixture) : UiTest(fix
 
         await Page.Keyboard.PressAsync("Escape");
         await Expect(help).ToHaveCountAsync(0);
-        await Expect(Page.Locator("#simple-editor")).ToBeFocusedAsync();
+        await Expect(SimpleEditor).ToBeFocusedAsync();
     }
 
     [GeneratedRegex(@"\btext-success\b")]

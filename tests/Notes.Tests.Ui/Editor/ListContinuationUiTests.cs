@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace Notes.Tests.Ui.Editor;
 
 /// <summary>Enter goes on with a list of a Markdown file, and Tab indents its items (markdown-lists.ts), in both editors.</summary>
@@ -14,12 +16,9 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         _ = Tree.File(path, contents);
         await OpenAsync("/" + path + "?edit");
         _ = await Page.EvaluateAsync("() => { if (document.getElementById('simple-editor').hidden) toggleSimpleView(); }");
-        await Page.Locator("#simple-editor").FocusAsync();
-        _ = await Page.EvaluateAsync("() => { const field = document.getElementById('simple-editor'); field.setSelectionRange(field.value.length, field.value.length); }");
+        await SimpleEditor.FocusAsync();
+        await SelectInSimpleEditorAsync(contents.Length, contents.Length);
     }
-
-    private async Task<string> SimpleValueAsync()
-        => await Page.EvaluateAsync<string>("() => document.getElementById('simple-editor').value");
 
     [Theory]
     [InlineData("  - item", "  - item\n  - next")]
@@ -37,7 +36,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         await Page.Keyboard.PressAsync("Enter");
         await Page.Keyboard.TypeAsync("next");
 
-        Assert.Equal(expected, await SimpleValueAsync());
+        Assert.Equal(expected, await SimpleTextAsync());
     }
 
     [Theory]
@@ -54,23 +53,23 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
         await Page.Keyboard.PressAsync("Enter");
 
-        Assert.Equal(expected, await SimpleValueAsync());
+        Assert.Equal(expected, await SimpleTextAsync());
     }
 
     [Fact]
     public async Task A_second_enter_takes_away_the_bullet_the_first_one_made_also_between_other_items()
     {
         await OpenSimpleViewAsync("\t- one\n\t- three");
-        _ = await Page.EvaluateAsync("() => document.getElementById('simple-editor').setSelectionRange(6, 6)");
+        await SelectInSimpleEditorAsync(6, 6);
 
         await Page.Keyboard.PressAsync("Enter");
-        Assert.Equal("\t- one\n\t- \n\t- three", await SimpleValueAsync());
+        Assert.Equal("\t- one\n\t- \n\t- three", await SimpleTextAsync());
         await Page.Keyboard.PressAsync("Enter");
-        Assert.Equal("\t- one\n\t\n\t- three", await SimpleValueAsync());
+        Assert.Equal("\t- one\n\t\n\t- three", await SimpleTextAsync());
 
         // The cursor stays after the indent, and the next Enter is a plain line break
         await Page.Keyboard.TypeAsync("x");
-        Assert.Equal("\t- one\n\tx\n\t- three", await SimpleValueAsync());
+        Assert.Equal("\t- one\n\tx\n\t- three", await SimpleTextAsync());
     }
 
     [Fact]
@@ -78,11 +77,37 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
     {
         await OpenSimpleViewAsync("- item");
         await Page.Keyboard.PressAsync("Shift+Enter");
-        Assert.Equal("- item\n", await SimpleValueAsync());
+        Assert.Equal("- item\n", await SimpleTextAsync());
 
         await OpenSimpleViewAsync("-not a list");
         await Page.Keyboard.PressAsync("Enter");
-        Assert.Equal("-not a list\n", await SimpleValueAsync());
+        Assert.Equal("-not a list\n", await SimpleTextAsync());
+    }
+
+    [Fact]
+    public async Task Enter_of_a_phone_that_does_not_tell_the_key_goes_on_with_the_list_too()
+    {
+        await using IBrowserContext phone = await Fixture.Browser!.NewContextAsync(new BrowserNewContextOptions
+        {
+            BaseURL = Fixture.BaseUrl,
+            ExtraHTTPHeaders = new Dictionary<string, string> { [TestUser.HeaderName] = User.ToHeader()! },
+            UserAgent = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+            ViewportSize = new ViewportSize { Width = 390, Height = 844 },
+            HasTouch = true,
+            IsMobile = true
+        });
+        string path = NewPath();
+        _ = Tree.File(path, "- item");
+        IPage page = await phone.NewPageAsync();
+        _ = await page.GotoAsync($"/{path}?edit&editor=simple");
+        await page.EvaluateAsync("() => { simpleEditor.focus(); simpleEditor.select(6, 6); }");
+
+        await page.EvaluateAsync("""
+            () => void simpleEditor.view.contentDOM.dispatchEvent(
+                new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true }))
+            """);
+
+        _ = await page.WaitForFunctionAsync("() => simpleEditor.getText() === '- item\\n- '");
     }
 
     [Fact]
@@ -92,7 +117,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
         await Page.Keyboard.PressAsync("Enter");
 
-        Assert.Equal("- item\n", await SimpleValueAsync());
+        Assert.Equal("- item\n", await SimpleTextAsync());
     }
 
     [Fact]
@@ -115,7 +140,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
     // The cursor in the middle of the text of the second line
     private async Task PutCursorInSecondLineAsync()
-        => _ = await Page.EvaluateAsync("() => { const field = document.getElementById('simple-editor'); const at = field.value.indexOf('\\n') + 5; field.setSelectionRange(at, at); }");
+        => await Page.EvaluateAsync("() => { const at = simpleEditor.getText().indexOf('\\n') + 5; simpleEditor.select(at, at); }");
 
     [Fact]
     public async Task Tab_on_a_list_item_indents_the_whole_item_and_shift_tab_takes_it_back()
@@ -124,11 +149,11 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
         await PutCursorInSecondLineAsync();
 
         await Page.Keyboard.PressAsync("Tab");
-        Assert.Equal("- one\n    - two", await SimpleValueAsync());
-        await Expect(Page.Locator("#simple-editor")).ToBeFocusedAsync();
+        Assert.Equal("- one\n    - two", await SimpleTextAsync());
+        await Expect(SimpleEditor).ToBeFocusedAsync();
 
         await Page.Keyboard.PressAsync("Shift+Tab");
-        Assert.Equal("- one\n- two", await SimpleValueAsync());
+        Assert.Equal("- one\n- two", await SimpleTextAsync());
     }
 
     [Fact]
@@ -139,7 +164,7 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
         await Page.Locator("#indent-button").ClickAsync();
 
-        Assert.Equal("- one\n    - two", await SimpleValueAsync());
+        Assert.Equal("- one\n    - two", await SimpleTextAsync());
     }
 
     [Fact]
@@ -150,8 +175,8 @@ public sealed class ListContinuationUiTests(UiFixture fixture) : UiTest(fixture)
 
         await Page.Keyboard.PressAsync("Tab");
 
-        Assert.Equal("plain\ntext", await SimpleValueAsync());
-        await Expect(Page.Locator("#simple-editor")).Not.ToBeFocusedAsync();
+        Assert.Equal("plain\ntext", await SimpleTextAsync());
+        await Expect(SimpleEditor).Not.ToBeFocusedAsync();
     }
 
     [Fact]

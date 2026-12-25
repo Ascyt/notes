@@ -7,7 +7,6 @@
 
     const texts = textsOf('insert-media-texts');
     const monacoElement = document.getElementById('editor')!;
-    const simpleElement = document.getElementById('simple-editor') as HTMLTextAreaElement;
 
     // The parts of the dialog while it is open, and what the server says with it (bind)
     let modalElement: HTMLElement;
@@ -127,17 +126,13 @@
 
     // ---- The editors ----
 
-    const simpleIsShown = () => !simpleElement.hidden;
-
     // Replaces what is selected in the editor that is shown (the cursor's place if nothing is) with the text, as typing would (so it can be
     // undone, and the page sees the change)
     function insertIntoEditor(text: string): boolean {
-        if (simpleIsShown()) {
-            simpleElement.focus();
-            if (!document.execCommand('insertText', false, text)) {
-                simpleElement.setRangeText(text, simpleElement.selectionStart, simpleElement.selectionEnd, 'end');
-                simpleElement.dispatchEvent(new Event('input'));
-            }
+        if (shownEditor.isSimple()) {
+            const { start, end } = simpleEditor.getSelection();
+            const cursor = start + text.length;
+            simpleEditor.apply({ edits: [{ from: start, to: end, text }], selection: { start: cursor, end: cursor } });
             return true;
         }
         const editor = window.editor;
@@ -314,7 +309,7 @@
         ? [...transfer.files] : [];
 
     // Captured before the editor sees them, which would insert the file's name or nothing
-    for (const element of [monacoElement, simpleElement]) {
+    for (const element of [monacoElement, simpleEditor.element]) {
         element.addEventListener('paste', function (e) {
             const files = filesOf(e.clipboardData);
             if (files.length === 0)
@@ -342,6 +337,10 @@
                 const target = window.editor.getTargetAtClientPoint(e.clientX, e.clientY);
                 if (target && target.position)
                     window.editor.setPosition(target.position);
+            } else if (element === simpleEditor.element) {
+                const target = simpleEditor.view.posAtCoords({ x: e.clientX, y: e.clientY });
+                if (target !== null)
+                    simpleEditor.select(target, target);
             }
             // Dropped directories can't be read as files, so they are skipped
             const files = [...e.dataTransfer.items]

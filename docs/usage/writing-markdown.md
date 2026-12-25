@@ -79,7 +79,7 @@ In the code editor, marks written without any text yet have a box between them: 
 - **A link** has two: Ctrl+K puts the cursor where the text goes, Tab goes on to the address, and Tab again past the link. What was selected is its text already (or its address, if it is one), and the cursor starts in what is missing. What the Insert menu writes has a box for each part to fill in, too. The value of a [field](fields.md) goes up to the end of its line, so Enter leaves its box as well.
 - **Someone else typing** in the same file doesn't disturb a box: it moves along with the text around it.
 
-These are the code editor's own snippets. The simple editor, a plain text field, has no boxes: the marks are written with the cursor between them, and the same shortcut at the end of the text goes past them.
+These are the code editor's own snippets. The simple editor has no boxes: the marks are written with the cursor between them, and the same shortcut at the end of the text goes past them.
 
 ## Lists
 

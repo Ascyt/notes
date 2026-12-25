@@ -9,8 +9,7 @@
 //   shownEditor.rangeIn(editor, start, end)   where that part of the text (line breaks as \n) is in the code editor
 (function () {
     const LF = 1; // Monaco's EndOfLinePreference
-    const simpleElement = document.getElementById('simple-editor') as HTMLTextAreaElement;
-    const isSimple = () => !simpleElement.hidden;
+    const isSimple = () => !simpleEditor.element.hidden;
 
     // ---- The code editor: its places are lines and columns, and its line breaks may be \r\n ----
 
@@ -82,24 +81,11 @@
         editor.focus();
     }
 
-    // ---- The simple view ----
-
-    function applyToSimple({ edits, selection }: TextChange): void {
-        if (edits.length === 0) {
-            simpleElement.focus({ preventScroll: true });
-            simpleElement.setSelectionRange(selection.start, selection.end);
-            return;
-        }
-        // One replacement of all from the first edit to the last, as each would be a step of its own to undo
-        const from = edits[0].from, to = edits[edits.length - 1].to;
-        textAreaIndent.replace(simpleElement, from, to, withEdits(simpleElement.value, from, to, edits), selection.start, selection.end);
-    }
-
     window.shownEditor = {
         isSimple,
         read() {
             if (isSimple())
-                return { text: simpleElement.value, selection: { start: simpleElement.selectionStart, end: simpleElement.selectionEnd } };
+                return { text: simpleEditor.getText(), selection: simpleEditor.getSelection() };
             const model = window.editor?.getModel?.(); // (until it is there, `editor` is the element with that id)
             const selection = model && window.editor!.getSelection();
             if (!model || !selection)
@@ -115,13 +101,13 @@
         },
         apply(change) {
             if (isSimple())
-                applyToSimple(change);
+                simpleEditor.apply(change);
             else
                 applyToMonaco(window.editor!, change);
         },
         focus() {
             if (isSimple())
-                simpleElement.focus({ preventScroll: true });
+                simpleEditor.focus();
             else
                 window.editor?.focus();
         },

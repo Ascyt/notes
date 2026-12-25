@@ -284,7 +284,7 @@
     // Escape closes the peek where it does nothing else. What it does is looked at before anything handles it (a dialog is closed by it, a
     // field is left), and whether something did once everything had the chance to.
     const MEANS_SOMETHING = '.modal.show, .dropdown-menu.show';
-    const FIELDS = 'input, textarea, select';
+    const FIELDS = 'input, textarea, select, .cm-content';
     window.wouldEscapeClosePeek = () => document.fullscreenElement === null && document.querySelector(MEANS_SOMETHING) === null
         && !isEscapeTaken();
     let didSomething = false;

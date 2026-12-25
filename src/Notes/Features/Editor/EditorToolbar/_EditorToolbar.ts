@@ -10,7 +10,6 @@
 
     const texts = textsOf('editor-toolbar-texts');
     const toolbar = document.getElementById('editor-toolbar')!;
-    const simpleElement = document.getElementById('simple-editor')!;
     const toolButtons = [...toolbar.querySelectorAll<HTMLElement>('[data-markdown-tool]')];
     const menuButtons = [...toolbar.querySelectorAll<HTMLElement>('.toolbar-menu-button')];
 
@@ -33,7 +32,7 @@
     // Something else is typed in (the name of the file), which the shortcuts of the editor aren't for
     function isTypingElsewhere(): boolean {
         const focused = document.activeElement;
-        return focused !== null && focused.matches('input, textarea, select') && focused !== simpleElement && !focused.closest('.monaco-editor');
+        return focused !== null && focused.matches('input, textarea, select') && !focused.closest('.monaco-editor');
     }
 
     for (const button of toolButtons) {
@@ -166,11 +165,7 @@
         });
     }
 
-    simpleElement.addEventListener('input', update);
-    document.addEventListener('selectionchange', function () {
-        if (document.activeElement === simpleElement)
-            update();
-    });
+    simpleEditor.onCursorMove(update);
 
     // ---- The help ----
 

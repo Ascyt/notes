@@ -228,9 +228,9 @@
         Buttons = [.. indentButtons, Buttons.ZoomOut(), Buttons.ZoomIn(), Buttons.SimpleView(), Buttons.FoldAll()]
     }"/>
 <div id="editor" key="Enter"></div>
-@* The simple view: a plain text field, for phones, where Monaco is awkward to use. Only one of the two is shown. *@
-<textarea id="simple-editor" class="form-control font-monospace" spellcheck="false"
-    key="Enter" aria-label="@Texts.FileContents" hidden></textarea>
+@* The simple editor, for phones, where Monaco is awkward to use (simple-editor.ts makes it in here). Only one of the two is shown. *@
+<div id="simple-editor" class="form-control font-monospace" key="Enter" data-label="@Texts.FileContents"
+    data-read-only="@(Model.CanEdit ? "false" : "true")" hidden></div>
 
 @* What the script knows about the file. Serialized with < and > escaped, so the contents can't end the script element. *@
 <script type="application/json" id="file-editor-options">@(Json.Serialize(new FileEditorOptions(
@@ -246,7 +246,9 @@
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, Texts })"/>
 <script component-asset="@EditorAssets.Editor"></script>
 <script component-asset="@EditorAssets.StartPosition"></script>
-<script component-asset="@EditorAssets.TextAreaIndent"></script>
+<script component-asset="@EditorAssets.CodeMirror"></script>
+<script component-asset="@EditorAssets.SimpleEditor"></script>
+<script component-asset="@EditorAssets.TextIndent"></script>
 <script component-asset="@EditorAssets.MarkdownLists"></script>
 <script component-asset="@EditorAssets.CursorHistory"></script>
 <script component-asset="@EditorAssets.GoToLine"></script>

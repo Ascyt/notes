@@ -59,7 +59,7 @@ The styles and scripts of the components are written in SCSS (`_Name.scss`) and 
 
 ### Building them
 
-The packages that do it (`sass` and `typescript`) are in `src/Notes/package.json`, and `Notes.csproj` runs the build before the files are served: `npm ci` when `package-lock.json` is newer than what is installed, then `npm run build` when a source changed. So `dotnet build` is all it takes, with Node and npm on the machine (and in the build stage of the Dockerfile). A mistake in a stylesheet or a type error in a script fails the build.
+The packages that do it (`sass`, `typescript` and `esbuild`), and those of CodeMirror, are in `src/Notes/package.json`, and `Notes.csproj` runs the build before the files are served: `npm ci` when `package-lock.json` is newer than what is installed, then `npm run build` when a source changed. So `dotnet build` is all it takes, with Node and npm on the machine (and in the build stage of the Dockerfile). A mistake in a stylesheet or a type error in a script fails the build.
 
 ### SCSS
 
@@ -70,9 +70,10 @@ The packages that do it (`sass` and `typescript`) are in `src/Notes/package.json
 
 ### TypeScript
 
-`tsc` (`tsconfig.json`, strict) turns every `.ts` under `Features/` and `Pages/` into the `.js` next to it, without bundling. The scripts are plain scripts and no modules (no `import` or `export`): a page loads them one by one with `<script>`, and a site replaces one alone. So:
+`tsc` (`tsconfig.json`, strict) turns every `.ts` under `Features/` and `Pages/` into the `.js` next to it, without bundling (esbuild is only for a library, see below). The scripts are plain scripts and no modules (no `import` or `export`): a page loads them one by one with `<script>`, and a site replaces one alone. So:
 
 - What a script offers the others is a property of `window` (`window.notify = …`), which the others use as `notify(…)`. Each is declared once, with its type, in `Typings/globals.d.ts`, so that both ways of writing it are checked. A script that offers something adds it there.
+- CodeMirror, which the simple editor is made with, only comes as modules. `build-bundles.mjs` makes one script of them with esbuild (`Features/Editor/Simple/codemirror.js`, with the licenses at its end), which puts what `codemirror.bundle.mjs` lists on `window.CodeMirror`. What a script starts to use of it is added there and in `Typings/codemirror.d.ts`, which takes the types from the packages.
 - Monaco, Bootstrap, KaTeX and Mermaid are loaded by the pages and not built here. `Typings/monaco.d.ts` and the end of `globals.d.ts` declare the part of them that the scripts use, by hand (what a script starts to use is added), so that no package is needed for them.
 - The top-level names of all scripts share one scope, as they do in the browser: a script keeps its own in a function that it runs at once, and what it offers goes on `window`.
 

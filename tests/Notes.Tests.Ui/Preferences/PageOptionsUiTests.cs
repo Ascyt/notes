@@ -85,7 +85,7 @@ public sealed class PageOptionsUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await ThemeButton.ClickAsync(new LocatorClickOptions { Force = true });
         await ThemeButton.PressAsync("ArrowDown");
         await Expect(Page.Locator("#theme-menu")).ToBeHiddenAsync();
-        await Page.Locator("#simple-editor").PressAsync("Control+=");
+        await SimpleEditor.PressAsync("Control+=");
         Assert.Equal("dark", await ThemeAsync());
         Assert.Equal(1.5, await Page.EvaluateAsync<double>("() => editorZoom.factor"), 3);
         Assert.Equal("null", await KeptAsync());

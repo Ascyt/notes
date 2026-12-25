@@ -8,7 +8,6 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
 {
     private ILocator Modal => Page.Locator("#insert-media-modal");
     private ILocator PathField => Page.Locator("#insert-media-path");
-    private ILocator SimpleEditor => Page.Locator("#simple-editor");
 
     private Task<string> MonacoValueAsync() => Page.EvaluateAsync<string>("() => window.editor.getValue()");
 
@@ -52,12 +51,13 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
         await OpenAsync("/docs/paste.md?edit");
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
 
-        await SendFileAsync("#simple-editor", "paste", "image.png", "image/png");
+        await SendFileAsync("#simple-editor .cm-content", "paste", "image.png", "image/png");
         await Expect(Modal).ToBeVisibleAsync();
         await Expect(PathField).ToHaveValueAsync(TimeNamePattern());
         await Page.Locator("#insert-media-confirm").ClickAsync();
 
-        await Expect(SimpleEditor).ToHaveValueAsync(new Regex(@"^!\[\d{4}-\d\d-\d\d_\d\d-\d\d\]\(\./assets/\d{4}-\d\d-\d\d_\d\d-\d\d\.png\)$"));
+        await Expect(Modal).ToBeHiddenAsync();
+        Assert.Matches(@"^!\[\d{4}-\d\d-\d\d_\d\d-\d\d\]\(\./assets/\d{4}-\d\d-\d\d_\d\d-\d\d\.png\)$", await SimpleTextAsync());
         Assert.Single(Directory.GetFiles(Tree.Physical("docs/assets")));
     }
 
@@ -125,19 +125,35 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
         _ = await Page.EvaluateAsync("() => toggleSimpleView()");
 
         // As a spreadsheet's cells come: text and a picture of them
-        bool handled = await Page.EvaluateAsync<bool>("""
+        bool opensDialog = await Page.EvaluateAsync<bool>("""
             () => {
                 const transfer = new DataTransfer();
                 transfer.setData('text/plain', 'a\tb');
                 transfer.items.add(new File(['bytes'], 'image.png', { type: 'image/png' }));
                 const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-                document.getElementById('simple-editor').dispatchEvent(event);
-                return event.defaultPrevented;
+                simpleEditor.view.contentDOM.dispatchEvent(event);
+                return document.querySelector('#insert-media-modal')?.classList.contains('show') ?? false;
             }
             """);
 
-        Assert.False(handled);
+        Assert.False(opensDialog);
+        await ExpectSimpleTextAsync("a\tb");
         await Expect(Modal).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task A_file_dropped_into_the_simple_editor_goes_where_it_was_dropped()
+    {
+        _ = Tree.File("docs/drop-place.md", "one\ntwo");
+        await OpenAsync("/docs/drop-place.md?edit&editor=simple");
+        await SelectInSimpleEditorAsync(7, 7);
+
+        // (At the start of the first line, while the cursor is at the end)
+        await SendFileAsync("#simple-editor .cm-line:nth-child(1)", "drop", "x.zip", "application/zip");
+        await Page.Locator("#insert-media-confirm").ClickAsync();
+        await Expect(Modal).ToBeHiddenAsync();
+
+        Assert.Equal("[x](./assets/x.zip)one\ntwo", await SimpleTextAsync());
     }
 
     [GeneratedRegex(@"^\./assets/\d{4}-\d\d-\d\d_\d\d-\d\d\.png$")]

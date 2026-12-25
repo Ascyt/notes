@@ -10,8 +10,10 @@ public sealed class EditorUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
     [Fact]
     public async Task Typing_and_saving_with_ctrl_s()
     {
-        // Saved by hand (with auto-save, Save is hidden)
-        await OpenAsync("/docs/a.md?edit&autosave=false");
+        // Saved by hand (with auto-save, Save is hidden). A file of its own: the app keeps the text of one that a test before edited live for
+        // a while, and would only write it by its clock
+        _ = Tree.File("docs/typed.md", "a");
+        await OpenAsync("/docs/typed.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
 
@@ -20,38 +22,37 @@ public sealed class EditorUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "false");
         await Page.Keyboard.PressAsync("Control+s");
 
-        // (Where another page of the class still has the file in memory as edited live, the save is taken into it, and written a moment later
-        // by the app's clock)
-        await MoveClockUntilAsync(() => Task.FromResult(Tree.Read("docs/a.md") == "a and more"));
-        Assert.Equal("a and more", Tree.Read("docs/a.md"));
+        await Eventually(() => Tree.Read("docs/typed.md") == "a and more", "the file is saved");
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
         await ExpectDisabledWithReason(SaveButton);
     }
 
     [Fact]
-    public async Task The_simple_view_is_a_text_field_that_is_remembered_and_saves()
+    public async Task The_simple_view_is_remembered_and_saves()
     {
-        await OpenAsync("/docs/a.md?edit&autosave=false");
+        // (A file of its own: the app keeps the text of one that a test before edited live for a while)
+        _ = Tree.File("docs/simple.md", "a");
+        await OpenAsync("/docs/simple.md?edit&autosave=false");
         await WaitForEditorAsync();
         await Expect(Page.Locator("#simple-editor")).ToBeHiddenAsync();
 
         // Monaco's contents come along, and so do the changes made in the simple view
         await Page.Locator("#simple-view-button").ClickAsync();
         await Expect(Page.Locator("#editor")).ToBeHiddenAsync();
-        await Expect(Page.Locator("#simple-editor")).ToHaveValueAsync("a");
+        await ExpectSimpleTextAsync("a");
         await Expect(Page.Locator("#simple-view-button")).ToHaveAttributeAsync("data-leads-to", "code");
-        await Page.Locator("#simple-editor").FillAsync("a and more");
+        await SimpleEditor.FillAsync("a and more");
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "false");
         await SaveButton.ClickAsync();
-        await Eventually(() => Tree.Read("docs/a.md") == "a and more", "the file is saved");
+        await Eventually(() => Tree.Read("docs/simple.md") == "a and more", "the file is saved");
         await Expect(SaveButton).ToHaveAttributeAsync("aria-disabled", "true");
 
         // The choice is kept for the next page
-        await OpenAsync("/docs/a.md?edit&autosave=false");
-        await Expect(Page.Locator("#simple-editor")).ToHaveValueAsync("a and more");
+        await OpenAsync("/docs/simple.md?edit&autosave=false");
+        await ExpectSimpleTextAsync("a and more");
         await Expect(Page.Locator("#editor")).ToBeHiddenAsync();
 
-        await Page.Locator("#simple-editor").FillAsync("changed");
+        await SimpleEditor.FillAsync("changed");
         await Page.Locator("#simple-view-button").ClickAsync();
         await WaitForEditorAsync();
         await Expect(Page.Locator("#simple-editor")).ToBeHiddenAsync();
@@ -80,7 +81,7 @@ public sealed class EditorUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
         // Kept for the next page, and back to the usual size with Ctrl+0 inside the editor
         await OpenAsync("/docs/a.md?edit");
         Assert.True(await Page.EvaluateAsync<double>(SimpleFontSize) > usualSimpleSize);
-        await Page.Locator("#simple-editor").FocusAsync();
+        await SimpleEditor.FocusAsync();
         await Page.Keyboard.PressAsync("Control+0");
         Assert.Equal(usualSimpleSize, await Page.EvaluateAsync<double>(SimpleFontSize));
 

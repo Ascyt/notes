@@ -107,7 +107,7 @@ public sealed partial class AutoSaveUiTests(UiFixture fixture) : UiTest(fixture)
     private async Task TypeAsync(string editor)
     {
         if (editor == "simple")
-            await Page.Locator("#simple-editor").FocusAsync();
+            await SimpleEditor.FocusAsync();
         else
             await Page.EvaluateAsync("() => window.editor.focus()");
         await Page.Keyboard.TypeAsync("typed ");

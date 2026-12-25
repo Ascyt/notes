@@ -47,7 +47,7 @@ public sealed class CommonMarkUiTests(UiFixture fixture) : UiTest(fixture), ICla
     {
         string address = await NewFileAsync(". a");
         await OpenAsync(address + "?commonMark&editor=simple");
-        await Expect(Page.Locator("#simple-editor")).ToHaveValueAsync("1. a");
+        await ExpectSimpleTextAsync("1. a");
         await Page.Keyboard.PressAsync("Alt+c");
         await ExpectClipboardAsync("1. a");
     }
@@ -72,7 +72,7 @@ public sealed class CommonMarkUiTests(UiFixture fixture) : UiTest(fixture), ICla
         if (editor == "code")
             await Page.Locator(".monaco-editor .view-lines").First.ClickAsync();
         else
-            await Page.Locator("#simple-editor").ClickAsync();
+            await SimpleEditor.ClickAsync();
         await Page.Keyboard.PressAsync("Control+Home");
         await Page.Keyboard.TypeAsync("++new++ ");
         await Expect(Page.Locator("#save-button")).ToHaveAttributeAsync("aria-disabled", "false");

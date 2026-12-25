@@ -114,7 +114,7 @@
     // Monaco takes typing in an element that is no field (it uses the browser's EditContext), so anything inside it counts
     function isEditable(target: EventTarget | null): boolean {
         return target instanceof Element && target.closest(TYPING_INPUT
-            + ', textarea, select, [contenteditable=""], [contenteditable="true"], .monaco-editor') !== null;
+            + ', textarea, select, [contenteditable=""], [contenteditable="true"], .monaco-editor, .cm-editor') !== null;
     }
 
     function trigger(el: HTMLElement): void {
@@ -300,7 +300,7 @@
     // opt out with preventDefault(). Monaco's textarea is excluded: it needs Escape for its widgets.
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.target instanceof HTMLElement
-            && e.target.matches('input, textarea, select') && !e.target.closest('.monaco-editor'))
+            && e.target.matches('input, textarea, select, .cm-content') && !e.target.closest('.monaco-editor'))
             e.target.blur();
     });
 

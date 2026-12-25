@@ -39,7 +39,7 @@ public sealed class InformationUiTests(UiFixture fixture) : UiTest(fixture), ICl
             await Page.Locator(".monaco-editor .view-lines").First.ClickAsync();
         }
         else
-            await Page.Locator("#simple-editor").ClickAsync();
+            await SimpleEditor.ClickAsync();
         await Page.Keyboard.PressAsync("Control+Home");
         await Page.Keyboard.TypeAsync("a");
 

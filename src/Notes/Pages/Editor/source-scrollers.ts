@@ -2,7 +2,7 @@
 // can be put at the same part of the text however each lays it out:
 //
 //   sourceScrollers.ofMonaco(editor, element)   the code editor, by the top of each of its lines
-//   sourceScrollers.ofTextArea(field)           the simple editor, by the top of each line as the field wraps it
+//   sourceScrollers.ofSimple(editor)            the simple editor, as CodeMirror lays its lines out
 //   sourceScrollers.ofPreview(preview)          the rendered markdown, by its blocks, which say the line they start at (data-source-line)
 //   sourceScrollers.coveredHeight()             how much of the top of the screen the parts that stay there cover: the navbar, the
 //                                               breadcrumb and the toolbar (site.scss)
@@ -64,47 +64,30 @@
             };
         },
 
-        ofTextArea(field) {
-            // The tops of its lines, measured in a copy of the field that holds each line in an element of its own. Kept while the text and the
-            // width stay the same.
-            let measured: { text: string; width: number; tops: LineTop[]; lastHeight: number } | null = null;
-            function measure(): { tops: LineTop[]; lastHeight: number } {
-                if (measured && measured.text === field.value && measured.width === field.clientWidth)
-                    return measured;
-                const style = getComputedStyle(field);
-                const copy = document.createElement('div');
-                for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'tabSize',
-                    'paddingTop', 'paddingLeft', 'paddingRight', 'textIndent'] as const)
-                    copy.style[property] = style[property];
-                Object.assign(copy.style, {
-                    position: 'absolute', visibility: 'hidden', top: '0', left: '0', boxSizing: 'border-box', border: '0',
-                    width: field.clientWidth + 'px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word'
-                });
-                const lines = field.value.split('\n').map(text => {
-                    const line = document.createElement('div');
-                    line.textContent = text || '​'; // (an empty line is as high as any other)
-                    return line;
-                });
-                copy.append(...lines);
-                document.body.append(copy);
-                const tops = lines.map((line, i) => ({ line: i + 1, top: line.offsetTop }));
-                const lastHeight = lines[lines.length - 1].offsetHeight;
-                copy.remove();
-                measured = { text: field.value, width: field.clientWidth, tops, lastHeight };
-                return measured;
-            }
+        ofSimple({ view, element }) {
+            const { scrollDOM } = view;
             return {
                 readTopLine: () => {
-                    if (field.hidden)
+                    if (element.hidden)
                         return null;
-                    const { tops, lastHeight } = measure();
-                    return lineAt(tops, field.scrollTop, lastHeight);
+                    const top = scrollDOM.scrollTop - view.documentPadding.top;
+                    const block = view.lineBlockAtHeight(top);
+                    return view.state.doc.lineAt(block.from).number + Math.min(1, Math.max(0, (top - block.top) / block.height));
                 },
                 writeTopLine: line => {
-                    const { tops, lastHeight } = measure();
-                    field.scrollTop = topOf(tops, line, lastHeight);
+                    const { doc } = view.state;
+                    const number = Math.min(doc.lines, Math.max(1, Math.floor(line)));
+                    const { from } = doc.line(number);
+                    // First to the line: how high the ones above it are is only a guess before it is shown. Then the part of it scrolled past.
+                    view.dispatch({ effects: CodeMirror.EditorView.scrollIntoView(from, { y: 'start', yMargin: 0 }) });
+                    view.requestMeasure({
+                        read: () => view.lineBlockAt(from),
+                        write: block => {
+                            scrollDOM.scrollTop = line <= 1 ? 0 : view.documentPadding.top + block.top + (line - number) * block.height;
+                        }
+                    });
                 },
-                onScroll: listener => field.addEventListener('scroll', listener, { passive: true })
+                onScroll: listener => scrollDOM.addEventListener('scroll', listener, { passive: true })
             };
         },
 
