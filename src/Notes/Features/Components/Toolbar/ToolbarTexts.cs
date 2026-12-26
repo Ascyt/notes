@@ -53,6 +53,7 @@ public class ToolbarTexts
         => encrypted ? "Zip and encrypt this directory now" : "Zip this directory now";
 
     public virtual string Upload => "Upload files";
+    public virtual string UploadDirectory => "Upload a directory";
 
     public virtual string EditConfiguration(bool isFile)
         => isFile ? "Edit the configuration of this file" : "Edit the configuration of this directory";

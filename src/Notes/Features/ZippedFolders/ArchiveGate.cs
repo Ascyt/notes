@@ -70,6 +70,11 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
         if (HttpMethods.IsGet(request.Method) && request.Query.ContainsKey(ZippingHandler.ZippingParameter))
             return ArchiveGateAnswer.GoOn;
 
+        // An upload goes into folders inside the entry, too (those that aren't there yet are no archived ones)
+        if (HttpMethods.IsPost(request.Method) && request.Query.ContainsKey(Components.Upload.UploadHandler.UploadParameter)
+            && request.Query.TryGetValue(Components.Upload.UploadHandler.FolderParameter, out var folder))
+            virtualPath += "/" + folder;
+
         bool asksProgress = HttpMethods.IsGet(request.Method) && request.Query.ContainsKey(UnzipParameter);
         bool worksOnWholeFolder = HttpMethods.IsDelete(request.Method)
             // (A rename reads what it has to know of what is in it from its archive, as a delete does)

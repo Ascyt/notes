@@ -55,6 +55,25 @@ public sealed class ArchiveAroundArchivedTests() : PasswordTest(new NotesAppFact
             await Client.PostBytesAsync(Users.Alice, $"/{directory}?upload={id}&name={name}&offset=0&last{(unzip ? "&unzip" : "")}", bytes));
     }
 
+    /// <summary>The page is that of the folder around, so the request itself doesn't lead into the archived one.</summary>
+    [Fact]
+    public async Task Uploading_into_a_zipped_folder_inside_unzips_it_first()
+    {
+        _ = Tree.File("docs/media/2026/beach/there.md", "x");
+        await ArchiveLowestLevelAsync();
+        Assert.True(await FolderZipper.ZipAsync(Tree.Physical("docs/media/2026/beach"), onlyIfIdle: false, stopsWhenOpened: false));
+
+        string id = await BodyOf(await Client.PostAsync(Users.Alice, "/docs/media?upload=start&folder=2026/beach"));
+        HttpResponseMessage last = await Client.PostBytesAsync(Users.Alice, $"/docs/media?upload={id}&name=new.md&offset=0&last&folder=2026/beach",
+            "new"u8.ToArray());
+
+        await AssertStatus(HttpStatusCode.OK, last);
+        Assert.Equal("docs/media/2026/beach/new.md", await BodyOf(last));
+        Assert.Equal(ArchiveState.Unzipped, StateOf("docs/media/2026/beach"));
+        Assert.False(File.Exists(Path.Combine(Tree.Physical("docs/media/2026/beach"), "new.md"))); // (next to the archive)
+        Assert.Equal("new", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/media/2026/beach/new.md?download")));
+    }
+
     private static byte[] ZipWith(string name)
     {
         using MemoryStream bytes = new();

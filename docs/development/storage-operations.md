@@ -150,9 +150,17 @@ A file is sent in parts, each a request of its own ([User input](user-input.md))
 - **After a restart**, what was sent is still there, and the page goes on. Only how the finished ones ended is forgotten: the page then starts that file over, which begins with comparing it with the one that is there, and skips it.
 - **What fails on the server** (an error on the disk) while it is put in place leaves the parts where they are, and is tried again with the next last part. What is refused is discarded.
 
+**Whole directories, and several files at once.** The page sends each file on its own, with the directories it goes into (`folder`), which the server makes. Three are sent at once, as most of the time of a small file is waiting for answers.
+
+- **The deepest first**, for `onLowestLevel`: a file waits until a file somewhere below its directory is in place (then something there is archived, and its directory never is), unless none is left to wait for. An archive that is to be unzipped counts as below its directory.
+- **If the directory it goes into is archived and zipped**, it is unzipped first, as if the request were for that directory (`ArchiveGate`).
+- **A file that is refused** doesn't stop the others. What fails otherwise (after trying again) does: nothing more is begun.
+- **Whether a file is there already** is asked for each, but not in a directory that wasn't there when the upload began.
+- **What is kept in the browser to go on with** is written once a second at most, as it can be thousands of files.
+
 The page tries again by itself for about a minute, longer between each time, and says so. Then it stops with the reason, and keeps what was sent for **Upload** or for continuing later. It starts counting anew whenever the upload got further.
 
-In the code, `UploadService` takes the parts, `UploadInProgress` is what is known of one upload in memory, `UploadPlacer` puts it in place, and `upload-chunks.ts` is the page's side.
+In the code, `UploadService` takes the parts, `UploadInProgress` is what is known of one upload in memory, `UploadPlacer` puts it in place, `upload-chunks.ts` sends one file, `upload-queue.ts` all of them in their order, `upload-files.ts` finds the files of what was picked or dropped, and `_Upload.ts` is the dialog, with its list (`upload-list.ts`).
 
 ## Passwords and existing archives
 

@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
+using Notes.Features.ZippedFolders;
 
 namespace Notes.Features.Components.Upload;
 
@@ -10,6 +13,19 @@ public class _Upload : PageModel
 
     /// <summary>Sending a file in chunks, which uploading shares with the media of the editor (InsertMedia).</summary>
     public const string ChunksScript = "Features/Components/Upload/upload-chunks.js";
+
+    /// <summary>The files of what was picked or dropped, the list of the dialog, and sending them all in their order.</summary>
+    public static readonly IReadOnlyList<string> PartScripts =
+    [
+        "Features/Components/Upload/upload-files.js", "Features/Components/Upload/upload-list.js", "Features/Components/Upload/upload-queue.js"
+    ];
+
+    /// <summary>
+    /// What is left out of an uploaded directory: the names of files the app keeps for itself, none of which can be uploaded (small letters,
+    /// separated by <c>/</c>).
+    /// </summary>
+    public static string LeftOutNames { get; } = string.Join('/',
+        [PathService.ReservedName, .. OwnFile.Names, .. ArchivedFolder.ArchiveFileNames]).ToLowerInvariant();
 
     /// <summary>The upload that is under way, kept in the browser's storage to be continued (on every page, see _UploadResume.cshtml).</summary>
     public const string OperationScript = "Features/Components/Upload/upload-operation.js";

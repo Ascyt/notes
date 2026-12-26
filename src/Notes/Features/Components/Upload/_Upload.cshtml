@@ -2,9 +2,11 @@
 @inject UploadTexts Texts
 
 @* Uploading to the current directory: the file picker, the drop target and the script behind the Upload button of the toolbar (#upload-button, see
-   ToolbarButtons.Upload). The dialog with the files is fetched once some were chosen (_UploadModal). *@
+   ToolbarButtons.Upload) and the one for a whole directory (#upload-directory-button). The dialog with the files is fetched once some were chosen (_UploadModal). *@
 
-<input type="file" id="upload-input" multiple hidden data-chunk-size="@Model.ChunkSize" data-upload-denied="@Model.DisabledReason"/>
+<input type="file" id="upload-input" multiple hidden data-chunk-size="@Model.ChunkSize" data-upload-denied="@Model.DisabledReason"
+       data-left-out="@_Upload.LeftOutNames"/>
+<input type="file" id="upload-directory-input" webkitdirectory multiple hidden/>
 
 <div id="upload-drop-overlay" class="upload-drop-overlay" hidden>
     <div class="upload-drop-message"><i class="fa-solid fa-upload"></i> @Texts.DropFiles</div>
@@ -12,4 +14,8 @@
 
 <script-texts id="upload-texts" texts="@Texts"/>
 <script component-asset="@_Upload.ChunksScript"></script>
+@foreach (string script in _Upload.PartScripts)
+{
+    <script component-asset="@script"></script>
+}
 <script component-asset="@_Upload.Script"></script>

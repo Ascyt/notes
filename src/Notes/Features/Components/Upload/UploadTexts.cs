@@ -6,10 +6,11 @@ namespace Notes.Features.Components.Upload;
 /// </summary>
 public class UploadTexts
 {
-    public virtual string DropFiles => "Drop files to upload";
+    public virtual string DropFiles => "Drop files or directories to upload";
     public virtual string Title => "Upload files";
     public virtual string Progress => "Upload progress";
-    public virtual string AddMore => "Add more...";
+    public virtual string AddMore => "Add files...";
+    public virtual string AddDirectory => "Add directory...";
     public virtual string Cancel => "Cancel";
     public virtual string Upload => "Upload";
 
@@ -128,6 +129,29 @@ public class UploadTexts
         => "Pick the same files again (they can't be saved in the browser): those that are there already are skipped, a half-sent one goes on where it stopped.";
 
     public virtual string PickFiles => "Pick files...";
+    public virtual string PickDirectory => "Pick directory...";
+
+    // Directories (the script's)
+
+    /// <summary>How many files a directory of the list has, before its size.</summary>
+    public virtual string FilesOne => "1 file";
+
+    public virtual string FilesMany => "{count} files";
+
+    /// <summary>While some of them are uploaded.</summary>
+    public virtual string FilesOfMany => "{count} of {total} files";
+
+    /// <summary>The tag of a file, and of a directory, of the list where something couldn't be uploaded.</summary>
+    public virtual string FailedTag => "failed";
+
+    public virtual string FailedTagMany => "{count} failed";
+
+    /// <summary>Below the list: files of directories that can't be uploaded.</summary>
+    public virtual string LeftOutOfDirectory
+        => "Left out, as the app keeps such files for itself (configurations, archives of archived directories, its data): {count}";
+
+    public virtual string NothingInIt => "There are no files in it.";
+    public virtual string CantBeRead => "What was dropped couldn't be read.";
 
     /// <summary>The name that is free, with a number added, would be too long.</summary>
     public virtual string NumberedNameTooLong(string name, int maxNameBytes)

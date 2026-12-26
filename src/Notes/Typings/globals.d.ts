@@ -111,6 +111,8 @@ interface LineEdit {
 /** A file of an upload, as it is kept in the browser's storage (see upload-operation.ts). */
 interface StoredUploadFile {
     name: string;
+    /** The directories it goes into, inside the one that is uploaded to ("photos/2026"), if any. */
+    folder?: string;
     size: number;
     lastModified: number;
     unzip: boolean;
@@ -148,13 +150,66 @@ interface UploadError extends Error {
     status?: number;
     /** The server has nothing of it any more. */
     isDiscarded?: boolean;
-    /** ... though it wasn't refused: cleared after a while, or how it ended was forgotten. */
+    /** The server doesn't take this file, and said why. */
+    isRefused?: boolean;
+    /** Nothing of it is there though it wasn't refused: cleared after a while, or how it ended was forgotten. */
     isGone?: boolean;
 }
 
 interface UploadChunks {
     uploadFile(file: File, options: UploadFileOptions): Promise<string>;
     abort(directory: string, id: string): void;
+}
+
+/** A file that was picked or dropped, with the directories it was in. */
+interface PickedFile {
+    file: File;
+    folder: string;
+}
+
+interface UploadFiles {
+    ofInput(input: HTMLInputElement): PickedFile[];
+    ofDrop(dataTransfer: DataTransfer): Promise<PickedFile[]>;
+    leaveOut(files: PickedFile[], names: string[]): PickedFile[];
+}
+
+/** A file of the upload dialog: the file itself (null while it has to be picked again) with what is kept of it in the storage. */
+interface UploadItem extends StoredUploadFile {
+    file: File | null;
+    /** Why it couldn't be uploaded. */
+    error?: string;
+}
+
+interface UploadListOptions {
+    texts: Texts;
+    isUploading: boolean;
+    isUnzippable(item: UploadItem): boolean;
+    onUnzipChanged(): void;
+    onRemove(items: UploadItem[]): void;
+}
+
+interface UploadList {
+    render(list: HTMLElement, items: UploadItem[], options: UploadListOptions): void;
+}
+
+/** A file that is being uploaded now. */
+interface UploadStep {
+    item: UploadItem;
+    phase: 'comparing' | 'sending' | 'retrying' | 'placing';
+}
+
+interface UploadQueueOptions {
+    directory: string;
+    chunkSize: number;
+    texts: Texts;
+    signal: AbortSignal;
+    /** Something changed: what is being uploaded now, the one begun first at the start. */
+    onChange(running: readonly UploadStep[]): void;
+}
+
+interface UploadQueue {
+    /** Uploads those that are to be uploaded, until all are, or it stops (cancelled, or an error that is not about one file). */
+    run(items: UploadItem[], options: UploadQueueOptions): Promise<void>;
 }
 
 interface UploadOperation {
@@ -736,6 +791,9 @@ declare var passwordPrompt: PasswordPrompt;
 
 // Uploads
 declare var uploadChunks: UploadChunks;
+declare var uploadFiles: UploadFiles;
+declare var uploadList: UploadList;
+declare var uploadQueue: UploadQueue;
 declare var uploadOperation: UploadOperation | undefined;
 
 // ---- Libraries that are loaded by the page, and not built here ----

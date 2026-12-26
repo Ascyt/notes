@@ -29,6 +29,7 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
     : IEntryPostAction
 {
     public const string UploadParameter = "upload";
+    public const string FolderParameter = "folder";
 
     public string Parameter => UploadParameter;
     public AccessNeeded Needs => AccessNeeded.Known;
@@ -51,7 +52,7 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
 
         // The folders inside the directory the file goes into (&folder=a/b), made if they aren't there. Each is a name of a new entry.
         List<string> folders = [];
-        foreach (string folder in request.Query["folder"].ToString().Split('/', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string folder in request.Query[FolderParameter].ToString().Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (NewNames.Check(folder, out string normalizedFolder) is { } invalidFolder)
                 return new BadRequestObjectResult(nameTexts.Problem(invalidFolder));

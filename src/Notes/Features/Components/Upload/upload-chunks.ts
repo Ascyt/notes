@@ -16,7 +16,7 @@
 //                    how far it was thought to be)
 //       onStarted    optional, called with the id of the upload once the server made it (to go on with it later)
 //   })                returns the virtual path the file got, with " (1)" added if the name was taken; throws an Error with the reason (and
-//                     its .status, if the server answered).
+//                     its .status, if the server answered). .isRefused says that it is about this file, not about uploading as such.
 //
 // After anything that went wrong, it asks the server how far the upload got (?upload=<id>&state) and goes on from there: a request can have
 // arrived although its answer didn't. What was sent stays on the server when it gives up, to go on with (resume). Not if the server refused
@@ -27,9 +27,9 @@
     const FIRST_WAIT_MS = 500;
     const LONGEST_WAIT_MS = 15000;
 
-    // Answers that say nothing about the file itself: it may work the next time (logging in again, say), so what was sent is kept
+    // Answers that say nothing about the file itself: tried again by itself, or once the user did something (logged in again, say)
     const TRIED_AGAIN = [408, 409, 425, 429];
-    const KEPT = [400, 401, 423];
+    const ABOUT_THE_USER = [401, 423];
 
     // How the server says an upload stands: finished (path), or how much of it there is
     interface Standing {
@@ -65,9 +65,12 @@
         }
         if (response.ok)
             return response;
-        // (What a proxy says of a server that can't be reached is a page of its own, and not shown)
-        const reason = response.status < 500 ? await response.text().catch(() => '') : '';
-        throw failure(reason || fillIn(texts.serverAnswered, { status: response.status }), response.status);
+        // (The app gives its reasons as text. What a proxy says is a page of its own, and not shown.)
+        const isReason = response.status < 500 && (response.headers.get('Content-Type') || '').startsWith('text/plain');
+        const reason = isReason ? await response.text().catch(() => '') : '';
+        const error = failure(reason || fillIn(texts.serverAnswered, { status: response.status }), response.status);
+        error.isRefused = reason !== '' && !ABOUT_THE_USER.includes(response.status);
+        throw error;
     }
 
     async function standingOf(response: Response): Promise<Standing> {
@@ -94,12 +97,8 @@
 
     async function uploadFile(file: File, options: UploadFileOptions): Promise<string> {
         const { directory, chunkSize, texts, signal, resume } = options;
-        const id = resume ? resume.id : await startUpload(options);
-        if (!resume)
-            options.onStarted?.(id);
-        const address = directory + '?upload=' + id;
-        const partAddress = address + '&name=' + encodeURIComponent(options.name || file.name) + folderOf(options)
-            + (options.unzip ? '&unzip' : '');
+        let id = resume ? resume.id : '';
+        const target = '&name=' + encodeURIComponent(options.name || file.name) + folderOf(options) + (options.unzip ? '&unzip' : '');
 
         let offset = resume ? resume.offset : 0;
         const arrived = (received: number) => {
@@ -118,13 +117,21 @@
             const end = Math.min(offset + chunkSize, file.size);
             const isLast = end >= file.size;
             try {
+                if (!id) {
+                    options.onPhase?.('sending');
+                    id = await startUpload(options);
+                    options.onStarted?.(id);
+                    // (Whatever went wrong before was about starting it)
+                    asks = false;
+                }
+                const address = directory + '?upload=' + id;
                 let standing: Standing;
                 if (asks)
                     standing = await standingOf(await send(address + '&state', texts, undefined, signal));
                 else {
                     options.onPhase?.('sending');
                     // (An empty file has its one, empty part)
-                    const response = await send(partAddress + '&offset=' + offset + (isLast ? '&last&size=' + file.size : ''),
+                    const response = await send(address + target + '&offset=' + offset + (isLast ? '&last&size=' + file.size : ''),
                         texts, file.slice(offset, end), signal);
                     standing = isLast ? await standingOf(response) : { received: end };
                 }
@@ -149,7 +156,8 @@
             } catch (e) {
                 const error = e as UploadError;
                 if (signal && signal.aborted) {
-                    abort(directory, id);
+                    if (id)
+                        abort(directory, id);
                     throw error;
                 }
                 if (error.status === 410)
@@ -163,9 +171,11 @@
                     await wait(Math.min(FIRST_WAIT_MS * 2 ** (failures - 1), LONGEST_WAIT_MS), signal);
                     continue;
                 }
-                if (!isTriedAgain && !error.isGone && !KEPT.includes(error.status!)) {
+                error.isRefused = error.isRefused && !isTriedAgain && !error.isGone;
+                if (error.isRefused) {
                     error.isDiscarded = true;
-                    abort(directory, id);
+                    if (id)
+                        abort(directory, id);
                 }
                 throw error;
             }

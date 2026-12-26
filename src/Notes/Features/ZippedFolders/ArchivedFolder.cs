@@ -41,7 +41,8 @@ public sealed record ArchivedFolder(string ArchivePath, string UnzippedDirectory
     public static string ArchiveFileName(ArchiveFormat format) => ArchiveName + (format == ArchiveFormat.SevenZip ? ".7z" : ".zip");
 
     /// <summary>Whether the name is that of an archive of an archived folder, or of one being written (<c>.new</c>).</summary>
-    public static bool IsArchiveFileName(string name)
-        => name.Equals("_.7z", StringComparison.OrdinalIgnoreCase) || name.Equals("_.zip", StringComparison.OrdinalIgnoreCase)
-           || name.Equals("_.7z.new", StringComparison.OrdinalIgnoreCase) || name.Equals("_.zip.new", StringComparison.OrdinalIgnoreCase);
+    public static bool IsArchiveFileName(string name) => ArchiveFileNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The names <see cref="IsArchiveFileName"/> knows.</summary>
+    public static IReadOnlyList<string> ArchiveFileNames { get; } = ["_.7z", "_.zip", "_.7z.new", "_.zip.new"];
 }

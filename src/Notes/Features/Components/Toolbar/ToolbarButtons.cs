@@ -156,6 +156,11 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
         => new(Id: "upload-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-upload",
             Label: texts.Upload, Key: "!PageUp", DisabledReason: disabledReason);
 
+    /// <summary>Uploads a whole directory. The page's script shows it only in a browser that can pick one.</summary>
+    public ToolbarButton UploadDirectory(string? disabledReason = null)
+        => new(Id: "upload-directory-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-folder-plus",
+            Label: texts.UploadDirectory, Key: "!+PageUp", DisabledReason: disabledReason, IsHidden: true);
+
     /// <summary>
     /// The way to the page of the permissions, left of that to the configuration. Only for admins, and not there at all for anyone else (unlike
     /// the other buttons, which are disabled with a reason): nobody else is to know that such a page exists.

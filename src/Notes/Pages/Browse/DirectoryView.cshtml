@@ -77,7 +77,10 @@
     else if (!Model.ShowsChanges)
         toolbarButtons.Add(Buttons.Download(isFile: false));
     if (!Model.IsReadOnly)
+    {
         toolbarButtons.Add(Buttons.Upload(Model.CreateDeniedReason));
+        toolbarButtons.Add(Buttons.UploadDirectory(Model.CreateDeniedReason));
+    }
 
     IReadOnlyList<EntryGroupKind> groups = Model.Groups;
 }

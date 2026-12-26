@@ -10,6 +10,7 @@
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <span class="flex-grow-1">@Texts.ResumePick</span>
                 <button type="button" id="upload-pick-again" class="btn btn-sm btn-primary">@Texts.PickFiles</button>
+                <button type="button" id="upload-pick-directory-again" class="btn btn-sm btn-primary">@Texts.PickDirectory</button>
             </div>
         </div>
         @* Only while a .zip or .7z is among the files: ticks or unticks the box of each (which the list has), and shows a dash where
@@ -22,6 +23,7 @@
             <div id="upload-unzip-hint" class="form-text">@Texts.UnzipArchivesHint</div>
         </div>
         <ul id="upload-list" class="list-group"></ul>
+        <div id="upload-left-out" class="form-text" hidden></div>
     </div>
     @* Below the list, which scrolls: how far it is, and what went wrong, stay in view *@
     <div class="upload-status-area">
@@ -29,10 +31,15 @@
         <div id="upload-error" class="alert alert-danger my-2" hidden></div>
     </div>
     <modal-footer class="justify-content-between">
-        <button type="button" id="upload-add-more" class="btn btn-outline-secondary" key="U">
-            <i class="fa-solid fa-plus"></i> @Texts.AddMore
-        </button>
         <div class="d-flex gap-2">
+            <button type="button" id="upload-add-more" class="btn btn-outline-secondary" key="U">
+                <i class="fa-solid fa-plus"></i> @Texts.AddMore
+            </button>
+            <button type="button" id="upload-add-directory" class="btn btn-outline-secondary" key="D" hidden>
+                <i class="fa-solid fa-folder-plus"></i> @Texts.AddDirectory
+            </button>
+        </div>
+        <div class="d-flex gap-2 ms-auto">
             <button type="button" id="upload-cancel" class="btn btn-secondary" key="Escape">@Texts.Cancel</button>
             <button type="button" id="upload-confirm" class="btn btn-primary" key="Enter">
                 <i class="fa-solid fa-upload"></i> @Texts.Upload
