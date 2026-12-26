@@ -5,9 +5,12 @@
 <modal id="upload-modal" title="@Texts.Title" scrollable static-backdrop>
     <div class="modal-body">
         @* Going on with an upload that didn't finish (_Upload.ts): its files have to be picked again *@
-        <div id="upload-resume-note" class="alert alert-info d-flex flex-wrap align-items-center gap-2" hidden>
-            <span class="flex-grow-1">@Texts.ResumePick</span>
-            <button type="button" id="upload-pick-again" class="btn btn-sm btn-primary">@Texts.PickFiles</button>
+        <div id="upload-resume-note" class="alert alert-info" hidden>
+            @* (d-flex would show it although it is hidden) *@
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="flex-grow-1">@Texts.ResumePick</span>
+                <button type="button" id="upload-pick-again" class="btn btn-sm btn-primary">@Texts.PickFiles</button>
+            </div>
         </div>
         @* Only while a .zip or .7z is among the files: ticks or unticks the box of each (which the list has), and shows a dash where
            only some are ticked *@

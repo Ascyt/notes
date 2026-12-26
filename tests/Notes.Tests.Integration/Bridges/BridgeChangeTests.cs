@@ -41,6 +41,36 @@ public sealed class BridgeChangeTests(BridgedNotesAppFactory app) : BridgeTest(a
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(App.HddDir, "_", "temp"), "*", SearchOption.AllDirectories));
     }
 
+    /// <summary>So that putting it in place is a rename, however large the file is.</summary>
+    [Theory]
+    [InlineData("/hdd?upload=start", "")]
+    [InlineData("/?upload=start&folder=hdd", "&folder=hdd")]
+    public async Task What_is_uploaded_is_collected_on_the_disk_of_the_bridge(string start, string folder)
+    {
+        string id = await BodyOf(await Client.PostAsync(Users.Alice, start));
+
+        Assert.True(File.Exists(Path.Combine(App.HddDir, "_", "temp", "user", Users.Alice.Sub!, id + ".part")));
+        string directory = start[..start.IndexOf('?')];
+        HttpResponseMessage last = await Client.PostBytesAsync(Users.Alice, $"{directory}?upload={id}&name=up.md&offset=0&last{folder}",
+            "uploaded"u8.ToArray());
+        await AssertStatus(HttpStatusCode.OK, last);
+        Assert.Equal("uploaded", App.Hdd.Read("up.md"));
+    }
+
+    /// <summary>As if the bridge was added while it was uploaded.</summary>
+    [Fact]
+    public async Task An_upload_collected_elsewhere_is_moved_to_the_disk_of_the_bridge()
+    {
+        string id = await BodyOf(await Client.PostAsync(Users.Alice, "/?upload=start"));
+
+        HttpResponseMessage last = await Client.PostBytesAsync(Users.Alice, $"/hdd?upload={id}&name=up.md&offset=0&last", "uploaded"u8.ToArray());
+
+        await AssertStatus(HttpStatusCode.OK, last);
+        Assert.Equal("uploaded", App.Hdd.Read("up.md"));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(App.NotesDir, "_", "temp", "user"), "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(App.HddDir, "_", "temp"), "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public async Task Copying_from_the_root_into_a_bridge()
     {

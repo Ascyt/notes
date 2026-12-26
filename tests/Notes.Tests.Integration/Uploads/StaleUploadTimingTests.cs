@@ -65,50 +65,26 @@ public sealed class StaleUploadTimingTests : TimingTest
     }
 
     /// <summary>
-    /// The last chunk is written, and the upload waits for the structure lock to put the file in place (another upload, a copy, ... is
-    /// running). If the job clears the upload meanwhile, the upload must fail as gone, like any upload the job cleared, not with a server error.
+    /// The last chunk is written, and the upload waits for the lock to put the file in place (another upload, a copy, ... is running). However
+    /// long that takes, it isn't abandoned.
     /// </summary>
     [Fact]
-    public async Task The_job_firing_while_a_finished_upload_waits_to_be_put_in_place_is_no_server_error()
+    public async Task A_finished_upload_that_waits_to_be_put_in_place_is_not_cleared()
     {
         string id = await StartUploadAsync(Users.Alice, "docs");
         string temp = Path.Combine(UploadTempDirectory(Users.Alice), id + ".part");
         Task<HttpResponseMessage> last;
         using (await HoldLockOfAllEntriesAsync())
         {
-            last =ChunkAsync(Users.Alice, "docs", id, "waiting.md", 0, true, "all of it");
+            last = ChunkAsync(Users.Alice, "docs", id, "waiting.md", 0, true, "all of it");
             await Eventually(() => new FileInfo(temp) is { Exists: true, Length: 9 }, "the last chunk is written");
             await Task.Delay(200, Cancellation); // ...and the upload waits for the lock
 
             App.Time.Advance(TimeSpan.FromHours(2));
             RunStaleUploadsJob();
-            Assert.False(File.Exists(temp));
         }
 
-        HttpResponseMessage response = await last.WaitAsync(Timeout, Cancellation);
-        Assert.False(Tree.Exists("docs/waiting.md"));
-        await AssertStatus(HttpStatusCode.Conflict, response);
-    }
-
-    /// <summary>A request body that sends its first part, then waits until <see cref="Release"/> before sending the rest.</summary>
-    private sealed class BlockingContent(byte[] first, byte[] rest) : HttpContent
-    {
-        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void Release() => _released.TrySetResult();
-
-        protected override async Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context)
-        {
-            await stream.WriteAsync(first);
-            await stream.FlushAsync();
-            await _released.Task;
-            await stream.WriteAsync(rest);
-        }
-
-        protected override bool TryComputeLength(out long length)
-        {
-            length = first.Length + rest.Length;
-            return true;
-        }
+        await AssertStatus(HttpStatusCode.OK, await last.WaitAsync(Timeout, Cancellation));
+        Assert.Equal("all of it", Tree.Read("docs/waiting.md"));
     }
 }

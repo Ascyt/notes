@@ -4,7 +4,7 @@ Six jobs run by themselves, on a schedule, and one only when it is started by ha
 
 | Job | What it does |
 |---|---|
-| Clearing stale uploads | Discards the unfinished uploads whose last part arrived more than an hour ago (see [Limits](limits.md)). |
+| Clearing stale uploads | Discards the unfinished uploads whose last part arrived more than an hour ago (see [Limits](limits.md)), in every location. One that arrived whole and only waits to be put in place is kept. |
 | Clearing stale archives | Deletes the archives made to be downloaded (with the options of the download dialog) once they are an hour old, downloaded or not. |
 | Committing idle changes | Commits what is pending in the [history](history.md) once nothing was changed for `History:IdleMinutes`. |
 | Zipping idle archived directories | Zips the [archived directories](archived-directories.md) that are unzipped and weren't used for `Archives:ZipAfterMinutes`. First it archives what came to hold files below an `onLowestLevel` directory without the app (files put there on the server), and turns off what was turned off while it was in use, and what was archived around archived directories ([Only the lowest directories](archived-directories.md#only-the-lowest-directories)). |

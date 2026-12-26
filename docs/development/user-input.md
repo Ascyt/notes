@@ -61,7 +61,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
-| `edit`, `commonMark`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `keywords`, `listdef`, `preferences`, `history`, `changes`, `previous`, `abort`, `last`, `newer` | Only whether they are there counts | — |
+| `edit`, `commonMark`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `keywords`, `listdef`, `preferences`, `history`, `changes`, `previous`, `abort`, `state`, `last`, `newer` | Only whether they are there counts | — |
 | `card` | Nothing, or the name of a section | 404 for an entry that has no card; a section the file doesn't have shows it from its start |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
@@ -69,6 +69,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `name` (of an upload) | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
 | `folder` (of an upload) | Names for new entries, separated by `/` (no `.` or `..`) | 400 with the reason |
 | `offset` (of an upload) | A whole number from 0, no gap after what was uploaded so far | 400, 409 |
+| `size` (of an upload, with `last`) | A whole number from 0: how large the whole file is. If less has arrived, the file isn't finished. | 400 |
 | `unzip` (of an upload) | Only whether it is there counts; only for a `.zip` or `.7z` (for any other file it means nothing) | 403 if the folder it would be unzipped into may not be made |
 | `unzipping` (GET of a directory) | The name of a file in it (no `/` or `\`) | 400 |
 | `operations` (POST) | `cancel`, with `{ "id": "<guid>" }` as JSON | 404 (not logged in, or none of that id runs that the user may see); 403; 409 once it can't be cancelled any more; 400 |
@@ -92,7 +93,7 @@ Parameters the page doesn't know are ignored. What each parameter does is in [UR
 | Body | Of | Rules |
 |---|---|---|
 | Text of a file | `POST /file` (save) | UTF-8, at most `Config:Limits:MaxTextBytes` (413 otherwise). Read completely before anything is checked or written. Bytes that aren't valid UTF-8 are refused with 400, not replaced. The header `X-Notes-Version` (a whole number, the version the text was made on) is compared with the file's, under the lock of the file; another one is refused with 412, one that is no number counts as none (written, logged). |
-| Chunk of an upload | `POST /dir?upload=<id>&…` | Raw bytes, each at most the server's request limit; the whole file at most `Config:Limits:MaxUploadBytes` (413, and the upload is discarded). Chunks of one upload come one after the other (409 for one that arrives while another is written). |
+| Chunk of an upload | `POST /dir?upload=<id>&…` | Raw bytes, each at most the server's request limit; the whole file at most `Config:Limits:MaxUploadBytes` (413, and the upload is discarded). Chunks of one upload come one after the other: one that arrives while another is written ends that one (409 for it). How far it got, and how it ended, is asked with `&state` ([Uploads](storage-operations.md#uploads)). |
 | An archive to unzip | `POST /dir?upload=<id>&…&unzip` | Uploaded as any file; `&unzip` means something only for a `.zip` or `.7z` (by its name), which then gets `"unzipPending": true` in its entry and is unzipped in the background into a folder of the app's data first (`_/temp/unzip`), then renamed into place under the lock of the directory it goes into. Every entry is checked as a new name (one that can't be one, or that leads out of it: `..`, a path from the root, fails it); configurations, archives of archived folders and the app's data (`_`) are left out and counted. The definitions of lists come along. At most `Config:Limits:MaxUnzippedBytes` written and `Config:Limits:MaxUnzippedEntries` entries. Encrypted ones are not unzipped. What fails it leaves the archive as it is, with `unzipError` in its entry; nothing of what was unzipped is kept. |
 | A change of a file edited live | The hub method `EditDocument` | A JSON list of steps: positive integers (keep), negative ones (delete), strings (insert); anything else, or steps that don't fit the length of the text, are refused (the page joins again). The text it makes is at most `Config:Limits:MaxTextBytes` as UTF-8 (refused otherwise), and it may not cut a UTF-16 surrogate pair or insert half of one. A message to the hub is at most twice `MaxTextBytes` plus 64 KiB (SignalR's limit, raised for pasted text). |
 | Paths to select or unselect | `POST /?selection=add\|remove` | JSON (`Content-Type: application/json`) `{ "paths": [...] }`, at most 10,000 paths. Paths that can't be selected are left out. |

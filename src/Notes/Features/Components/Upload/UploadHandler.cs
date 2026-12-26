@@ -12,7 +12,11 @@ namespace Notes.Features.Components.Upload;
 /// Answers <c>?upload</c>: <c>?upload=start</c> returns an id made by the server, then the file follows as a sequence of raw chunks
 /// (<c>?upload=&lt;id&gt;&amp;name=..&amp;offset=..&amp;last=..</c>) so that neither memory nor the request size limits of the server
 /// or proxies cap the file size. <c>&amp;folder=a/b</c> puts the file into those folders inside the directory, which are made if they aren't
-/// there. <c>?upload=&lt;id&gt;&amp;abort</c> discards an upload.
+/// there. <c>?upload=&lt;id&gt;&amp;state</c> tells how far one got (after a request that was cut off), <c>?upload=&lt;id&gt;&amp;abort</c> discards it.
+/// <para>
+/// A part is answered with 200, the last one with the path the file got. If that isn't in place yet, or parts are missing, the answer is 202,
+/// with <c>{ "received": n, "placing": true }</c>.
+/// </para>
 /// <para>
 /// A .zip or .7z can be unzipped once it is uploaded: <c>&amp;unzip</c> (with every chunk, so that it is checked early whether the folder
 /// may be made) puts it in place as a file that is to be unzipped into a new folder named after it, in the background
@@ -21,7 +25,7 @@ namespace Notes.Features.Components.Upload;
 /// </summary>
 public sealed class UploadHandler(IPathService path, IUploadService uploadService, AccessTree tree, LimitsConfig limits, HistoryService history,
     AppAddresses appAddresses, UploadTexts texts, EntryTexts entryTexts, NameTexts nameTexts, Configuration.FolderConfigStore configs,
-    UploadedArchiveUnzipper unzipper, Preferences.Resolution.EntryOptions entryOptions)
+    UploadedArchiveUnzipper unzipper, Preferences.Resolution.EntryOptions entryOptions, Passwords.PasswordLocks passwordLocks)
     : IEntryPostAction
 {
     public const string UploadParameter = "upload";
@@ -45,34 +49,6 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         if (userId is null)
             return Forbidden(texts.LoginRequired);
 
-        if (upload == "start")
-        {
-            try
-            {
-                return new ContentResult { Content = uploadService.StartUpload(userId) };
-            }
-            catch (UploadRefusedException e)
-            {
-                return new ObjectResult(e.Message) { StatusCode = e.StatusCode };
-            }
-        }
-
-        if (!Guid.TryParse(upload, out Guid uploadId))
-            return new BadRequestObjectResult(entryTexts.InvalidRequest);
-
-        if (request.Query["abort"].Count > 0)
-        {
-            uploadService.AbortUpload(userId, uploadId);
-            return new OkResult();
-        }
-
-        if (NewNames.Check(request.Query["name"].ToString(), out string name) is { } invalid)
-            return new BadRequestObjectResult(nameTexts.Problem(invalid));
-        // (Only an archive is unzipped: for any other file it means nothing)
-        bool unzip = request.Query.ContainsKey(UnzipParameter) && UploadedArchives.FormatOf(name) is not null;
-        if (!long.TryParse(request.Query["offset"], out long offset) || offset < 0)
-            return new BadRequestObjectResult(entryTexts.InvalidRequest);
-
         // The folders inside the directory the file goes into (&folder=a/b), made if they aren't there. Each is a name of a new entry.
         List<string> folders = [];
         foreach (string folder in request.Query["folder"].ToString().Split('/', StringSplitOptions.RemoveEmptyEntries))
@@ -81,13 +57,61 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
                 return new BadRequestObjectResult(nameTexts.Problem(invalidFolder));
             folders.Add(normalizedFolder);
         }
+        string targetDirectory = uploadService.TargetDirectory(physicalPath, folders);
+
+        try
+        {
+            if (upload == "start")
+                return new ContentResult { Content = uploadService.StartUpload(userId, targetDirectory) };
+            if (!Guid.TryParse(upload, out Guid uploadId))
+                return new BadRequestObjectResult(entryTexts.InvalidRequest);
+            if (request.Query["abort"].Count > 0)
+            {
+                await uploadService.AbortUploadAsync(userId, uploadId);
+                return new OkResult();
+            }
+            if (request.Query["state"].Count > 0)
+            {
+                UploadStanding standing = await uploadService.GetStandingAsync(userId, uploadId);
+                return standing.Stage == UploadStage.Gone
+                    ? new ObjectResult(texts.NoSuchUpload) { StatusCode = StatusCodes.Status410Gone }
+                    : AnswerOf(standing);
+            }
+            return await ReceivePartAsync(entryRequest, userId, uploadId, targetDirectory, folders);
+        }
+        catch (AccessDeniedException e)
+        {
+            return Forbidden(e.Message);
+        }
+        catch (UploadRefusedException e)
+        {
+            return new ObjectResult(e.Message) { StatusCode = e.StatusCode };
+        }
+    }
+
+    private async Task<IActionResult> ReceivePartAsync(EntryRequest entryRequest, string userId, Guid uploadId, string targetDirectory,
+        List<string> folders)
+    {
+        (HttpRequest request, ClaimsPrincipal user, string physicalPath) = (entryRequest.Request, entryRequest.User, entryRequest.PhysicalPath);
+        if (NewNames.Check(request.Query["name"].ToString(), out string name) is { } invalid)
+            return new BadRequestObjectResult(nameTexts.Problem(invalid));
+        // (Only an archive is unzipped: for any other file it means nothing)
+        bool unzip = request.Query.ContainsKey(UnzipParameter) && UploadedArchives.FormatOf(name) is not null;
+        if (!long.TryParse(request.Query["offset"], out long offset) || offset < 0)
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+        long? fileSize = null;
+        if (request.Query["size"].Count > 0)
+        {
+            if (!long.TryParse(request.Query["size"], out long size) || size < 0)
+                return new BadRequestObjectResult(entryTexts.InvalidRequest);
+            fileSize = size;
+        }
 
         // Asked early (with every chunk) so that a file that can't be put here isn't uploaded in vain, and once more for the name the
         // finished file actually gets, under the lock (the directory may have changed since this chunk was checked). What is made needs its
         // directory to be readable, as for anything created; a folder that is there is only gone into if it may be read.
         bool MayCreate(string physical) => tree.GetAccess(user, Path.GetDirectoryName(physical)!).CanRead && tree.GetAccess(user, physical).CanCreate;
         bool MayEnter(string physical) => tree.GetAccess(user, physical).CanRead;
-        string targetDirectory = uploadService.TargetDirectory(physicalPath, folders);
         if (!MayCreate(Path.Combine(targetDirectory, name)) || (!Directory.Exists(targetDirectory) && !MayCreate(targetDirectory)))
             return Forbidden(texts.CantCreate(name));
         string newVirtualPath = path.ToVirtualPath(Path.Combine(targetDirectory, name));
@@ -108,35 +132,39 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
             return Forbidden(texts.CantCreateFolder(name, unzippedFolder));
 
         bool isLast = request.Query["last"].Count > 0;
-        string? result;
-        try
+        // (Putting it in place may go on after this request, with what its browser has unlocked)
+        Func<Passwords.Protection, bool> unlocks = isLast ? passwordLocks.UnlocksForLater() : _ => false;
+        UploadStanding standing = await uploadService.ReceivePartAsync(userId, uploadId,
+            new UploadTarget(physicalPath, folders, name, MayCreate, MayEnter)
+            {
+                UnzipAfterwards = unzip,
+                CarryRequest = () => passwordLocks.WithUnlocks(unlocks),
+                WhenPlaced = finished => WhenPlaced(finished, user, unzip)
+            },
+            new UploadPart(offset, isLast, request.Body, fileSize));
+        return standing switch
         {
-            result = await uploadService.UploadChunkAsync(userId, uploadId, physicalPath, folders, name, offset, isLast,
-                request.Body, MayCreate, MayEnter, unzipAfterwards: unzip);
-        }
-        catch (AccessDeniedException e)
-        {
-            return Forbidden(e.Message);
-        }
-        catch (UploadRefusedException e)
-        {
-            return new ObjectResult(e.Message) { StatusCode = e.StatusCode };
-        }
-
-        if (result is null)
-            return new ConflictObjectResult(texts.NoSuchUpload);
-
-        // The last chunk gave the file its place (the path of it), and an entry in the configuration of its directory
-        if (result != "" && path.ToPhysicalPath(result) is { } finished)
-        {
-            history.AfterChange(user, [finished, .. configs.SettingsPathsOf(Path.GetDirectoryName(finished)!)],
-                HistoryChangeKind.Change);
-            if (unzip && configs.Get(Path.GetDirectoryName(finished)!).Config?.FindFile(Path.GetFileName(finished))?.UnzipPending == true)
-                unzipper.Start(finished, user);
-        }
-
-        return new ContentResult { Content = result };
+            { Stage: UploadStage.Gone } => new ConflictObjectResult(texts.NoSuchUpload),
+            { Stage: UploadStage.Receiving } when !isLast => new ContentResult { Content = "" },
+            _ => AnswerOf(standing)
+        };
     }
+
+    /// <summary>The file has its place now, and an entry in the configuration of its directory.</summary>
+    private void WhenPlaced(string finished, ClaimsPrincipal user, bool unzip)
+    {
+        string directory = Path.GetDirectoryName(finished)!;
+        history.AfterChange(user, [finished, .. configs.SettingsPathsOf(directory)], HistoryChangeKind.Change);
+        if (unzip && configs.Get(directory).Config?.FindFile(Path.GetFileName(finished))?.UnzipPending == true)
+            unzipper.Start(finished, user);
+    }
+
+    /// <summary>The path of a finished one, or how far it got.</summary>
+    private static IActionResult AnswerOf(UploadStanding standing)
+        => standing.Stage == UploadStage.Finished
+            ? new ContentResult { Content = standing.VirtualPath }
+            : new JsonResult(new { received = standing.Received, placing = standing.Stage == UploadStage.Placing })
+                { StatusCode = StatusCodes.Status202Accepted };
 
     private static ObjectResult Forbidden(string message)
         => new(message) { StatusCode = StatusCodes.Status403Forbidden };

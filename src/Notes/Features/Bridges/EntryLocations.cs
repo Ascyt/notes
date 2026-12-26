@@ -202,6 +202,18 @@ public sealed class EntryLocations
         return null;
     }
 
+    /// <summary>
+    /// The root or the bridge the physical path is in, also for one in the unzipped copy of an archived folder (which comes and goes): what is
+    /// kept in the app's data there is on the same disk, and stays.
+    /// </summary>
+    public EntryLocation ConfiguredLocationOf(string physicalPath)
+    {
+        for (string? path = Normalize(physicalPath); path is not null; path = Path.GetDirectoryName(path))
+            if (_configured.OfPhysicalPath(path) is { } location)
+                return location;
+        return Root;
+    }
+
     /// <summary>The location the virtual path is in: the deepest bridge it is at or below, or the root.</summary>
     public EntryLocation LocationOfVirtual(string virtualPath)
         => DeepestLocationOf(All, string.Join('/', SegmentsOf(virtualPath)));

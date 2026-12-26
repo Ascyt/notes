@@ -9,7 +9,7 @@ In `appsettings.json` (or the environment, e.g. `Config__Limits__MaxUploadBytes`
 | Setting | Default | |
 |---|---|---|
 | `Config:Limits:MaxUploadBytes` | `68719476736` (64 GiB) | The largest file that may be uploaded. A larger one is refused once it gets there, and what was uploaded of it is discarded. |
-| `Config:Limits:MaxUploadsInProgressPerUser` | `100` | How many unfinished uploads one user may have. Each is a temporary file in `_/temp` until it is finished, aborted, or discarded an hour after its last part arrived. |
+| `Config:Limits:MaxUploadsInProgressPerUser` | `100` | How many unfinished uploads one user may have. Each is a temporary file in `_/temp` (of the root, or of the bridge it is uploaded into) until it is finished, aborted, or discarded an hour after its last part arrived. |
 | `Config:Limits:MaxTextBytes` | `16777216` (16 MiB) | The largest text file that is shown in the editor or rendered, and the largest text that may be saved. A larger file is shown as one that can't be viewed, and can still be downloaded. Must stay below the server's limit for a request (about 28.6 MiB). |
 | `Config:Limits:MaxRenderedMarkdownBytes` | `2097152` (2 MiB) | The largest Markdown file that is shown rendered. A larger one is shown as its source, as is one that takes longer than 5 seconds to render. |
 | `Config:Limits:MaxInplaceDepth` | `5` | How many files a Markdown file may put in place inside each other ([references](../usage/references.md) of the type `inplace`). What is deeper is shown as a link. `0` puts nothing in place. |

@@ -6,121 +6,169 @@
 //       folder,      folders inside the directory to put it into ("assets/clips"), made if they aren't there; optional
 //       chunkSize,   bytes per request (from the server, see _Upload.ChunkSize)
 //       texts,       the texts of UploadTexts (serverAnswered, networkError)
-//       onBytes      optional, called with the number of bytes of each chunk that arrived, and how far the file is on the server then
+//       onBytes      optional, called with the number of bytes that arrived, and how far the file is on the server then (fewer than before
+//                    if the server has less than was thought)
+//       onPhase      optional, called with what it does now: 'sending', 'retrying' (something went wrong, it tries again), 'placing' (all is
+//                    sent, the server puts the file in place)
 //       unzip,       optional: a .zip or .7z is to be unzipped into a new folder once it is uploaded (in the background, on the server)
 //       signal,      optional AbortSignal: aborting it stops sending (and discards what was sent)
-//       resume,      optional { id, offset }: goes on with an upload that was started before (from offset on); if the server no longer
-//                    has it (discarded an hour after its last part), it starts over
+//       resume,      optional { id, offset }: goes on with an upload that was started before, from where the server says it is (offset is
+//                    how far it was thought to be)
 //       onStarted    optional, called with the id of the upload once the server made it (to go on with it later)
 //   })                returns the virtual path the file got, with " (1)" added if the name was taken; throws an Error with the reason (and
-//                     its .status, if the server answered). A failed chunk leaves what was sent on the server, to go on with (resume).
+//                     its .status, if the server answered).
+//
+// After anything that went wrong, it asks the server how far the upload got (?upload=<id>&state) and goes on from there: a request can have
+// arrived although its answer didn't. What was sent stays on the server when it gives up, to go on with (resume). Not if the server refused
+// the file, or no longer has it: then the error's .isDiscarded is true (and .isGone, if it isn't there any more, for no reason that is known).
 (function () {
-    const MAX_ATTEMPTS = 3;
+    // How often it is tried without getting any further. The waits between double up to the longest: about a minute in all.
+    const MAX_ATTEMPTS = 9;
+    const FIRST_WAIT_MS = 500;
+    const LONGEST_WAIT_MS = 15000;
 
-    // An error that says what the server answered
-    interface StatusError extends Error {
-        status?: number;
+    // Answers that say nothing about the file itself: it may work the next time (logging in again, say), so what was sent is kept
+    const TRIED_AGAIN = [408, 409, 425, 429];
+    const KEPT = [400, 401, 423];
+
+    // How the server says an upload stands: finished (path), or how much of it there is
+    interface Standing {
+        path?: string;
+        received: number;
+        placing?: boolean;
     }
 
     function token(): string {
         return document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
     }
 
-    function failure(message: string, status?: number): StatusError {
-        const error: StatusError = new Error(message);
+    function failure(message: string, status?: number): UploadError {
+        const error: UploadError = new Error(message);
         error.status = status;
         return error;
     }
 
-    // Sends one chunk, retrying on network errors and server failures. Returns what the server answered.
-    async function sendChunk(url: string, blob: Blob, texts: Texts, signal?: AbortSignal): Promise<string> {
-        let lastError: StatusError | undefined;
-        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/octet-stream' },
-                    body: blob,
-                    signal
-                });
-                if (response.ok)
-                    return await response.text();
-                lastError = failure(fillIn(texts.serverAnswered, { status: response.status }), response.status);
-                if (response.status >= 400 && response.status < 500) {
-                    // e.g. a permission that is missing: retrying won't help
-                    throw failure((await response.text()) || lastError.message, response.status);
-                }
-            } catch (e) {
-                if (signal && signal.aborted)
-                    throw e;
-                if ((e as StatusError).status)
-                    throw e;
-                lastError = failure(texts.networkError);
-            }
-            await new Promise(resolve => setTimeout(resolve, 500 * attempt));
-        }
-        throw lastError;
-    }
-
-    // The server makes the id of an upload; it only works for the user who asked for it
-    async function startUpload(directory: string, texts: Texts, signal?: AbortSignal): Promise<string> {
+    // One request about an upload: the answer, or an error with the reason
+    async function send(url: string, texts: Texts, body?: Blob, signal?: AbortSignal): Promise<Response> {
         let response: Response;
         try {
-            response = await fetch(directory + '?upload=start', { method: 'POST', headers: { 'RequestVerificationToken': token() }, signal });
+            response = await fetch(url, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token(), ...(body ? { 'Content-Type': 'application/octet-stream' } : {}) },
+                body,
+                signal
+            });
         } catch (e) {
             if (signal && signal.aborted)
                 throw e;
             throw failure(texts.networkError);
         }
-        if (!response.ok)
-            throw failure((await response.text()) || fillIn(texts.serverAnswered, { status: response.status }), response.status);
+        if (response.ok)
+            return response;
+        // (What a proxy says of a server that can't be reached is a page of its own, and not shown)
+        const reason = response.status < 500 ? await response.text().catch(() => '') : '';
+        throw failure(reason || fillIn(texts.serverAnswered, { status: response.status }), response.status);
+    }
+
+    async function standingOf(response: Response): Promise<Standing> {
+        return response.status === 202 ? await response.json() : { path: await response.text(), received: 0 };
+    }
+
+    function wait(milliseconds: number, signal?: AbortSignal): Promise<void> {
+        return new Promise(resolve => {
+            const timer = setTimeout(resolve, milliseconds);
+            signal?.addEventListener('abort', () => {
+                clearTimeout(timer);
+                resolve();
+            }, { once: true });
+        });
+    }
+
+    // The server makes the id of an upload; it only works for the user who asked for it
+    async function startUpload(options: UploadFileOptions): Promise<string> {
+        const response = await send(options.directory + '?upload=start' + folderOf(options), options.texts, undefined, options.signal);
         return await response.text();
     }
 
-    async function uploadFile(file: File, options: UploadFileOptions): Promise<string> {
-        const { directory, chunkSize, texts, signal } = options;
-        const onBytes = options.onBytes || (() => { });
-        let id = options.resume ? options.resume.id : null;
-        let offset = options.resume ? options.resume.offset : 0;
-        const baseOf = (uploadId: string) => directory + '?upload=' + uploadId + '&name=' + encodeURIComponent(options.name || file.name)
-            + (options.folder ? '&folder=' + encodeURIComponent(options.folder) : '') + (options.unzip ? '&unzip' : '');
+    const folderOf = (options: UploadFileOptions) => options.folder ? '&folder=' + encodeURIComponent(options.folder) : '';
 
-        if (!id) {
-            id = await startUpload(directory, texts, signal);
-            if (options.onStarted)
-                options.onStarted(id);
-        }
-        try {
-            // Do-while so that an empty file still sends its one (empty) chunk
-            let answer = '';
-            do {
-                const end = Math.min(offset + chunkSize, file.size);
-                const isLast = end >= file.size;
-                try {
-                    answer = await sendChunk(baseOf(id) + '&offset=' + offset + (isLast ? '&last' : ''), file.slice(offset, end), texts, signal);
-                } catch (e) {
-                    // Going on with one the server no longer has: from the start, as a new one
-                    if ((e as StatusError).status === 409 && options.resume && offset > 0) {
-                        options.resume = null;
-                        id = await startUpload(directory, texts, signal);
-                        if (options.onStarted)
-                            options.onStarted(id);
-                        onBytes(-offset, 0);
-                        offset = 0;
-                        continue;
-                    }
-                    throw e;
+    async function uploadFile(file: File, options: UploadFileOptions): Promise<string> {
+        const { directory, chunkSize, texts, signal, resume } = options;
+        const id = resume ? resume.id : await startUpload(options);
+        if (!resume)
+            options.onStarted?.(id);
+        const address = directory + '?upload=' + id;
+        const partAddress = address + '&name=' + encodeURIComponent(options.name || file.name) + folderOf(options)
+            + (options.unzip ? '&unzip' : '');
+
+        let offset = resume ? resume.offset : 0;
+        const arrived = (received: number) => {
+            const now = Math.min(received, file.size);
+            const bytes = now - offset;
+            offset = now;
+            if (bytes !== 0)
+                options.onBytes?.(bytes, now);
+            return bytes > 0;
+        };
+
+        // Whether the server has to say how far it is, before anything is sent
+        let asks = !!resume;
+        let failures = 0;
+        for (;;) {
+            const end = Math.min(offset + chunkSize, file.size);
+            const isLast = end >= file.size;
+            try {
+                let standing: Standing;
+                if (asks)
+                    standing = await standingOf(await send(address + '&state', texts, undefined, signal));
+                else {
+                    options.onPhase?.('sending');
+                    // (An empty file has its one, empty part)
+                    const response = await send(partAddress + '&offset=' + offset + (isLast ? '&last&size=' + file.size : ''),
+                        texts, file.slice(offset, end), signal);
+                    standing = isLast ? await standingOf(response) : { received: end };
                 }
-                onBytes(end - offset, end);
-                offset = end;
-            } while (offset < file.size);
-            return answer;
-        } catch (e) {
-            // What was sent is kept to go on with, unless it can't be (refused) or isn't wanted (cancelled)
-            const status = (e as StatusError).status;
-            if ((signal && signal.aborted) || (status !== undefined && status >= 400 && status < 500))
-                abort(directory, id);
-            throw e;
+
+                if (standing.path !== undefined) {
+                    arrived(file.size);
+                    return standing.path;
+                }
+                if (standing.placing) {
+                    // (The server answers once it is done, or after a while)
+                    arrived(file.size);
+                    options.onPhase?.('placing');
+                    asks = true;
+                    failures = 0;
+                    continue;
+                }
+                if (arrived(standing.received))
+                    failures = 0;
+                else if (!asks)
+                    throw failure(texts.networkError); // (sent, but not there)
+                asks = false;
+            } catch (e) {
+                const error = e as UploadError;
+                if (signal && signal.aborted) {
+                    abort(directory, id);
+                    throw error;
+                }
+                if (error.status === 410)
+                    error.isGone = error.isDiscarded = true;
+                // (409 for a part: sent again, or the server has less than was thought. For the state: what it was refused for.)
+                const isTriedAgain = error.status === undefined || error.status >= 500
+                    || (TRIED_AGAIN.includes(error.status) && !(asks && error.status === 409));
+                if (isTriedAgain && ++failures < MAX_ATTEMPTS) {
+                    options.onPhase?.('retrying');
+                    asks = true;
+                    await wait(Math.min(FIRST_WAIT_MS * 2 ** (failures - 1), LONGEST_WAIT_MS), signal);
+                    continue;
+                }
+                if (!isTriedAgain && !error.isGone && !KEPT.includes(error.status!)) {
+                    error.isDiscarded = true;
+                    abort(directory, id);
+                }
+                throw error;
+            }
         }
     }
 

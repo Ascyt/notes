@@ -316,11 +316,13 @@
         persist();
         release = operations ? operations.hold(stored) : () => { };
 
+        let startedOver: UploadItem | null = null;
         for (let n = 0; n < queue.length; n++) {
             const item = queue[n];
+            const position = { name: item.name, number: n + 1, count: queue.length };
             try {
                 if (!item.id) {
-                    statusText.textContent = fillIn(texts.comparing, { name: item.name, number: n + 1, count: queue.length });
+                    statusText.textContent = fillIn(texts.comparing, position);
                     if (await isThereAlready(item, signal)) {
                         item.state = 'skipped';
                         skipped++;
@@ -331,7 +333,7 @@
                         continue;
                     }
                 }
-                statusText.textContent = fillIn(texts.uploading, { name: item.name, number: n + 1, count: queue.length });
+                statusText.textContent = fillIn(texts.uploading, position);
                 await uploadChunks.uploadFile(item.file!, {
                     directory,
                     chunkSize: CHUNK_SIZE,
@@ -349,22 +351,32 @@
                         item.offset = offset;
                         setBar(done, total, queue);
                         persist();
-                    }
+                    },
+                    onPhase: phase => statusText.textContent = fillIn(
+                        phase === 'placing' ? texts.placing : phase === 'retrying' ? texts.retrying : texts.uploading, position)
                 });
                 item.state = 'done';
                 uploaded++;
                 persist();
                 render();
             } catch (e) {
-                const error = e as Error & { status?: number };
+                const error = e as UploadError;
                 if (signal.aborted) {
                     cancelled(uploaded);
                     return;
                 }
-                // Refused: what the server had of it is gone. Otherwise it is kept, and Upload (or continuing later) goes on from there.
-                if (error.status !== undefined && error.status >= 400 && error.status < 500) {
+                // Nothing of it is on the server any more: it starts from the beginning. Otherwise Upload (or continuing later) goes on from
+                // where it is.
+                if (error.isDiscarded) {
+                    done -= item.offset;
                     item.id = null;
                     item.offset = 0;
+                }
+                // Not refused, only gone: started over by itself, once. It may be in place already, which comparing finds out.
+                if (error.isGone && startedOver !== item) {
+                    startedOver = item;
+                    n--;
+                    continue;
                 }
                 persist();
                 release();

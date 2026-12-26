@@ -135,10 +135,21 @@ interface UploadFileOptions {
     chunkSize: number;
     texts: Texts;
     onBytes?: (bytes: number, offset: number) => void;
+    onPhase?: (phase: 'sending' | 'retrying' | 'placing') => void;
     unzip?: boolean;
     signal?: AbortSignal;
     resume?: { id: string; offset: number } | null;
     onStarted?: (id: string) => void;
+}
+
+/** Why an upload stopped. */
+interface UploadError extends Error {
+    /** What the server answered, if it did. */
+    status?: number;
+    /** The server has nothing of it any more. */
+    isDiscarded?: boolean;
+    /** ... though it wasn't refused: cleared after a while, or how it ended was forgotten. */
+    isGone?: boolean;
 }
 
 interface UploadChunks {

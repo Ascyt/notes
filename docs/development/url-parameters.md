@@ -45,7 +45,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | (none), `DELETE` | Entry | Deletes it. |
 | `create=file\|directory` | Directory, *action* | Makes a new file or directory in it, under a name that is free (the next number added to the usual one). In a list, the file is a [new item](../usage/lists.md#a-new-item). |
 | `rename=<name>` | Entry, *action* | Renames it. |
-| `upload=start\|<id>` | Directory, *action* | An upload in pieces: `start`, then each piece with `name`, `folder` (where in it), `offset`, `last` (the last piece) and `unzip` (unzip the `.zip` or `.7z` once it is there); `abort` discards it. |
+| `upload=start\|<id>` | Directory, *action* | An upload in pieces: `start`, then each piece with `name`, `folder` (where in it), `offset`, `last` (the last piece), `size` (of the whole file, with the last piece) and `unzip` (unzip the `.zip` or `.7z` once it is there); `start` takes `folder` too, for the disk it is collected on. `state` tells how far it got, or how it ended; `abort` discards it. See [Uploads](storage-operations.md#uploads). |
 | `hashes=<name>` with `size`, `piece` | Directory, *action* | The hashes of the pieces of a file, so that an upload goes on where it stopped. |
 | `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
 | `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |

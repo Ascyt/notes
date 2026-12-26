@@ -19,6 +19,13 @@ public class UploadTexts
     public virtual string Remove => "Remove";
 
     public virtual string Uploading => "Uploading {name} ({number} of {count})";
+
+    /// <summary>All of the file is sent, and the server puts it in place, if that takes a while.</summary>
+    public virtual string Placing => "Putting {name} in place ({number} of {count})";
+
+    /// <summary>Something went wrong with the connection or the server, and it is tried again by itself.</summary>
+    public virtual string Retrying => "Interrupted, trying again: {name} ({number} of {count})";
+
     public virtual string UploadedOne => "Uploaded 1 file.";
     public virtual string UploadedMany => "Uploaded {count} files.";
 
@@ -46,7 +53,8 @@ public class UploadTexts
     public virtual string TooManyUnfinished(int max)
         => $"There are already {max} unfinished uploads. They have to be finished, or are discarded an hour after their last part arrived.";
 
-    public virtual string PartInProgress => "Another part of this upload is still being written.";
+    /// <summary>For a part that is still being written when it, or a later one, arrives.</summary>
+    public virtual string PartSentAgain => "This part of the upload was sent again meanwhile.";
     public virtual string TooLarge(string maxSize) => $"The file is too large to be uploaded (at most {maxSize}).";
     /// <summary>A folder the file is to go into is taken by something that isn't one.</summary>
     public virtual string NotAFolder(string name) => $"'{name}' is taken by something that is not a directory.";

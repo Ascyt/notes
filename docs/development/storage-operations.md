@@ -135,6 +135,25 @@ Only what was copied is deleted with the originals:
 
 What a crash interrupts is left in `_/temp/transfer` of both locations: unfinished copies, or originals whose copies are in place. If the directory held entries the user doesn't know of, they can be among the latter, so nothing there is deleted by itself.
 
+## Uploads
+
+A file is sent in parts, each a request of its own ([User input](user-input.md)), as neither the server nor a proxy takes a large one at once. The connection can be cut at any of them, and a proxy gives up on a request that takes too long (Cloudflare after 100 s) while the server still works on it. So nothing about an upload depends on whether an answer arrives:
+
+- **The parts are collected on the disk the file goes to**: in `_/temp/user/<user>` of the root or of the bridge its directory is in. (Not in the unzipped copy of an archived directory, which goes away when that is zipped, but in the location around it, which is the same disk.) Putting the finished file in place is a rename, whatever its size. Only if the target is on another disk by then (the bridges were changed meanwhile) is it copied over first, before any lock is taken.
+- **How far it got, the server says** (`?upload=<id>&state`). After anything that went wrong, and before an upload is continued, the page asks for it and goes on from there. It doesn't send again what is there already, also of a part that was cut off.
+- **A part sent again replaces the one before it.** A request that was cut off on the way can look unfinished to the server for a long time. The new one ends it, and doesn't wait for it to time out.
+- **A part never shortens what is there.** The parts of one upload are those of one file, so writing one again changes nothing. One that arrives late does no harm.
+- **It only counts as whole at its full size.** The last part says how large the file is (`size`). If less is there, the upload isn't finished, and the answer says how much there is.
+- **Putting it in place doesn't belong to a request.** Once the last part is there, it goes on by itself, also if the page is closed, with the permissions and unlocked passwords of the request that sent the last part, checked under the lock. No part is written any more from then on. The answer waits for it up to 15 s, and then says that it isn't done yet (202); the page asks again until it is.
+- **How it ended is remembered** for an hour: the path the file got, or why it was refused. The last part sent again, or asking for the state, gets that. The file is never put in place twice.
+- **Nothing that is whole is cleared as stale** while it waits to be put in place, however long that takes.
+- **After a restart**, what was sent is still there, and the page goes on. Only how the finished ones ended is forgotten: the page then starts that file over, which begins with comparing it with the one that is there, and skips it.
+- **What fails on the server** (an error on the disk) while it is put in place leaves the parts where they are, and is tried again with the next last part. What is refused is discarded.
+
+The page tries again by itself for about a minute, longer between each time, and says so. Then it stops with the reason, and keeps what was sent for **Upload** or for continuing later. It starts counting anew whenever the upload got further.
+
+In the code, `UploadService` takes the parts, `UploadInProgress` is what is known of one upload in memory, `UploadPlacer` puts it in place, and `upload-chunks.ts` is the page's side.
+
 ## Passwords and existing archives
 
 An archive can be there before the directory is turned on: put there from an as-is download or a backup, or left when the configuration was lost.

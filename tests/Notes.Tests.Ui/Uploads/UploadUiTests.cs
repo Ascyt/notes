@@ -172,6 +172,7 @@ public sealed class UploadUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
         await Input.SetInputFilesAsync([File("one.md", "first"u8.ToArray()), File("two.md", "second"u8.ToArray())]);
         await Expect(Page.Locator("#upload-modal")).ToBeVisibleAsync();
         await Expect(Page.Locator("#upload-list li")).ToHaveCountAsync(2);
+        await Expect(Page.Locator("#upload-resume-note")).ToBeHiddenAsync();
         await Page.Locator("#upload-confirm").ClickAsync();
 
         await Expect(ToastOf("success")).ToBeVisibleAsync();
