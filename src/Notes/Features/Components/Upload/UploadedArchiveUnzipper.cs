@@ -328,11 +328,12 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
             }
 
             DurableFiles.FlushDirectory(directory);
-            File.Delete(archivePath);
-            configs.FileRemoved(directory, name);
-            // Below an onLowestLevel folder, the folders that hold files now are archived right away
+            // Below an onLowestLevel folder, the folders that hold files now are archived right away. Before the archive goes: as long as it is
+            // to be unzipped, the folder around it isn't the lowest level, and what was unzipped is archived by itself
             if (reconciler is not null)
                 await reconciler.ArchiveLowestLevelAfterChangeAsync(finalPath);
+            File.Delete(archivePath);
+            configs.FileRemoved(directory, name);
         }
 
         history.AfterChange(job.User, [archivePath, finalPath, .. configs.SettingsPathsOf(Path.GetDirectoryName(archivePath)!)],

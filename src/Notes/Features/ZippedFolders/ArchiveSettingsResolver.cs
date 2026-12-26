@@ -21,11 +21,10 @@ public readonly record struct ResolvedArchive(ArchiveSettings? Settings, bool Is
 /// <summary>
 /// Whether a folder is archived, and how, from the configurations: its own <c>archive</c> (enabled, and not <c>onLowestLevel</c>), or, if it
 /// sets none (or null), that of the nearest folder above that sets one, if that one says <c>onLowestLevel</c>. Below such a folder, a folder is
-/// archived with its settings if it holds files and no folder between them does (the lowest level), or if it is archived on disk already: once
-/// archived, it stays so (even after a folder above gained files, which is then archived around it). <c>{ "enabled": false }</c> on a folder
-/// between cuts it off. The search doesn't go above a bridge, nor reach into one from above.
+/// archived with its settings if it is the lowest level (<see cref="IsLowestLevel"/>) and no folder between them is, or if it is archived on disk
+/// already: once archived, it stays so (but see <see cref="GivesWay"/>). <c>{ "enabled": false }</c> on a folder between cuts it off. The search doesn't go above a bridge, nor reach into one from above.
 /// </summary>
-public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLocations locations)
+public sealed partial class ArchiveSettingsResolver(FolderConfigStore configs, EntryLocations locations)
 {
     /// <summary>The settings the folder (its physical path, or that of its unzipped copy) is archived with now, or null.</summary>
     public ArchiveSettings? SettingsOf(string physicalDirectory)
@@ -66,8 +65,8 @@ public sealed class ArchiveSettingsResolver(FolderConfigStore configs, EntryLoca
         ArchiveSettings inherited = lowestLevel with { OnLowestLevel = false };
         if (IsArchivedOnDisk(folder))
             return new ResolvedArchive(inherited, IsCertain: true, lowestLevelFolder);
-        // The lowest level: it holds files, and none of the folders on the way is archived (it would hold this one) or holds files
-        bool isLowest = HoldsFiles(folder) && !between.Any(above => IsArchivedOnDisk(OuterOf(above)) || HoldsFiles(above));
+        // (One on the way that is archived, or is to be, holds this one in its archive)
+        bool isLowest = IsLowestLevel(folder) && !between.Any(above => IsArchivedOnDisk(OuterOf(above)) || IsLowestLevel(above));
         return isLowest ? new ResolvedArchive(inherited, IsCertain: true, lowestLevelFolder) : new ResolvedArchive(null, IsCertain: true);
     }
 

@@ -19,6 +19,7 @@
 @inject MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 @inject Notes.Features.Components.Archive.ArchiveTexts ArchiveTexts
+@inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
 
 @* The page of a directory: its breadcrumb and toolbar, then what is in it, in a group for each kind (pinned, directories, files, media, …), and
    what is done with them (upload, the selection). *@
@@ -115,6 +116,11 @@
             }
         </ul>
     </div>
+}
+
+@if (Model.HasUnencryptedFiles)
+{
+    <div id="unencrypted-files" class="alert alert-warning small" role="alert">@UnzipTexts.FilesNotEncrypted</div>
 }
 
 <div>

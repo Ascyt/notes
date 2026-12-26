@@ -43,6 +43,9 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
         {
             if (archives.MountedAt(folder) is not null || ArchivedFolders.ArchiveFileOf(folder) is not null)
                 return;
+            // (It was found without its lock: an upload that is to be unzipped may only now say so, or a folder in it be archived)
+            if (!archives.IsArchived(folder))
+                return;
 
             // Archived folders unzipped inside it are zipped first: they are mounted where it is now
             foreach (EntryLocation inner in locations.UnzippedArchives.Where(archive => IsSameOrInside(archive.MountPath!, folder)).ToList())
@@ -218,14 +221,14 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
 
     /// <summary>
     /// Null if the folder (physical) is to be turned off now. Otherwise how that ends without anything to do: done if it isn't archived (any
-    /// more), not if the configurations say it is, or can't tell.
+    /// more), not if the configurations say it is (and it doesn't give way to those in it), or can't tell.
     /// </summary>
     private OperationEnd? NothingToDo(string folder)
     {
         // (One with an archive besides other entries is an ordinary one, which an admin decides about)
         if (!resolver.IsArchivedOnDisk(folder) || archives.IsOrdinaryWithArchive(folder))
             return new OperationEnd(OperationOutcome.Done);
-        return resolver.Resolve(folder) is { IsCertain: true, Settings: null } ? null : StillArchived;
+        return resolver.Resolve(folder) is { IsCertain: true, Settings: null } || resolver.GivesWay(folder) ? null : StillArchived;
     }
 
     /// <summary>

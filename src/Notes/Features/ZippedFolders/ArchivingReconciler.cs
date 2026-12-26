@@ -44,7 +44,8 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
     /// and done the next time. The folders that couldn't be turned off or on, with how that ended.
     /// </summary>
     /// <param name="waits">
-    /// As for <see cref="ArchivingSwitch.TurnOffAsync"/>. Without it (the job), what a user cancelled turning off is left for the next start.
+    /// As for <see cref="ArchivingSwitch.TurnOffAsync"/>. Without it (the job), what a user cancelled turning off is left for the next start, and
+    /// folders that were archived around archived ones are turned off too (<see cref="ArchiveSettingsResolver.GivesWay"/>).
     /// </param>
     /// <param name="operationId">The id the page that waits for it knows turning off <paramref name="root"/> by (<see cref="StorageOperations.IdNamedBy"/>).</param>
     public async Task<Dictionary<string, OperationEnd>> ReconcileAsync(string root, bool waits = true, Guid? operationId = null)
@@ -57,7 +58,7 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
         // Turning one off brings what is in it to light (archived folders that were in its archive): looked at again, a few rounds at most
         for (int round = 0; round < 8; round++)
         {
-            (List<string> turnOff, List<string> turnOn) = Differences(root);
+            (List<string> turnOff, List<string> turnOn) = Differences(root, givingWay: !waits);
             turnOff.RemoveAll(failed.ContainsKey);
             // (Nothing inside one that couldn't be turned off: its contents are still in its copy, where they don't stay)
             turnOn.RemoveAll(folder => failed.Keys.Any(stuck => IsSameOrInside(folder, stuck)
@@ -146,7 +147,8 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
     /// lowest level below an <c>onLowestLevel</c> folder). The outermost first. Not those that hold an archive besides other entries while they
     /// aren't archived (<see cref="ArchivedFolders.IsOrdinaryWithArchive"/>): nobody turned that off.
     /// </summary>
-    private (List<string> TurnOff, List<string> TurnOn) Differences(string root)
+    /// <param name="givingWay">Whether those that were archived around archived folders are to be turned off (<see cref="ArchiveSettingsResolver.GivesWay"/>).</param>
+    private (List<string> TurnOff, List<string> TurnOn) Differences(string root, bool givingWay)
     {
         List<string> turnOff = [];
         List<string> turnOn = [];
@@ -156,7 +158,7 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
             if (configs.Get(directory).Config?.OwnArchive is { Enabled: true, OnLowestLevel: true })
                 _ = _lowestLevelFolders.TryAdd(Normalize(directory), 0);
             ResolvedArchive resolved = resolver.Resolve(directory);
-            if (onDisk && resolved is { IsCertain: true, Settings: null })
+            if (onDisk && (resolved is { IsCertain: true, Settings: null } || (givingWay && resolver.GivesWay(directory))))
                 turnOff.Add(directory);
             else if (!onDisk && resolved.Settings is not null && !archives.IsLocation(directory) && !locations.HoldsBridge(directory))
                 turnOn.Add(directory);

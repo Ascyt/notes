@@ -32,7 +32,8 @@ public static partial class ConfigText
     /// The text of a configuration that was never written: it sets nothing beyond what the folder above does, keeps the folder in the
     /// history (unless <paramref name="gitignore"/>), and has an entry for every file.
     /// </summary>
-    public static string Default(IEnumerable<string> fileNames, SemVersion version, bool gitignore = false)
+    /// <param name="leavesArchiveToAbove">Whether a folder above decides about archiving it (<c>onLowestLevel</c>): <c>"archive": null</c> then.</param>
+    public static string Default(IEnumerable<string> fileNames, SemVersion version, bool gitignore = false, bool leavesArchiveToAbove = false)
     {
         StringBuilder text = new();
         text.Append($$"""
@@ -47,7 +48,7 @@ public static partial class ConfigText
                         "password": null,
                         // {{ArchiveComment[0]}}
                         // {{ArchiveComment[1]}}
-                        {{DisabledArchive}},
+                        {{(leavesArchiveToAbove ? InheritedArchive : DisabledArchive)}},
                         // {{OptionsComment[0]}}
                         // {{OptionsComment[1]}}
                         {{NoOptions}},
@@ -285,8 +286,11 @@ public static partial class ConfigText
             return null;
         }
 
-        return InsertBeforeFiles(text, [ConfigParser.ArchiveKey], ArchiveComment, $"\"{ConfigParser.ArchiveKey}\": null");
+        return InsertBeforeFiles(text, [ConfigParser.ArchiveKey], ArchiveComment, InheritedArchive);
     }
+
+    /// <summary>What a folder says that leaves it to the folder above.</summary>
+    private const string InheritedArchive = $"\"{ConfigParser.ArchiveKey}\": null";
 
     /// <summary>What a folder that isn't archived says, with every setting at its default (principle 21).</summary>
     private const string DisabledArchive

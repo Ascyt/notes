@@ -84,6 +84,7 @@ Asked with `AccessTree.GetConfigAccess`, which also needs the entry to be openab
 - **Entries of `files` are left out** of a directory's configuration unless the user, for that file, is [listed](#listed-whether-the-entry-is-in-the-listing-of-its-directory) it, has `Read`, and has the level they open the directory's with. This says nothing about there being such entries: the page tells every non-admin that some may be missing. Entries left out are put back as they were on saving, and an entry sent for one of them is refused like one for a file that isn't there.
 - **The physical path** is not shown, nor the names of entries below that an error would name if the user couldn't find them by themselves.
 - **`onLowestLevel`** changes the configurations of the directories below, so turning it on needs `ReadAndWrite` on every one of them (403 otherwise, without naming one).
+- **Archiving a directory inside an archived one** never has the outer one turned off (and so decrypted), as only directories archived by the same `onLowestLevel` directory do that ([Only the lowest directories](../administration/archived-directories.md#only-the-lowest-directories)). Moving such a one into it does: who may write there can so have the files directly in the directory lie on the disk unencrypted. They could read and change them anyway; nobody else can read anything more through the app.
 - The rest is as for admins: changing or removing a password needs it unlocked, a new one counts for admins too.
 
 ### Keywords: the keywords of the entry

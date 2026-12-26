@@ -61,6 +61,9 @@ public sealed class ArchivedFolders(EntryLocations locations, ArchiveSettingsRes
     public bool IsEncrypted(string physicalDirectory)
         => resolver.SettingsOf(physicalDirectory) is { Encrypted: true };
 
+    /// <inheritdoc cref="ArchiveSettingsResolver.LeavesFilesUnencrypted"/>
+    public bool LeavesFilesUnencrypted(string physicalDirectory) => resolver.LeavesFilesUnencrypted(physicalDirectory);
+
     /// <summary>The unzipped copy mounted for the folder (its physical path), or null if it is zipped (or not archived).</summary>
     public EntryLocation? MountedAt(string folderPath)
         => locations.UnzippedArchives.FirstOrDefault(archive => IsSame(archive.MountPath!, folderPath));

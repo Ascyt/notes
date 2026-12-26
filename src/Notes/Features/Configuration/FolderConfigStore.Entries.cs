@@ -136,7 +136,8 @@ public sealed partial class FolderConfigStore
             return true;
         try
         {
-            string text = ConfigText.Default(FileNamesOf(physicalDirectory), reader.ConfigMigrator.Current, IsLeftOutOfHistory(physicalDirectory));
+            string text = ConfigText.Default(FileNamesOf(physicalDirectory), reader.ConfigMigrator.Current, IsLeftOutOfHistory(physicalDirectory),
+                LeavesArchiveToAbove(physicalDirectory));
             WriteText(physicalDirectory, text);
             return true;
         }
@@ -153,6 +154,18 @@ public sealed partial class FolderConfigStore
         for (string? folder = locations.ParentOf(physicalDirectory); folder is not null; folder = locations.ParentOf(folder))
             if (Get(folder).Config is { } config)
                 return config.Gitignore;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a folder above decides about archiving the folder: the nearest one that says anything says <c>onLowestLevel</c>. A new
+    /// configuration then leaves it to that one, as any other value would take the folder, and what is below it, out.
+    /// </summary>
+    public bool LeavesArchiveToAbove(string physicalDirectory)
+    {
+        for (string? folder = locations.ParentOf(physicalDirectory); folder is not null; folder = locations.ParentOf(folder))
+            if (Get(folder).Config?.OwnArchive is { } archive)
+                return archive is { Enabled: true, OnLowestLevel: true };
         return false;
     }
 

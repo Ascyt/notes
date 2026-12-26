@@ -24,6 +24,10 @@ public class UnzipTexts
     /// <summary>The bar after the name of an archived folder that is being zipped now (in the listing).</summary>
     public virtual string ZippingNow => "Being zipped: opening it stops that";
 
+    /// <summary>Over the listing of a directory whose directories are encrypted, but which holds files itself.</summary>
+    public virtual string FilesNotEncrypted
+        => "The files directly in this directory aren't encrypted, only the directories in it are. Files in a directory of their own are encrypted.";
+
     /// <summary>The archive button of the navbar (<see cref="ZipHandler"/>).</summary>
     public virtual string ZipAll => "Zip the archived folders that are unzipped now";
 

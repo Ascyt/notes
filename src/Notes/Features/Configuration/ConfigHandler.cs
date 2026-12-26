@@ -63,7 +63,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         {
             // (A zipped folder's files are in its archive, whose own name is no file's)
             IEnumerable<string> fileNames = archives.IsZipped(folder) ? [] : FolderConfigStore.FileNamesOf(folder);
-            defaultText = ConfigText.Default(forUsers.ShownNames(user, folder, fileNames), migrator.Current, store.IsLeftOutOfHistory(folder));
+            defaultText = ConfigText.Default(forUsers.ShownNames(user, folder, fileNames), migrator.Current, store.IsLeftOutOfHistory(folder),
+                store.LeavesArchiveToAbove(folder));
             contents = saved is null ? defaultText : forUsers.ShownTo(user, folder, saved);
         }
 
@@ -348,7 +349,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         // The entry goes into the configuration of the folder (made now if it has none), whose other entries and comments stay
         string folder = Path.GetDirectoryName(physicalPath)!;
         string name = Path.GetFileName(physicalPath);
-        string folderText = store.ReadText(folder) ?? ConfigText.Default(FolderConfigStore.FileNamesOf(folder), migrator.Current, store.IsLeftOutOfHistory(folder));
+        string folderText = store.ReadText(folder) ?? ConfigText.Default(FolderConfigStore.FileNamesOf(folder), migrator.Current, store.IsLeftOutOfHistory(folder),
+            store.LeavesArchiveToAbove(folder));
         string? withPassword = ConfigText.SetFileBody(folderText, name, text);
         if (withPassword is null)
             return Failed(StatusCodes.Status409Conflict,

@@ -179,6 +179,11 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>Whether it is archived encrypted (the zip button is the shield then).</summary>
     public bool IsEncryptedArchive { get; init; }
 
+    /// <summary>
+    /// Whether files in the listing lie on the disk unencrypted while the directories in it are encrypted: told to who can change something here.
+    /// </summary>
+    public bool HasUnencryptedFiles { get; private set; }
+
     /// <summary>Whether the user is an admin: the page has the way to the permissions of the directory, and to what isn't listed.</summary>
     public bool IsAdmin { get; init; }
 
@@ -382,6 +387,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         }
 
         CreateDeniedReason = tree.CreateDeniedReason(Viewer, PhysicalPath);
+        // (Only by what the user sees: that there are others is not said. An archive that is still to be unzipped won't stay a file.)
+        HasUnencryptedFiles = !IsReadOnly && files.Any(file => file.UnzipProgress is null && IsShown(file))
+                              && Archives?.LeavesFilesUnencrypted(PhysicalPath) == true;
     }
 
     /// <summary>

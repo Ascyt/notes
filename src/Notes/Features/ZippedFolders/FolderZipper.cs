@@ -335,6 +335,8 @@ public sealed class FolderZipper(EntryLocations locations, FolderArchiver archiv
     {
         FolderState state = states.StateOf(folderPath);
         return states.IsIdle(state) && state.Gate.CurrentCount != 0
-               && !problemFinder.ProblemsOf(folderPath).Any(problem => problem.Kind is FolderProblemKind.ArchiveChanged or FolderProblemKind.NeedsPassword);
+               && !problemFinder.ProblemsOf(folderPath).Any(problem => problem.Kind is FolderProblemKind.ArchiveChanged or FolderProblemKind.NeedsPassword)
+               // (To be an ordinary one again as soon as it can be, rather than zipped with the archived ones in it)
+               && (state.TurningOffCancelled || !resolver.IsAroundArchived(folderPath));
     }
 }
