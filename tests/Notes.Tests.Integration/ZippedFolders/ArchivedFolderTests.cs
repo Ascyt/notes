@@ -332,14 +332,14 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     [Fact]
-    public async Task Renaming_it_while_it_is_unzipped_zips_it_first_and_it_moves_with_its_archive()
+    public async Task Renaming_it_before_it_was_ever_zipped_it_stays_archived_and_unzipped()
     {
         await ArchiveVaultAsync();
 
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/vault?rename=renamed", ""));
 
         Assert.False(Directory.Exists(Outer));
-        Assert.True(File.Exists(Tree.Physical("docs/renamed/_.7z")));
+        Assert.NotNull(Archives.MountedAt(Tree.Physical("docs/renamed")));
         Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/renamed/note.md"));
     }
 
@@ -394,7 +394,6 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         await AssertStatus(HttpStatusCode.OK, await TransferAsync(Users.Admin, "move", "team", "docs/vault"));
 
         Assert.False(Directory.Exists(Outer));
-        Assert.True(File.Exists(Tree.Physical("team/vault/_.7z")));
         Assert.Equal("more", await ContentsOf(Users.Admin, "/team/vault/deeper/more.md"));
         Assert.True(Archives.IsArchived(Tree.Physical("team/vault")));
     }
@@ -738,7 +737,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
     }
 
     [Fact]
-    public async Task Zipping_that_a_move_or_delete_waits_for_is_not_stopped_by_opening()
+    public async Task Zipping_that_a_move_waits_for_is_not_stopped_by_opening()
     {
         await ArchiveVaultAsync();
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();

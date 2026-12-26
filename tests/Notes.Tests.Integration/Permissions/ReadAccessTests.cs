@@ -101,7 +101,7 @@ public sealed class ReadAccessTests(NotesAppFactory app) : IntegrationTest(app)
         Assert.Contains("href=\"/mixed/open.md\"", body);
         Assert.Contains("data-path=\"mixed/open.md\"", body);
         // Never the configuration
-        Assert.DoesNotContain(".config.json", body);
+        Assert.DoesNotContain(".config.json", WithoutUploadNames(body));
     }
 
     [Fact]

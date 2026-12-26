@@ -410,7 +410,7 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
             sizes.Add(SizeOfTrash(left));
         }
         int total = sizes.Sum(size => size.Files);
-        logger.LogInformation("Deleting {count} folder(s) with {files} file(s) which zipping or unzipping left when the app stopped; each file is "
+        logger.LogInformation("Deleting {count} folder(s) with {files} file(s) which nobody needs any more; each file is "
             + "overwritten {passes} time(s) first", leftovers.Count, total, OverwritePasses);
 
         Stopwatch stopwatch = Stopwatch.StartNew();
@@ -468,6 +468,22 @@ public sealed class FolderArchiver(ILogger<FolderArchiver> logger, ArchivesConfi
             work.Begin(WorkPhases.DeletingEntries, files, shred ? toOverwrite : 0, shred ? WorkPhases.OverwritingEntries : null);
             DeleteTrash(trash, afterDeletingSome: null, shred, work);
         }
+    }
+
+    /// <summary>Renames the directory to where what is deleted goes, so that it is gone at once: a crash leaves it to the next start.</summary>
+    /// <returns>Where it is now.</returns>
+    internal string TakeAway(string workDirectory, string directory)
+    {
+        string trash = Path.Combine(workDirectory, TrashName, Guid.NewGuid().ToString("N"));
+        CopyMoveMarker.Rename(directory, trash);
+        return trash;
+    }
+
+    /// <summary>Deletes what <see cref="TakeAway"/> renamed, without overwriting it. What can't be is left to the next start.</summary>
+    internal void DeleteTakenAway(string directory, WorkProgress work)
+    {
+        work.Begin(WorkPhases.DeletingEntries, SizeOfTrash(directory).Files);
+        DeleteTrash(directory, afterDeletingSome: null, shred: false, work);
     }
 
     // ---- The work directory

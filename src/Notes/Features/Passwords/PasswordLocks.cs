@@ -177,6 +177,16 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
     }
 
     /// <summary>
+    /// What is in the directory (physical) is in another one now, for as long as the app runs: what the browser of the request had unlocked there
+    /// stays so.
+    /// </summary>
+    public void TreeMoved(string from, string to)
+    {
+        if (accessor.HttpContext is { } context)
+            unlocks.TreeMoved(context, from, to);
+    }
+
+    /// <summary>
     /// How long the request has to wait before a password it brought along in the header can be checked, if one couldn't be because of too
     /// many wrong ones; null otherwise.
     /// </summary>

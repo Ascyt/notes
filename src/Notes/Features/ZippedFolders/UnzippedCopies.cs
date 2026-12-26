@@ -31,9 +31,10 @@ public sealed class UnzippedCopies(EntryLocations locations, FolderConfigStore c
     }
 
     /// <summary>Takes the copy away from where it is mounted, with those unzipped inside it. Its history is closed first.</summary>
-    internal void Unmount(EntryLocation mounted)
+    /// <param name="commitsHistory">Whether what is pending in its history is committed first (not worth it if it is deleted).</param>
+    internal void Unmount(EntryLocation mounted, bool commitsHistory = true)
     {
-        history.ArchiveZipping(mounted);
+        history.ArchiveZipping(mounted, commitsHistory);
         // (The innermost first)
         foreach (EntryLocation unmounted in archives.UnzippedInside(mounted).Append(mounted))
         {

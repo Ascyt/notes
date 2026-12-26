@@ -125,7 +125,7 @@ public sealed class ListDefinitionTests(NotesAppFactory app) : IntegrationTest(a
 
         foreach (TestUser user in new[] { Users.Alice, Users.Admin })
         {
-            Assert.DoesNotContain(ListDefinitions.FileName, await BodyOf(await Client.GetAsync(user, "/docs")));
+            Assert.DoesNotContain(ListDefinitions.FileName, WithoutUploadNames(await BodyOf(await Client.GetAsync(user, "/docs"))));
             foreach (string query in new[] { "", "?raw", "?download", "?edit", "?config" })
                 await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/" + File + query));
             await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(user, "/" + File, "{}"));

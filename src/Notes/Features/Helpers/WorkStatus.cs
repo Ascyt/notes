@@ -135,13 +135,13 @@ public static class WorkSteps
             WorkPhases.DeletingOriginals];
 
     public static readonly IReadOnlyList<string> Deleting =
-        [WorkPhases.CheckingEntries, WorkPhases.ZippingInside, WorkPhases.DeletingEntries];
+        [WorkPhases.CheckingEntries, WorkPhases.DeletingEntries];
 
     public static readonly IReadOnlyList<string> PuttingIntoArchived = [WorkPhases.MovingEntries];
     public static readonly IReadOnlyList<string> DeletingForGood = [WorkPhases.DeletingEntries];
 
     public static readonly IReadOnlyList<string> Renaming =
-        [WorkPhases.CheckingEntries, WorkPhases.ZippingInside, WorkPhases.RenamingEntry];
+        [WorkPhases.CheckingEntries, WorkPhases.RenamingEntry];
 
     public static readonly IReadOnlyList<string> TurningOff =
         [WorkPhases.ZippingInside, WorkPhases.Unzipping, WorkPhases.Placing, WorkPhases.MovingBack];

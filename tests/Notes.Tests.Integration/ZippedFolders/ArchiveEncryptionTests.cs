@@ -309,37 +309,64 @@ public sealed class ArchiveEncryptionTests() : PasswordTest(new NotesAppFactory(
     }
 
     [Fact]
-    public async Task Renaming_it_unzipped_with_its_password_forgotten_asks_for_it_and_then_works()
+    public async Task Renaming_it_unzipped_needs_no_password_to_zip_it()
     {
         await EncryptedVaultAsync();
         (_, string? cookie) = await UnlockAsync(Users.Alice, "/docs/vault", Secret);
         Passwords.Forget(Vault);
 
-        HttpResponseMessage asked = await PostWithCookieAsync(Users.Alice, "/docs/vault?rename=renamed", cookie!);
+        await AssertStatus(HttpStatusCode.OK, await PostWithCookieAsync(Users.Alice, "/docs/vault?rename=renamed", cookie!));
 
-        await AssertPasswordRequired("/docs/vault", asked);
-        Assert.NotNull(Archives.MountedAt(Vault));
-        // The page sends it again once the password is typed
-        await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Alice, HttpMethod.Post, "/docs/vault?rename=renamed", Secret));
         Assert.False(Directory.Exists(Vault));
-        Assert.True(File.Exists(Tree.Physical("docs/renamed/_.7z")));
+        Assert.NotNull(Archives.MountedAt(Tree.Physical("docs/renamed")));
     }
 
     [Fact]
-    public async Task Deleting_what_holds_it_unzipped_with_its_password_forgotten_asks_for_it_and_then_works()
+    public async Task Renamed_unzipped_it_is_encrypted_later_with_the_password_the_app_still_knows()
+    {
+        await EncryptedVaultAsync();
+
+        await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Alice, HttpMethod.Post, "/docs/vault?rename=renamed", Secret));
+
+        string renamed = Tree.Physical("docs/renamed");
+        Assert.True(Passwords.Knows(renamed));
+        Assert.False(Passwords.Knows(Vault));
+        Assert.True(await FolderZipper.ZipAsync(renamed));
+        Assert.True(File.Exists(Path.Combine(renamed, "_.7z")));
+        // (Nothing needs it any more)
+        Assert.False(Passwords.Knows(renamed));
+    }
+
+    [Fact]
+    public async Task Deleted_unzipped_what_was_readable_in_it_is_overwritten_and_its_password_forgotten()
+    {
+        await EncryptedVaultAsync();
+        string copy = Archives.MountedAt(Vault)!.PhysicalPath;
+
+        await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Admin, HttpMethod.Delete, "/docs/vault", Secret));
+
+        Assert.False(Directory.Exists(copy));
+        Assert.False(Passwords.Knows(Vault));
+        // (Behind the answer)
+        DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (Directory.EnumerateFileSystemEntries(Tree.Physical("_/temp/zipping/deleting")).Any())
+        {
+            Assert.True(DateTime.UtcNow < end, "It is deleted");
+            await Task.Delay(20, Cancellation);
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_what_holds_it_unzipped_needs_no_password_to_zip_it()
     {
         await EncryptedVaultAsync();
         (_, string? cookie) = await UnlockAsync(Users.Admin, "/docs/vault", Secret);
         Passwords.Forget(Vault);
 
         AntiforgeryTokens tokens = App.TokensFor(Users.Admin);
-        HttpResponseMessage asked = await Client.SendAsync(Users.Admin, HttpMethod.Delete, "/docs", antiforgery: false,
-            headers: new Dictionary<string, string> { ["Cookie"] = cookie + "; " + tokens.Cookie, [tokens.HeaderName] = tokens.RequestToken });
+        await AssertStatus(HttpStatusCode.OK, await Client.SendAsync(Users.Admin, HttpMethod.Delete, "/docs", antiforgery: false,
+            headers: new Dictionary<string, string> { ["Cookie"] = cookie + "; " + tokens.Cookie, [tokens.HeaderName] = tokens.RequestToken }));
 
-        await AssertPasswordRequired("/docs/vault", asked);
-        Assert.True(Directory.Exists(Vault));
-        Assert.NotNull(Archives.MountedAt(Vault));
-        await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Admin, HttpMethod.Delete, "/docs", Secret));
         Assert.False(Directory.Exists(Tree.Physical("docs")));
     }
 

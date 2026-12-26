@@ -183,23 +183,23 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
     }
 
     [Fact]
-    public async Task What_is_zipped_for_a_rename_is_shown_under_it_and_its_cancel_is_disabled_once_it_finishes()
+    public async Task What_is_zipped_for_a_move_is_shown_under_it_and_its_cancel_is_disabled_once_it_finishes()
     {
         await OpenAsync("/docs");
         StorageOperations operations = App.Services.GetRequiredService<StorageOperations>();
-        using WorkProgress work = new(WorkSteps.Renaming);
+        using WorkProgress work = new(WorkSteps.MovingWithinLocation);
         work.Begin(WorkPhases.ZippingInside);
-        using RunningOperation renaming = operations.Begin(OperationKind.Renaming, Tree.Physical("docs"), work, Users.Alice.ToPrincipal(), announced: false);
+        using RunningOperation moving = operations.Begin(OperationKind.Moving, Tree.Physical("docs"), work, Users.Alice.ToPrincipal(), announced: false);
         using WorkProgress zipping = new(WorkSteps.Zipping);
         zipping.Begin(WorkPhases.Checking, files: 4);
         zipping.Add(files: 1);
         RunningOperation part = operations.Begin(OperationKind.Zipping, Tree.Physical("docs"), zipping,
-            context: OperationContext.For(renaming.Operation), announced: false);
-        // As a rename of the page does it, until the test lets it go
+            context: OperationContext.For(moving.Operation), announced: false);
+        // As a move of the page does it, until the test lets it go
         _ = await Page.EvaluateAsync("""
-            id => { whileBusy(cover => { cover.follow(id); return new Promise(resolve => window.endRename = resolve); },
-                { blockPage: true, message: 'Renaming' }); }
-            """, renaming.Operation.Id.ToString());
+            id => { whileBusy(cover => { cover.follow(id); return new Promise(resolve => window.endMove = resolve); },
+                { blockPage: true, message: 'Moving' }); }
+            """, moving.Operation.Id.ToString());
         ILocator cover = Page.Locator("#busy-overlay");
 
         // The step it is at can't be counted: a spinner. The part has a bar of its own.
@@ -211,12 +211,12 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
 
         part.Dispose();
         work.Finish();
-        work.Begin(WorkPhases.RenamingEntry);
+        work.Begin(WorkPhases.MovingEntries);
         await MoveClockUntilAsync(async () => await cover.Locator("#busy-overlay-cancel").IsDisabledAsync());
         await Expect(cover.Locator("#busy-overlay-cancel")).ToHaveAttributeAsync("title", new OperationTexts().IsFinishing);
         await Expect(cover.Locator("#busy-overlay-part")).ToBeHiddenAsync();
 
-        _ = await Page.EvaluateAsync("() => window.endRename()");
+        _ = await Page.EvaluateAsync("() => window.endMove()");
         await Expect(cover).ToBeHiddenAsync();
     }
 

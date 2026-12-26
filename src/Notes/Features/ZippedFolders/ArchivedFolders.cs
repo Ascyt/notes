@@ -15,6 +15,7 @@ namespace Notes.Features.ZippedFolders;
 /// <item><see cref="FolderUses"/>: what uses an unzipped folder, which keeps it from being zipped.</item>
 /// <item><see cref="FolderUnzipper"/> and <see cref="FolderZipper"/>: when a folder is unzipped and zipped. How, so that nothing is ever lost, is in
 /// <see cref="FolderArchiver"/>.</item>
+/// <item><see cref="UnzippedCopyMover"/>: takes unzipped copies along when what they are in is renamed, moved or deleted.</item>
 /// <item><see cref="UnzippedCopies"/>: mounts an unzipped copy where its folder is, with its history.</item>
 /// <item><see cref="ArchivingSwitch"/>: turns archiving on and off; <see cref="ArchivingReconciler"/>: does so wherever the configurations say it.</item>
 /// <item><see cref="ArchivedFolderRecovery"/>: what is done at the start, after a crash.</item>
@@ -95,7 +96,9 @@ public sealed class ArchivedFolders(EntryLocations locations, ArchiveSettingsRes
     /// </summary>
     public bool IsZipped(string folderPath)
         // (What the configurations say first: for a folder that isn't archived, which most aren't, nothing is looked for on disk)
-        => IsArchived(folderPath) && MountedAt(folderPath) is null
+        // (While its copy is taken along, the same: what needs what is in it waits for the gate, rather than finding it empty)
+        => (states.Find(folderPath) is { } state && Volatile.Read(ref state.IsMoving))
+           || IsArchived(folderPath) && MountedAt(folderPath) is null
            && (ZipStatusOf(folderPath) is not null || ArchiveFileOf(folderPath) is not null);
 
     /// <summary>

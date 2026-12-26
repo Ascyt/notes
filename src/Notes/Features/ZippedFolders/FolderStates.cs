@@ -30,6 +30,9 @@ internal sealed class FolderState
     /// <summary>The zipping that runs now (null otherwise).</summary>
     public ZipJob? Zipping;
 
+    /// <summary>Its unzipped copy is being taken along to (or from) here (<see cref="UnzippedCopyMover"/>): not mounted, but it still counts.</summary>
+    public bool IsMoving;
+
     /// <summary>Why zipping it failed the last time, until it works: the job tries again every minute, which isn't told anew.</summary>
     public OperationReason? LastFailure;
 

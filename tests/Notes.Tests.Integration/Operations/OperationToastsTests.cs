@@ -156,11 +156,13 @@ public sealed class OperationToastsTests() : IntegrationTest(new NotesAppFactory
     [Fact]
     public async Task What_is_zipped_for_a_move_is_listed_under_it_and_not_told_on_its_own()
     {
+        // (Into another archived one, which is a location of its own while it is unzipped: within one, nothing is zipped)
+        await ArchivedAsync("outer");
         await ArchivedAsync("docs/arch");
         LiveClient page = await PageAsync(Users.Admin, "");
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
 
-        Task<HttpResponseMessage> move = TransferAsync(Users.Admin, "move", "team", "docs/arch");
+        Task<HttpResponseMessage> move = TransferAsync(Users.Admin, "move", "outer", "docs/arch");
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
         JsonElement list = await page.WaitForAsync(OperationsLiveUpdates.MessageName, sent => sent.GetArrayLength() == 2, Cancellation);
         JsonElement moving = list.EnumerateArray().Single(operation => operation.GetProperty("partOf").ValueKind == JsonValueKind.Null);
@@ -171,18 +173,20 @@ public sealed class OperationToastsTests() : IntegrationTest(new NotesAppFactory
         release.Set();
 
         await AssertStatus(HttpStatusCode.OK, await move);
-        Assert.Equal(["Moving into /team: started by you", "Moving into /team: done, 1 entry"], await ToastsOf(page, 2));
+        Assert.Equal(["Moving into /outer: started by you", "Moving into /outer: done, 1 entry"], await ToastsOf(page, 2));
     }
 
     [Fact]
     public async Task Cancelling_a_move_stops_the_zipping_that_is_part_of_it_and_changes_nothing()
     {
+        // (Into another archived one, which is a location of its own while it is unzipped: within one, nothing is zipped)
+        await ArchivedAsync("outer");
         await ArchivedAsync("docs/arch");
         LiveClient admin = await PageAsync(Users.Admin, "");
         LiveClient alice = await PageAsync(Users.Alice, "docs");
         (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldZippingOnceWritten();
 
-        Task<HttpResponseMessage> move = TransferAsync(Users.Alice, "move", "team", "docs/arch");
+        Task<HttpResponseMessage> move = TransferAsync(Users.Alice, "move", "outer", "docs/arch");
         Assert.True(reached.Wait(TimeSpan.FromSeconds(30), Cancellation));
         // (Asked for with the part: what it is for is what is cancelled)
         StorageOperation part = Assert.Single(Operations.Running, operation => operation.PartOf is not null);
@@ -191,9 +195,9 @@ public sealed class OperationToastsTests() : IntegrationTest(new NotesAppFactory
 
         await AssertStatus(HttpStatusCode.Conflict, await move);
         Assert.NotNull(Archives.MountedAt(Tree.Physical("docs/arch")));
-        Assert.False(Tree.Exists("team/arch"));
-        Assert.Equal("Moving into /team: cancelled by you", (await ToastsOf(admin, 2))[1]);
-        Assert.Equal("Moving into /team: cancelled by admin", (await ToastsOf(alice, 2))[1]);
+        Assert.False(Directory.Exists(Path.Combine(Archives.MountedAt(Tree.Physical("outer"))!.PhysicalPath, "arch")));
+        Assert.Equal("Moving into /outer: cancelled by you", (await ToastsOf(admin, 2))[1]);
+        Assert.Equal("Moving into /outer: cancelled by admin", (await ToastsOf(alice, 2))[1]);
     }
 
     [Fact]
@@ -208,17 +212,16 @@ public sealed class OperationToastsTests() : IntegrationTest(new NotesAppFactory
     }
 
     [Fact]
-    public async Task A_rename_is_told_only_if_something_is_zipped_for_it()
+    public async Task A_rename_is_done_at_once_and_not_told_also_of_an_unzipped_archived_folder()
     {
         Tree.File("docs/plain/note.md", "inside");
         await ArchivedAsync("docs/arch");
         LiveClient page = await PageAsync(Users.Alice, "docs");
 
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/plain?rename=plainer", ""));
-        _ = await ToastsOf(page, 0);
-
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/arch?rename=renamed", ""));
-        Assert.Equal(["Renaming /docs/arch: started by you", "Renaming /docs/arch: done"], await ToastsOf(page, 2));
+
+        _ = await ToastsOf(page, 0);
         Assert.Empty(Operations.Running);
     }
 

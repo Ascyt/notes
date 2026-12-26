@@ -87,20 +87,21 @@ public sealed class HistoryService : IDisposable
     /// An archived folder is about to be zipped: what is pending in it is committed, and its repository closed, so that the archive holds it as
     /// it is and nothing in it is open. Its history (and those of the folders unzipped inside it) is no longer kept until it is unzipped again.
     /// </summary>
-    public void ArchiveZipping(EntryLocation archive)
+    /// <param name="commits">False for one that is deleted: its history goes with it.</param>
+    public void ArchiveZipping(EntryLocation archive, bool commits = true)
     {
         // Opened in the background and not done yet: first that, so that its repository isn't opened after the archive was written
         foreach ((string path, Task opening) in _opening)
             if (IsSameOrInside(path, archive.PhysicalPath))
                 opening.Wait();
-        Close(archive);
+        Close(archive, commits);
     }
 
     private static bool IsSameOrInside(string path, string folder)
         => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
            || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private void Close(EntryLocation archive)
+    private void Close(EntryLocation archive, bool commits)
         => Run(() =>
         {
             // (One unzipped inside it is in its unzipped copy, in its own _/temp/unzipped)
@@ -113,7 +114,8 @@ public sealed class HistoryService : IDisposable
             {
                 try
                 {
-                    history.Commit(CommitReason.Zipping);
+                    if (commits)
+                        history.Commit(CommitReason.Zipping);
                 }
                 finally
                 {

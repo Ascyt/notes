@@ -15,14 +15,14 @@ namespace Notes.Features.ZippedFolders;
 /// </summary>
 public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchiver archiver, FolderStates states, ArchivedFolders archives,
     UnzippedCopies copies, FolderContentsMover contentsMover, ArchivingSwitch archivingSwitch, ArchivingReconciler reconciler,
-    IHostApplicationLifetime lifetime, ILogger<ArchivedFolderRecovery> logger, StorageOperations? operations = null)
+    UnzippedCopyMover copyMover, LeftoverDeletion leftoverDeletion, ILogger<ArchivedFolderRecovery> logger, StorageOperations? operations = null)
 {
     /// <summary>
     /// Finds what zipping, unzipping or turning archiving on left when the app stopped, in every location, and puts it right: half done work
     /// is deleted, copies that are there are mounted (they hold everything), and a folder that was being turned into an archived one gets its
     /// configuration back. Folders whose archiving is on but that weren't converted yet are converted. Runs before the first request; but
     /// deleting what is left in the work directories (overwriting each file, which takes long with many) runs behind the start, as an
-    /// operation of the list (<see cref="DeleteLeftoversInBackground"/>).
+    /// operation of the list (<see cref="LeftoverDeletion"/>).
     /// </summary>
     public async Task RecoverAsync()
     {
@@ -30,53 +30,18 @@ public sealed class ArchivedFolderRecovery(EntryLocations locations, FolderArchi
         List<EntryLocation> roots = [.. locations.All.Where(location => !location.IsArchive)];
         foreach (EntryLocation location in roots)
             await RecoverInAsync(location, leftovers);
-        DeleteLeftoversInBackground(leftovers);
+        leftoverDeletion.DeleteInBackground(leftovers);
 
         // What the configurations say now, also where they were changed while the app didn't run (or it stopped right after one was saved)
         await reconciler.ReconcileEverywhereAsync();
-    }
-
-    /// <summary>
-    /// Overwrites and deletes what zipping and unzipping left (found by <see cref="FolderArchiver.FindLeftovers"/>) without keeping the start
-    /// waiting: nothing of it is used (the archive or the copy hold everything), so nothing needs it gone first. In the list of operations
-    /// while it runs, for admins; stopped when the app stops, what is left is found again at the next start.
-    /// </summary>
-    private void DeleteLeftoversInBackground(List<string> leftovers)
-    {
-        if (leftovers.Count == 0)
-            return;
-
-        WorkProgress work = new(WorkSteps.DeletingLeftovers, lifetime.ApplicationStopping);
-        Operations.RunningOperation? operation = operations?.Begin(Operations.OperationKind.DeletingLeftovers, locations.Root.PhysicalPath, work,
-            adminsOnly: true);
-        logger.LogInformation("Deleting what zipping and unzipping left ({count} folder(s)) in the background; the app starts meanwhile", leftovers.Count);
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                archiver.DeleteLeftovers(leftovers, work);
-            }
-            catch (OperationCanceledException)
-            {
-                logger.LogInformation("Stopped deleting what zipping and unzipping left; what is left is deleted at the next start");
-            }
-            catch (Exception e)
-            {
-                logger.LogError(e, "Could not delete what zipping and unzipping left; it is deleted at the next start");
-                operation?.EndAs(Operations.OperationEnd.Failed(e));
-            }
-            finally
-            {
-                operation?.Dispose();
-                work.Dispose();
-            }
-        });
     }
 
     private async Task RecoverInAsync(EntryLocation location, List<string> leftovers)
     {
         string data = location.DataDirectory;
         logger.LogInformation("Recovering archived folders in {location}: looking at what zipping and unzipping left", location.PhysicalPath);
+        // (First: what it puts into place is looked for below, and what it takes away is one of the leftovers)
+        copyMover.Recover(location);
         leftovers.AddRange(archiver.FindLeftovers(Path.Combine(data, "temp", ArchivedFolders.ZippingKind)));
         contentsMover.RecoverTurningOff(location);
 

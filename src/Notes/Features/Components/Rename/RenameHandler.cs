@@ -16,7 +16,7 @@ namespace Notes.Features.Components.Rename;
 public sealed class RenameHandler(EntryLocations locations, IPathService path, TransferPlanner planner, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, EntryTexts entryTexts, NameTexts nameTexts, Passwords.PasswordUnlocks unlocks,
     ZippedFolders.ArchivedFolders archives, ZippedFolders.ZippedContentsReader zippedContents,
-    ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.FolderZipper zipper, TransferTexts transferTexts,
+    ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.UnzippedCopyMover copyMover, TransferTexts transferTexts,
     ZippedFolders.ArchivePasswordPrompt passwordPrompt, ZippedFolders.Problems.ProblemsForUsers problems,
     Operations.StorageOperations operations, ILogger<RenameHandler> logger) : IEntryPostAction
 {
@@ -40,9 +40,8 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
         // directory, which would be all of the tree for an entry at the top
         string parent = locations.ParentOf(physicalPath) ?? physicalPath;
 
-        // In the list of operations while it runs, from before it waits for the lock: another operation may hold it for long, and what is
-        // unzipped in a directory is zipped for it. Never announced by itself: a rename alone is done at once, and only told if something is
-        // zipped for it. It can be cancelled until the entry is renamed.
+        // In the list of operations while it runs, from before it waits for the lock: another operation may hold it for long. Never announced:
+        // the rename itself is done at once. It can be cancelled until then.
         using WorkProgress work = new(WorkSteps.Renaming);
         using Operations.RunningOperation operation = operations.Begin(Operations.OperationKind.Renaming, physicalPath, work, user,
             announced: false, id: Operations.StorageOperations.IdNamedBy(request.Request));
@@ -69,8 +68,10 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
             // (A bridge is never renamed, the planner refuses it, but where it is mounted is what the directory above has)
             string directory = locations.ParentOf(physicalPath)!;
             string newPhysicalPath = Path.Combine(directory, newName);
-            // Differing only in case is the same entry, so that is allowed. (The user can see all names in the directory: they can see this entry.)
-            if (!locations.IsFree(newPhysicalPath) && !string.Equals(newPhysicalPath, physicalPath, StringComparison.OrdinalIgnoreCase))
+            // Differing only in case is the same entry, so that is allowed. (The user can see all names in the directory: they can see this entry.
+            // One that is unzipped is compared as the folder it is mounted at.)
+            if (!locations.IsFree(newPhysicalPath)
+                && !string.Equals(newPhysicalPath, archives.OuterOf(physicalPath), StringComparison.OrdinalIgnoreCase))
                 return new ConflictObjectResult(entryTexts.NameTaken);
 
             work.Begin(WorkPhases.CheckingEntries);
@@ -108,20 +109,16 @@ public sealed class RenameHandler(EntryLocations locations, IPathService path, T
                         return refused;
                 zipped.StopUsingCopies();
 
-                // What is unzipped at or in it is mounted where it is now: zipped first, it moves with it as its archive. The entry is then the
-                // folder itself, next to its archive, rather than its unzipped copy.
-                work.Begin(WorkPhases.ZippingInside);
+                // What is unzipped at or in it goes along. The entry is the folder itself, next to its archive, rather than its unzipped copy.
                 try
                 {
-                    return await zipper.WhileZippedAsync([physicalPath], folders => Task.FromResult(RenameNow(folders[0])), operation.Operation, zipped);
-                }
-                catch (ZippedFolders.ArchivePasswordNeededException e)
-                {
-                    return AskForPassword(e);
+                    string folder = archives.OuterOf(physicalPath);
+                    return await copyMover.WhileCarriedAsync([new ZippedFolders.EntryMove(folder, newPhysicalPath)],
+                        _ => Task.FromResult(RenameNow(folder)), isDone: _ => true, work, zipped);
                 }
                 catch (IOException e)
                 {
-                    logger.LogWarning(e, "What is archived in {path} could not be zipped for a rename", physicalPath);
+                    logger.LogWarning(e, "{path} could not be renamed with what is archived in it", physicalPath);
                     if (WhyNotRenamed() is { } changed)
                         return changed;
                     operation.EndAs(new Operations.OperationEnd(Operations.OperationOutcome.Failed, Operations.OperationReason.InUse));

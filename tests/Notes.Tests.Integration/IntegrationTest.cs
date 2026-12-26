@@ -69,6 +69,13 @@ public abstract class IntegrationTest : IClassFixture<NotesAppFactory>
         return (await response.Content.ReadFromJsonAsync<SelectionSnapshotDto>(Cancellation))!;
     }
 
+    /// <summary>
+    /// The page without the names that every page has for the upload of a directory (which leaves files of these names out): for looking whether
+    /// one of them is shown as an entry.
+    /// </summary>
+    protected static string WithoutUploadNames(string page)
+        => System.Text.RegularExpressions.Regex.Replace(page, "data-left-out=\"[^\"]*\"", "");
+
     /// <summary>Selects the paths and transfers them into the directory (kind copy, move or delete).</summary>
     protected async Task<HttpResponseMessage> TransferAsync(TestUser user, string kind, string targetDirectory, params string[] paths)
     {

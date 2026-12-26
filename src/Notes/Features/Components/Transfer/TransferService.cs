@@ -36,7 +36,7 @@ public interface ITransferService
 public sealed class TransferService(TransferTexts texts, TransferPlanner planner, TransferExecutor executor, EntryLocks entryLocks,
     FolderConfigStore configs, HistoryService history, PasswordLocks passwordLocks, EntryLocations locations, IPathService paths,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivedFolders archives, ZippedFolders.FolderUnzipper unzipper,
-    ZippedFolders.FolderUses folderUses, ZippedFolders.ZippedContentsReader zippedContents, ZippedFolders.ArchivingReconciler reconciler, ZippedFolders.FolderZipper zipper, AccessTree tree,
+    ZippedFolders.FolderUses folderUses, ZippedFolders.ZippedContentsReader zippedContents, ZippedFolders.ArchivingReconciler reconciler, ZippedFolders.FolderZipper zipper, ZippedFolders.UnzippedCopyMover copyMover, AccessTree tree,
     EntryTexts entryTexts, ProblemsForUsers problems, Keywords.TransferredKeywords keywords, ILogger<TransferService> logger, Operations.StorageOperations? operations = null) : ITransferService
 {
     public async Task<TransferResult> RunAsync(ClaimsPrincipal user, TransferKind kind, string physicalTarget,
@@ -137,7 +137,8 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         }
 
         // They go as their folders (archive and configuration), so a moved one stays archived: what is in a zipped one is read from its archive
-        // for the check, one that is unzipped is checked in its copy, and zipped then. None is unzipped from the check until it is done.
+        // for the check, one that is unzipped is checked in its copy. That goes along, or is zipped first for another location. None is unzipped
+        // from the check until it is done.
         async Task<TransferResult> MoveOrDeleteAsync()
         {
             List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
@@ -186,12 +187,21 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 zipped.StopUsingCopies();
                 operation?.Announce();
 
-                work.Begin(WorkPhases.ZippingInside);
                 try
                 {
-                    TransferResult result = await zipper.WhileZippedAsync([.. plan.Items.Select(item => item.Source)], folders =>
-                        Task.Run(() => Run(user, kind, physicalTarget,
-                            plan with { Items = [.. plan.Items.Select((item, i) => AsZipped(item, folders[i]))] }, work)), operation?.Operation, zipped);
+                    Task<TransferResult> RunWith(IReadOnlyList<string> archived)
+                        => Task.Run(() => Run(user, kind, physicalTarget,
+                            plan with { Items = [.. plan.Items.Select(item => AsZipped(item, archived))] }, work));
+                    List<string> folders = [.. plan.Items.Select(item => item.Source)];
+                    TransferResult result;
+                    if (kind == TransferKind.Delete || await Task.Run(() => GoAlong(plan.Items, physicalTarget)))
+                        result = await copyMover.WhileCarriedAsync([.. plan.Items.Select(item => new ZippedFolders.EntryMove(item.Source,
+                            kind == TransferKind.Delete ? null : Path.Combine(physicalTarget, item.Name)))], RunWith, done => done.IsSuccess, work, zipped);
+                    else
+                    {
+                        work.Begin(WorkPhases.ZippingInside);
+                        result = await zipper.WhileZippedAsync(folders, _ => RunWith(archives.ArchivedAtOrBelow(folders)), operation?.Operation, zipped);
+                    }
 
                     // One archived by an onLowestLevel folder above that was moved out from under it is an ordinary folder again where it is now
                     // (and one moved under such a folder may be archived by it)
@@ -209,7 +219,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 }
                 catch (IOException e)
                 {
-                    logger.LogWarning(e, "The archived folders of a {kind} into {target} could not be zipped first", kind, physicalTarget);
+                    logger.LogWarning(e, "The archived folders of a {kind} into {target} could not be taken along", kind, physicalTarget);
                     return await RefusedByProblemAsync()
                            ?? new TransferResult(StatusCodes.Status409Conflict, entryTexts.InUse) { FailedAs = Operations.OperationReason.InUse };
                 }
@@ -236,6 +246,18 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             .All(source => locations.LocationOf(archives.OuterOf(source)) == locations.LocationOf(physicalTarget));
 
     /// <summary>
+    /// Whether what is unzipped at or in the items can go along with a move: they are all only renamed. (Without anything unzipped there is
+    /// nothing to zip first either.)
+    /// </summary>
+    private bool GoAlong(List<TransferItem> items, string physicalTarget)
+    {
+        if (!items.Any(item => item.IsDirectory && copyMover.HoldsUnzipped(item.Source)))
+            return true;
+        List<string> archived = archives.ArchivedAtOrBelow(items.Select(item => item.Source));
+        return items.All(item => executor.GoesByRename(AsZipped(item, archived), physicalTarget));
+    }
+
+    /// <summary>
     /// What a transfer locks: what it takes (with all that is in it), the configurations of their directories (whose file entries a move or
     /// delete changes) and the target it puts them into. Not the whole directories they are in, which would be all of the tree for entries at
     /// the top.
@@ -252,25 +274,25 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
     }
 
     /// <summary>
-    /// The item as it is once the archived folders at or in it are zipped (<paramref name="source"/>: the folder, for one that was its unzipped
-    /// copy): what the plan found in each of them (in its copy) is now in its archive, so each goes as its settings and archive. Those go
+    /// The item as it goes, its archived folders (<paramref name="archivedFolders"/>, physical) zipped or their copies taken along: what the plan found in each of them (in its copy) is now in its archive, so each goes as its settings and archive. Those go
     /// for everyone, unlike other settings: without its own, an archive would be a file like any other, which hands out what is in it.
     /// </summary>
-    private TransferItem AsZipped(TransferItem item, string source)
+    private static TransferItem AsZipped(TransferItem item, IReadOnlyList<string> archivedFolders)
     {
+        string source = item.Source;
         if (!item.IsDirectory)
-            return item with { Source = source };
+            return item;
 
         static bool IsAtOrInside(string relativePath, string outer)
             => outer == "" || string.Equals(relativePath, outer, StringComparison.OrdinalIgnoreCase)
                || relativePath.StartsWith(outer + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
         // (One the user doesn't know of stays behind in a move, archive and all, like anything else they don't know of)
-        List<string> archived = [.. archives.ArchivedAtOrBelow([source])
+        List<string> archived = [.. archivedFolders.Where(folder => PhysicalPaths.IsSameOrInside(folder, source))
             .Select(folder => Path.GetRelativePath(source, folder)).Select(relative => relative == "." ? "" : relative)
             .Where(relative => !item.StaysBehind.Any(hidden => IsAtOrInside(relative, hidden)))];
         if (archived.Count == 0)
-            return item with { Source = source };
+            return item;
 
         bool IsInsideArchived(InsideEntry entry)
             => archived.Any(relative => relative == "" || entry.RelativePath.StartsWith(relative + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
@@ -288,7 +310,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             if (ZippedFolders.ArchivedFolders.ArchiveFileOf(folder) is { } archive)
                 contents.Add(new InsideEntry(archive, Path.Combine(relative, Path.GetFileName(archive)), false));
         }
-        return item with { Source = source, Contents = contents, StaysBehind = staysBehind };
+        return item with { Contents = contents, StaysBehind = staysBehind };
     }
 
     private TransferResult Run(ClaimsPrincipal user, TransferKind kind, string physicalTarget, TransferPlan plan, WorkProgress work)

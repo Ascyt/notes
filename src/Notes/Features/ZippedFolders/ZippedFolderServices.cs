@@ -27,6 +27,8 @@ public static class ZippedFolderServices
         _ = services.AddSingleton<FolderUses>();
         _ = services.AddSingleton<FolderUnzipper>();
         _ = services.AddSingleton<FolderZipper>();
+        _ = services.AddSingleton<LeftoverDeletion>();
+        _ = services.AddSingleton<UnzippedCopyMover>();
         _ = services.AddSingleton<ArchiveEncryption>();
         _ = services.AddSingleton<FolderContentsMover>();
         _ = services.AddSingleton<ArchivingSwitch>();

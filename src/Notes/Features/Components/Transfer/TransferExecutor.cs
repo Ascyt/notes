@@ -45,8 +45,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
             Destination: Path.Combine(physicalTarget, item.Name),
             Staged: Path.Combine(StagingFor(physicalTarget), "copies", i.ToString()),
             Trash: Path.Combine(StagingFor(item.Source), "originals", i.ToString()),
-            IsRenamed: kind == TransferKind.Move && locations.LocationOf(item.Source) == locations.LocationOf(physicalTarget)
-                && CanGoWhole(item)))];
+            IsRenamed: kind == TransferKind.Move && GoesByRename(item, physicalTarget)))];
         string[] stagings = [.. items.Select(item => StagingFor(item.Source)).Append(StagingFor(physicalTarget))
             .Distinct(StringComparer.OrdinalIgnoreCase)];
         bool keepStaging = false;
@@ -77,6 +76,10 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 DeleteStagings(stagings, kind == TransferKind.Delete ? WorkPhases.DeletingEntries : WorkPhases.DeletingOriginals, isDone ? work : null);
         }
     }
+
+    /// <summary>Whether a move of the entry into the directory only renames it, all of it.</summary>
+    public bool GoesByRename(TransferItem item, string physicalTarget)
+        => locations.LocationOf(item.Source) == locations.LocationOf(physicalTarget) && CanGoWhole(item);
 
     /// <summary>
     /// Whether the entry can be moved as it is, by renaming it. Not if something in it stays where it is, or if a configuration in it isn't

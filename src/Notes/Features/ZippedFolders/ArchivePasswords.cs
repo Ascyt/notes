@@ -42,5 +42,28 @@ public sealed class ArchivePasswords(FolderConfigStore configs) : IPasswordWitne
 
     public bool Knows(string folder) => PasswordOf(folder) is not null;
 
+    /// <summary>The folder at <paramref name="from"/> (and what is in it) is at <paramref name="to"/> now: so are their passwords.</summary>
+    /// <returns>The folders whose passwords went along, where they are now.</returns>
+    public List<string> TreeMoved(string from, string to)
+    {
+        List<string> moved = [];
+        foreach (string folder in _known.Keys.Where(folder => IsSameOrInside(folder, from)).ToList())
+        {
+            if (!_known.TryRemove(folder, out Known? known))
+                continue;
+            string now = Normalize(Path.Combine(to, Path.GetRelativePath(from, folder)));
+            _known[now] = known;
+            moved.Add(now);
+        }
+        return moved;
+    }
+
+    /// <summary>The folder is gone, with all that was in it.</summary>
+    public void ForgetTree(string folder)
+    {
+        foreach (string known in _known.Keys.Where(known => IsSameOrInside(known, folder)).ToList())
+            _ = _known.TryRemove(known, out _);
+    }
+
     public void Forget(string folder) => _known.TryRemove(Normalize(folder), out _);
 }

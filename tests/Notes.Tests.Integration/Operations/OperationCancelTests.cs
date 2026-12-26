@@ -111,7 +111,7 @@ public sealed class OperationCancelTests() : IntegrationTest(new NotesAppFactory
     }
 
     [Fact]
-    public async Task A_move_is_cancelled_while_a_directory_in_it_that_is_in_use_waits_to_be_zipped()
+    public async Task A_move_is_cancelled_while_it_waits_for_a_directory_in_it_that_is_in_use()
     {
         await ArchivedAsync("docs/box/arch");
         string archived = Tree.Physical("docs/box/arch");
@@ -119,9 +119,7 @@ public sealed class OperationCancelTests() : IntegrationTest(new NotesAppFactory
         Guid id = Guid.NewGuid();
         using IDisposable use = await FolderUses.UseAsync(archived);
         Task<HttpResponseMessage> move = await StartTransferAsync("move", "team", "docs/box", id);
-        await Eventually(() => Operations.Running.Any(part => part.PartOf?.Id == id && part.Work.Status.Phase == WorkPhases.InUse),
-            "the zipping for it waits");
-        Assert.Equal(WorkPhases.ZippingInside, Operations.Find(id)!.Work.Status.Phase);
+        await Eventually(() => Operations.Find(id)?.Work.Status.Phase == WorkPhases.InUse, "it waits");
 
         await AssertStatus(HttpStatusCode.OK, await CancelAsync(Users.Alice, id));
 

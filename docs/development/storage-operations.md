@@ -22,7 +22,7 @@ An operation is in the list (`StorageOperations`, the hard drive button) from wh
 A toast says that an operation began, and another how it ended, to the pages at the entry, inside it or above it, whose user may see the operation ([Live connection](live-connection.md)). That includes the operations of other users and of the app: what uses the disk is worth knowing.
 
 - **Began:** what, where and by whom ("Zipping /docs/vault: started by the app"). It is told once there is work to do (`RunningOperation.Announce`), not while the operation is only checked or waits. What ends before that has no toast at all: a move that is refused is only answered, a directory that is unzipped already isn't unzipped again.
-- **A rename** is told only if something is unzipped or zipped for it: otherwise it is done at once.
+- **A rename** isn't told: it is done at once, also of what holds unzipped archived directories.
 - **Ended:** how, and what came of it: the size before and after for zipping and unzipping ("Zipping /docs/vault: done, 1.2 GiB to 310 MiB"), the size of a download, the number of entries for the others.
 - **Stopped** says why: cancelled (by whom), opened meanwhile, in use, or its password isn't in memory.
 - **Failed** says why, as far as the user may know ([principle 4](principles.md#4-nothing-about-how-the-site-is-run-is-shown-to-users)), and leads to the directory. Only admins are told that the disk is full, or that the log says why.
@@ -42,9 +42,9 @@ There is no bar for the whole operation: how long one step takes compared to ano
 | Zipping a directory | Counting, writing (and encrypting), checking, replacing the old archive, deleting (or overwriting) the unzipped copy |
 | Unzipping a directory | Unzipping, putting in place |
 | Copying | Unzipping the archived directories in it (if any), checking, copying, putting in place |
-| Moving within a location | Checking, zipping what is unzipped in it (if anything), renaming |
+| Moving within a location | Checking, zipping what is unzipped in it (only if it [can't go along](#what-is-unzipped-goes-along)), renaming |
 | Moving to another location | Checking, zipping what is unzipped in it (if anything), copying, putting in place, deleting the originals |
-| Deleting, renaming | Checking, zipping what is unzipped in it (if anything), deleting or renaming |
+| Deleting, renaming | Checking, deleting or renaming |
 | Making a download | Unzipping the archived directories in it (if any), zipping what goes in as it is kept (if anything), counting, writing |
 | Downloading as it is kept | Zipping (if it is unzipped), copying the archive |
 | Unzipping an upload | Counting, unzipping, putting in place |
@@ -98,7 +98,25 @@ What is in an archived directory is checked as for any directory: every entry in
 
 In the code, `ZippedContentsReader` reads the archives, and what it read (`ZippedContents`) is shown on the flow of the check as if it were unzipped (`EntryLocations.Show`). The planner, the permissions and the password locks so run the same code for a zipped directory as for any other.
 
-A directory that **is unzipped** is checked in its copy, and then zipped, as it moves as its archive. A **copy** does unzip it, as what is in it becomes an ordinary directory.
+A directory that **is unzipped** is checked in its copy. A **copy** does unzip it, as what is in it becomes an ordinary directory.
+
+### What is unzipped goes along
+
+A rename, a delete and a move within a location zip nothing. The unzipped copies of what they take go along, so they are done at once, however large the directories are, and need no password. All the copies of an entry are in one directory (`_/temp/unzipped/<its path>`, those inside another copy in that), so taking them along is one rename.
+
+1. A zipping that only saves space (the idle job, the archive button) is stopped, as by opening the directory. The gates of all archived directories at or in the entry are held, also those of where it goes, and what uses them is waited for (30 s at most, then it fails as in use).
+2. A marker in `_/temp/zipping/moving` names where the entry is and where it goes. The histories of the copies are committed and closed.
+3. The copies are renamed to where they go. If one can't be (a file in it is open), nothing has changed.
+4. The entry itself is moved. Then **the copies follow the entry**: if it didn't move after all, they are renamed back.
+5. They are mounted where they are now, and the marker is deleted.
+
+After a crash, the start does the same: the copies go to wherever the entry is.
+
+- **Deleting:** the copies are put next to the marker instead. Once the entry is gone they are deleted, those of an encrypted directory overwritten first, behind the answer (as [leftovers](#steps-and-bars)). As long as the entry is there, they go back.
+- **The passwords in memory** that encrypted directories are zipped with go along, and so does what the browser unlocked inside them.
+- **Zipped first**, as an archive goes from one place to another whole, is still what moves **to another location**, and what is moved without something in it (entries the user doesn't know of).
+
+In the code, `UnzippedCopyMover.WhileCarriedAsync` does this around the rename or the transfer, `FolderZipper.WhileZippedAsync` what is zipped first.
 
 ## Turning archiving off
 
@@ -186,7 +204,7 @@ What the app finds and can't explain is a **problem** of the directory. While it
 | **Archive that isn't turned on** | The configuration certainly says it isn't archived, and it holds an archive **and** other entries, or putting back what is in the archive failed | Everything with the other entries | Moving, renaming, deleting it | Unzip it into the directory (a taken name gets a number); turn archiving on (the archive is taken, and the other entries are then files next to it); delete the archive |
 | **Password doesn't open the archive** | Opening it with the password that is right for the directory fails | Its configuration | Opening, moving, renaming, deleting it | Type the password of the archive: it is encrypted with the directory's the next time it is zipped |
 | **Archive can't be read** | Opening an archive that isn't encrypted fails | Its configuration | Opening, moving, renaming it | Try again (once it was put back from a backup); delete the directory |
-| **Archive changed while unzipped** | Before its archive is replaced, it isn't the one that was unzipped (its name, size or time differ), or another one was put next to it | Opening it, editing in it (the copy counts) | Zipping, and so moving, renaming, deleting it | Keep the unzipped copy (it replaces the archive); keep the archive (the copy is deleted, with the archive it was unzipped from if that is there too) |
+| **Archive changed while unzipped** | Before its archive is replaced, it isn't the one that was unzipped (its name, size or time differ), or another one was put next to it | Opening it, editing in it (the copy counts) | Zipping, moving, renaming, deleting it | Keep the unzipped copy (it replaces the archive); keep the archive (the copy is deleted, with the archive it was unzipped from if that is there too) |
 | **Unzipped copy is gone** | The directory is unzipped, and its copy isn't there, or is there without anything that was in it | Opening it: the archive counts again | Nothing | Confirm: what was changed since it was last zipped is lost |
 | **Waits for its password** | It is unzipped and encrypted, is idle, and its password isn't in memory | Everything | Nothing; it stays readable on the disk | Unlock it |
 | **Last operation failed** | Zipping failed (a file in use, no space left) | Everything | Nothing; the idle job tries again | Try again; solved by itself once it works |
