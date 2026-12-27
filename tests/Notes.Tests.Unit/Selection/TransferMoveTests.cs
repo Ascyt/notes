@@ -69,7 +69,7 @@ public sealed class TransferMoveTests : IDisposable
                 whileCopying?.Invoke();
             _told.Add(status);
         };
-        _executor.Execute(TransferKind.Move, physicalTarget, items, work);
+        _executor.Execute(TransferKind.Move, physicalTarget, items, work).Delete();
     }
 
     /// <summary>What was told while it copied, from the first file on.</summary>

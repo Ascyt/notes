@@ -25,6 +25,9 @@ public sealed record TransferResult(int StatusCode, string Message, bool LeftOut
     /// <summary>Why it failed, for the toast of the operation (the user who asked for it is told with <see cref="Message"/>).</summary>
     public Operations.OperationReason FailedAs { get; init; } = Operations.OperationReason.ToldElsewhere;
 
+    /// <summary>Whether it was cancelled (or the app stops): nothing changed.</summary>
+    public bool IsCancelled { get; init; }
+
     public bool IsSuccess => StatusCode == StatusCodes.Status200OK;
 
     public static TransferResult Success { get; } = new(StatusCodes.Status200OK, "");

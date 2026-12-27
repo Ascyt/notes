@@ -51,6 +51,68 @@ public sealed class EntryLocksTests : IDisposable
     }
 
     [Fact]
+    public async Task What_cannot_be_cancelled_is_refused_after_a_while_and_holds_up_nothing_behind_it()
+    {
+        _locks.RefusesAfter = Soon;
+        using (await OtherAsync("a/b"))
+        {
+            Task<IDisposable> refused = Task.Run(() => _locks.EnterOrRefuseAsync(P("a")), Cancel);
+            await Task.Delay(Soon / 2, Cancel);
+            Task<IDisposable> behind = OtherAsync("a/c.md");
+            _ = await Assert.ThrowsAsync<EntriesBusyException>(() => refused);
+            (await behind.WaitAsync(Soon, Cancel)).Dispose();
+        }
+        (await Task.Run(() => _locks.EnterOrRefuseAsync(P("a")), Cancel)).Dispose();
+    }
+
+    [Fact]
+    public async Task The_settings_at_the_end_of_an_operation_go_ahead_of_what_waits_for_it_but_not_of_what_holds_them()
+    {
+        using WorkProgress work = new(["copying"]);
+        IDisposable creating = await OtherAsync("a/_");
+        Task<IDisposable>? wholeFolder = null;
+        TaskCompletionSource holdsEntry = new();
+        Task<IDisposable> askedLater = Task.Run(async () =>
+        {
+            await holdsEntry.Task;
+            return await _locks.EnterAsync(P("a"));
+        }, Cancel);
+        await Task.Run(async () =>
+        {
+            using IDisposable copied = await _locks.EnterAsync(P("a/b"));
+            // (Asked for in a flow that doesn't hold the entry, as another request's)
+            wholeFolder = askedLater;
+            holdsEntry.SetResult();
+            await Task.Delay(Soon, Cancel);
+            Task<IDisposable> settings = _locks.EnterAheadAsync([P("a/_")], work);
+            await Task.Delay(Soon, Cancel);
+            Assert.False(settings.IsCompleted);
+
+            creating.Dispose();
+            using IDisposable held = await settings.WaitAsync(Soon, Cancel);
+            Assert.False(wholeFolder.IsCompleted);
+        }, Cancel);
+        (await wholeFolder!.WaitAsync(Soon, Cancel)).Dispose();
+    }
+
+    [Fact]
+    public async Task A_name_is_held_elsewhere_by_what_holds_it_or_something_in_it_but_not_by_the_flow_itself_or_the_folder_it_is_in()
+    {
+        using IDisposable other = await OtherAsync("a/b/c.md", "x");
+        Task<IDisposable> waiting = OtherAsync("a/b/c.md", "a/d.md");
+
+        Assert.True(_locks.IsHeldElsewhere(P("a/b/c.md")));
+        Assert.True(_locks.IsHeldElsewhere(P("a/b")));
+        Assert.False(_locks.IsHeldElsewhere(P("x/new.md")));
+        Assert.False(_locks.IsHeldElsewhere(P("a/d.md")));
+        using (await _locks.EnterAsync(P("a/e.md")))
+            Assert.False(_locks.IsHeldElsewhere(P("a/e.md")));
+
+        other.Dispose();
+        (await waiting).Dispose();
+    }
+
+    [Fact]
     public async Task All_paths_of_an_operation_are_taken_together()
     {
         Task<IDisposable> both;

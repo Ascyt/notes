@@ -13,11 +13,12 @@ namespace Notes.Features.Components.Upload;
 public sealed class UploadService(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, TimeProvider time, UploadTexts texts, NameTexts nameTexts, ILogger<UploadService> logger,
     ZippedFolders.ArchivedFolders? archives = null, ZippedFolders.ArchivingReconciler? reconciler = null,
-    ZippedFolders.FolderUses? folderUses = null)
+    ZippedFolders.FolderUses? folderUses = null, ZippedFolders.NewEntryLocks? newEntryLocks = null)
     : IUploadService
 {
-    private readonly UploadPlacer _placer = new(locations, path, entryLocks, configs, limits, texts, nameTexts, logger, archives, reconciler,
-        folderUses);
+    private readonly UploadPlacer _placer = new(locations, path, entryLocks,
+        newEntryLocks ?? new ZippedFolders.NewEntryLocks(entryLocks, locations, configs), configs, limits, texts, nameTexts, logger, archives,
+        reconciler, folderUses);
 
     /// <summary>
     /// Those something was done with since the app started, by the names of their user's folder and their file. How one ended is remembered until

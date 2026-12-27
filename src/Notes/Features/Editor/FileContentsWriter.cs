@@ -16,7 +16,10 @@ public enum FileWriteOutcome
     /// <summary>Whoever writes it may no longer: nothing was written.</summary>
     Forbidden,
 
-    /// <summary>Held open by someone who doesn't let it be replaced (only on Windows): nothing was written.</summary>
+    /// <summary>
+    /// An operation works on it (it is being moved, say), or it is held open by someone who doesn't let it be replaced (only on Windows):
+    /// nothing was written.
+    /// </summary>
     InUse,
 
     /// <summary>It isn't at the version the new contents were made on (someone else saved it meanwhile): nothing was written.</summary>
@@ -44,7 +47,16 @@ public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entr
     public async Task<FileWriteOutcome> WriteAsync(string physicalPath, byte[] bytes, string contents, IReadOnlyList<ClaimsPrincipal> authors,
         Func<bool> mayWrite, Func<Task<bool>>? isAtVersion = null)
     {
-        using (await entryLocks.EnterAsync(physicalPath))
+        IDisposable held;
+        try
+        {
+            held = await entryLocks.EnterOrRefuseAsync(physicalPath);
+        }
+        catch (EntriesBusyException)
+        {
+            return FileWriteOutcome.InUse;
+        }
+        using (held)
         {
             if (!File.Exists(physicalPath))
                 return FileWriteOutcome.Gone;

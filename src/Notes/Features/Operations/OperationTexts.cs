@@ -23,6 +23,9 @@ public class OperationTexts
     public virtual string MayNotCancel => "Only who started it, or an admin, may cancel it.";
     public virtual string CancelFailed => "It could not be cancelled ({status}).";
 
+    /// <summary>What is on its way into a directory, above its entries (<see cref="_EntriesInWork"/>).</summary>
+    public virtual string Arriving => "On their way into this directory";
+
     // The switch for all of them (Switching.StorageOperationsSwitch), in the dialog of the kill switch
 
     public virtual string Switch => "Storage operations";
@@ -80,6 +83,18 @@ public class OperationTexts
             OperationReason.Unknown when isForAdmin => ". The log says why.",
             _ => ""
         }}"
+    };
+
+    /// <summary>
+    /// The toast that tells who started an operation how it ended, where the page that asked for it was answered before:
+    /// <paramref name="ended"/> as everyone is told, or for one that failed only what it was, with what the answer would have said.
+    /// </summary>
+    public virtual string EndedAfterAnswer(string title, string ended, OperationEnd end) => end switch
+    {
+        { Message: not { Length: > 0 } } => ended,
+        { Outcome: OperationOutcome.Failed } => $"{title}: failed. {end.Message}",
+        { Outcome: OperationOutcome.Done } => $"{ended}. {end.Message}",
+        _ => ended
     };
 
     /// <summary>The toast where several that were done in one go ended.</summary>

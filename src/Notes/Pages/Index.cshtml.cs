@@ -54,6 +54,7 @@ public sealed class IndexModel(Config config,
     HistoryButtons historyButtons,
     ISelectionService selectionService,
     EntryTexts texts,
+    Features.Operations.StorageOperations operations,
     HistoryTexts historyTexts,
     PasswordLocks passwordLocks,
     PasswordGate passwordGate,
@@ -478,8 +479,17 @@ public sealed class IndexModel(Config config,
             return BadRequest(texts.NothingToBeDone);
         if (!action.PassesPasswordLocks && passwordLocks.FirstLocked(physicalPath) is { } locked)
             return passwordGate.Refusal(HttpContext, locked, physicalPath);
-        return Refusal(action.Needs, forChange: true) 
-            ?? await run(action, new EntryRequest(HttpContext, VirtualPath, PhysicalPath, choice.Value));
+        if (Refusal(action.Needs, forChange: true) is { } refusal)
+            return refusal;
+        try
+        {
+            return await run(action, new EntryRequest(HttpContext, VirtualPath, PhysicalPath, choice.Value));
+        }
+        // (An operation holds what it needs, for longer than this waits)
+        catch (EntriesBusyException e)
+        {
+            return new ConflictObjectResult(texts.Busy(operations.TitleFor(User, e.HeldById, tree)));
+        }
     }
 
     /// <summary>The answer if the user lacks what the action needs beyond knowing of the entry, or null if they have it.</summary>

@@ -22,6 +22,14 @@ public class EntryTexts
     public virtual string RootCantBeRenamed => "Cannot rename the root directory.";
     public virtual string NameTaken => "A file or directory with that name already exists.";
 
+    /// <summary>
+    /// What was asked for has to wait for something that works on the same entries, longer than a request waits: which operation that is, if
+    /// the user may see it.
+    /// </summary>
+    public virtual string Busy(string? operation)
+        => (operation is null ? "Another operation is working on this now." : $"This has to wait for another operation ({operation}).")
+           + " Nothing was changed; try again once it is done.";
+
     /// <summary>An archived folder that had to be zipped first couldn't be (something in it is open on the server).</summary>
     public virtual string InUse => "Something in it is in use right now. Nothing was changed; try again.";
 }

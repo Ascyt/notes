@@ -105,6 +105,12 @@ public sealed class StorageOperation
     /// </summary>
     public IReadOnlyList<string> AlsoAt { get; }
 
+    /// <summary>The entries it works on, which can't be changed meanwhile: marked in the listings (_EntriesInWork.ts).</summary>
+    public IReadOnlyList<OperationEntry> Entries { get; init; } = [];
+
+    /// <summary>Whether the request that asked for it was answered before it ended.</summary>
+    internal EarlyAnswer EarlyAnswer { get; } = new();
+
     /// <summary>The operation it is a part of (the zipping that a move needs), if any: under which the list shows it.</summary>
     public StorageOperation? PartOf { get; }
 
@@ -233,12 +239,14 @@ public sealed class StorageOperations
     /// </param>
     /// <param name="id">Its id, if it has one already: what the page that waits for it knows it by (<see cref="IdNamedBy"/>).</param>
     /// <param name="isNeededElsewhere">See <see cref="StorageOperation.IsNeededElsewhere"/>.</param>
+    /// <param name="entries">See <see cref="StorageOperation.Entries"/>.</param>
     public RunningOperation Begin(OperationKind kind, string physicalPath, WorkProgress work, ClaimsPrincipal? user = null,
         bool adminsOnly = false, IReadOnlyList<string>? alsoAt = null, OperationContext? context = null, bool announced = true,
-        Guid? id = null, Func<bool>? isNeededElsewhere = null)
+        Guid? id = null, Func<bool>? isNeededElsewhere = null, IReadOnlyList<OperationEntry>? entries = null)
     {
         StorageOperation Create(Guid itsId) => new(itsId, kind, physicalPath, VirtualPathOf(physicalPath), Starter(user), _time.GetUtcNow(), work,
-            adminsOnly, CancelParts, [.. (alsoAt ?? []).Select(other => other.Trim('/'))], context, isNeededElsewhere);
+            adminsOnly, CancelParts, [.. (alsoAt ?? []).Select(other => other.Trim('/'))], context, isNeededElsewhere)
+            { Entries = entries ?? [] };
 
         StorageOperation operation = Create(id ?? Guid.NewGuid());
         // (A page names each with a new id; one that names one that is taken gets another)
@@ -248,6 +256,9 @@ public sealed class StorageOperations
             _running[operation.Id] = operation;
         }
         work.OperationId = operation.Id;
+        // Its request was answered before it even began. (Asked once it can be found: either this sees the answer, or the answer sees it)
+        if (context is null && _askedForBy.Value is { User: not null } asking && asking.IsAnswered())
+            _ = operation.EarlyAnswer.TryGive();
         // What it is a part of was cancelled just before this was there to be cancelled with it
         if (operation.PartOf is { IsCancelled: true } cancelled)
             _ = operation.Cancel(bySwitch: cancelled.Work.IsStoppedBySwitch);
@@ -262,11 +273,12 @@ public sealed class StorageOperations
         {
             if (!_running.TryRemove(operation.Id, out _))
                 return;
+            bool isAnsweredAlready = operation.EarlyAnswer.EndWork();
             Changed?.Invoke();
             if (operation.PartOf is null)
                 operation.Batch?.Ended(operation.VirtualPath, end);
             if (operation.IsAnnounced)
-                Announced?.Invoke(AnnouncementOf(operation, end));
+                Announced?.Invoke(AnnouncementOf(operation, end) with { IsAnsweredAlready = isAnsweredAlready });
         });
     }
 
@@ -296,19 +308,54 @@ public sealed class StorageOperations
     public OperationBatch BeginBatch(OperationKind kind, IEnumerable<BatchItem> items)
     {
         ClaimsPrincipal? user = Starter(null);
+        Func<bool>? isAnswered = _askedForBy.Value?.IsAnswered;
         return new OperationBatch(kind, items, VirtualPathOf, UserClaims.IdOf(user), UserClaims.NameOf(user),
-            announcement => Announced?.Invoke(announcement));
+            announcement => Announced?.Invoke(announcement with { IsAnsweredAlready = announcement.HasEnded && isAnswered?.Invoke() == true }));
     }
 
     /// <summary>
     /// Whether what is begun now is asked for by a user (it is called in a request): in the list at once, also while it waits. Otherwise the app
     /// does it by itself, and begins it once nothing keeps it from being done (docs/development/storage-operations.md, When an operation begins).
     /// </summary>
-    public bool IsAskedFor => _accessor.HttpContext is not null;
+    public bool IsAskedFor => _askedForBy.Value?.User is not null || _accessor.HttpContext is not null;
+
+    /// <summary>
+    /// Until the result is disposed, what this flow begins is asked for by the user, also once the request that started it is over
+    /// (<see cref="OngoingWork"/>). Not what still runs then in flows it started: that is the app's, as after a request.
+    /// </summary>
+    /// <param name="isAnswered">Whether the request was answered before that ended.</param>
+    internal IDisposable AskedForBy(ClaimsPrincipal user, Func<bool> isAnswered)
+    {
+        Asking asking = new() { User = user, IsAnswered = isAnswered };
+        _askedForBy.Value = asking;
+        return asking;
+    }
+
+    private readonly AsyncLocal<Asking?> _askedForBy = new();
+
+    private sealed class Asking : IDisposable
+    {
+        public ClaimsPrincipal? User { get; set; }
+
+        public required Func<bool> IsAnswered { get; init; }
+
+        public void Dispose() => User = null;
+    }
+
+    /// <summary>
+    /// Its request is answered now, and it goes on without that: who started it is told that it began and how it ended. False if it ended already.
+    /// </summary>
+    internal bool TryGoOnAlone(StorageOperation operation)
+    {
+        if (!operation.EarlyAnswer.TryGive())
+            return false;
+        Announce(operation);
+        return true;
+    }
 
     /// <summary>Who starts something: the user given, or that of the request this is called in; null for nobody who is logged in (the app).</summary>
     private ClaimsPrincipal? Starter(ClaimsPrincipal? user)
-        => (user ?? _accessor.HttpContext?.User) is { Identity.IsAuthenticated: true } starter ? starter : null;
+        => (user ?? _askedForBy.Value?.User ?? _accessor.HttpContext?.User) is { Identity.IsAuthenticated: true } starter ? starter : null;
 
     private string VirtualPathOf(string physicalPath)
         => _path.ToVirtualPath(physicalPath) is var shown and not "." ? shown : "";
@@ -373,7 +420,11 @@ public sealed class StorageOperations
     /// that works).
     /// </summary>
     public WorkStatus StatusFor(ClaimsPrincipal user, WorkStatus status, AccessTree tree)
-        => status.WaitsForId is { } id && Find(id) is { } other && MaySee(user, other, tree) ? status with { WaitingFor = TitleOf(other) } : status;
+        => TitleFor(user, status.WaitsForId, tree) is { } other ? status with { WaitingFor = other } : status;
+
+    /// <summary>What the operation is called for the user, if it still runs and they may see it (it says where that works); null otherwise.</summary>
+    public string? TitleFor(ClaimsPrincipal user, Guid? id, AccessTree tree)
+        => id is { } known && Find(known) is { } operation && MaySee(user, operation, tree) ? TitleOf(operation) : null;
 
     /// <summary>What it is a part of, if it is one: that is what is cancelled, as it can't go on without it.</summary>
     public static StorageOperation OutermostOf(StorageOperation operation)

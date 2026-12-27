@@ -21,8 +21,9 @@ An operation is in the list (`StorageOperations`, the hard drive button) from wh
 
 A toast says that an operation began, and another how it ended, to the pages at the entry, inside it or above it, whose user may see the operation ([Live connection](live-connection.md)). That includes the operations of other users and of the app: what uses the disk is worth knowing.
 
-- **Began:** what, where and by whom ("Zipping /docs/vault: started by the app"). It is told once there is work to do (`RunningOperation.Announce`), not while the operation is only checked or waits. What ends before that has no toast at all: a move that is refused is only answered, a directory that is unzipped already isn't unzipped again.
+- **Began:** what, where and by whom ("Zipping /docs/vault: started by the app"). It is told once there is work to do (`RunningOperation.Announce`), not while the operation is only checked or waits (unless its page is [answered before it ends](#going-on-without-the-page)). What ends before that has no toast at all: a move that is refused is only answered, a directory that is unzipped already isn't unzipped again.
 - **A rename** isn't told: it is done at once, also of what holds unzipped archived directories.
+- **Who started it** is told how it ended on all their pages if the page that asked for it was [answered before](#going-on-without-the-page), then also why it failed.
 - **Ended:** how, and what came of it: the size before and after for zipping and unzipping ("Zipping /docs/vault: done, 1.2 GiB to 310 MiB"), the size of a download, the number of entries for the others.
 - **Stopped** says why: cancelled (by whom), opened meanwhile, in use, or its password isn't in memory.
 - **Failed** says why, as far as the user may know ([principle 4](principles.md#4-nothing-about-how-the-site-is-run-is-shown-to-users)), and leads to the directory. Only admins are told that the disk is full, or that the log says why.
@@ -73,6 +74,44 @@ The request of a page that waits for its answer names the operation it starts by
 
 In the code, `WorkProgress` is also what stops the work: waits (`EntryLocks.EnterAsync`, the gate and the uses of an archived directory) end with its token, the work asks it between files and within them, and `WorkProgress.Finish` is the point from which it can't be cancelled. Either the cancelling or that point comes first, never both.
 
+## Going on without the page
+
+A big copy, a move to another location, deleting many files and [turning archiving off](#turning-archiving-off) take long. The page that asks for one isn't held up by that:
+
+- **The answer comes when it is done, or a second after its work began**, whichever is first (202 then, with `{ "operation": <id> }`; for a configuration, its text). What is small so is done when the page has its answer. It also comes after a second if the operation waits for another one.
+- **What is refused is in the answer**, however long finding out takes: the page stays covered while it is checked, as it may have to ask for a password.
+- **Only who asks for it is answered early** (`Prefer: respond-async`, as for a download). A program that doesn't is answered once it is done.
+- **From then on it doesn't belong to the request.** It goes on if the page is closed, with the user, the permissions and the unlocked passwords of the request.
+- **Who started it is told how it ended on every page they have open**, also elsewhere, and why if it failed, as the answer would have said it.
+- **The selection** is let go of and emptied with the early answer, so that something else can be selected. If the transfer then fails or is cancelled, what it was is selected again, unless something else is by then.
+- **A configuration that turns archiving off** is saved with the early answer. If turning it off then fails or is cancelled, it is put back, as it would have been before the answer. Nobody can have changed it meanwhile, as its directory is locked.
+- **When the app stops,** what can still be cancelled is, and it waits for what is past that (as long as the host lets it). What a crash leaves is as for any other.
+
+In the code, `OngoingWork.RunAsync` runs the work and decides when to answer.
+
+### What is locked meanwhile
+
+Only what it works on (`EntryLocks`):
+
+| Operation | Locked from beginning to end | Only while entries are put in place or taken away |
+|---|---|---|
+| Copying | What is copied, and the names it gets | The settings of the target directory |
+| Moving | What is moved, and the names it gets | The settings of the target directory and of those it was in |
+| Deleting | What is deleted | The settings of the directories it was in |
+| Turning archiving off | The directory | |
+
+- **Everything else goes on**, also in the same directories: creating, uploading and saving, other copies into the same directory. What is locked can be opened and read, but not changed. (A zipped directory whose archiving is turned off can only be opened once that is done: until then its page shows how far it got.)
+- **A new entry** locks its name and the settings of its directory, not the directory. (Below `onLowestLevel` it locks the directory, as that may become archived with its first file.) A name that something is being copied to counts as taken: an entry the app names itself gets the next number.
+- **The settings of a directory** decide for all that is in it, so they can't be changed while something is copied into it.
+- **What is asked for and needs something locked waits 5 s**, and is then refused (409), naming the operation that has to end first. That is so for creating, saving a file and saving settings. An operation (a rename, another transfer) waits as long as it takes, as it can be cancelled.
+- **Taking the settings at the end** goes ahead of what waits for the whole directory: that waits for this operation, so waiting behind it would never end. What holds settings waits for nothing else.
+
+### Where it is shown
+
+In the listing of a directory, each entry an operation works on has the bar of that operation after its name. What is on its way into the directory is listed above the entries, with its bar. Only entries the user may know of are told (for one on its way: where it comes from). Once the operation is done, the listing is loaded again, with the selection as it is. While a dialog is open, something is uploaded or a name is being typed, it is loaded again after that.
+
+In the code, `StorageOperation.Entries` are what it works on, `OperationsForPages` picks those of the page, and `_EntriesInWork.ts` shows them.
+
 ## Switching them off
 
 An admin can [switch off](../administration/kill-switch.md#the-switch-for-storage-operations) all storage operations. The kill switch does so too.
@@ -122,8 +161,8 @@ In the code, `UnzippedCopyMover.WhileCarriedAsync` does this around the rename o
 
 [Turning archiving off](../administration/archived-directories.md#turning-it-off) unzips the archive if the directory is zipped, which takes long for a big one. Each directory that is turned off is an operation of its own ("Turning off archiving of /docs/vault"), with the steps above.
 
-- **Saved by a user:** the save waits for it, and the editor is covered meanwhile. For the directory of the configuration itself, the cover shows its operation, with Cancel. Cancelled or failed, the configuration isn't saved (409, saying why), and the directory stays archived.
-- **Several in one go** (`onLowestLevel` turned off, or `{ "enabled": false }` above the directories it archived): one toast tells them all (`OperationBatch`), and the save waits for all of them. Each is cancelled on its own, in the list of operations. The configuration stays saved, whatever becomes of them:
+- **Saved by a user:** the save waits for it for a second, with the editor covered, and it then [goes on by itself](#going-on-without-the-page). For the directory of the configuration itself, the cover shows its operation, with Cancel. Cancelled or failed, the configuration isn't saved (409, saying why; put back if it was answered already), and the directory stays archived.
+- **Several in one go** (`onLowestLevel` turned off, or `{ "enabled": false }` above the directories it archived): one toast tells them all (`OperationBatch`), and the save waits for them as for a single one. Each is cancelled on its own, in the list of operations. The configuration stays saved, whatever becomes of them:
   - **Cancelled:** that directory stays archived, and is turned off at the next start or soft restart (not by the job before, which would undo the cancelling).
   - **Failed** (a file of it open on the server, a name taken next to it): it stays archived, and is tried again, by the job every minute while it is unzipped, at the next start if it is zipped. The toast says how many were done and how many not ("Turning off archiving of 12 directories: 11 done, 1 failed").
 - **By the app** (at the start, the soft restart, the job, after a configuration was changed by hand): once everything is checked that could keep it from being done ([above](#when-an-operation-begins)); several in one go are one toast.
@@ -243,3 +282,4 @@ At the start and by the soft restart, by the job that looks for configurations c
 3. Directories that need attention.
 4. Moving, renaming and deleting without unzipping. (Moving within a location by renaming, and writing copies through to the disk, was built ahead of its turn.)
 5. Turning archiving off as an operation.
+6. Slow operations going on without the page.

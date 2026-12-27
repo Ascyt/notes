@@ -191,7 +191,10 @@
     // (Began: null)
     const TOAST_KINDS: Record<string, string> = { done: 'success', stopped: 'warning', failed: 'danger' };
     live.on('operationEvent', function (data) {
-        const happened = data as { outcome: string | null; text: string; address: string | null };
+        const happened = data as { id: string; outcome: string | null; text: string; address: string | null };
+        // (A listing that it changed is loaded again, and shows the message then)
+        if (happened.outcome === 'done' && window.entriesInWork?.done(happened.id, happened.text, TOAST_KINDS.done))
+            return;
         // (One that failed leads to where it is, unless the page is there)
         const link = happened.address && happened.address !== location.pathname ? { text: texts.openLink, href: happened.address } : undefined;
         notify(happened.text, happened.outcome === null ? 'info' : TOAST_KINDS[happened.outcome] ?? 'info', { link });

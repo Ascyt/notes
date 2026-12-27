@@ -155,6 +155,10 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
         await Expect(Page.Locator("#selection-count")).ToHaveAttributeAsync("data-count", "1");
         await OpenAsync("/team");
         ILocator cover = Page.Locator("#busy-overlay");
+        // (It would go on without the page after a second)
+        OngoingWork ongoing = App.Services.GetRequiredService<OngoingWork>();
+        TimeSpan answersAfter = ongoing.AnswersAfter;
+        ongoing.AnswersAfter = TimeSpan.FromMinutes(5);
 
         // (In a flow of its own, as another operation would hold it)
         using (await Task.Run(() => App.Services.GetRequiredService<EntryLocks>().EnterAsync(App.NotesDir)))
@@ -177,6 +181,7 @@ public sealed class OperationsUiTests(NoWaitForUnzippingFixture fixture) : UiTes
         }
         Assert.True(Tree.Exists("docs/ops-cover-ui.md"));
         Assert.False(Tree.Exists("team/ops-cover-ui.md"));
+        ongoing.AnswersAfter = answersAfter;
         // The page can be used again, and has the selection as it was
         await Expect(Page.Locator("#selection-actions")).ToBeVisibleAsync();
         await Page.Locator("#selection-clear").ClickAsync();

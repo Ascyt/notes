@@ -238,7 +238,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             throw;
         }
 
-        if (RespondsAtOnce(request.Request))
+        // (Before the archive is made, to then ask how far it got: RFC 7240)
+        if (Operations.OngoingWork.MayAnswerEarly(request.Request))
             return new ObjectResult(new { id = job.Id }) { StatusCode = StatusCodes.Status202Accepted };
 
         // (A request that is cut off stops waiting, and the job is then cancelled like one the page left)
@@ -312,11 +313,6 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         work.Begin(WorkPhases.Copying, bytes: from.Length);
         work.Copy(from, to);
     }
-
-    /// <summary>Whether the request asks to be answered before the archive is made (RFC 7240), to then ask how far it got.</summary>
-    private static bool RespondsAtOnce(HttpRequest request)
-        => request.Headers["Prefer"].Any(value => value?.Split(',').Any(part => part.Trim().Equals("respond-async",
-            StringComparison.OrdinalIgnoreCase)) == true);
 
     private IActionResult ProgressOf(ClaimsPrincipal user, string userId, Guid id)
     {

@@ -84,6 +84,22 @@ public sealed class PasswordUnlocks(PasswordsConfig settings, TimeProvider time)
         };
     }
 
+    /// <summary>
+    /// Unlocks a protection for the browser of the request after that ended, if the browser has unlocks by then (a cookie can't be set any more).
+    /// </summary>
+    public Action<Protection> UnlockForLater(HttpContext context)
+    {
+        if (context.Request.Cookies[CookieName] is not { } id)
+            return _ => { };
+        string? userId = SelectionHandler.UserIdOf(context.User);
+        return protection =>
+        {
+            lock (_lock)
+                if (_byBrowser.TryGetValue(id, out Unlocked? unlocked) && unlocked.UserId == userId)
+                    unlocked.LastUsed[protection] = time.GetUtcNow();
+        };
+    }
+
     /// <summary>Whether the browser of the request has anything unlocked (so that the page offers to lock it again).</summary>
     public bool HasAnyUnlocked(HttpContext context)
     {

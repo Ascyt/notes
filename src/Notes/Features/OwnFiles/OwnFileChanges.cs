@@ -28,7 +28,7 @@ public sealed class OwnFileChanges(OwnFileStore files, HistoryService history, E
     public async Task<IActionResult> DeleteAsync(EntryRequest request, OwnFile file, string noneThere)
     {
         string directory = request.PhysicalPath;
-        using (await entryLocks.EnterAsync(directory))
+        using (await entryLocks.EnterOrRefuseAsync(directory))
         {
             string path = files.PathOf(directory, file);
             if (!File.Exists(path))

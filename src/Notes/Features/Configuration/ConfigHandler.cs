@@ -32,7 +32,8 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
     Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
-    ZippedFolders.Problems.ProblemsForUsers problems, StorageOperations operations, ILogger<ConfigHandler> logger)
+    ZippedFolders.Problems.ProblemsForUsers problems, StorageOperations operations, OngoingWork ongoingWork,
+    OperationNotifications notifications, ILogger<ConfigHandler> logger)
     : IEntryPostAction
 {
     public const string ConfigParameter = "config";
@@ -40,9 +41,14 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     public string Parameter => ConfigParameter;
     public AccessNeeded Needs => AccessNeeded.ChangesConfiguration;
 
+    // (Turning archiving off can take long, and then goes on after the answer: with the lock of the folder, which is held until all is done)
     public Task<IActionResult> PostAsync(EntryRequest request)
-        => saving.SaveAsync(request, text => SaveSentFolderAsync(request.Context, request.PhysicalPath, text),
-            text => SaveFile(request.Context, request.PhysicalPath, text));
+        => ongoingWork.RunAsync(request.Request, request.User, async going =>
+        {
+            using IDisposable unlocked = passwordLocks.CarryBeyondRequest(() => going.IsAnswered)();
+            return await saving.SaveAsync(request, text => SaveSentFolderAsync(request.Context, request.PhysicalPath, text, going),
+                text => SaveFile(request.Context, request.PhysicalPath, text));
+        });
 
     public ConfigEditorView CreateView(ClaimsPrincipal user, string virtualPath, string physicalPath)
     {
@@ -94,7 +100,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     /// </summary>
     public async Task<IActionResult> TurnArchivingOnAsync(HttpContext context, string folder)
     {
-        using (await entryLocks.EnterAsync(folder))
+        using (await entryLocks.EnterOrRefuseAsync(folder))
         {
             // (Without a configuration: what its page would begin with)
             string text = store.ReadText(folder) ?? ConfigText.Default(FolderConfigStore.FileNamesOf(folder), migrator.Current);
@@ -105,13 +111,16 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
     }
 
     /// <summary>Saves what the user sent, who is answered with what they may see of what is saved.</summary>
-    private async Task<IActionResult> SaveSentFolderAsync(HttpContext context, string folder, string text)
+    private async Task<IActionResult> SaveSentFolderAsync(HttpContext context, string folder, string text, OngoingWork.Work going)
     {
-        IActionResult result = await SaveFolderAsync(context, folder, text);
+        IActionResult result = await SaveFolderAsync(context, folder, text, going);
+        if (going.IsAnswered)
+            return result;
         return result is ContentResult { Content: { } saved } ? Saved(forUsers.ShownTo(context.User, folder, saved)) : result;
     }
 
-    private async Task<IActionResult> SaveFolderAsync(HttpContext context, string folder, string text)
+    /// <param name="going">Where it may go on after the answer, once the configuration is written.</param>
+    private async Task<IActionResult> SaveFolderAsync(HttpContext context, string folder, string text, OngoingWork.Work? going = null)
     {
         // The files of a zipped folder are in its archive: their entries are neither checked nor added until it is unzipped
         string folderPath = Path.GetDirectoryName(store.ConfigPathOf(folder))!;
@@ -215,14 +224,35 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 LeaveArchivingToAbove(context.User, folderPath);
 
             // (Turning it off is an operation, which the page follows by the id it sent: docs/development/storage-operations.md)
-            Dictionary<string, OperationEnd> failed = await reconciler.ReconcileAsync(folderPath, operationId: StorageOperations.IdNamedBy(context.Request));
+            // From here on, nothing is asked of the request if that was answered
+            Guid? operationId = StorageOperations.IdNamedBy(context.Request);
+            ClaimsPrincipal user = context.User;
+            string shown = forUsers.ShownTo(user, folder, text);
+            going?.MayBeAnswered(operationId, () => new ContentResult
+                { Content = shown, ContentType = "text/plain; charset=utf-8", StatusCode = StatusCodes.Status202Accepted });
+            Dictionary<string, OperationEnd> failed = await reconciler.ReconcileAsync(folderPath, operationId: operationId);
+            bool wasAnswered = going is not null && await going.EndAsync();
             if (failed.GetValueOrDefault(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folderPath))) is { } notDone)
             {
                 // Nothing of the folder itself changed: neither does its configuration
                 logger.LogWarning("Could not change whether {folder} is archived now", folderPath);
                 if (textBefore is not null)
-                    Write(context.User, folder, textBefore);
+                    Write(user, folder, textBefore);
                 _ = await reconciler.ReconcileAsync(folderPath);
+                ObjectResult notSaved = NotSaved(notDone);
+                // (Its editor shows it as saved: they are told wherever they are)
+                if (wasAnswered)
+                    await notifications.TellFailureAsync(UserClaims.IdOf(user), texts.PutBack(VirtualPaths.ToAddress(virtualFolder), (string)notSaved.Value!),
+                        virtualFolder);
+                return notSaved;
+            }
+
+            // Saved, but archiving inside an archived folder only adds work: what is in it is in that archive already
+            if (!wasAnswered && completed.Value!.OwnArchive is { Enabled: true } && IsInsideArchivedFolder(folderPath))
+                context.Response.Headers[ConfigWarningHeader] = Uri.EscapeDataString(texts.ArchiveInsideArchive);
+
+            ObjectResult NotSaved(OperationEnd notDone)
+            {
                 if (notDone.Reason == OperationReason.SwitchedOff && operations.WhyNoneMayBegin is { } switchedOffMeanwhile)
                     return Failed(StatusCodes.Status409Conflict, switchedOffMeanwhile + " " + texts.NothingSaved);
                 if (completed.Value!.Archive.Enabled)
@@ -230,15 +260,11 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 return Failed(StatusCodes.Status409Conflict, notDone switch
                 {
                     { Reason: OperationReason.Cancelled } => texts.UnarchivingCancelled,
-                    _ when NamesTakenIn(folderPath) is { Count: > 0 } taken => texts.CantUnarchiveOver(forUsers.NamedIn(context.User, folderPath, taken)),
+                    _ when NamesTakenIn(folderPath) is { Count: > 0 } taken => texts.CantUnarchiveOver(forUsers.NamedIn(user, folderPath, taken)),
                     { Outcome: OperationOutcome.Failed, Reason: not OperationReason.InUse } => texts.CouldNotUnarchive,
                     _ => texts.CantUnarchiveNow
                 });
             }
-
-            // Saved, but archiving inside an archived folder only adds work: what is in it is in that archive already
-            if (completed.Value!.OwnArchive is { Enabled: true } && IsInsideArchivedFolder(folderPath))
-                context.Response.Headers[ConfigWarningHeader] = Uri.EscapeDataString(texts.ArchiveInsideArchive);
         }
 
         encryptionChanges.AfterSave(folderPath, encryption, completed.Value!.PasswordHash);

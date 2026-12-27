@@ -4,6 +4,16 @@ using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Transfer;
 
+/// <summary>The points between the steps of a <see cref="TransferExecutor"/>.</summary>
+public enum TransferStep
+{
+    /// <summary>Everything is copied, and nothing is in place yet.</summary>
+    Copied,
+
+    /// <summary>It is all in place, and what is left of it is deleted next.</summary>
+    Placed
+}
+
 /// <summary>
 /// The second stage of a transfer: does what the <see cref="TransferPlanner"/> found out, as a transaction. Specified in
 /// docs/development/storage-operations.md ("On which disk").
@@ -13,7 +23,7 @@ namespace Notes.Features.Components.Transfer;
 /// copies are written through to the disk and compared with the originals.</item>
 /// <item>Commit: the copies are renamed into the target directory. Only then, for a move, are the originals renamed into a staging folder of
 /// their own location, so there is always a complete copy of everything and a failure can be rolled back by renames. The staging folders are
-/// deleted last.</item>
+/// deleted last (<see cref="TransferLeftovers"/>), which takes long for many files and is in nobody's way.</item>
 /// </list>
 /// What is moved within its location skips the copy: it is renamed into the target directory. A delete skips the copy and the commit: renaming
 /// the originals into the staging folder makes them all disappear at once, and can still be undone.
@@ -21,6 +31,9 @@ namespace Notes.Features.Components.Transfer;
 /// </summary>
 public sealed class TransferExecutor(EntryLocations locations, TransferTexts texts, ILogger<TransferExecutor> logger)
 {
+    /// <summary>Called at each point between the steps (only the tests listen, to stop it there).</summary>
+    public Action<TransferStep>? StepReached { get; set; }
+
     /// <summary>What is done with one item.</summary>
     /// <param name="Destination">Where it goes (unused by a delete).</param>
     /// <param name="Staged">Where its copy is made, in the location it goes to.</param>
@@ -36,7 +49,13 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
     /// the staging folder is deleted, nothing else has changed), and before anything else begins. The renames that follow are not stopped: they
     /// are quick, and stopping among them would leave things half moved.
     /// </param>
-    public void Execute(TransferKind kind, string physicalTarget, List<TransferItem> items, WorkProgress work)
+    /// <param name="beforeCommit">
+    /// Called once everything is copied, right before the first entry is put in place or taken away (again if that has to be done in another
+    /// way): takes what is locked only from then on.
+    /// </param>
+    /// <returns>What is left to be deleted, by the caller. After a failure nothing is.</returns>
+    public TransferLeftovers Execute(TransferKind kind, string physicalTarget, List<TransferItem> items, WorkProgress work,
+        Action? beforeCommit = null)
     {
         // One staging folder in each location the transfer touches: renames only work within a volume
         string id = Guid.NewGuid().ToString("N");
@@ -48,33 +67,32 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
             IsRenamed: kind == TransferKind.Move && GoesByRename(item, physicalTarget)))];
         string[] stagings = [.. items.Select(item => StagingFor(item.Source)).Append(StagingFor(physicalTarget))
             .Distinct(StringComparer.OrdinalIgnoreCase)];
-        bool keepStaging = false;
-        bool isDone = false;
 
         try
         {
             if (kind == TransferKind.Delete)
             {
+                beforeCommit?.Invoke();
                 work.Finish();
                 work.Begin(WorkPhases.DeletingEntries);
                 TrashOriginals(steps, kind);
             }
             else
-                CopyAndCommit(kind, physicalTarget, steps, work);
-            isDone = true;
+                CopyAndCommit(kind, physicalTarget, steps, work, beforeCommit);
         }
-        catch (TransferException e) when (e.KeepsStaging)
+        // (Those that KeepsStaging says are to be kept are for whoever has to sort it out)
+        catch (Exception e) when (e is not TransferException { KeepsStaging: true })
         {
-            keepStaging = true;
+            // The staging copies
+            DeleteStagings(stagings, WorkPhases.DeletingOriginals, work: null);
             throw;
         }
-        finally
+        // The originals after a move or delete, or empty folders
+        return new TransferLeftovers(() =>
         {
-            // What is left is the staging copies after a failure, or the originals after a move or delete. Failing to remove them doesn't fail
-            // the transfer.
-            if (!keepStaging)
-                DeleteStagings(stagings, kind == TransferKind.Delete ? WorkPhases.DeletingEntries : WorkPhases.DeletingOriginals, isDone ? work : null);
-        }
+            StepReached?.Invoke(TransferStep.Placed);
+            DeleteStagings(stagings, kind == TransferKind.Delete ? WorkPhases.DeletingEntries : WorkPhases.DeletingOriginals, work);
+        });
     }
 
     /// <summary>Whether a move of the entry into the directory only renames it, all of it.</summary>
@@ -97,13 +115,17 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
             .Any(file => OwnFile.IsSettingsFile(Path.GetFileName(file)) && !taken.Contains(Path.GetRelativePath(item.Source, file)));
     }
 
-    private void CopyAndCommit(TransferKind kind, string physicalTarget, List<Step> steps, WorkProgress work)
+    private void CopyAndCommit(TransferKind kind, string physicalTarget, List<Step> steps, WorkProgress work, Action? beforeCommit)
     {
         List<Step> copied = [.. steps.Where(step => !step.IsRenamed)];
         if (copied.Count > 0)
+        {
             CopyAll(kind, copied, work);
+            StepReached?.Invoke(TransferStep.Copied);
+        }
 
         // Put everything in place...
+        beforeCommit?.Invoke();
         work.Finish();
         work.Begin(copied.Count > 0 ? WorkPhases.PlacingEntries : WorkPhases.MovingEntries, steps.Count);
         List<Step> placed = [];
@@ -139,7 +161,7 @@ public sealed class TransferExecutor(EntryLocations locations, TransferTexts tex
                 foreach (Step step in copied)
                     DeleteEntry(step.Staged);
                 work.CanBeCancelledAgain();
-                CopyAndCommit(kind, physicalTarget, [.. steps.Select(step => step with { IsRenamed = false })], work);
+                CopyAndCommit(kind, physicalTarget, [.. steps.Select(step => step with { IsRenamed = false })], work, beforeCommit);
                 return;
             }
 

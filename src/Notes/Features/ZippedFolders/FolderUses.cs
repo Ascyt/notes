@@ -96,11 +96,27 @@ public sealed class FolderUses(EntryLocations locations, IPathService paths, Fol
     public async Task<IDisposable> UseAllAroundAsync(IEnumerable<string> physicalPaths, WorkProgress? work = null)
     {
         string[] entries = [.. physicalPaths];
+        return await UseThoseAsync(archive => entries.Any(entry =>
+            locations.IsSameOrInside(entry, archive.PhysicalPath) || locations.IsSameOrInside(archive.PhysicalPath, entry)), work);
+    }
+
+    /// <summary>
+    /// A use of every unzipped folder that the directories (physical paths) are in, or are themselves: for work that puts something into them, or
+    /// takes it away, after the request that asked for it was answered.
+    /// </summary>
+    /// <param name="work">As for <see cref="UseAsync"/>.</param>
+    public async Task<IDisposable> UseThoseWithAsync(IEnumerable<string> physicalDirectories, WorkProgress? work = null)
+    {
+        string[] directories = [.. physicalDirectories];
+        return await UseThoseAsync(archive => directories.Any(directory => locations.IsSameOrInside(directory, archive.PhysicalPath)), work);
+    }
+
+    private async Task<IDisposable> UseThoseAsync(Func<EntryLocation, bool> isUsed, WorkProgress? work)
+    {
         Uses uses = new();
         try
         {
-            foreach (EntryLocation archive in locations.UnzippedArchives.Where(archive => entries.Any(entry =>
-                         locations.IsSameOrInside(entry, archive.PhysicalPath) || locations.IsSameOrInside(archive.PhysicalPath, entry))))
+            foreach (EntryLocation archive in locations.UnzippedArchives.Where(isUsed))
                 uses.Add(await UseAsync(archive.MountPath!, work));
             return uses;
         }

@@ -126,6 +126,12 @@
     <div id="unencrypted-files" class="alert alert-warning small" role="alert">@UnzipTexts.FilesNotEncrypted</div>
 }
 
+@* (Told over the live connection, which only those who are logged in have) *@
+@if (Model.CanSelect)
+{
+    <partial name="/Features/Operations/_EntriesInWork.cshtml" model="new Notes.Features.Operations._EntriesInWork()"/>
+}
+
 <div>
     @if (Model.IsEmpty)
     {

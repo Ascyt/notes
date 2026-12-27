@@ -1,0 +1,9 @@
+@model _EntriesInWork
+@inject OperationTexts Texts
+
+<ul id="entries-arriving" class="list-unstyled small mb-2" aria-label="@Texts.Arriving" title="@Texts.Arriving" hidden></ul>
+<template id="entry-arriving"><li class="entry-arriving"><i class="fa-solid fa-right-to-bracket text-secondary me-2"></i><span
+    class="entry-arriving-name"></span></li></template>
+<template id="entry-in-work"><span class="entry-in-work ms-2"><progress-bar inline class="entry-in-work-progress" label="" percent="0" striped/><span
+    class="entry-in-work-detail small text-secondary ms-2"></span></span></template>
+<script component-asset="@_EntriesInWork.Script"></script>

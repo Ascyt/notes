@@ -20,7 +20,8 @@ namespace Notes.Features.Helpers;
 /// overtakes an earlier one it clashes with. What an operation holds also counts for what it calls (the locks follow its async flow, also into
 /// the tasks it starts while it holds them), so what it calls asks again for nothing it holds. Taking more than it holds while it holds some
 /// is only done without waiting (<see cref="TryEnter"/>, archiving that reaches beyond what was asked): two operations that each held one path
-/// and waited for the other's would wait forever.
+/// and waited for the other's would wait forever. The one exception are the settings that a transfer changes at its end
+/// (<see cref="EnterAheadAsync"/>).
 /// </para>
 /// </remarks>
 public sealed class EntryLocks(EntryLocations locations)
@@ -28,6 +29,12 @@ public sealed class EntryLocks(EntryLocations locations)
     private readonly Lock _lock = new();
     private readonly List<Holding> _held = [];
     private readonly List<Holding> _waiting = [];
+
+    /// <summary>
+    /// How long what a request asks for waits, unless it is an operation that can be cancelled, before it is refused
+    /// (<see cref="EnterOrRefuseAsync"/>). Real time: this is how long a person waits.
+    /// </summary>
+    public TimeSpan RefusesAfter { get; set; } = TimeSpan.FromSeconds(5);
 
     // What the async flow holds (also what it waits for, which counts once it is granted)
     private readonly AsyncLocal<Holding[]?> _ownedHere = new();
@@ -46,13 +53,34 @@ public sealed class EntryLocks(EntryLocations locations)
     /// </param>
     // (Not async: what the flow holds is set in the caller's flow, which an async method's own flow wouldn't hand back)
     public Task<IDisposable> EnterAsync(IEnumerable<string> physicalPaths, WorkProgress? work = null)
+        => Enter(physicalPaths, work, isAhead: false, refusesAfter: null);
+
+    /// <summary>
+    /// As <see cref="EnterAsync(string[])"/>, but gives up after <see cref="RefusesAfter"/>: what holds the paths may take very long, and nobody
+    /// could cancel this wait.
+    /// </summary>
+    /// <exception cref="EntriesBusyException">If something else still holds them then.</exception>
+    public Task<IDisposable> EnterOrRefuseAsync(params string[] physicalPaths)
+        => Enter(physicalPaths, work: null, isAhead: false, RefusesAfter);
+
+    /// <summary>
+    /// Locks more than the flow holds already, waiting only for what is held now, not for what waits (some of that waits for this flow, and would
+    /// never let it go on). Only for the settings of the directories that a transfer puts entries into or takes them from, at its end: whoever
+    /// holds those waits for nothing else, so two of these never wait for each other. (Something that holds a whole directory with the settings
+    /// in it can't be there: it would clash with the entry in that directory that the transfer holds.)
+    /// </summary>
+    /// <param name="work">As for <see cref="EnterAsync(IEnumerable{string}, WorkProgress?)"/>.</param>
+    public Task<IDisposable> EnterAheadAsync(IEnumerable<string> physicalPaths, WorkProgress work)
+        => Enter(physicalPaths, work, isAhead: true, refusesAfter: null);
+
+    private Task<IDisposable> Enter(IEnumerable<string> physicalPaths, WorkProgress? work, bool isAhead, TimeSpan? refusesAfter)
     {
         string[] keys = KeysOf(physicalPaths);
         Holding[] owned = OwnedHere();
         if (IsCovered(keys, owned))
             return Task.FromResult<IDisposable>(NothingHeld.Instance);
 
-        Holding holding = new(this, keys, owned, work);
+        Holding holding = new(this, keys, owned, work, isAhead);
         _ownedHere.Value = [.. owned, holding];
         lock (_lock)
         {
@@ -65,14 +93,18 @@ public sealed class EntryLocks(EntryLocations locations)
         }
         if (work is not null)
         {
-            CancellationTokenRegistration giveUp = work.Token.Register(() => GiveUp(holding));
+            CancellationTokenRegistration giveUp = work.Token.Register(() =>
+                GiveUp(holding, () => holding.Granted.TrySetCanceled(work.Token)));
             _ = holding.Granted.Task.ContinueWith(_ => giveUp.Dispose(), TaskScheduler.Default);
         }
+        if (refusesAfter is { } patience)
+            _ = Task.Delay(patience).ContinueWith(_ =>
+                GiveUp(holding, () => holding.Granted.TrySetException(new EntriesBusyException(holding.WaitsForId))), TaskScheduler.Default);
         return holding.Granted.Task;
     }
 
-    /// <summary>Ends the wait of one that was cancelled: those behind it may go on now.</summary>
-    private void GiveUp(Holding holding)
+    /// <summary>Ends the wait of one that was cancelled or refused: those behind it may go on now.</summary>
+    private void GiveUp(Holding holding, Action end)
     {
         lock (_lock)
         {
@@ -80,7 +112,7 @@ public sealed class EntryLocks(EntryLocations locations)
                 return;
             GrantWaiting();
         }
-        _ = holding.Granted.TrySetCanceled(holding.Work!.Token);
+        end();
     }
 
     /// <summary>
@@ -103,6 +135,17 @@ public sealed class EntryLocks(EntryLocations locations)
         }
         _ownedHere.Value = [.. owned, holding];
         return holding;
+    }
+
+    /// <summary>
+    /// Whether something else holds just this path (physical), or something in it: a name that an entry is being copied to, where nothing is yet.
+    /// </summary>
+    public bool IsHeldElsewhere(string physicalPath)
+    {
+        string key = KeyOf(physicalPath);
+        Holding[] owned = OwnedHere();
+        lock (_lock)
+            return _held.Any(holding => !owned.Contains(holding) && holding.Keys.Any(held => IsSameOrInside(held, key)));
     }
 
     /// <summary>Whether the async flow holds the path (physical), or a folder it is in.</summary>
@@ -149,8 +192,9 @@ public sealed class EntryLocks(EntryLocations locations)
     // Under the lock. Whether it waits for one that is held, or for one that waits before it; its work is told for which.
     private bool MustWait(Holding holding, List<Holding> before)
     {
-        if ((ClashingOf(holding, _held) ?? ClashingOf(holding, before)) is not { } other)
+        if ((ClashingOf(holding, _held) ?? (holding.IsAhead ? null : ClashingOf(holding, before))) is not { } other)
             return false;
+        holding.WaitsForId = other.Work?.OperationId;
         holding.Work?.BeginWaiting(forId: other.Work?.OperationId);
         return true;
     }
@@ -198,7 +242,8 @@ public sealed class EntryLocks(EntryLocations locations)
         => string.Equals(inner, outer, StringComparison.OrdinalIgnoreCase)
            || inner.StartsWith(Path.EndsInDirectorySeparator(outer) ? outer : outer + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private sealed class Holding(EntryLocks locks, string[] keys, Holding[] ownedBefore, WorkProgress? work = null) : IDisposable
+    private sealed class Holding(EntryLocks locks, string[] keys, Holding[] ownedBefore, WorkProgress? work = null,
+        bool isAhead = false) : IDisposable
     {
         private int _released;
 
@@ -209,6 +254,12 @@ public sealed class EntryLocks(EntryLocations locations)
 
         /// <summary>What it is for, if that is an operation.</summary>
         public WorkProgress? Work { get; } = work;
+
+        /// <summary>Whether it waits only for what is held (<see cref="EnterAheadAsync"/>).</summary>
+        public bool IsAhead { get; } = isAhead;
+
+        /// <summary>The operation it waits for, as far as that is known (under the lock).</summary>
+        public Guid? WaitsForId { get; set; }
 
         public TaskCompletionSource<IDisposable> Granted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

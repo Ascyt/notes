@@ -16,7 +16,7 @@ namespace Notes.Features.Components.Create;
 /// Answers <c>?create=file</c> and <c>?create=directory</c>: makes an entry in the directory, named by its <c>newFileName</c> or
 /// <c>newDirectoryName</c> with the time put in (docs/preferences/listing.md), and redirects to it (a file to its editor).
 /// </summary>
-public sealed class CreateHandler(EntryLocations locations, IPathService path, AccessTree tree, EntryLocks entryLocks,
+public sealed class CreateHandler(IPathService path, AccessTree tree, EntryLocks entryLocks, ZippedFolders.NewEntryLocks newEntryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
     NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler, EntryOptions entryOptions,
     ListDefinitionStore lists) : IEntryPostAction
@@ -42,8 +42,8 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
         string extension = isFile ? Path.GetExtension(newName) : "";
         string baseName = newName[..^extension.Length];
 
-        // (The directory, with what is made in it and its configuration, which gets an entry for a new file)
-        using (await entryLocks.EnterAsync(physicalDirectory))
+        // (Its settings, which get an entry for a new file, and stand for the names in it)
+        using (await entryLocks.EnterOrRefuseAsync(newEntryLocks.PathFor(physicalDirectory)))
         {
             // It may have been made an archived folder while this waited: then it is in its unzipped copy now
             physicalDirectory = archives.WhereItIsNow(physicalDirectory);
@@ -56,7 +56,7 @@ public sealed class CreateHandler(EntryLocations locations, IPathService path, A
 
             // A name that is taken is skipped (the user can see all names in the directory)
             string name = baseName + extension;
-            for (int n = 1; !locations.IsFree(Path.Combine(physicalDirectory, name)); n++)
+            for (int n = 1; !newEntryLocks.IsFree(Path.Combine(physicalDirectory, name)); n++)
                 name = $"{baseName}_{n}{extension}";
             // (The number may make it too long)
             if (NewNames.Check(name, out _) is { } problem)

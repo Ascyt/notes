@@ -58,6 +58,9 @@ public sealed class FolderUnzipper(FolderArchiver archiver, FolderStates states,
             Volatile.Write(ref state.HeldBy, job.Work);
             if (archives.MountedAt(folderPath) is not null)
                 return null;
+            // (Its archiving was turned off while this waited: what was in it is in the folder now)
+            if (!archives.IsArchived(folderPath) && ArchivedFolders.ArchiveFileOf(folderPath) is null)
+                return null;
 
             ArchivedFolder folder = archives.FolderOf(folderPath);
             // (A copy left by a crash, not mounted yet, is what the folder holds: it is mounted as it is)

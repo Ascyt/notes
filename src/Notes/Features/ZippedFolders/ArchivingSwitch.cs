@@ -144,7 +144,8 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
 
         FolderState state = states.StateOf(folder);
         using WorkProgress work = new(WorkSteps.TurningOff, lifetime.ApplicationStopping);
-        RunningOperation Begin() => operations.Begin(OperationKind.TurningOff, folder, work, context: context, announced: false, id: operationId);
+        RunningOperation Begin() => operations.Begin(OperationKind.TurningOff, folder, work, context: context, announced: false,
+            id: operationId, entries: [new OperationEntry(locations.ToVirtualPath(folder))]);
         // Asked for by a user: in the list at once, also while it waits. The app's once everything is checked (below)
         RunningOperation? operation = operations.IsAskedFor ? Begin() : null;
         OperationEnd end = StillArchived;
@@ -193,6 +194,8 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
             operation ??= Begin();
             operation.Announce();
             work.ThrowIfCancelled();
+            // (The configuration says already that it isn't archived)
+            Volatile.Write(ref state.IsMoving, true);
             return end = await PutBackAsync(folder, state, archived, work);
         }
         catch (OperationCanceledException) when (work.Token.IsCancellationRequested)
@@ -213,6 +216,7 @@ public sealed class ArchivingSwitch(EntryLocations locations, FolderConfigStore 
             operation?.Dispose();
             if (holdsGate)
             {
+                Volatile.Write(ref state.IsMoving, false);
                 _ = problemFinder.Look(folder, state);
                 FolderStates.LeaveGate(state);
             }

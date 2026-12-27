@@ -38,7 +38,7 @@ public sealed class SettingsSaving(FolderConfigStore store, EntryLocks entryLock
         string[] locked = Directory.Exists(physicalPath)
             ? [physicalPath]
             : [physicalPath, store.ConfigPathOf(Path.GetDirectoryName(physicalPath)!)];
-        using (await entryLocks.EnterAsync(locked))
+        using (await entryLocks.EnterOrRefuseAsync(locked))
         {
             try
             {

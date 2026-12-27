@@ -186,8 +186,9 @@ public sealed class ArchivingReconciler(EntryLocations locations, FolderConfigSt
     /// <summary>
     /// After something was put into the directory (physical: a file created or uploaded, a folder copied or moved in): below an
     /// <c>onLowestLevel</c> folder, it or what is in it may hold files now, and is archived at once, so that it is one like the others right
-    /// away (unzipped, with its mark). Elsewhere nothing happens. The caller holds the lock of the directory (<see cref="EntryLocks"/>); folders
-    /// beyond it (reconciled from the archived folder it is in) are only turned on or off if no other operation holds them.
+    /// away (unzipped, with its mark). Elsewhere nothing happens. Each is only turned on or off if no other operation holds something in it: the
+    /// job does it later then. The caller holds the lock of the directory (<see cref="EntryLocks"/>) where that is to happen at once
+    /// (<see cref="NewEntryLocks"/>).
     /// </summary>
     public async Task ArchiveLowestLevelAfterChangeAsync(string physicalDirectory)
     {

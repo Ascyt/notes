@@ -268,17 +268,19 @@
         const transferred = [...selected];
         isTransferring = true;
         render();
-        // The answer only comes when it is done; meanwhile the page is covered with how far it got, and can't be used or left, so that the
-        // answer is not lost
-        const { leftOutUnreadable, message } = await whileBusy(async function (cover): Promise<{ message: string | null; leftOutUnreadable?: boolean }> {
-            const operation = live.newId();
+        // The answer comes once it is done, or once it is checked and takes longer (it then goes on without this page). Until then the page is
+        // covered with how far it got, and can't be used or left, so that the answer is not lost
+        const operation = live.newId();
+        const { leftOutUnreadable, message, goesOn } = await whileBusy(async function (cover): Promise<{ message: string | null; leftOutUnreadable?: boolean; goesOn?: boolean }> {
             cover.follow(operation);
             try {
                 const response = await fetch(window.location.pathname + '?transfer=' + kind, {
                     method: 'POST',
-                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', ...live.operationHeaders(operation) },
+                    headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', 'Prefer': 'respond-async', ...live.operationHeaders(operation) },
                     body: JSON.stringify({ version })
                 });
+                if (response.status === 202)
+                    return { message: null, goesOn: true };
                 if (response.ok)
                     return { leftOutUnreadable: (await response.json().catch(() => ({}))).leftOutUnreadable, message: null };
                 return { message: (await response.text()) || fillIn(texts.failed, { status: response.status }) };
@@ -286,6 +288,24 @@
                 return { message: { copy: texts.copyConnectionLost, move: texts.moveConnectionLost, delete: texts.deleteConnectionLost }[kind] };
             }
         }, { blockPage: true });
+
+        // This very directory may be gone with what was deleted: go to where the topmost deleted entry was
+        const gone = kind === 'delete'
+            ? transferred.filter(p => directory === p || directory.startsWith(p + '/')).sort((a, b) => a.length - b.length)[0]
+            : undefined;
+        const leaveGone = () => { window.location.href = '/' + parentOf(gone!).split('/').map(encodeURIComponent).join('/'); };
+
+        if (goesOn) {
+            // The selection was let go of. What it works on has a mark in the listing (_EntriesInWork.ts), and how it ends is told.
+            isTransferring = false;
+            if (gone !== undefined) {
+                leaveGone();
+                return;
+            }
+            await sync();
+            render();
+            return;
+        }
 
         if (message === null) {
             // Done, and the selection is cleared. Reloading shows the new contents.
@@ -295,12 +315,8 @@
                 except: leftOutUnreadable ? texts.exceptUnreadable : ''
             }));
 
-            // This very directory may be gone with what was deleted: go to where the topmost deleted entry was
-            const gone = kind === 'delete'
-                ? transferred.filter(p => directory === p || directory.startsWith(p + '/')).sort((a, b) => a.length - b.length)[0]
-                : undefined;
             if (gone !== undefined)
-                window.location.href = '/' + parentOf(gone).split('/').map(encodeURIComponent).join('/');
+                leaveGone();
             else
                 window.location.reload();
             return;
@@ -421,6 +437,9 @@
         } catch { }
         window.location.reload();
     }
+
+    // (For what else changes the listing: _EntriesInWork.ts)
+    window.reloadKeepingSelection = reloadKeepingSelection;
 
     // Asks for each password in turn (the dialog of _PasswordModal.ts), the outermost first; closing the dialog stops there
     unlockButton.addEventListener('click', async function () {

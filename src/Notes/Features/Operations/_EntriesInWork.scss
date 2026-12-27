@@ -1,0 +1,14 @@
+@use 'mixins' as *;
+
+// The bar after the name of an entry that a storage operation works on (_EntriesInWork.cshtml), as high as the text
+.entry-in-work {
+  white-space: nowrap;
+}
+
+.entry-in-work-progress {
+  @include inline-progress;
+}
+
+.entry-arriving-name {
+  overflow-wrap: anywhere;
+}

@@ -194,6 +194,12 @@ public class ConfigTexts : OptionTexts
     public virtual string CantUnarchiveNow
         => "Archiving can't be turned off right now: something in the folder is in use. Nothing was saved; try again.";
 
+    /// <summary>
+    /// A configuration that was answered as saved, but was put back as turning archiving off didn't work: told where its user is by then.
+    /// </summary>
+    /// <param name="why">What the answer would have said (<see cref="CantUnarchiveNow"/> and the like).</param>
+    public virtual string PutBack(string address, string why) => $"The configuration of {address} is as it was before. {why}";
+
     public virtual string UnarchivingCancelled => "Turning archiving off was cancelled. Nothing was saved.";
 
     /// <summary>Turning archiving off failed for another reason than something in use (its archive can't be read, the disk is full).</summary>

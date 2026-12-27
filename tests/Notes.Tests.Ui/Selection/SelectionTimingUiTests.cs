@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Notes.Features.Components.Selection;
 using Notes.Features.Helpers;
+using Notes.Features.Operations;
 
 namespace Notes.Tests.Ui.Selection;
 
@@ -57,6 +58,10 @@ public sealed class SelectionTimingUiTests(SelectionTimingUiTests.Fixture fixtur
         await SelectAsync("docs", "docs/a.md");
         await OpenAsync("/team");
         IPage other = await Context.NewPageAsync();
+        // (It would go on without the page after a second, and let go of the selection)
+        OngoingWork ongoing = App.Services.GetRequiredService<OngoingWork>();
+        TimeSpan answersAfter = ongoing.AnswersAfter;
+        ongoing.AnswersAfter = TimeSpan.FromMinutes(5);
 
         Task copied;
         // (In a flow of its own, as another operation would hold it)
@@ -89,5 +94,6 @@ public sealed class SelectionTimingUiTests(SelectionTimingUiTests.Fixture fixtur
         await Assertions.Expect(other.Locator("#selection-bar")).ToBeHiddenAsync(new() { Timeout = 10_000 });
         await Assertions.Expect(other.Locator("tr.entry-row[data-path='docs/a.md'] .entry-select")).ToBeEnabledAsync();
         Assert.True(Tree.Exists("team/a.md"));
+        ongoing.AnswersAfter = answersAfter;
     }
 }

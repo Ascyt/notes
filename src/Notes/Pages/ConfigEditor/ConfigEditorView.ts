@@ -89,13 +89,14 @@
                 }
             };
             // The configuration of an entry: turning archiving off unzips its archive, which may take long. The page is covered meanwhile,
-            // showing that operation (by the id sent along) with Cancel
+            // showing that operation (by the id sent along) with Cancel. If it takes longer than a moment, the answer says it is saved, and
+            // the operation goes on; should it fail, the configuration is put back, which a toast tells
             const response = options.saveUrl !== '?config'
                 ? await send()
                 : await whileBusy(async function (cover) {
                     const operation = live.newId();
                     cover.follow(operation);
-                    return await send(live.operationHeaders(operation));
+                    return await send({ 'Prefer': 'respond-async', ...live.operationHeaders(operation) });
                 }, { blockPage: true, message: texts.saving });
 
             const message = response ? await response.text() : '';

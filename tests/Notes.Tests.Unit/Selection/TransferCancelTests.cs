@@ -84,7 +84,7 @@ public sealed class TransferCancelTests : IDisposable
                 cancelled ??= work.TryCancel();
         };
 
-        executor.Execute(TransferKind.Copy, _notes.P("to"), [new(_notes.P("from/a.md"), "a.md", IsDirectory: false)], work);
+        executor.Execute(TransferKind.Copy, _notes.P("to"), [new(_notes.P("from/a.md"), "a.md", IsDirectory: false)], work).Delete();
 
         Assert.False(cancelled);
         Assert.Equal("a", File.ReadAllText(_notes.P("to/a.md")));

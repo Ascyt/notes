@@ -1,4 +1,8 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using Notes.Features.Operations;
+using Notes.Features.ZippedFolders;
 
 namespace Notes.Tests.Ui.Configuration;
 
@@ -69,6 +73,48 @@ public sealed class ConfigEditorUiTests(UiFixture fixture) : UiTest(fixture), IC
         await Assertions.Expect(page.Locator("#save-button, #reset-button")).ToHaveCountAsync(0);
         Assert.Empty(scriptErrors);
         await bob.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Turning_archiving_off_that_takes_long_is_shown_as_saved_and_goes_on()
+    {
+        // (Nothing else in this class turns archiving off)
+        App.Services.GetRequiredService<OngoingWork>().AnswersAfter = TimeSpan.Zero;
+        Tree.File("docs/off-ui/note.md", "inside");
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
+        config["archive"] = new JsonObject { ["enabled"] = true };
+        Tree.Config("docs/off-ui", config.ToJsonString());
+        string folder = Tree.Physical("docs/off-ui");
+        await App.Services.GetRequiredService<ArchivingSwitch>().ConvertAsync(folder);
+        Assert.True(await App.Services.GetRequiredService<FolderZipper>().ZipAsync(folder));
+        using ManualResetEventSlim release = new();
+        FolderArchiver archiver = App.Services.GetRequiredService<FolderArchiver>();
+        archiver.StepReached = step =>
+        {
+            if (step == ArchiveStep.Unzipping)
+                _ = release.Wait(TimeSpan.FromSeconds(60));
+        };
+        IBrowserContext admin = await NewContextAsync(Users.Admin);
+        IPage page = await admin.NewPageAsync();
+        try
+        {
+            _ = await page.GotoAsync("/docs/off-ui?config");
+            _ = await page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'");
+            _ = await page.EvaluateAsync("() => window.editor.setValue(window.editor.getValue().replace(/\"enabled\":\\s*true/, '\"enabled\": false'))");
+            await page.Locator("#save-button").ClickAsync();
+
+            await ExpectDisabledWithReason(page.Locator("#save-button"));
+            await Assertions.Expect(page.Locator("#busy-overlay")).ToBeHiddenAsync();
+            await Assertions.Expect(page.Locator("#config-errors")).ToBeHiddenAsync();
+            Assert.True(File.Exists(Path.Combine(folder, "_.7z")));
+        }
+        finally
+        {
+            release.Set();
+            archiver.StepReached = null;
+        }
+        await Eventually(() => Tree.Exists("docs/off-ui/note.md"), "its archive is unzipped");
+        await admin.DisposeAsync();
     }
 
     [Fact]

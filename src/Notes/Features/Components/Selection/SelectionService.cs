@@ -77,6 +77,15 @@ public interface ISelectionService
 
     /// <summary>Ends what <see cref="TryBeginTransfer"/> started; the selection is cleared when it was transferred successfully.</summary>
     void EndTransfer(string userId, bool clear);
+
+    /// <summary>
+    /// As <see cref="EndTransfer"/> with the selection cleared, for a transfer that goes on without it. Returns what was selected, for
+    /// <see cref="PutBack"/>.
+    /// </summary>
+    IReadOnlyList<SelectionEntry> LetGo(string userId);
+
+    /// <summary>Selects again what was let go of, as its transfer failed, unless something else was selected since.</summary>
+    void PutBack(string userId, IReadOnlyList<SelectionEntry> entries);
 }
 
 public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : ISelectionService
@@ -210,6 +219,19 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         _ = _transferring.TryRemove(userId, out _);
         RaiseChanged();
     }
+
+    public IReadOnlyList<SelectionEntry> LetGo(string userId)
+    {
+        State state = GetState(userId);
+        SelectionEntry[] selected;
+        lock (state)
+            selected = [.. state.Paths.Values];
+        EndTransfer(userId, clear: true);
+        return selected;
+    }
+
+    public void PutBack(string userId, IReadOnlyList<SelectionEntry> entries)
+        => _ = Change(userId, state => state.Paths.Count > 0 ? 0 : entries.Count(entry => state.Paths.TryAdd(entry.Path, entry)));
 
     /// <summary>Outside the lock of the state: a listener may look at it.</summary>
     private void RaiseChanged() => Changed?.Invoke();

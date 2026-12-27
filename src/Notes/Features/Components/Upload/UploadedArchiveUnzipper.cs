@@ -28,14 +28,14 @@ public sealed record UploadUnzipping(string PhysicalPath, WorkStatus? Status, Un
 /// (<see cref="FileEntry.UnzipError"/>), and is not tried again.
 /// </summary>
 /// <remarks>
-/// It is unzipped into the app's data of the location (the same volume), without a lock, and only put in place under the lock of its
-/// directory (<see cref="EntryLocks"/>), in one move: nothing half unzipped is ever an entry. If the archive is gone by then (renamed, moved, deleted), or its entry no longer
+/// It is unzipped into the app's data of the location (the same volume), without a lock, and only put in place under the lock of the archive
+/// and its directory's settings (<see cref="NewEntryLocks"/>), in one move: nothing half unzipped is ever an entry. If the archive is gone by then (renamed, moved, deleted), or its entry no longer
 /// says it is to be unzipped (an admin removed that), what was unzipped is thrown away. Who uploaded it was checked when it was uploaded (that
 /// they may create the folder); the folder is not checked again, nor the number its name may get.
 /// </remarks>
 public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, UploadTexts texts, NameTexts nameTexts, HistoryService history, ILogger<UploadedArchiveUnzipper> logger,
-    IHostApplicationLifetime lifetime, FolderUses? folderUses = null, ArchivedFolders? archives = null,
+    IHostApplicationLifetime lifetime, NewEntryLocks newEntryLocks, FolderUses? folderUses = null, ArchivedFolders? archives = null,
     ArchivingReconciler? reconciler = null, Operations.StorageOperations? operations = null)
 {
     public const string StagingKind = "unzip";
@@ -287,7 +287,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
         string archivePath;
         string finalPath;
-        using (await entryLocks.EnterAsync([Path.GetDirectoryName(job.PhysicalPath)!], job.Work))
+        using (await entryLocks.EnterAsync(LockedPaths(job), job.Work))
         {
             // The folder may have been made an archived folder meanwhile: then the archive is in its unzipped copy now
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
@@ -308,7 +308,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
                 if (tooLong is not null)
                     throw new UploadRefusedException(StatusCodes.Status400BadRequest, tooLong);
 
-                if (locations.IsFree(finalPath))
+                if (newEntryLocks.IsFree(finalPath))
                 {
                     try
                     {
@@ -341,12 +341,15 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         return new UnzipOutcome(path.ToVirtualPath(finalPath), leftOut, null);
     }
 
+    /// <summary>The archive, and the settings of its directory, whose entry for it changes (or all of the directory: <see cref="NewEntryLocks"/>).</summary>
+    private string[] LockedPaths(Job job) => [job.PhysicalPath, newEntryLocks.PathFor(Path.GetDirectoryName(job.PhysicalPath)!)];
+
     /// <summary>Its entry says why it failed (if it is still there and to be unzipped).</summary>
     private async Task MarkFailedAsync(Job job, string error)
     {
         string name = Path.GetFileName(job.PhysicalPath);
         string configPath;
-        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
+        using (await entryLocks.EnterAsync(LockedPaths(job)))
         {
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
             if (!File.Exists(Path.Combine(directory, name)) || !IsPending(directory, name))
@@ -362,7 +365,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     {
         string name = Path.GetFileName(job.PhysicalPath);
         string configPath;
-        using (await entryLocks.EnterAsync(Path.GetDirectoryName(job.PhysicalPath)!))
+        using (await entryLocks.EnterAsync(LockedPaths(job)))
         {
             string directory = archives?.WhereItIsNow(Path.GetDirectoryName(job.PhysicalPath)!) ?? Path.GetDirectoryName(job.PhysicalPath)!;
             if (!File.Exists(Path.Combine(directory, name)) || !IsPending(directory, name))

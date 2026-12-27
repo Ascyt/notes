@@ -8,10 +8,11 @@ namespace Notes.Features.Components.Upload;
 
 /// <summary>
 /// Puts an uploaded file in place once all of it is there: makes its folders, finds its name, and renames it there, under the lock of the
-/// directory (<see cref="EntryLocks"/>). A file is never overwritten.
+/// directories' settings (<see cref="ZippedFolders.NewEntryLocks"/>). A file is never overwritten.
 /// </summary>
 /// <param name="archives">The archived folders (the app always has them; the tests of uploads alone go without).</param>
-internal sealed class UploadPlacer(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
+internal sealed class UploadPlacer(EntryLocations locations, IPathService path, EntryLocks entryLocks,
+    ZippedFolders.NewEntryLocks newEntryLocks, FolderConfigStore configs,
     LimitsConfig limits, UploadTexts texts, NameTexts nameTexts, ILogger logger, ZippedFolders.ArchivedFolders? archives,
     ZippedFolders.ArchivingReconciler? reconciler, ZippedFolders.FolderUses? folderUses)
 {
@@ -27,8 +28,7 @@ internal sealed class UploadPlacer(EntryLocations locations, IPathService path, 
             // The unzipped folders it is in aren't zipped meanwhile, which the request sees to only as long as it runs
             using IDisposable? uses = folderUses is null ? null : await folderUses.UseAllAroundAsync([Path.Combine(directory, target.Name)]);
             MoveToDiskOf(upload, directory);
-            // (The directory, with the folders made in it and its configuration, which gets the file's entry)
-            using (await entryLocks.EnterAsync(target.PhysicalDirectory))
+            using (await entryLocks.EnterAsync(LockedPaths(target)))
                 return await PlaceLockedAsync(upload, target);
         }
         catch (Exception e) when (UploadRefusedException.IsRefusal(e))
@@ -36,6 +36,18 @@ internal sealed class UploadPlacer(EntryLocations locations, IPathService path, 
             File.Delete(upload.PartPath);
             throw;
         }
+    }
+
+    /// <summary>
+    /// The settings of the directory and of its folders on the way, where they are or will be: folders are made in each, and those of the last
+    /// get the file's entry. All of the directory where the last one may become archived with the file.
+    /// </summary>
+    private string[] LockedPaths(UploadTarget target)
+    {
+        string[] directories = [.. Enumerable.Range(0, target.Folders.Count + 1)
+            .Select(depth => TargetDirectory(target.PhysicalDirectory, [.. target.Folders.Take(depth)]))];
+        return directories.Any(directory => newEntryLocks.PathFor(directory) == directory) ? [target.PhysicalDirectory]
+            : [.. directories.Select(newEntryLocks.PathFor)];
     }
 
     private async Task<string?> PlaceLockedAsync(UploadInProgress upload, UploadTarget target)
@@ -66,7 +78,7 @@ internal sealed class UploadPlacer(EntryLocations locations, IPathService path, 
                 throw new UploadRefusedException(StatusCodes.Status400BadRequest,
                     nameTexts.PathTooLong(path.ToVirtualPath(finalPath), limits.MaxPathBytes));
 
-            if (locations.IsFree(finalPath))
+            if (newEntryLocks.IsFree(finalPath))
             {
                 if (!target.MayCreate(finalPath))
                     throw new AccessDeniedException(texts.CantCreate(finalName));
@@ -157,7 +169,7 @@ internal sealed class UploadPlacer(EntryLocations locations, IPathService path, 
 
             // Not there, but not free either: hidden by a bridge, or a link
             string made = Path.Combine(physicalDirectory, folder);
-            if (!locations.IsFree(made))
+            if (!newEntryLocks.IsFree(made))
                 throw new UploadRefusedException(StatusCodes.Status409Conflict, texts.NotAFolder(folder));
             if (!mayCreate(made))
                 throw new AccessDeniedException(texts.CantCreate(folder));

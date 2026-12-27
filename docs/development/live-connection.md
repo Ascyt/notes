@@ -27,7 +27,7 @@ The messages there are:
 
 | Message | Told | Listened to by |
 |---|---|---|
-| `operations` | The storage operations that run (`OperationsLiveUpdates`) | `_Operations.ts` |
+| `operations` | The storage operations that run (`OperationsLiveUpdates`), each with the entries of the page's directory it works on | `_Operations.ts`, `_EntriesInWork.ts` (their marks in the listing) |
 | `operationsSwitch` | Whether [storage operations are switched on](storage-operations.md#switching-them-off) (`OperationsSwitchLiveUpdates`): `{ "on": true }` | `_Operations.ts` |
 | `selection` | The user's selection, as `GET ?selection` answers (`SelectionLiveUpdates`) | `_SelectionBar.ts` |
 | `openTabs` | The open tabs the user may see (`OpenTabsLiveUpdates`, see [Open tabs](#open-tabs)) | `_OpenTabs.ts` |
@@ -47,7 +47,7 @@ What only says how something ended, once, may still be asked of the server once 
 
 ### What the page has open
 
-The page also says which entry it has open when it connects (`&path=`, its virtual path; none on the app's own pages), as `LiveConnection.EntryPath`. It is the page's own word: it only picks, among what the user may know anyway, what concerns that page. A message that is for the pages of an entry (`operationEvent`) goes to the connections whose entry is the one concerned, inside it or above it, and whose user may see it.
+The page also says which entry it has open when it connects (`&path=`, its virtual path; none on the app's own pages), as `LiveConnection.EntryPath`. It is the page's own word: it only picks, among what the user may know anyway, what concerns that page. A message that is for the pages of an entry (`operationEvent`) goes to the connections whose entry is the one concerned, inside it or above it, and whose user may see it. (An operation that [went on without its page](storage-operations.md#going-on-without-the-page) is told to all pages of who started it.)
 
 A storage operation says how it ended (`RunningOperation.EndAs` with an `OperationEnd`: done, stopped or failed, why, and what came of it; done unless said otherwise, stopped if it was cancelled), and what else it works on besides its own path (`alsoAt`: what a move or delete takes), for the pages that have that open.
 
@@ -61,7 +61,7 @@ The page names itself with a random id when it connects (`live.pageId`, the same
 
 ### Work the page shows while it waits
 
-A request that starts a storage operation and is answered once that is done (a copy, a move, a delete, a rename) names it by a new id (`live.newId()`, sent with `live.operationHeaders(id)` as the header `X-Notes-Operation`). The page finds it by that id in the message `operations`, shows its step in the cover (`cover.follow(id)` of `whileBusy`) and can cancel it there. The id only names the operation: who may see and cancel it is decided as for any other.
+A request that starts a storage operation and is answered once that is done (a copy, a move, a delete, a rename) names it by a new id (`live.newId()`, sent with `live.operationHeaders(id)` as the header `X-Notes-Operation`). The page finds it by that id in the message `operations`, shows its step in the cover (`cover.follow(id)` of `whileBusy`) and can cancel it there. If the operation [goes on without the page](storage-operations.md#going-on-without-the-page) (202), the cover goes, and the marks of the listing and a toast tell the rest. The id only names the operation: who may see and cancel it is decided as for any other.
 
 The script of the page listens by the name:
 

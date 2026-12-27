@@ -38,6 +38,24 @@ interface RunningOperation {
     cancelling: boolean;
     canCancel: boolean;
     status: WorkStatus;
+    /** Those of the page's directory that it works on. */
+    entries: EntryInWork[];
+}
+
+/** An entry of the page's directory that a storage operation works on, or that is on its way there. */
+interface EntryInWork {
+    path: string;
+    name: string;
+    isArriving: boolean;
+}
+
+/** The marks of those (_EntriesInWork.ts), on the page of a directory. */
+interface EntriesInWork {
+    /**
+     * The operation of that id is done: loads the listing again if it worked on something here, once nothing on the page is lost by that.
+     * Whether that is now, and the message is shown after it.
+     */
+    done(id: string, message: string, kind: string): boolean;
 }
 
 /** The operations that run now and the user may see (_Operations.ts). */
@@ -526,6 +544,9 @@ declare var describeStep: (status: WorkStatus | null | undefined) => string;
 
 // _Operations.ts (only where someone is logged in)
 declare var runningOperations: RunningOperations | undefined;
+declare var entriesInWork: EntriesInWork | undefined;
+/** Loads the listing again with the selection as it is (_SelectionBar.ts), after showing the message on the page it loads. */
+declare var reloadKeepingSelection: ((message?: string, kind?: string) => void) | undefined;
 
 /** How a dialog is opened (dialogs.ts). */
 interface OpenDialogOptions {

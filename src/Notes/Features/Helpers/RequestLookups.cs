@@ -54,11 +54,19 @@ public sealed class RequestLookups(IHttpContextAccessor accessor)
             return lookUp(path);
 
         Known known;
-        lock (ItemKey)
+        try
         {
-            if (context.Items[ItemKey] is not Known existing)
-                context.Items[ItemKey] = existing = new Known();
-            known = existing;
+            lock (ItemKey)
+            {
+                if (context.Items[ItemKey] is not Known existing)
+                    context.Items[ItemKey] = existing = new Known();
+                known = existing;
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The request ended just now, and this is work of it that goes on
+            return lookUp(path);
         }
 
         (string, string) key = (kind, path.ToUpperInvariant());

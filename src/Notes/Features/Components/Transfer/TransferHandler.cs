@@ -13,11 +13,12 @@ public sealed record TransferRequest(long Version);
 /// Answers <c>POST ?transfer=copy</c> and <c>?transfer=move</c>: puts the user's selection into the directory the request is for.
 /// <c>?transfer=delete</c> deletes the selection instead (the directory plays no part).
 /// Answers when it is all done; the selection is cleared after a success and kept after a failure. A success answers
-/// <c>{ "leftOutUnreadable": bool }</c>: whether a copy left out entries the user may not read.
+/// <c>{ "leftOutUnreadable": bool }</c>: whether a copy left out entries the user may not read. What takes longer goes on after the answer where
+/// the page asks for that (<see cref="Operations.OngoingWork"/>): 202 with <c>{ "operation": id }</c>, and the selection is let go of.
 /// </summary>
 public sealed class TransferHandler(ISelectionService selection, ITransferService transfer, TransferTexts texts, EntryTexts entryTexts,
     ZippedFolders.ArchivePasswordPrompt passwordPrompt, Passwords.PasswordLocks passwordLocks, Passwords.PasswordGate passwordGate,
-    Helpers.IPathService path) : IEntryPostAction
+    Helpers.IPathService path, Operations.OngoingWork ongoingWork) : IEntryPostAction
 {
     public const string TransferParameter = "transfer";
 
@@ -87,19 +88,43 @@ public sealed class TransferHandler(ISelectionService selection, ITransferServic
                 return new BadRequestObjectResult(texts.NothingSelected);
         }
 
-        TransferResult result = new(StatusCodes.Status500InternalServerError, texts.FailedUnexpectedly);
-        try
+        // (Not to be asked of the request once that is answered)
+        HttpContext context = request.HttpContext;
+        Guid? operationId = Operations.StorageOperations.IdNamedBy(request);
+        IReadOnlyList<SelectionEntry> letGoOf = [];
+        return await ongoingWork.RunAsync(request, user, async going =>
         {
-            result = await transfer.RunAsync(user, kind, physicalDirectory, begin.Paths, work => selection.ShowProgress(userId, work),
-                Operations.StorageOperations.IdNamedBy(request));
-        }
-        finally
-        {
-            selection.EndTransfer(userId, clear: result.IsSuccess);
-        }
+            TransferResult result = new(StatusCodes.Status500InternalServerError, texts.FailedUnexpectedly);
+            try
+            {
+                using IDisposable unlocks = passwordLocks.CarryBeyondRequest(() => going.IsAnswered)();
+                result = await transfer.RunAsync(user, kind, physicalDirectory, begin.Paths, (work, operation) =>
+                {
+                    selection.ShowProgress(userId, work);
+                    going.MayBeAnswered(operation, () =>
+                    {
+                        // Something else can be selected (and transferred) while this goes on
+                        letGoOf = selection.LetGo(userId);
+                        return new ObjectResult(new { operation = operation.Id }) { StatusCode = StatusCodes.Status202Accepted };
+                    });
+                }, operationId);
+            }
+            finally
+            {
+                if (!await going.EndAsync())
+                    selection.EndTransfer(userId, clear: result.IsSuccess);
+                else if (!result.IsSuccess)
+                    selection.PutBack(userId, letGoOf);
+            }
+            // (Nobody gets the answer any more: how it ended was told by the operation)
+            return going.IsAnswered ? new EmptyResult() : Answer(context, result, physicalDirectory);
+        });
+    }
 
+    private IActionResult Answer(HttpContext context, TransferResult result, string physicalDirectory)
+    {
         if (result.PasswordNeeded is { } passwordNeeded)
-            return passwordPrompt.Ask(request.HttpContext, passwordNeeded, physicalDirectory);
+            return passwordPrompt.Ask(context, passwordNeeded, physicalDirectory);
         return result.IsSuccess
             ? new JsonResult(new { result.LeftOutUnreadable })
             : new ObjectResult(result.Message) { StatusCode = result.StatusCode };

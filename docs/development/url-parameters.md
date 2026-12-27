@@ -48,7 +48,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `upload=start\|<id>` | Directory, *action* | An upload in pieces: `start`, then each piece with `name`, `folder` (where in it), `offset`, `last` (the last piece), `size` (of the whole file, with the last piece) and `unzip` (unzip the `.zip` or `.7z` once it is there); `start` takes `folder` too, for the disk it is collected on. `state` tells how far it got, or how it ended; `abort` discards it. See [Uploads](storage-operations.md#uploads). |
 | `hashes=<name>` with `size`, `piece` | Directory, *action* | The hashes of the pieces of a file, so that an upload goes on where it stopped. |
 | `selection` (`GET`), `selection=add\|remove\|clear` (`POST`) | Any (the root), *action* | The user's selection. |
-| `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. |
+| `transfer=copy\|move\|delete` | Directory, *action* | Copies or moves the selection into it, or deletes it. With `Prefer: respond-async`, what takes longer goes on [after the answer](storage-operations.md#going-on-without-the-page) (202). |
 | `config` | Entry, *action* | Its configuration: the page (`GET`), saving it (`POST`). |
 | `keywords` (`POST`) | Entry, *action* | Saves its [keywords](../administration/keywords.md#the-keywords-button), for a directory also the default values and where keywords are included from. The dialog for them is `fragment=keywords`. |
 | `listdef` | Directory, *action* | Its [definition](../administration/lists.md), which makes it a list: the page (`GET`), saving it (`POST`), deleting it (`DELETE`). The dialog that asks before that is `fragment=delete-list-definition`. |

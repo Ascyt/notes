@@ -22,5 +22,5 @@ public sealed class OperationsLiveUpdates(StorageOperations operations, Operatio
         => Listening(() => operations.Changed += wake, () => operations.Changed -= wake);
 
     protected override object DataFor(LiveConnection connection)
-        => forPages.VisibleTo(connection.User);
+        => forPages.VisibleTo(connection.User, connection.EntryPath);
 }

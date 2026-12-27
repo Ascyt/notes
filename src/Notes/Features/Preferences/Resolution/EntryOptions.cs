@@ -69,7 +69,17 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
 
     /// <summary>The options of the address, for the user of the request only (a page made for them).</summary>
     private AddressBlock? AddressFor(ClaimsPrincipal user)
-        => accessor.HttpContext is { } context && ReferenceEquals(context.User, user) ? context.Items[AddressKey] as AddressBlock : null;
+    {
+        try
+        {
+            return accessor.HttpContext is { } context && ReferenceEquals(context.User, user) ? context.Items[AddressKey] as AddressBlock : null;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The request ended just now, and this is work of it that goes on: as for any that is over
+            return null;
+        }
+    }
 
     /// <summary>The setting's parameter as the query writes it (case is ignored there).</summary>
     private static string NameInQuery(HttpContext context, string setting)

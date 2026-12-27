@@ -76,6 +76,9 @@ public class TransferTexts
         => $"The {Verb(what)} failed and was undone: the server could not change one of the entries (it may be in use). Retrying in a moment "
             + "may help.";
 
+    /// <summary>After a copy that is done, where its page was answered before (see SelectionTexts.ExceptUnreadable for the others).</summary>
+    public virtual string LeftOutUnreadable => "Entries without read access were left out.";
+
     // The requests
     public virtual string LoginRequired => "Login required to copy, move or delete.";
     public virtual string AlreadyInProgress => "A copy or move is already in progress.";

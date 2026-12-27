@@ -83,7 +83,7 @@ public sealed class ProblemHandler(ArchivedFolders archives, FolderProblemFinder
             if (OperationOf(way) is { } kind)
                 return await SolveAsOperationAsync(request, way, kind, folder, found, body.Password);
 
-            using (await entryLocks.EnterAsync(folder))
+            using (await entryLocks.EnterOrRefuseAsync(folder))
                 return AnswerTo(way switch
                 {
                     ProblemSolution.KeepCopy => await solver.KeepCopyAsync(folder, found),

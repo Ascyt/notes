@@ -36,13 +36,17 @@ public static class ComponentServices
         _ = services.AddSingleton<UploadedArchiveUnzipper>();
         _ = services.AddSingleton<SelectionStatusReader>();
         _ = services.AddSingleton<Operations.StorageOperations>();
+        _ = services.AddSingleton<Operations.OngoingWork>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Operations.OngoingWork>());
+        _ = services.AddSingleton<ZippedFolders.NewEntryLocks>();
         _ = services.AddSingleton<Operations.Switching.StorageOperationsSwitch>();
         _ = services.AddHostedService<Operations.Switching.StorageOperationsResumer>();
         _ = services.AddHostedService<Operations.Switching.OperationsSwitchLiveUpdates>();
         // (Tell the pages over their live connections: the operations that run, the selection, the archives being made, the uploaded
         // archives being unzipped)
         _ = services.AddHostedService<Operations.OperationsLiveUpdates>();
-        _ = services.AddHostedService<Operations.OperationNotifications>();
+        _ = services.AddSingleton<Operations.OperationNotifications>();
+        _ = services.AddHostedService(provider => provider.GetRequiredService<Operations.OperationNotifications>());
         _ = services.AddHostedService<SelectionLiveUpdates>();
         _ = services.AddHostedService<ArchiveLiveUpdates>();
         _ = services.AddHostedService<UploadUnzipLiveUpdates>();
@@ -66,7 +70,7 @@ public static class ComponentServices
         services.TryAddSingleton<ProgressTexts>();
         _ = services.AddSingleton<ToolbarButtons>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,
-            _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles);
+            _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles, Operations._EntriesInWork.Styles);
 
         // The dialogs that are fetched when they are opened
         _ = services

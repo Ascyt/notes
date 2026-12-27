@@ -61,7 +61,14 @@ A card at the bottom says how many entries are selected. The selection is kept w
 
 The page is loaded again afterwards, with the selection as it was.
 
-Before anything is copied, moved or deleted, everything is checked; if something isn't allowed, nothing happens and the message says what is in the way. Copying leaves out what may not be read. While it runs, the card shows how far it is, also in other tabs.
+Before anything is copied, moved or deleted, everything is checked; if something isn't allowed, nothing happens and the message says what is in the way. Copying leaves out what may not be read.
+
+**What takes longer goes on by itself.** The page can be used again after a moment, and closed too:
+
+1. The entries that are worked on have a bar after their name. What is on its way into the directory is listed above its entries.
+2. Only those are locked: they can be opened, but not changed. Everything else in the same directories works as always.
+3. The selection is empty again, so that something else can be selected. If it fails or is cancelled (in the list of operations, in the navbar), what was selected is selected again, unless something else is by then.
+4. You are told when it is done, or why it failed, on whichever page you are. A listing it changed is loaded again.
 
 ## The settings of an entry
 

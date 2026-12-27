@@ -30,6 +30,9 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
     /// <summary>The unlocks of the request that started the work on this flow, once that request may have ended (<see cref="WithUnlocks"/>).</summary>
     private static readonly AsyncLocal<Func<Protection, bool>?> CarriedUnlocks = new();
 
+    /// <summary>As <see cref="CarriedUnlocks"/>: unlocks something for the browser of that request (<see cref="CarryBeyondRequest"/>).</summary>
+    private static readonly AsyncLocal<Action<Protection>?> CarriedUnlocking = new();
+
     private sealed class HeaderChecks
     {
         public Dictionary<Protection, bool> Results { get; } = [];
@@ -163,6 +166,46 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
         return new Ending(() => CarriedUnlocks.Value = before);
     }
 
+    /// <summary>
+    /// The unlocks of the request that is being answered, for work of it that may outlast it: as in the request until
+    /// <paramref name="isAnswered"/> says that it was answered, and from then on as in <see cref="UnlocksForLater"/>. Asked inside the request;
+    /// the result carries them on the flow it is called in, until what it returns is disposed.
+    /// </summary>
+    public Func<IDisposable> CarryBeyondRequest(Func<bool> isAnswered)
+    {
+        if (accessor.HttpContext is not { } context)
+            return () => WithUnlocks(_ => false);
+        Func<Protection, bool> later = UnlocksForLater();
+        Action<Protection> unlockLater = unlocks.UnlockForLater(context);
+        return () =>
+        {
+            IDisposable carried = WithUnlocks(protection =>
+            {
+                try
+                {
+                    return isAnswered() ? later(protection) : IsUnlocked(context, protection);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // (Answered and ended just after it was asked)
+                    return later(protection);
+                }
+            });
+            CarriedUnlocking.Value = protection =>
+            {
+                if (isAnswered())
+                    unlockLater(protection);
+                else
+                    unlocks.Unlock(context, protection);
+            };
+            return new Ending(() =>
+            {
+                CarriedUnlocking.Value = null;
+                carried.Dispose();
+            });
+        };
+    }
+
     public bool IsUnlocked(HttpContext context, Protection protection)
         => unlocks.IsUnlocked(context, protection) || BringsPasswordOf(context, protection);
 
@@ -172,8 +215,13 @@ public sealed class PasswordLocks(PasswordUnlocks unlocks, PasswordAttempts atte
     /// </summary>
     public void Moved(Protection from, string toPhysicalPath)
     {
-        if (accessor.HttpContext is { } context && IsUnlocked(context, from))
-            unlocks.Unlock(context, new Protection(Path.TrimEndingDirectorySeparator(Path.GetFullPath(toPhysicalPath)), from.Hash));
+        if (!IsUnlocked(from))
+            return;
+        Protection moved = new(Path.TrimEndingDirectorySeparator(Path.GetFullPath(toPhysicalPath)), from.Hash);
+        if (CarriedUnlocking.Value is { } unlockCarried)
+            unlockCarried(moved);
+        else if (accessor.HttpContext is { } context)
+            unlocks.Unlock(context, moved);
     }
 
     /// <summary>

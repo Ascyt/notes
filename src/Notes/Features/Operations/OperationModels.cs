@@ -105,6 +105,12 @@ public sealed record OperationEnd(OperationOutcome Outcome, OperationReason Reas
     /// <summary>How many entries it took, where that is counted.</summary>
     public int? Entries { get; init; }
 
+    /// <summary>
+    /// What there is to say of how it ended, as the answer to the request would have said it: for who started it, if that was answered before
+    /// (<see cref="OperationAnnouncement.IsAnsweredAlready"/>). It may name what only they may know of.
+    /// </summary>
+    public string? Message { get; init; }
+
     /// <summary>Who cancelled it, if someone did.</summary>
     public string? CancelledById { get; init; }
 
@@ -153,4 +159,16 @@ public sealed record AnnouncedOperation(OperationKind Kind, string VirtualPath, 
 /// <param name="Id">The same for the beginning and the end.</param>
 /// <param name="UserId">Who started them; null for the app.</param>
 public sealed record OperationAnnouncement(Guid Id, IReadOnlyList<AnnouncedOperation> Operations, string? UserId, string? UserName,
-    bool HasEnded);
+    bool HasEnded)
+{
+    /// <summary>
+    /// Whether the request that asked for it was answered before it ended (<see cref="EarlyAnswer"/>): this is what tells who started it how
+    /// it ended, wherever they are now.
+    /// </summary>
+    public bool IsAnsweredAlready { get; init; }
+}
+
+/// <summary>An entry that an operation works on.</summary>
+/// <param name="VirtualPath">Where it is, or will be.</param>
+/// <param name="ComesFrom">For one that isn't there yet: the virtual path of what is copied or moved there.</param>
+public sealed record OperationEntry(string VirtualPath, string? ComesFrom = null);
