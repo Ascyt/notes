@@ -10,13 +10,15 @@ internal static class ListsInTest
 {
     public static ListDefinitionReader Reader { get; } = new(new ListDefinitionMigrator(NullLogger<ConfigMigrator>.Instance), new ConfigTexts(), new ListTexts());
 
-    public static ListDefinitionStore StoreOf(TempNotes notes) => new(notes.OwnFiles, Reader, new ListTexts(), NullLogger<ListDefinitionStore>.Instance);
+    public static ListDefinitionStore StoreOf(TempNotes notes) => new(
+        new WrittenDefinitions(notes.OwnFiles, Reader, new ListTexts(), NullLogger<WrittenDefinitions>.Instance), notes.OwnFiles, notes.Paths,
+        notes.Locations, new ListTexts());
 
     /// <summary>The valid definition with these fields.</summary>
     public static ListDefinition Define(string fields)
     {
-        ParseResult<ListDefinition> read = Reader.Read(ListDefinitions.Of(fields));
+        ParseResult<WrittenDefinition> read = Reader.Read(ListDefinitions.Of(fields));
         Assert.Empty(read.Errors);
-        return read.Value!;
+        return read.Value!.Own!;
     }
 }

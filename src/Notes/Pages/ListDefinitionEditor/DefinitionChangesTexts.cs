@@ -12,6 +12,11 @@ public class DefinitionChangesTexts
     public virtual string Title => "Change the items too?";
     public virtual string About => "The items of this list can follow the new definition. Nothing is saved yet.";
 
+    /// <summary>Before the links to the other lists with these fields.</summary>
+    public virtual string OtherLists => "These lists have the same fields. Their items are counted here, and follow too:";
+
+    public virtual string ZippedLists => "The items of these stay as they are, as the lists are archived and zipped now. To have them follow, open them first:";
+
     public virtual string Renamed(string from, string to, int items) => $"`{from}` is renamed to `{to}` in {ItemsOf(items)}.";
 
     public virtual string Added(ListField field, int items)

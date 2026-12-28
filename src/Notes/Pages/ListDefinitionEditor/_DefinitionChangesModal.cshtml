@@ -32,6 +32,14 @@
             <div class="alert alert-warning small" role="alert">@Model.WhyNotNow</div>
         }
         <p>@Texts.About</p>
+        @if (Model.OtherLists.Where(list => !list.IsZipped).Select(list => list.VirtualPath).ToList() is { Count: > 0 } following)
+        {
+            <p id="other-lists">@Texts.OtherLists <partial name="/Pages/ListDefinitionEditor/_ListLinks.cshtml" model="new _ListLinks(following)"/></p>
+        }
+        @if (Model.OtherLists.Where(list => list.IsZipped).Select(list => list.VirtualPath).ToList() is { Count: > 0 } zipped)
+        {
+            <p id="zipped-lists">@Texts.ZippedLists <partial name="/Pages/ListDefinitionEditor/_ListLinks.cshtml" model="new _ListLinks(zipped)"/></p>
+        }
         <ul class="list-group mb-3">
             @foreach ((RenamedField field, int items) in Model.Survey.Renamed.Where(renamed => renamed.Items > 0))
             {

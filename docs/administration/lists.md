@@ -21,9 +21,11 @@ A definition with other fields than before is a reason to change the [items](../
 - **New:** `email` is added to 14 items, with its default.
 - **Removed:** `fax` has a value in 5 items. **Also delete these values** is off: they are kept, and those items no longer follow the definition. Where the field is empty, it is removed in any case.
 
+If [other lists use the definition](#the-fields-of-another-list), the dialog names those that you may open, and the numbers are those of all lists together.
+
 Below are the items that stay as they are, and how many won't follow the new definition even so (as a new field is `required` and has no default, say). There are three ways on:
 
-1. **Save and change the items** does all of it. It is one [storage operation](../development/storage-operations.md) and one change in the [history](history.md): either the definition is saved and all of these items are changed, or nothing is.
+1. **Save and change the items** does all of it, in every list that uses the definition. It is one [storage operation](../development/storage-operations.md) and one change in the [history](history.md): either the definition is saved and all of these items are changed, or nothing is.
 2. **Save without changing items** saves only the definition. This can't be made up for by saving it again, as the items don't follow the definition they would be compared with any more. Saving the definition as it was before, and then the new one, can.
 3. **Cancel** goes back to the editor.
 
@@ -43,7 +45,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.2.0",
+    "version": "1.3.0",
     "fields": {
         "born": { "type": "DateOnly", "title": "Birthday", "required": true, "fixedWidthPercent": 15 },
         "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
@@ -55,11 +57,35 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 ```
 
 - **`version`** is the version of the format of this file, counted apart from that of `.config.json` and kept up to date in the same way (see [Versions and migrations](configuration.md#versions-and-migrations)).
+- **`fieldsFrom`**, in place of `fields`, takes them from [another list](#the-fields-of-another-list). A definition has one of the two, never both.
 - **`fields`** has the fields by their [names](../usage/fields.md#names), in the order they are shown and written into a new item. Two names that differ only in case are an error. A field that needs nothing but a type can be written as that type alone.
 
 The name of an item is no field: it is the title of the file, its `# Heading`.
 
 A property that the type of the field doesn't have, such as `min` of a `line`, is an error. The values in `default`, `min` and `max` are texts, as in a file (`"1.50"`); numbers and `bool`s may also be written as JSON has them (`1.50`, `true`).
+
+### The fields of another list
+
+Two lists can share a definition, so that it is written in one place only. In `/friends`:
+
+```jsonc
+{
+    "version": "1.3.0",
+    "fieldsFrom": "/people"
+}
+```
+
+`/friends` is a list with the fields of `/people`, and follows every change of them at once. The path is that of the directory, from the root (`/people`), or from the directory of this definition (`./people`, `../people`).
+
+- **It is the definition that is shared, not the items.** The table of `/friends` shows only the files in `/friends`.
+- **Relative paths** in the fields (`to`, or a reference as a `default`) are from the list the item is in, not from the one the fields are written in. So with `"to": ["./addresses"]`, the items of `/people` lead into `/people/addresses` and those of `/friends` into `/friends/addresses`. If all are to lead to the same place, the path is one from the root.
+- **That list may take its fields from another one** in turn, but never from one that takes them from this one: such a circle can't be saved.
+- **Setting it** needs that you may open that directory, and that it is a list. If you may not open it, the answer is the same as if it weren't there. A path that is saved already isn't checked again.
+- **Whoever may open the list sees its fields**, also without access to the directory they are from: their names, titles and descriptions, and its path. Nothing else of it is shown.
+- **When the fields change**, the items of all lists that use them [can follow](#changing-the-items-too): those that whoever saves it may change. Items of an [archived](archived-directories.md) list that is zipped at that time stay as they are, which the dialog says. A list that is inside of a zipped directory isn't even found.
+- **If they can't be found** (the directory was moved or deleted, its definition isn't valid any more, or it is inside of an archived directory that is zipped), the list is shown as an ordinary directory until they can, with the same notice as for an invalid definition. The path doesn't follow a directory that is renamed or moved, as those in `to` don't. Whoever deletes a definition is told first which lists use it.
+
+The page of a definition says where its fields are from, and which lists use them, as far as you may open those.
 
 ### A field
 
@@ -76,7 +102,7 @@ A property that the type of the field doesn't have, such as `min` of a `line`, i
 | `fixedWidthPercent` | How wide its column is, in percent of the table: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. On a phone, a column is never too narrow to read | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
-| `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list (`./dogs`, `../dogs`). Only for `reference` | Any entry |
+| `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list the item is in (`./dogs`, `../dogs`). Only for `reference` | Any entry |
 | `referenceType` | [How the reference is shown](#how-a-reference-is-shown): a type (`"inplace"`), or an object. Only for `reference` | `"link"` |
 
 ## Types

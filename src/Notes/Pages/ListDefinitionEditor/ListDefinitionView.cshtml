@@ -45,6 +45,14 @@
     }
 </p>
 
+@if (Model.FieldsFrom is not null)
+{
+    <p class="small mb-2" id="fields-from">@Texts.FieldsFrom <partial name="/Pages/ListDefinitionEditor/_ListLinks.cshtml" model="new _ListLinks([Model.FieldsFrom])"/></p>
+}
+@if (Model.UsedBy.Count > 0)
+{
+    <p class="small mb-2" id="fields-used-by">@Texts.UsedBy <partial name="/Pages/ListDefinitionEditor/_ListLinks.cshtml" model="new _ListLinks(Model.UsedBy)"/></p>
+}
 @if (Model.Warning is not null)
 {
     <div id="config-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>

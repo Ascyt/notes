@@ -52,7 +52,8 @@ public sealed record DocumentedProperty(string Name, DocumentedPlace Place, stri
         {
             if (schema.TryGetProperty("$ref", out JsonElement reference))
                 schema = reference.GetString()!.Split('/').Skip(1).Aggregate(root, (element, key) => element.GetProperty(key));
-            return schema.TryGetProperty("anyOf", out JsonElement several) || schema.TryGetProperty("oneOf", out several)
+            // (With a type of its own, they only say more about it, such as which properties go together)
+            return !schema.TryGetProperty("type", out _) && (schema.TryGetProperty("anyOf", out JsonElement several) || schema.TryGetProperty("oneOf", out several))
                 ? several.EnumerateArray().SelectMany(AlternativesOf) : [schema];
         }
 

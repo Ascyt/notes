@@ -184,7 +184,7 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | A user's preferences | 1 MiB of text; 10,000 paths; a display name of 64 characters | |
 | Options | A title of 255 characters (of an entry or a redirect); 1,000 redirects in one block, a target of 2048 characters | |
 | Keywords | 255 characters with their prefix, a title of 255; 1,000 of one entry, 100 directories in `includeFrom` | |
-| The definition of a list | 1 MiB of text; 100 fields, a name of 64 characters, a title of 255, a description of 1,000; 1,000 values of a choice, each of 255 characters; 100 directories in `to`, each of 4,096 bytes | |
+| The definition of a list | 1 MiB of text; a path of 4,096 bytes in `fieldsFrom`; 100 fields, a name of 64 characters, a title of 255, a description of 1,000; 1,000 values of a choice, each of 255 characters; 100 directories in `to`, each of 4,096 bytes | |
 | Fields of a file | 1,000 values; what comes after is ordinary text | |
 | Paths a file mentions | 1,000 different ones are looked up, the rest are ordinary text | `MarkdownPreviews` |
 | Files put in place in a file | 100, at most `Config:Limits:MaxInplaceDepth` (5) inside each other; all of it within the limits of rendered Markdown. Looking for references in all of them takes 5 seconds at most, otherwise the file is shown as its source | `InplaceFiles` |

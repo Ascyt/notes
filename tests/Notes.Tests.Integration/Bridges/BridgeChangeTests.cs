@@ -172,4 +172,24 @@ public sealed class BridgeChangeTests(BridgedNotesAppFactory app) : BridgeTest(a
         await AssertStatus(HttpStatusCode.Forbidden, response);
         Assert.DoesNotContain("deep", await BodyOf(response));
     }
+
+    /// <summary>Each is on a disk of its own, as far as the app knows: what the items become is written next to them.</summary>
+    [Fact]
+    public async Task Items_of_lists_in_several_locations_follow_the_definition_they_share()
+    {
+        _ = App.Tree.File("people/" + ListDefinitions.FileName, ListDefinitions.Of("\"phone\": \"line\""));
+        _ = App.Tree.File("people/john.md", "phone:: 1\n");
+        _ = App.Hdd.File("test/" + ListDefinitions.FileName, ListDefinitions.From("/people"));
+        _ = App.Hdd.File("test/note.md", "phone:: 2\n");
+        _ = App.Archive.File(ListDefinitions.FileName, ListDefinitions.From("../../people"));
+        _ = App.Archive.File("old.md", "phone:: 3\n");
+
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/people?listdef&items=change",
+            ListDefinitions.Of("\"mobile\": { \"type\": \"line\", \"renamedFrom\": \"phone\" }")));
+
+        Assert.Equal(("mobile:: 1\n", "mobile:: 2\n", "mobile:: 3\n"),
+            (App.Tree.Read("people/john.md"), App.Hdd.Read("test/note.md"), App.Archive.Read("old.md")));
+        Assert.Empty(Directory.GetDirectories(App.Hdd.Physical("_/temp/items")));
+        Assert.Empty(Directory.GetDirectories(App.Archive.Physical("_/temp/items")));
+    }
 }

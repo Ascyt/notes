@@ -15,6 +15,17 @@ public class ListTexts
     public virtual string NotAFieldName(string where, int maxLength)
         => $"{where}: is not a name a field can have. It starts with a letter and has only letters, digits, - and _, at most {maxLength} characters.";
 
+    public virtual string EitherFieldsOrFieldsFrom(string fields, string fieldsFrom)
+        => $"The definition needs either \"{fields}\", or \"{fieldsFrom}\" with the path of a list that has them, and not both.";
+
+    /// <summary>Said whatever is wrong with the path, as it may lead to something that the user must not know of.</summary>
+    public virtual string NoListToTakeFrom(string where, string path)
+        => $"{where}: \"{path}\" is no list that you may open and that has fields to take. It may also not take its own from this list.";
+
+    /// <summary>The same of a definition that is saved already.</summary>
+    public virtual string FieldsNotFound(string where, string path)
+        => $"{where}: there are no fields to take at \"{path}\" now. That directory is gone, is no list any more, has a definition that isn't valid, or is in an archived directory that is zipped.";
+
     public virtual string FieldTwice(string where) => $"{where}: is there more than once (case is ignored).";
     public virtual string TooManyFields(string where, int max) => $"{where}: has more than {max} fields.";
     public virtual string NotAField(string where) => $"{where}: must be the type of the field, or an object with its \"type\".";
@@ -60,6 +71,9 @@ public class ListTexts
     /// <summary>What was asked for depends on the definition that was there, which someone else saved meanwhile.</summary>
     public virtual string ChangedMeanwhile => "The definition was changed by someone else meanwhile, so nothing was saved. Copy your text, load the page again and put it in there.";
 
+    /// <summary>While the items of all lists that use the definition were about to be changed.</summary>
+    public virtual string AnotherListUsesIt => "Another list just began to use this definition, so nothing was saved. Try again.";
+
     public virtual string CanBeSavedWithoutItems => "The definition can still be saved without changing the items.";
     public virtual string ItemsCancelled => "Changing the items was cancelled. Nothing was changed, and the definition wasn't saved.";
 
@@ -84,7 +98,10 @@ public class ListTexts
     public virtual string SchemaVersion => "The version of the format of this file. It is kept up to date.";
 
     public virtual string SchemaFields
-        => "The fields of each Markdown file in this directory, by name, in the order they are shown and written into a new one.";
+        => "The fields of each Markdown file in this directory, by name, in the order they are shown and written into a new one. Either this or \"fieldsFrom\" is needed.";
+
+    public virtual string SchemaFieldsFrom
+        => "In place of \"fields\": the directory of another list, whose fields this one has too, from the root (\"/people\") or from this directory (\"./people\", \"../people\").";
 
     public virtual string SchemaField => "A field, by its name: only its type, or an object with its type and more.";
     public virtual string SchemaType => "What the values are.";
@@ -116,7 +133,7 @@ public class ListTexts
     public virtual string SchemaValues => "What can be chosen, in the order the items are ordered by. Only for a \"choice\", which needs it.";
 
     public virtual string SchemaTo
-        => "The directories the entry may be in, from the root (\"/dogs\") or from this one (\"./dogs\", \"../dogs\"). Without it: any. Only for a \"reference\".";
+        => "The directories the entry may be in, from the root (\"/dogs\") or from the one of the list (\"./dogs\", \"../dogs\"). Without it: any. Only for a \"reference\".";
 
     public virtual string SchemaReferenceType
         => "How the reference is shown: \"default\" (with a card), \"link\" (without it) or \"inplace\" (what is in the entry), or an object with more. Only for a \"reference\".";

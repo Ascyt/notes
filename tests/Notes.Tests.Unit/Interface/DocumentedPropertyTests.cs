@@ -102,6 +102,7 @@ public sealed class DocumentedPropertyTests
     {
         Assert.Equal(["version", "gitignore", "password", "passwordHash", "archive", "options", "forcedOptions", "files"],
             Find("configuration").Properties.Select(property => property.Name));
+        Assert.Equal(["version", "fieldsFrom", "fields"], Find("list").Properties.Select(property => property.Name));
         Assert.Equal(["version", "perms", "files"], Find("permissions").Properties.Select(property => property.Name));
     }
 

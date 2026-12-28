@@ -23,7 +23,10 @@ public static class ListServices
         return services
             .AddOwnFileFormat<ListDefinitionMigrator>(OwnFile.ListDefinition)
             .AddSingleton<ListDefinitionReader>()
+            .AddSingleton<WrittenDefinitions>()
             .AddSingleton<ListDefinitionStore>()
+            .AddSingleton<SentDefinitions>()
+            .AddSingleton<SharedDefinitions>()
             .AddSingleton<ListDefinitionSchema>()
             .AddSingleton<ItemChecker>()
             .AddSingleton<ItemsInText>()

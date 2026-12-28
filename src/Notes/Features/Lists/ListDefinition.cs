@@ -4,7 +4,7 @@ namespace Notes.Features.Lists;
 
 // What a definition means is specified in docs/administration/lists.md. Keep the two in step.
 
-/// <summary>What a list says about the fields of its items: a valid <c>.listdef.json</c>.</summary>
+/// <summary>What a list says about the fields of its items, in its own <c>.listdef.json</c> or in that of the list it takes them from.</summary>
 /// <param name="fields">In the order they are shown and written into a new item, each with a name of its own (case doesn't count).</param>
 public sealed class ListDefinition(IReadOnlyList<ListField> fields)
 {

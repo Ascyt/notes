@@ -13,6 +13,15 @@ public class ListDefinitionViewTexts
     /// <summary>For who may open the definition, but not save it.</summary>
     public virtual string IsReadOnly => "You may see it, but not change it.";
 
+    // Other lists with the same fields, whose links follow
+
+    public virtual string FieldsFrom => "The fields are those of:";
+    public virtual string UsedBy => "These lists have the same fields, and follow what is changed here:";
+    public virtual string AndMore(int count) => $"and {count} more";
+
+    /// <summary>Before a definition is deleted.</summary>
+    public virtual string WithoutFieldsThen => "These lists take their fields from it, and will be shown as ordinary directories too:";
+
     public virtual string ConfirmDeletion => "Delete the definition";
     public virtual string WillBeDeleted => "The definition will be deleted, which makes this an ordinary directory again. The files in it stay as they are, with their fields.";
     public virtual string Delete => "Delete the definition";

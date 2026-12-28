@@ -22,14 +22,22 @@ public sealed record ItemsSurvey(IReadOnlyList<(RenamedField Field, int Items)> 
 /// <summary>Makes the <see cref="ItemsSurvey"/>. Nothing is changed or locked.</summary>
 public sealed class ItemsSurveyor(ItemsOfUser items, ItemChecker checker)
 {
-    public async Task<ItemsSurvey> SurveyAsync(ClaimsPrincipal user, string physicalDirectory, ListDefinition before, ListDefinition after,
+    /// <param name="lists">The directories (physical) of all lists that have the definition.</param>
+    public async Task<ItemsSurvey> SurveyAsync(ClaimsPrincipal user, IReadOnlyList<string> lists, ListDefinition before, ListDefinition after,
         CancellationToken cancelled)
     {
         ListDefinitionChange change = ListDefinitionChange.Between(before, after);
         ItemMigration migration = new(after, change, new HashSet<string>(change.Removed.Select(field => field.Name), StringComparer.OrdinalIgnoreCase));
         Dictionary<string, int> having = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, int> withValue = new(StringComparer.OrdinalIgnoreCase);
-        (IReadOnlyList<string> changeable, int others) = items.In(user, physicalDirectory);
+        List<string> changeable = [];
+        int others = 0;
+        foreach (string list in lists)
+        {
+            (IReadOnlyList<string> changeableThere, int othersThere) = items.In(user, list);
+            changeable.AddRange(changeableThere);
+            others += othersThere;
+        }
         (int leftAlone, int following, int notFollowing) = (0, 0, 0);
         foreach (string path in changeable)
         {

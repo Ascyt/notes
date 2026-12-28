@@ -11,13 +11,14 @@ public readonly record struct FileStamp(DateTime LastWriteUtc, long Length)
 }
 
 /// <summary>
-/// New contents of several files, which all take their places or none does (<see cref="FileContentsWriter.BeginBatch"/>). They are written next
-/// to each other first, on the same disk, so that putting them in place is a rename each.
+/// New contents of several files, which all take their places or none does (<see cref="FileContentsWriter.BeginBatch"/>). They are written
+/// into the app's data first, each on the disk of its file, so that putting them in place is a rename each.
 /// </summary>
 /// <remarks>Disposed, it deletes what it wrote; but not if the files couldn't be put back, as it has them as they were then.</remarks>
-public sealed class FileContentsBatch(string directory, Action<string> written) : IDisposable
+/// <param name="directoryFor">Where what is for a file (physical path) is kept until then: a directory of this batch alone, for each location.</param>
+public sealed class FileContentsBatch(Func<string, string> directoryFor, Action<string> written) : IDisposable
 {
-    private readonly List<(string Path, FileStamp Stamp)> _files = [];
+    private readonly List<(string Path, FileStamp Stamp, string Directory)> _files = [];
     private bool _keepsOriginals;
 
     /// <summary>How many files get new contents.</summary>
@@ -29,9 +30,10 @@ public sealed class FileContentsBatch(string directory, Action<string> written) 
     /// <param name="stamp">How the file was when what it gets was made from it.</param>
     public async Task AddAsync(string physicalPath, byte[] contents, FileStamp stamp)
     {
+        string directory = directoryFor(physicalPath);
         _ = Directory.CreateDirectory(directory);
-        await File.WriteAllBytesAsync(NewAt(_files.Count), contents);
-        _files.Add((physicalPath, stamp));
+        _files.Add((physicalPath, stamp, directory));
+        await File.WriteAllBytesAsync(NewAt(_files.Count - 1), contents);
     }
 
     /// <summary>
@@ -44,7 +46,7 @@ public sealed class FileContentsBatch(string directory, Action<string> written) 
         int done = 0;
         try
         {
-            foreach ((string path, FileStamp stamp) in _files)
+            foreach ((string path, FileStamp stamp, _) in _files)
             {
                 if (FileStamp.Of(path) != stamp)
                     throw new IOException($"{path} was changed on the server meanwhile.");
@@ -60,25 +62,28 @@ public sealed class FileContentsBatch(string directory, Action<string> written) 
             PutBack(done);
             throw;
         }
-        foreach ((string path, _) in _files)
+        foreach (string path in Paths)
             written(path);
     }
 
     private void PutBack(int count)
     {
-        // (Until each is back, the directory has the only copy of it)
+        // (Until each is back, its only copy is there)
         _keepsOriginals = true;
         for (int i = count - 1; i >= 0; i--)
             File.Replace(OriginalAt(i), _files[i].Path, destinationBackupFileName: null);
         _keepsOriginals = false;
     }
 
-    private string NewAt(int index) => Path.Combine(directory, index + ".new");
-    private string OriginalAt(int index) => Path.Combine(directory, index + ".original");
+    private string NewAt(int index) => Path.Combine(_files[index].Directory, index + ".new");
+    private string OriginalAt(int index) => Path.Combine(_files[index].Directory, index + ".original");
 
     public void Dispose()
     {
-        if (!_keepsOriginals && Directory.Exists(directory))
-            Directory.Delete(directory, recursive: true);
+        if (_keepsOriginals)
+            return;
+        foreach (string directory in _files.Select(file => file.Directory).Distinct())
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
     }
 }

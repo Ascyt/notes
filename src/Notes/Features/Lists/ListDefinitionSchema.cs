@@ -64,7 +64,9 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
         {
             ["type"] = "object",
             ["additionalProperties"] = false,
-            ["required"] = new[] { ConfigParser.VersionKey, ListDefinitionReader.FieldsKey },
+            ["required"] = new[] { ConfigParser.VersionKey },
+            ["oneOf"] = new[] { ListDefinitionReader.FieldsKey, ListDefinitionReader.FieldsFromKey }
+                .Select(key => new Dictionary<string, object> { ["required"] = new[] { key } }).ToArray(),
             ["properties"] = new Dictionary<string, object>
             {
                 [ConfigParser.VersionKey] = new Dictionary<string, object>
@@ -73,6 +75,7 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
                     ["description"] = texts.SchemaVersion,
                     ["default"] = ListDefinitionVersions.Current.ToString()
                 },
+                [ListDefinitionReader.FieldsFromKey] = Text(texts.SchemaFieldsFrom, ListFieldReader.MaxDirectoryBytes),
                 [ListDefinitionReader.FieldsKey] = new Dictionary<string, object>
                 {
                     ["type"] = "object",

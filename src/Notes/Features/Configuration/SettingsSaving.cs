@@ -14,7 +14,9 @@ public sealed class SettingsSaving(FolderConfigStore store, EntryLocks entryLock
 {
     /// <param name="saveFolder">Saves the text for the folder at the path of the request.</param>
     /// <param name="saveFile">Saves the text for the file there (its entry without the name).</param>
-    public async Task<IActionResult> SaveAsync(EntryRequest request, Func<string, Task<IActionResult>> saveFolder, Func<string, IActionResult> saveFile)
+    /// <param name="alsoLocked">Other directories (physical) that saving that of a folder changes something in.</param>
+    public async Task<IActionResult> SaveAsync(EntryRequest request, Func<string, Task<IActionResult>> saveFolder, Func<string, IActionResult> saveFile,
+        Func<IEnumerable<string>>? alsoLocked = null)
     {
         string physicalPath = request.PhysicalPath;
         (string? text, IActionResult? refusal) = await ReadAsync(request);
@@ -25,7 +27,7 @@ public sealed class SettingsSaving(FolderConfigStore store, EntryLocks entryLock
         // decides for all that is below it (and may make it an archived folder): all of it; a file's is its entry in its folder's
         // configuration, whose path stands for its permissions too
         string[] locked = Directory.Exists(physicalPath)
-            ? [physicalPath]
+            ? [physicalPath, .. alsoLocked?.Invoke() ?? []]
             : [physicalPath, store.ConfigPathOf(Path.GetDirectoryName(physicalPath)!)];
         using (await entryLocks.EnterOrRefuseAsync(locked))
         {

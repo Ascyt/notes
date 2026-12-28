@@ -1,0 +1,13 @@
+@model _ListLinks
+@inject ListDefinitionViewTexts Texts
+
+@* (The comma right after its link, without the line break as a space before it) *@
+@foreach ((int index, string path) in Model.Shown.Index())
+{
+    <a href="@(VirtualPaths.ToAddress(path) + _ListLinks.QueryOfDefinition)" data-list="@path">@("/" + path)</a>@(index < Model.Shown.Count() - 1 ? "," : "")
+}
+@if (Model.More > 0)
+{
+    @(" ")
+    @Texts.AndMore(Model.More)
+}

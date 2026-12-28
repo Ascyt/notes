@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
+using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Editor;
 using Notes.Features.EntryActions;
@@ -23,8 +24,8 @@ namespace Notes.Features.Lists;
 /// Whoever may open the directory may read it, whoever may change the configuration of the directory may change it
 /// (docs/development/security-specification.md, The definition of a list).
 /// </remarks>
-public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStore definitions, ListDefinitionReader reader,
-    ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts,
+public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStore definitions, SentDefinitions sentDefinitions,
+    SharedDefinitions shared, EntryLocks entryLocks, EntryLocations locations, ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts,
     ItemsMigrator migrator, OngoingWork ongoingWork, OperationNotifications notifications, PasswordLocks passwordLocks)
     : IEntryPostAction, IEntryDeleteAction
 {
@@ -57,6 +58,7 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
             return null;
         string? saved = files.ReadText(physicalPath, OwnFile.ListDefinition);
         string empty = ListDefinitionSchema.EmptyDefinition();
+        WrittenDefinition? written = definitions.WrittenIn(physicalPath);
         return new ListDefinitionView
         {
             VirtualPath = virtualPath,
@@ -65,11 +67,19 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
             Contents = saved ?? empty,
             DefaultContents = empty,
             Schema = schema.Json,
+            // (Where the user may not open it, its path is only in the text)
+            FieldsFrom = written is not null && definitions.SourceOf(physicalPath, written) is { } source && tree.CanOpen(user, source)
+                ? locations.ToVirtualPath(source) : null,
+            UsedBy = UsersKnownTo(user, physicalPath),
             Warning = definitions.Get(physicalPath) is { IsInvalid: true } invalid
                 ? texts.SavedIsInvalid + "\n" + ParseResult<ListDefinition>.Failed(invalid.Errors).ErrorText
                 : null
         };
     }
+
+    /// <summary>The other lists (virtual paths) with the fields of this one that the user may open.</summary>
+    public IReadOnlyList<string> UsersKnownTo(ClaimsPrincipal user, string physicalPath)
+        => [.. shared.UsersKnownTo(user, physicalPath).Select(list => list.VirtualPath)];
 
     public async Task<IActionResult> PostAsync(EntryRequest request)
     {
@@ -87,15 +97,16 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
         return await ongoingWork.RunAsync(request.Request, request.User, async going =>
         {
             using IDisposable unlocked = passwordLocks.CarryBeyondRequest(() => going.IsAnswered)();
-            return await saving.SaveAsync(request, text => SaveWithItemsAsync(request, text, deletedValues, going), _ => NotFound());
+            return await saving.SaveAsync(request, text => SaveWithItemsAsync(request, text, deletedValues, going), _ => NotFound(),
+                alsoLocked: () => shared.ListsToChangeWith(request.PhysicalPath));
         });
     }
 
     private NotFoundObjectResult NotFound() => new(entryTexts.PathNotFound);
 
     /// <summary>Why the text can't be saved in place of the definition that is there now, or null.</summary>
-    private ObjectResult? RefusalOf(EntryRequest request, ParseResult<ListDefinition> read)
-        => !read.IsValid ? Failed(StatusCodes.Status400BadRequest, read.ErrorText)
+    private ObjectResult? RefusalOf(EntryRequest request, SentDefinition read)
+        => read.Errors.Count > 0 ? Failed(StatusCodes.Status400BadRequest, read.ErrorText)
             : FileVersions.OfRequest(request.Request) is { } version
               && version != FileVersions.Of(files.ReadText(request.PhysicalPath, OwnFile.ListDefinition) ?? "")
                 ? Failed(StatusCodes.Status412PreconditionFailed, texts.ChangedMeanwhile)
@@ -103,7 +114,7 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
 
     private IActionResult Save(EntryRequest request, string text)
     {
-        if (RefusalOf(request, reader.Read(text)) is { } refusal)
+        if (RefusalOf(request, sentDefinitions.Read(request.User, request.PhysicalPath, text)) is { } refusal)
             return refusal;
         changes.Save(request.User, request.PhysicalPath, OwnFile.ListDefinition, text);
         return Saved(text);
@@ -112,19 +123,24 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
     private async Task<IActionResult> SaveWithItemsAsync(EntryRequest request, string text, string[] deletedValues, OngoingWork.Work going)
     {
         (ClaimsPrincipal user, string directory, string virtualPath) = (request.User, request.PhysicalPath, request.VirtualPath);
-        ParseResult<ListDefinition> read = reader.Read(text);
+        SentDefinition read = sentDefinitions.Read(user, directory, text);
         if (RefusalOf(request, read) is { } refusal)
             return refusal;
         ListDefinition? before = definitions.Get(directory).Definition;
-        ListDefinitionChange? change = before is null ? null : ListDefinitionChange.Between(before, read.Value!);
+        ListDefinition? after = read.Definition;
+        ListDefinitionChange? change = before is null || after is null ? null : ListDefinitionChange.Between(before, after);
         if (deletedValues.FirstOrDefault(name => change?.Removed.Any(field => field.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) != true)
             is { } unknown)
             return Failed(StatusCodes.Status400BadRequest, texts.NoRemovedField(unknown));
         // (There is nothing the items could follow)
         if (change is null or { IsEmpty: true })
             return Save(request, text);
+        // (They were looked for before the locks were taken, and one that isn't locked can't be waited for while others are)
+        IReadOnlyList<string> lists = shared.ListsToChangeWith(directory);
+        if (!lists.All(entryLocks.IsHeldHere))
+            return Failed(StatusCodes.Status409Conflict, texts.AnotherListUsesIt);
 
-        ItemsChangeResult result = await migrator.RunAsync(user, new ItemsChange(directory, before!, read.Value!, text,
+        ItemsChangeResult result = await migrator.RunAsync(user, new ItemsChange(directory, lists, before!, after!, text,
                 new HashSet<string>(deletedValues, StringComparer.OrdinalIgnoreCase)), StorageOperations.IdNamedBy(request.Request),
             operation => going.MayBeAnswered(operation, () =>
             {

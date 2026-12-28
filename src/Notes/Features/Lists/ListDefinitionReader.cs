@@ -2,6 +2,7 @@ using System.Text.Json;
 using Notes.Features.Configuration;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.Helpers;
+using Notes.Features.Keywords;
 using Notes.Features.Lists.Fields;
 using Notes.Features.Markdown.Fields;
 
@@ -14,14 +15,16 @@ namespace Notes.Features.Lists;
 public sealed class ListDefinitionReader(ListDefinitionMigrator migrator, ConfigTexts configTexts, ListTexts texts)
 {
     public const string FieldsKey = "fields";
+    public const string FieldsFromKey = "fieldsFrom";
 
     public const int MaxFields = 100;
 
-    public ParseResult<ListDefinition> Read(string text)
+    /// <summary>What the text says. Whether there is a list where it takes its fields from is another question (<see cref="ListDefinitionStore"/>).</summary>
+    public ParseResult<WrittenDefinition> Read(string text)
     {
         MigrationResult migrated = migrator.Migrate(text);
         if (migrated.Error is not null)
-            return ParseResult<ListDefinition>.Failed([migrated.Error]);
+            return ParseResult<WrittenDefinition>.Failed([migrated.Error]);
         // (Without a version it can't be told which one it is written for: that is said, not filled in)
         if (migrated.From != ConfigVersions.Zero)
             text = migrated.Text;
@@ -29,16 +32,27 @@ public sealed class ListDefinitionReader(ListDefinitionMigrator migrator, Config
         ConfigProblems errors = new(configTexts);
         using JsonDocument? document = errors.Open(text);
         if (document is null)
-            return ParseResult<ListDefinition>.Failed(errors);
+            return ParseResult<WrittenDefinition>.Failed(errors);
 
-        string[] keys = [ConfigParser.VersionKey, FieldsKey];
-        List<ListField> fields = [];
-        if (errors.ReadObject(document.RootElement, "", keys, required: keys) is { } root)
+        WrittenDefinition? written = null;
+        if (errors.ReadObject(document.RootElement, "", [ConfigParser.VersionKey, FieldsKey, FieldsFromKey], required: [ConfigParser.VersionKey]) is { } root)
         {
             errors.CheckVersion(root);
-            fields = ReadFields(root[FieldsKey], errors);
+            bool hasOwn = root.TryGetValue(FieldsKey, out JsonElement fields);
+            if (hasOwn == root.TryGetValue(FieldsFromKey, out JsonElement from))
+                errors.Add(texts.EitherFieldsOrFieldsFrom(FieldsKey, FieldsFromKey));
+            else
+                written = hasOwn ? new WrittenDefinition(new ListDefinition(ReadFields(fields, errors)), null) : new WrittenDefinition(null, ReadPath(from, errors));
         }
-        return errors.Count == 0 ? ParseResult<ListDefinition>.Ok(new ListDefinition(fields)) : ParseResult<ListDefinition>.Failed(errors);
+        return errors.Count == 0 ? ParseResult<WrittenDefinition>.Ok(written!) : ParseResult<WrittenDefinition>.Failed(errors);
+    }
+
+    private string? ReadPath(JsonElement element, ConfigProblems errors)
+    {
+        if (element.ValueKind == JsonValueKind.String && element.GetString() is { } path && KeywordSources.IsPath(path, ListFieldReader.MaxDirectoryBytes))
+            return path;
+        errors.Add(texts.NotADirectory(FieldsFromKey));
+        return null;
     }
 
     private List<ListField> ReadFields(JsonElement element, ConfigProblems errors)

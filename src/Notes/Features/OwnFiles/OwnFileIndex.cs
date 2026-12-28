@@ -37,6 +37,9 @@ public sealed class OwnFileIndex(EntryLocations locations)
     /// <summary>Whether the directory has any file with settings, as far as the index knows.</summary>
     public bool HasSettings(string directory) => Array.Exists(SettingsFiles, file => Has(directory, file));
 
+    /// <summary>All the directories it knows to have the file.</summary>
+    public IEnumerable<string> With(OwnFile file) => _directories[file].Keys;
+
     /// <summary>All the directories it knows to have a file with settings.</summary>
     public IReadOnlyCollection<string> WithSettings
         => SettingsFiles.SelectMany(file => _directories[file].Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);

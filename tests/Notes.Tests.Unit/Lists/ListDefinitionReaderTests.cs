@@ -61,9 +61,24 @@ public sealed class ListDefinitionReaderTests
     public void A_definition_may_have_no_fields_yet()
         => Assert.Empty(ListsInTest.Define("").Fields);
 
+    [Theory]
+    [InlineData("\"fieldsFrom\": \"/people\"", "/people")]
+    [InlineData("\"fieldsFrom\": \"../people\"", "../people")]
+    [InlineData("\"fieldsFrom\": \"people?x\"", null)]
+    [InlineData("\"fieldsFrom\": \"\"", null)]
+    [InlineData("\"fieldsFrom\": null", null)]
+    [InlineData("\"fieldsFrom\": [\"/people\"]", null)]
+    [InlineData("\"fieldsFrom\": \"/people\", \"fields\": {}", null)]
+    [InlineData("\"x\": 1", null)]
+    public void It_has_either_fields_or_the_path_of_a_list_that_has_them(string properties, string? path)
+    {
+        ParseResult<WrittenDefinition> read = ListsInTest.Reader.Read($"{{ \"version\": \"{ListDefinitionVersions.Current}\", {properties} }}");
+        Assert.Equal((path is not null, path), (read.IsValid, read.Value?.FieldsFrom));
+    }
+
     [Fact]
     public void The_definition_that_is_offered_is_valid_and_has_no_fields()
-        => Assert.Empty(ListsInTest.Reader.Read(ListDefinitionSchema.EmptyDefinition()).Value!.Fields);
+        => Assert.Empty(ListsInTest.Reader.Read(ListDefinitionSchema.EmptyDefinition()).Value!.Own!.Fields);
 
     [Fact]
     public void What_belongs_to_a_type_is_read_by_it()
@@ -152,7 +167,7 @@ public sealed class ListDefinitionReaderTests
     [InlineData("\"born\": { \"type\": \"text\", \"default\": \"```\\na\" }", "fields.born.default")]
     public void What_is_wrong_is_said_with_where_it_is(string fields, string where)
     {
-        ParseResult<ListDefinition> read = ListsInTest.Reader.Read(ListDefinitions.Of(fields));
+        ParseResult<WrittenDefinition> read = ListsInTest.Reader.Read(ListDefinitions.Of(fields));
 
         Assert.Null(read.Value);
         Assert.StartsWith(where + ":", Assert.Single(read.Errors));

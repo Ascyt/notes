@@ -34,10 +34,11 @@ The rest of this document is about the second layer.
 A directory that is a [list](../usage/lists.md) has a third file, `.listdef.json`, its [definition](../administration/lists.md). It is no entry either (no valid name, never listed, no path leads to it), but it isn't a secret:
 
 - **Whoever may open the directory may read it** (`GET ?listdef`), comments included, as the page of the list shows what is in it.
+- **It may take the fields of another list** (`fieldsFrom`). Whoever sets that has to be able to open that directory, and is answered the same (400) whether it isn't there, is no list, can't be opened, or takes its fields from this list. What is saved then counts for everyone who may open this list, whether they may open the other one or not: they see its fields and its path, as if they had been copied here, and nothing else of it. The lists that use a definition are only named to those who may open them.
 - **Changing or deleting it needs the [config](#config-the-configuration-of-the-entry) `ReadAndWrite` of the directory**, as it changes how every item is shown and checked. `Write` on the items isn't enough.
 - **It gives nobody access to anything** (`OwnFile.IsSettings` is false), so it goes along with its directory when that is copied, moved or downloaded by whoever may do that, and comes in with an archive that is unzipped, unlike the two files above. It never goes into a directory that is there already by any of these. An invalid one closes nothing: the directory is an ordinary one then.
 - **It decides nothing about a file being saved.** An item that doesn't follow it is saved like any other.
-- **Changing the items with it** (`&items=change`) needs what changing each of them needs: only those that the user may open and has `ReadAndWrite` on are looked at and changed. Of the others, only those they know of are counted, and nothing is said about what is in them.
+- **Changing the items with it** (`&items=change`) needs what changing each of them needs: only those that the user may open and has `ReadAndWrite` on are looked at and changed, also in the other lists that use the definition. (Their own definitions don't change, so it needs no `config` on them.) Of the others, only those they know of are counted, and nothing is said about what is in them.
 
 ## Permissions
 

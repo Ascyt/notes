@@ -3,7 +3,13 @@
 
 @* Asks before the definition of a list is deleted (ListDefinitionView.ts) *@
 <modal id="delete-definition-modal" title="@Texts.ConfirmDeletion" close-label="@Texts.Close">
-    <div class="modal-body">@Texts.WillBeDeleted</div>
+    <div class="modal-body">
+        @Texts.WillBeDeleted
+        @if (Model.UsedBy.Count > 0)
+        {
+            <p class="mt-2 mb-0" id="used-by">@Texts.WithoutFieldsThen <partial name="/Pages/ListDefinitionEditor/_ListLinks.cshtml" model="new _ListLinks(Model.UsedBy)"/></p>
+        }
+    </div>
     <modal-footer cancel-label="@Texts.Cancel">
         <button type="button" id="delete-definition-confirm" class="btn btn-danger" key="Enter">
             <i class="fa-regular fa-trash-can"></i> @Texts.Delete

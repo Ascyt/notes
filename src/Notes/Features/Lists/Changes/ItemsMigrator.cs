@@ -11,10 +11,13 @@ using Notes.Features.ZippedFolders;
 namespace Notes.Features.Lists.Changes;
 
 /// <summary>A definition that is saved with its items following it.</summary>
+/// <param name="PhysicalDirectory">The directory whose definition it is.</param>
+/// <param name="Lists">The directories (physical) whose items follow it: that one, and the lists that take their fields from it.</param>
 /// <param name="Before">The definition that the items follow now.</param>
 /// <param name="Text">The new definition as it is saved.</param>
 /// <param name="DeletedValues">The removed fields whose values are deleted too.</param>
-public sealed record ItemsChange(string PhysicalDirectory, ListDefinition Before, ListDefinition After, string Text, IReadOnlySet<string> DeletedValues);
+public sealed record ItemsChange(string PhysicalDirectory, IReadOnlyList<string> Lists, ListDefinition Before, ListDefinition After, string Text,
+    IReadOnlySet<string> DeletedValues);
 
 /// <summary>What came of it: null if it is all done, otherwise why nothing was changed or saved.</summary>
 public sealed record ItemsChangeResult(int StatusCode, string? Refusal)
@@ -27,8 +30,8 @@ public sealed record ItemsChangeResult(int StatusCode, string? Refusal)
 
 /// <summary>
 /// Saves the definition of a list and changes its items to follow it, all or nothing, as one storage operation
-/// (docs/development/storage-operations.md, Changing the items of a list). For whoever holds the lock of the directory, and checked that the
-/// user may change the definition.
+/// (docs/development/storage-operations.md, Changing the items of a list). For whoever holds the locks of all of its lists, and checked
+/// that the user may change the definition.
 /// </summary>
 public sealed class ItemsMigrator(ItemsOfUser items, ItemChecker checker, FileContentsWriter writer, LiveDocuments documents, OwnFileStore ownFiles,
     HistoryService history, StorageOperations operations, FolderUses folderUses, EntryLocations locations, Config config, ListTexts texts,
@@ -48,7 +51,7 @@ public sealed class ItemsMigrator(ItemsOfUser items, ItemChecker checker, FileCo
             return new ItemsChangeResult(StatusCodes.Status409Conflict, switchedOff + " " + texts.CanBeSavedWithoutItems);
 
         string directory = change.PhysicalDirectory;
-        IReadOnlyList<string> changeable = items.In(user, directory).Changeable;
+        IReadOnlyList<string> changeable = [.. change.Lists.SelectMany(list => items.In(user, list).Changeable)];
         using WorkProgress work = new(WorkSteps.ChangingItems, lifetime.ApplicationStopping);
         using RunningOperation operation = operations.Begin(OperationKind.ChangingItems, directory, work, user, announced: false, id: operationId,
             entries: [.. changeable.Select(path => new OperationEntry(locations.ToVirtualPath(path)))]);
@@ -56,7 +59,7 @@ public sealed class ItemsMigrator(ItemsOfUser items, ItemChecker checker, FileCo
         try
         {
             // (Also once the request that asked for it was answered)
-            using IDisposable uses = await folderUses.UseThoseWithAsync([directory], work);
+            using IDisposable uses = await folderUses.UseThoseWithAsync(change.Lists, work);
             int changed = await ChangeAsync(user, change, changeable, operation, work);
             operation.EndAs(new OperationEnd(OperationOutcome.Done) { Entries = changed });
             return ItemsChangeResult.Done;
@@ -80,7 +83,7 @@ public sealed class ItemsMigrator(ItemsOfUser items, ItemChecker checker, FileCo
         WorkProgress work)
     {
         ItemMigration migration = new(change.After, ListDefinitionChange.Between(change.Before, change.After), change.DeletedValues);
-        using FileContentsBatch batch = writer.BeginBatch(change.PhysicalDirectory);
+        using FileContentsBatch batch = writer.BeginBatch();
         List<string> live = [];
 
         // What each becomes, written right away, so that not all of them are in memory

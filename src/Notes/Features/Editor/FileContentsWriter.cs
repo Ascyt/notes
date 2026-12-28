@@ -78,11 +78,14 @@ public sealed class FileContentsWriter(EntryLocations locations, EntryLocks entr
     }
 
     /// <summary>
-    /// New contents for several files of the directory, which all take their places at once or not at all. For whoever holds the lock of the
-    /// directory, checked that they may be written, and tells the history.
+    /// New contents for several files, which all take their places at once or not at all. For whoever holds the locks of their
+    /// directories, checked that they may be written, and tells the history.
     /// </summary>
-    public FileContentsBatch BeginBatch(string physicalDirectory)
-        => new(Path.Combine(locations.TempDirectoryFor(physicalDirectory, "items"), Guid.NewGuid().ToString("N")), path => Written?.Invoke(path));
+    public FileContentsBatch BeginBatch()
+    {
+        string name = Guid.NewGuid().ToString("N");
+        return new FileContentsBatch(path => Path.Combine(locations.TempDirectoryFor(Path.GetDirectoryName(path)!, "items"), name), path => Written?.Invoke(path));
+    }
 
     /// <summary>
     /// Writes the contents into the app's data of the file's location (the root or a bridge, where no listing shows them) and puts them in

@@ -9,9 +9,10 @@ public static class ListDefinitionVersions
 {
     /// <summary>
     /// The version this app writes. Raised with every change of the format, as <see cref="ConfigVersions.Current"/> is. 1.1.0 added
-    /// <c>fixedWidthPercent</c>, and <c>color</c> of a <c>referenceType</c>, 1.2.0 <c>renamedFrom</c>.
+    /// <c>fixedWidthPercent</c>, and <c>color</c> of a <c>referenceType</c>, 1.2.0 <c>renamedFrom</c>, 1.3.0
+    /// <c>fieldsFrom</c>.
     /// </summary>
-    public static SemVersion Current { get; } = new(1, 2, 0);
+    public static SemVersion Current { get; } = new(1, 3, 0);
 }
 
 /// <summary>

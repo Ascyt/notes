@@ -32,6 +32,12 @@ public class ListDefinitionView : PageModel
     /// <summary>The JSON schema the editor completes and checks against.</summary>
     public required string Schema { get; init; }
 
+    /// <summary>The list (virtual path) that it takes its fields from, or null if it has its own, or the user may not open that one.</summary>
+    public required string? FieldsFrom { get; init; }
+
+    /// <summary>The other lists with the same fields (virtual paths) that the user may open.</summary>
+    public required IReadOnlyList<string> UsedBy { get; init; }
+
     /// <summary>What is wrong with the saved definition, or null if nothing.</summary>
     public required string? Warning { get; init; }
 
