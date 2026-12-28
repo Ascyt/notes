@@ -45,11 +45,12 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "fields": {
         "born": { "type": "DateOnly", "title": "Birthday", "required": true, "fixedWidthPercent": 15 },
         "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
         "phone": "line", // the same as { "type": "line" }
+        "met": ["DateOnly", "DateTime"], // a day, with or without a time
         "pets": { "type": "reference", "to": ["/dogs", "/cats"], "many": true },
         "about": { "type": "text" }
     }
@@ -58,11 +59,11 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 - **`version`** is the version of the format of this file, counted apart from that of `.config.json` and kept up to date in the same way (see [Versions and migrations](configuration.md#versions-and-migrations)).
 - **`fieldsFrom`**, in place of `fields`, takes them from [another list](#the-fields-of-another-list). A definition has one of the two, never both.
-- **`fields`** has the fields by their [names](../usage/fields.md#names), in the order they are shown and written into a new item. Two names that differ only in case are an error. A field that needs nothing but a type can be written as that type alone.
+- **`fields`** has the fields by their [names](../usage/fields.md#names), in the order they are shown and written into a new item. Two names that differ only in case are an error. A field that needs nothing but its type, or its [types](#several-types), can be written as that alone.
 
 The name of an item is no field: it is the title of the file, its `# Heading`.
 
-A property that the type of the field doesn't have, such as `min` of a `line`, is an error. The values in `default`, `min` and `max` are texts, as in a file (`"1.50"`); numbers and `bool`s may also be written as JSON has them (`1.50`, `true`).
+A property that no type of the field has, such as `min` of a `line`, is an error. The values in `default`, `min` and `max` are texts, as in a file (`"1.50"`); numbers and `bool`s may also be written as JSON has them (`1.50`, `true`).
 
 ### The fields of another list
 
@@ -70,7 +71,7 @@ Two lists can share a definition, so that it is written in one place only. In `/
 
 ```jsonc
 {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "fieldsFrom": "/people"
 }
 ```
@@ -91,14 +92,14 @@ The page of a definition says where its fields are from, and which lists use the
 
 | Property | Value | Where it isn't written |
 |---|---|---|
-| `type` | Its [type](#types) | Needed |
+| `type` | Its [type](#types), or a list of [several](#several-types) | Needed |
 | `title` | What it is called where it is shown | Its name |
 | `description` | What it is for, as the tooltip of its title | None |
 | `required` | `true`: an item without a value doesn't follow the definition | `false` |
 | `many` | `true`: it may have several values | `false` |
 | `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
 | `renamedFrom` | The name it had before, for the [items](#changing-the-items-too) that still have that. Not the name of a field that is in the definition, and not the same for two fields | |
-| `column` | Whether it is a column of the table | `true`, for `text` `false` |
+| `column` | Whether it is a column of the table | `true`, but `false` if `text` is a type of it |
 | `fixedWidthPercent` | How wide its column is, in percent of the table: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. On a phone, a column is never too narrow to read | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
@@ -146,6 +147,39 @@ Only `text` takes a longer value. In any other type, it doesn't fit. Only `line`
 | `reference` | One [reference](../usage/references.md#how-a-reference-is-written) to an entry, by a path or a keyword, also with a section, a type, or in angle brackets. Not a link with a text of its own (`[Rex](./rex.md)`) | The entry |
 
 A **reference** is shown as a link with the title of the entry (what the listing shows it as), unless [`referenceType`](#how-a-reference-is-shown) says otherwise. With `to`, it should lead to an entry directly in one of these directories. Where it leads elsewhere, or nowhere, it is shown in red, but the item [still follows the definition](../usage/lists.md#items-that-dont-follow-the-definition): that would depend on who looks at it, as not everyone may open every entry. Keywords have to be ones that the items can use (see [Using keywords](keywords.md#using-keywords)), and one that only counts in angle brackets needs them here too. What a [password](passwords.md) locks is a link without the title.
+
+### Several types
+
+A field can have several types, and a value then has to fit one of them:
+
+```jsonc
+"fields": {
+    "met": { "type": ["DateOnly", "DateTime"], "max": "2026-12-31" }, // 2026-12-13 or 2026-12-13T10:42
+    "owner": ["reference", "line"]                                    // @john, or: my neighbor
+}
+```
+
+Any types can be together, each once. **Of those that a value fits, the most specific one counts**, wherever it is in the list: it decides how the value is shown. From the most to the least specific:
+
+1. `choice`
+2. `bool`
+3. `DateOnly`, `DateTime`
+4. whole numbers, those with fewer bits first, then `decimal`, `float`, `double`
+5. `char`
+6. `reference`
+7. `string`
+8. `line`
+9. `text`, the only one for a longer value
+
+So `5` in a field of `["line", "int"]` is a number, and `line` next to `string` never counts.
+
+**A single word can be a reference**, as it can be a keyword. If there is no such keyword for whoever looks at it, the next type that the word fits counts: `owner:: Vienna` is ordinary text above, and not red. A path is always a reference (`./john.md`), and red if it leads nowhere.
+
+**The properties of each type** are for the values of that type: `min` and `max` for numbers or for days and times, whichever they are written as, `values` for a `choice`, `to` and `referenceType` for a `reference`. A value that is a number, but too large, doesn't fit, even if the field also has `line`.
+
+**Days and times** are compared with each other: a day is its first moment, in the server's time zone. Only as `max`, a day is all of it: with `"max": "2026-12-31"`, `2026-12-31T18:00` still fits.
+
+A list that is [ordered](../usage/lists.md#order) by such a field has its values in groups: numbers, days and times, what is ordered by the alphabet (`line`, `text`, `string`, `char`, `reference`), a `choice`, and a `bool`. The groups are in the order in which the first type of each is written.
 
 ### How a reference is shown
 

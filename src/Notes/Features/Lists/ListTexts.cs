@@ -28,7 +28,7 @@ public class ListTexts
 
     public virtual string FieldTwice(string where) => $"{where}: is there more than once (case is ignored).";
     public virtual string TooManyFields(string where, int max) => $"{where}: has more than {max} fields.";
-    public virtual string NotAField(string where) => $"{where}: must be the type of the field, or an object with its \"type\".";
+    public virtual string NotAField(string where) => $"{where}: must be the type of the field, a list of types, or an object with its \"type\".";
 
     public virtual string NotAType(string where, IEnumerable<string> types)
         => $"{where}: must be one of {string.Join(", ", types.Select(type => $"\"{type}\""))}.";
@@ -42,7 +42,8 @@ public class ListTexts
     /// <param name="why">As <see cref="WhyNot"/> says it, with names in backticks.</param>
     public virtual string NotAValue(string where, string why) => $"{where}: {why.Replace('`', '"')}.";
 
-    public virtual string NotForTheType(string where, string type) => $"{where}: is nothing that a \"{type}\" can have.";
+    public virtual string NotForTheType(string where, IReadOnlyList<string> types)
+        => $"{where}: is nothing that a {OneOf(types).Replace('`', '"')} can have.";
     public virtual string MinAboveMax(string where) => $"{where}: is above \"max\".";
     public virtual string NotAPercentage(string where) => $"{where}: must be a number above 0 and at most 100.";
     public virtual string WidthsAboveAll(string where, string key) => $"{where}: the \"{key}\" of all columns together must be at most 100.";
@@ -103,8 +104,8 @@ public class ListTexts
     public virtual string SchemaFieldsFrom
         => "In place of \"fields\": the directory of another list, whose fields this one has too, from the root (\"/people\") or from this directory (\"./people\", \"../people\").";
 
-    public virtual string SchemaField => "A field, by its name: only its type, or an object with its type and more.";
-    public virtual string SchemaType => "What the values are.";
+    public virtual string SchemaField => "A field, by its name: only its type (or a list of several), or an object with its type and more.";
+    public virtual string SchemaType => "What the values are. A list of several types: each value is one of them, and the most specific one it fits counts.";
     public virtual string SchemaTypeLine => "One line of Markdown.";
     public virtual string SchemaTypeText => "Markdown of any length.";
     public virtual string SchemaTypeString => "One line, shown exactly as it is written.";
@@ -126,10 +127,10 @@ public class ListTexts
     public virtual string SchemaRenamedFrom
         => "The name the field had before. Saving the definition then renames it in the items too, if you want that. Not needed any more afterwards.";
 
-    public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, for a \"text\" false.";
+    public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, but false if it can be a \"text\".";
     public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the table, at most 100 for all columns together. Without it: as wide as its values need.";
     public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";
-    public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime.";
+    public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime. If both of these are types of the field, a day is all of it.";
     public virtual string SchemaValues => "What can be chosen, in the order the items are ordered by. Only for a \"choice\", which needs it.";
 
     public virtual string SchemaTo
@@ -160,14 +161,19 @@ public class ListTexts
     /// <summary>Why a value is none of the field, as the end of a sentence about it, with names and values in backticks.</summary>
     public string WhyNot(ListField field, Misfit misfit) => misfit switch
     {
-        Misfit.SeveralLines => HasSeveralLines(field.Type.Name),
+        Misfit.SeveralLines => HasSeveralLines(NamesOf(field)),
         Misfit.NoneOfTheValues => IsNoneOf(field.Values),
         Misfit.TooSmall => IsBelow(field.Min!.Written),
         Misfit.TooLarge => IsAbove(field.Max!.Written),
-        _ => IsNotA(field.Type.Name)
+        _ => IsNotA(NamesOf(field))
     };
 
-    public virtual string HasSeveralLines(string type) => $"has several lines, which a `{type}` can't have";
+    private static IReadOnlyList<string> NamesOf(ListField field) => [.. field.Types.Select(type => type.Name)];
+
+    /// <summary>Types or examples in backticks: <c>`int` or `line`</c>.</summary>
+    protected virtual string OneOf(IEnumerable<string> names) => string.Join(" or ", names.Select(name => $"`{name}`"));
+
+    public virtual string HasSeveralLines(IReadOnlyList<string> types) => $"has several lines, which a {OneOf(types)} can't have";
     public virtual string IsBelow(string min) => $"is below `{min}`";
     public virtual string IsAbove(string max) => $"is above `{max}`";
 
@@ -179,14 +185,24 @@ public class ListTexts
     }
 
     /// <summary>For what is written another way than most would guess, with an example.</summary>
-    public virtual string IsNotA(string type) => $"is not a valid `{type}`" + type switch
+    public virtual string IsNotA(IReadOnlyList<string> types)
     {
-        "bool" => ", which is `true` or `false`",
-        "DateOnly" => ", such as `2026-12-13`",
-        "DateTime" => ", such as `2026-12-13T10:42`",
-        "reference" => ", which is a path (`./rex.md`) or a keyword",
-        _ => ""
-    };
+        if (types is ["bool"])
+            return "is not a valid `bool`, which is `true` or `false`";
+        if (types is ["reference"])
+            return "is not a valid `reference`, which is a path (`./rex.md`) or a keyword";
+        string[] examples = [.. types.Select(ExampleOf).OfType<string>()];
+        return $"is not a valid {OneOf(types)}" + (examples.Length > 0 ? ", such as " + OneOf(examples) : "");
+
+        static string? ExampleOf(string type) => type switch
+        {
+            "bool" => "true",
+            "DateOnly" => "2026-12-13",
+            "DateTime" => "2026-12-13T10:42",
+            "reference" => "./rex.md",
+            _ => null
+        };
+    }
 
     public virtual string IsThereTwice(string field) => $"`{field}` may have only one value";
     public virtual string IsNoField(string field) => $"`{field}` is no field of the list";

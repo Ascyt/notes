@@ -44,7 +44,7 @@ public sealed record DocumentedProperty(string Name, DocumentedPlace Place, stri
         public DocumentedProperty Read(string name, DocumentedPlace place, JsonElement schema, bool isRequired)
         {
             string description = DescriptionOf(schema);
-            return new(name, place, string.Join(" | ", TypesOf(schema)), description, isRequired, ValuesOf(schema, description), [.. InnerOf(schema)]);
+            return new(name, place, string.Join(" | ", TypesOf(schema)), description, isRequired, ValuesOfAny(schema, description), [.. InnerOf(schema)]);
         }
 
         /// <summary>The schemas it is one of (<c>anyOf</c>, <c>oneOf</c>), or it alone, each in place of a reference to it.</summary>
@@ -99,6 +99,13 @@ public sealed record DocumentedProperty(string Name, DocumentedPlace Place, stri
             };
         }
 
+        /// <summary>Those of what it is one of, unless that can be an object: its properties say more.</summary>
+        private IReadOnlyList<DocumentedValue> ValuesOfAny(JsonElement schema, string description)
+        {
+            JsonElement[] all = [.. AlternativesOf(schema)];
+            return all.Any(one => one.TryGetProperty("properties", out _)) ? [] : [.. all.SelectMany(one => ValuesOf(one, description))];
+        }
+
         private static IReadOnlyList<DocumentedValue> ValuesOf(JsonElement schema, string description)
         {
             if (!schema.TryGetProperty("enum", out JsonElement values))
@@ -112,6 +119,7 @@ public sealed record DocumentedProperty(string Name, DocumentedPlace Place, stri
 
         private IEnumerable<DocumentedProperty> InnerOf(JsonElement schema)
         {
+            HashSet<string> ownValues = [.. AlternativesOf(schema).SelectMany(one => ValuesOf(one, "")).Select(value => value.Json)];
             foreach (JsonElement one in AlternativesOf(schema))
             {
                 if (one.TryGetProperty("properties", out JsonElement properties))
@@ -129,7 +137,8 @@ public sealed record DocumentedProperty(string Name, DocumentedPlace Place, stri
                     if (each.Properties.Count > 0)
                         foreach (DocumentedProperty property in each.Properties)
                             yield return property;
-                    else if (each.Description != "" || each.Values.Count > 0)
+                    // (Where it may also be one of the same values alone, they are said there)
+                    else if (each.Description != "" || each.Values.Any(value => !ownValues.Contains(value.Json)))
                         yield return each;
                 }
             }

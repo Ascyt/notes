@@ -114,6 +114,80 @@ public sealed class ListFieldTypeTests
         Assert.Null(field.OrderOf(Value("a b\n", isLonger: true)));
     }
 
+    private static ListField Several(string types, string more = "") => ListsInTest.Define($"\"x\": {{ \"type\": [{types}]{more} }}").Fields[0];
+
+    [Fact]
+    public void Every_type_has_a_place_among_the_others()
+        => Assert.Equal(ListFieldType.All.Count, ListFieldType.All.Select(type => type.Rank).Where(rank => rank >= 0).Distinct().Count());
+
+    [Theory]
+    [InlineData("\"DateOnly\", \"DateTime\"", "2026-12-13", "DateOnly")]
+    [InlineData("\"DateOnly\", \"DateTime\"", "2026-12-13T10:42", "DateTime")]
+    [InlineData("\"DateOnly\", \"DateTime\"", "soon", null)]
+    [InlineData("\"line\", \"int\"", "5", "int")]
+    [InlineData("\"line\", \"int\"", "5.5", "line")]
+    [InlineData("\"reference\", \"DateOnly\"", "2026-12-13", "DateOnly")] // (which could be a keyword)
+    [InlineData("\"line\", \"reference\"", "@rex", "reference")]
+    [InlineData("\"line\", \"reference\"", "my neighbor", "line")]
+    [InlineData("\"line\", \"string\"", "*a*", "string")]
+    [InlineData("\"int\", \"decimal\"", "5", "int")]
+    public void The_most_specific_type_counts_wherever_it_is_written(string types, string value, string? type)
+    {
+        Assert.Equal(type, Several(types).TypeOf(Value(value))?.Name);
+        Assert.Equal(type is null ? Misfit.NotOfTheType : null, Several(types).MisfitOf(Value(value)));
+        Assert.Equal(type, Several(string.Join(", ", types.Split(", ").Reverse())).TypeOf(Value(value))?.Name);
+    }
+
+    [Fact]
+    public void A_choice_with_another_type_is_that_only_for_its_values()
+    {
+        ListField field = Several("\"line\", \"choice\"", ", \"values\": [\"a\"]");
+        Assert.Equal(["choice", "line"], new[] { "a", "b" }.Select(value => field.TypeOf(Value(value))!.Name));
+        Assert.Equal(Misfit.NotOfTheType, Several("\"int\", \"choice\"", ", \"values\": [\"a\"]").MisfitOf(Value("b")));
+    }
+
+    [Fact]
+    public void Only_with_a_text_among_them_it_may_have_several_lines()
+    {
+        Assert.Equal("text", Several("\"int\", \"text\"").TypeOf(Value("5", isLonger: true))!.Name);
+        Assert.Equal(Misfit.SeveralLines, Several("\"int\", \"line\"").MisfitOf(Value("5", isLonger: true)));
+    }
+
+    [Theory]
+    [InlineData("2026-01-01", "2026-12-31", "2025-12-31T23:59 2026-01-01 2026-01-01T00:00 2026-12-31 2026-12-31T23:59:59 2027-01-01 2027-01-01T00:00", "<    >>")]
+    [InlineData("2026-01-01T12:00", "2026-12-31T12:00", "2026-01-01 2026-01-01T12:00 2026-12-31 2026-12-31T12:01", "<  >")]
+    [InlineData("0001-01-01", "9999-12-31", "0001-01-01 9999-12-31T23:59", "")]
+    public void A_day_is_its_first_moment_but_as_the_largest_value_all_of_it(string min, string max, string values, string expected)
+    {
+        ListField field = Several("\"DateOnly\", \"DateTime\"", $", \"min\": \"{min}\", \"max\": \"{max}\"");
+        string found = string.Concat(values.Split(' ').Select(value => field.MisfitOf(Value(value)) switch
+        {
+            null => " ", Misfit.TooSmall => "<", Misfit.TooLarge => ">", _ => "?"
+        }));
+        Assert.Equal(expected, found.TrimEnd());
+    }
+
+    [Fact]
+    public void Limits_are_only_for_the_values_of_their_kind()
+    {
+        ListField field = Several("\"int\", \"decimal\", \"DateOnly\", \"line\"", ", \"min\": 1.5, \"max\": \"2026-12-31\"");
+        Assert.Equal([Misfit.TooSmall, null, null, Misfit.TooLarge, null],
+            new[] { "1", "2", "2020-01-01", "2027-01-01", "soon" }.Select(value => field.MisfitOf(Value(value))));
+    }
+
+    [Theory]
+    [InlineData("\"DateOnly\", \"DateTime\"", "2026-12-12T23:59 2026-12-13 2026-12-13T10:42 2026-12-14")]
+    [InlineData("\"int\", \"decimal\", \"double\"", "-1e30 -2 0.05 1e-1 0.11 1 1.5 9 1e1 1e300")]
+    [InlineData("\"long\", \"decimal\"", "9007199254740992 9007199254740992.5 9007199254740993")]
+    // In the groups of the types as they are written, what is ordered by the alphabet together
+    [InlineData("\"DateOnly\", \"line\", \"int\", \"reference\"", "2026-01-01 2027-01-01 ./carl.md @anna Bert 5 10")]
+    public void Values_of_several_types_have_one_order(string types, string inOrder)
+    {
+        ListField field = Several(types);
+        string[] values = inOrder.Split(' ');
+        Assert.Equal(values, values.Reverse().OrderBy(value => field.OrderOf(Value(value))!, Comparer<object>.Create(ListFieldType.Compare)));
+    }
+
     [Fact]
     public void Times_with_and_without_a_zone_are_compared_as_the_moments_they_are()
     {

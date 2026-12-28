@@ -20,6 +20,9 @@ internal sealed class FieldBlock(BlockParser parser, WrittenField written) : Con
     /// <summary>What the list says about the field that the file is an item of; null outside of one, and where the list has no such field.</summary>
     public ListField? InList { get; set; }
 
+    /// <summary>What the value is by <see cref="InList"/>; Markdown outside of a list, and where it was put in.</summary>
+    public ValueDisplay Display { get; set; } = ValueDisplay.Markdown;
+
     /// <summary>Where the value is in the HTML that was written with it (<see cref="FieldsRenderer"/>).</summary>
     public Range? InHtml { get; set; }
 }

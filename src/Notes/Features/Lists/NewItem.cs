@@ -19,16 +19,21 @@ public static class NewItem
         bool isApart = true;
         foreach (ListField field in definition.Fields)
         {
-            if (isApart || field.Type.TakesLongerValues)
+            bool isLonger = HasLongerValues(field);
+            if (isApart || isLonger)
                 _ = text.Append('\n');
             _ = text.Append(Written(field));
-            isApart = field.Type.TakesLongerValues;
+            isApart = isLonger;
         }
         return text.ToString();
     }
 
     /// <summary>The field as a new item has it: with its defaults, or empty. Several longer values are set apart by blank lines.</summary>
     internal static string Written(ListField field)
-        => string.Join(field.Type.TakesLongerValues ? "\n" : "", (field.Defaults.Count > 0 ? field.Defaults : [""])
-            .Select(value => FieldValue.Written(field.Name, value, field.Type.TakesLongerValues)));
+        => string.Join(HasLongerValues(field) ? "\n" : "", ValuesOf(field).Select(value => FieldValue.Written(field.Name, value, field.IsWrittenLonger(value))));
+
+    /// <summary>The values that a new item has, one of them empty for an empty field.</summary>
+    internal static IReadOnlyList<string> ValuesOf(ListField field) => field.Defaults.Count > 0 ? field.Defaults : [""];
+
+    internal static bool HasLongerValues(ListField field) => ValuesOf(field).Any(field.IsWrittenLonger);
 }

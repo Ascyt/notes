@@ -17,7 +17,7 @@ public sealed record FieldValue(string Name, string Text, bool IsLonger, int Lin
     public static IReadOnlyList<FieldValue> AllIn(string text)
         => text.Contains("::") ? [.. new WrittenFields(text).InOrder.Select(written => Of(written, text))] : [];
 
-    private static FieldValue Of(WrittenField written, string text)
+    internal static FieldValue Of(WrittenField written, string text)
     {
         ReadOnlySpan<char> value = text.AsSpan(written.Value.Start, written.Value.End - written.Value.Start).Trim();
         bool isCut = value.Length > MostKept;

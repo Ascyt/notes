@@ -1,3 +1,4 @@
+using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown.References;
@@ -19,8 +20,9 @@ public sealed record FoundReference(EntryReference Reference, int TextPosition, 
     FieldAround? Field = null);
 
 /// <summary>The field that a reference is in.</summary>
+/// <param name="Value">What is in the field, or the start of it, which is enough to tell its type.</param>
 /// <param name="IsWhole">Whether the reference is all of the value.</param>
-public sealed record FieldAround(string Name, bool IsWhole);
+public sealed record FieldAround(FieldValue Value, bool IsWhole);
 
 /// <summary>What was found in a text: its references, in order, and its sections, by their names.</summary>
 /// <param name="Sections">Where each is in the text: in several places if it is a field with several values.</param>

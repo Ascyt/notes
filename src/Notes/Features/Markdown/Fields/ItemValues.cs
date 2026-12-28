@@ -21,18 +21,18 @@ internal static class ItemValues
         foreach (FieldBlock field in document.Descendants<FieldBlock>().ToList())
         {
             field.InList = lists.GetValueOrDefault(source.PartAt(field.Written.Start).File.Directory)?.Find(field.Written.Name);
-            if (field.InList is not { } known || known.Type.Display == ValueDisplay.Markdown || !field.HasValue || field.Written.IsPutIn)
+            if (field.InList is not { IsMarkdown: false } known || !field.HasValue || field.Written.IsPutIn)
                 continue;
-            string text = TextOf(field, source);
-            bool fits = known.Fits(new FieldValue(known.Name, text, field.Written.IsLonger, Line: 0, IsCut: false));
-            if (!fits || known.Type.Display != ValueDisplay.Reference)
-                Show(field, new WrittenValueInline(text, fits, isSwitch: fits && known.Type.Display == ValueDisplay.Switch));
+            FieldValue value = ValueOf(field, source);
+            field.Display = known.DisplayOf(value);
+            if (field.Display is not (ValueDisplay.Markdown or ValueDisplay.Reference))
+                Show(field, value.Text, known.Fits(value));
         }
     }
 
     /// <summary>The field of the type <c>reference</c> that the reference is the value of, or null.</summary>
     public static ListField? FieldOf(ReferenceInline reference)
-        => reference.Parent?.ParentBlock?.Parent is FieldBlock { Written.IsPutIn: false, InList: { Type.Display: ValueDisplay.Reference } field } ? field : null;
+        => reference.Parent?.ParentBlock?.Parent is FieldBlock { Display: ValueDisplay.Reference } field ? field.InList : null;
 
     /// <summary>
     /// Shows in red what leads nowhere in a field of the type <c>reference</c>, once the references are looked up: also what is no keyword for
@@ -43,15 +43,21 @@ internal static class ItemValues
         if (lists is not { Count: > 0 })
             return;
         foreach (FieldBlock field in document.Descendants<FieldBlock>().ToList())
-            if (field is { InList.Type.Display: ValueDisplay.Reference, HasValue: true, Written.IsPutIn: false }
+            if (field is { Display: ValueDisplay.Reference }
                 && (field[0] as ParagraphBlock)?.Inline is not { FirstChild: ReferenceInline { Target: not null, NextSibling: null } })
-                Show(field, new WrittenValueInline(TextOf(field, source), fits: false, isSwitch: false));
+            {
+                FieldValue value = ValueOf(field, source);
+                field.Display = field.InList!.DisplayWithoutReference(value) ?? ValueDisplay.Reference;
+                if (field.Display != ValueDisplay.Markdown)
+                    Show(field, value.Text, fits: field.Display != ValueDisplay.Reference);
+            }
     }
 
-    private static string TextOf(FieldBlock field, MarkdownSource source) => source.Text[field.Written.Value.Start..field.Written.Value.End].Trim();
+    private static FieldValue ValueOf(FieldBlock field, MarkdownSource source)
+        => new(field.Written.Name, source.Text[field.Written.Value.Start..field.Written.Value.End].Trim(), field.Written.IsLonger, Line: 0, IsCut: false);
 
-    /// <summary>Shows only this as the value.</summary>
-    private static void Show(FieldBlock field, WrittenValueInline value)
+    /// <summary>Shows only the text as the value.</summary>
+    private static void Show(FieldBlock field, string text, bool fits)
     {
         if (field is not [ParagraphBlock shown])
         {
@@ -59,7 +65,7 @@ internal static class ItemValues
             field.Clear();
             field.Add(shown);
         }
-        shown.Inline = new ContainerInline().AppendChild(value);
+        shown.Inline = new ContainerInline().AppendChild(new WrittenValueInline(text, fits, isSwitch: fits && field.Display == ValueDisplay.Switch));
     }
 
     /// <summary>The HTML of a <c>bool</c>: a check mark or a cross, read out as it is written.</summary>

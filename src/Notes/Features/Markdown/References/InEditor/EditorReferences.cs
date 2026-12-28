@@ -29,9 +29,9 @@ public sealed class EditorReferences(MarkdownPreviews previews, ReferenceResolve
     /// <param name="around">The field of a list that it is in, or null.</param>
     private static ColoredReference? Colored(FoundReference found, ReferenceTarget? target, string text, ListField? around, string directory)
     {
-        if (!found.CanBeReplaced || ItemReferences.AsDefined(found.Reference, around, found.Field?.IsWhole == true) is null)
+        if (!found.CanBeReplaced || ItemReferences.AsDefined(found.Reference, around, found.Field) is null)
             return null;
-        ListField? field = around?.Type.Display == ValueDisplay.Reference ? around : null;
+        ListField? field = ItemReferences.IfReference(around, found.Field);
         if (target is null || (field is not null && !ItemReferences.LeadsWhereItShould(target, field, directory))
             || (target.LacksSection && ItemReferences.TypeOf(found.Reference, target, field) == ReferenceType.Inplace))
             return target is null && ReferenceInline.IsClosingTag(text[found.Start..found.End]) ? null

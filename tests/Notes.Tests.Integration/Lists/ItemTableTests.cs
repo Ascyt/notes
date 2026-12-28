@@ -54,6 +54,27 @@ public sealed partial class ItemTableTests : IntegrationTest
     }
 
     [Fact]
+    public async Task A_field_of_several_types_shows_and_orders_each_value_as_what_it_is()
+    {
+        _ = Tree.File("docs/list/" + ListDefinitions.FileName, ListDefinitions.Of("""
+            "met": ["DateOnly", "DateTime"], "owner": { "type": ["line", "reference"], "referenceType": "inplace" }
+            """));
+        _ = Tree.File("docs/list/a.md", "met:: 2026-12-13T10:42\nowner:: ./b.md\n");
+        _ = Tree.File("docs/list/b.md", "# Bert\n\nmet:: 2026-12-13\nowner:: my *neighbor*\n");
+        _ = Tree.File("docs/list/c.md", "met:: 2026-12-12T23:59\nowner:: Vienna\n");
+        _ = Tree.File("docs/list/d.md", "met:: soon\n");
+        string page = await PageAsync(Users.Alice, "/docs/list?ordering.by=field:met&ordering.direction=asc");
+
+        Assert.Equal([("docs/list/c.md", "2026-12-12T23:59, Vienna"), ("docs/list/b.md", "2026-12-13, my|neighbor"),
+            ("docs/list/a.md", "2026-12-13T10:42, Bert"), ("docs/list/d.md", "soon, ")], RowsOf(page));
+        _ = Assert.Single(Regex.Matches(page, "value-that-does-not-fit"));
+        // Only the reference is put in place
+        string item = await PageAsync(Users.Alice, "/docs/list/a.md");
+        Assert.Contains("my <em>neighbor</em>", item);
+        Assert.DoesNotContain("value-that-does-not-fit", item);
+    }
+
+    [Fact]
     public async Task The_values_of_what_may_not_be_read_are_not_there()
     {
         _ = Tree.File("mixed/locked.md", "# Hidden\n\nborn:: secret value\nphone:: 1\n");

@@ -22,6 +22,21 @@ public enum ValueDisplay
     Reference
 }
 
+/// <summary>The types whose values are ordered together.</summary>
+public enum ValueKind
+{
+    /// <summary>By the alphabet, as they are written.</summary>
+    Alphabet,
+    Number,
+    Time,
+    Choice,
+    Switch
+}
+
+/// <summary>The value of a field with several types, for its place among the others (<see cref="ListFieldType.Compare"/>).</summary>
+/// <param name="Group">The place of its kind among those of the field.</param>
+public sealed record GroupedValue(int Group, object Value);
+
 /// <summary>What the values of a field are. Those that C# has a type for are read as values of that type.</summary>
 public sealed class ListFieldType
 {
@@ -34,6 +49,20 @@ public sealed class ListFieldType
 
     public ValueDisplay Display { get; private init; } = ValueDisplay.AsWritten;
 
+    public ValueKind Kind { get; private init; }
+
+    /// <summary>
+    /// Of the types that a value fits, the one with the lowest counts. (Nearly everything can be a keyword, also a number, so a reference comes
+    /// after them.)
+    /// </summary>
+    public int Rank => Array.IndexOf(MostSpecificFirst, Name);
+
+    private static readonly string[] MostSpecificFirst =
+    [
+        "choice", "bool", "DateOnly", "DateTime", "byte", "sbyte", "ushort", "short", "uint", "int", "ulong", "long", "decimal", "float", "double",
+        "char", "reference", "string", "line", "text"
+    ];
+
     /// <summary>Whether a value may have several lines.</summary>
     public bool TakesLongerValues { get; private init; }
 
@@ -42,9 +71,6 @@ public sealed class ListFieldType
 
     /// <summary>Whether its fields can have a smallest and a largest value.</summary>
     public bool HasLimits { get; private init; }
-
-    /// <summary>Whether a definition may write its values as numbers of JSON.</summary>
-    public bool IsNumber { get; private init; }
 
     /// <summary>One line of Markdown.</summary>
     public static ListFieldType Line { get; } = new("line", text => text) { Display = ValueDisplay.Markdown };
@@ -56,7 +82,7 @@ public sealed class ListFieldType
     };
 
     /// <summary>One of the values that the field lists.</summary>
-    public static ListFieldType Choice { get; } = new("choice", text => text);
+    public static ListFieldType Choice { get; } = new("choice", text => text) { Kind = ValueKind.Choice };
 
     /// <summary>A path or a keyword.</summary>
     public static ListFieldType Reference { get; } = new("reference", EntryReference.ParseWhole) { Display = ValueDisplay.Reference };
@@ -71,17 +97,31 @@ public sealed class ListFieldType
         Number<uint>("uint"), Number<ulong>("ulong"), Number<ushort>("ushort"), Number<byte>("byte"),
         Number<decimal>("decimal", WithPoint),
         Number<double>("double", WithPoint | NumberStyles.AllowExponent), Number<float>("float", WithPoint | NumberStyles.AllowExponent),
-        new("bool", text => text switch { "true" => true, "false" => false, _ => null }) { Display = ValueDisplay.Switch },
-        new("DateOnly", ReadDate) { HasLimits = true }, new("DateTime", ReadTime) { HasLimits = true },
+        new("bool", text => text switch { "true" => true, "false" => false, _ => null }) { Display = ValueDisplay.Switch, Kind = ValueKind.Switch },
+        new("DateOnly", ReadDate) { HasLimits = true, Kind = ValueKind.Time }, new("DateTime", ReadTime) { HasLimits = true, Kind = ValueKind.Time },
         Reference
     ];
 
     /// <summary>The value that is written (on one line, without space around it), or null if it is none of the type.</summary>
     public object? Read(string written) => _read(written);
 
-    /// <summary>Which of two values of the type comes first.</summary>
+    /// <summary>The value as one that can be compared with those of the other types of its kind.</summary>
+    /// <param name="isMax">Whether it is a largest value: a day is all of it then, otherwise its first moment.</param>
+    public object? ReadForSeveral(string written, bool isMax = false) => Read(written) switch
+    {
+        DateOnly day => day.ToDateTime(isMax ? TimeOnly.MaxValue : TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime(),
+        // (By what is written, as 0.1 is not the same number for each type. The exact one decides where a double can't tell two apart)
+        { } when Kind == ValueKind.Number => (double.Parse(written, NumberStyles.Float, CultureInfo.InvariantCulture),
+            decimal.TryParse(written, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal exact) ? exact : 0),
+        { } value => value,
+        null => null
+    };
+
+    /// <summary>Which of two values of a field comes first.</summary>
     public static int Compare(object a, object b)
     {
+        if (a is GroupedValue groupedA && b is GroupedValue groupedB)
+            return groupedA.Group != groupedB.Group ? groupedA.Group.CompareTo(groupedB.Group) : Compare(groupedA.Value, groupedB.Value);
         (a, b) = (Comparable(a), Comparable(b));
         return a is string textA && b is string textB ? StringComparer.OrdinalIgnoreCase.Compare(textA, textB) : Comparer<object>.Default.Compare(a, b);
 
@@ -93,7 +133,7 @@ public sealed class ListFieldType
         // (.NET reads a number that is too large for a floating-point one as infinity, and leaves out NULs at the end)
         => new(name, text => T.TryParse(text, styles, CultureInfo.InvariantCulture, out T number) && T.IsFinite(number) && !text.Contains('\0') ? number : null)
         {
-            HasLimits = true, IsNumber = true
+            HasLimits = true, Kind = ValueKind.Number
         };
 
     private static object? ReadDate(string text)

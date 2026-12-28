@@ -45,42 +45,48 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
     public ListField? Read(string name, JsonElement element, string where)
     {
         int before = errors.Count;
-        // "phone": "line" is the same as "phone": { "type": "line" }
+        // "phone": "line" is the same as "phone": { "type": "line" }, and so for several types
         Dictionary<string, JsonElement>? properties = [];
         if (element.ValueKind == JsonValueKind.Object)
             properties = errors.ReadObject(element, where, Keys, required: [TypeKey]);
-        else if (element.ValueKind != JsonValueKind.String)
+        else if (element.ValueKind is not (JsonValueKind.String or JsonValueKind.Array))
         {
             errors.Add(texts.NotAField(where));
             return null;
         }
-        bool isOnlyType = element.ValueKind == JsonValueKind.String;
-        if (properties is null || ReadType(isOnlyType ? element : properties[TypeKey], isOnlyType ? where : StrictJson.Join(where, TypeKey)) is not { } type)
+        bool isOnlyType = element.ValueKind != JsonValueKind.Object;
+        if (properties is null)
             return null;
-
-        foreach (string key in properties.Keys.Where(key => !IsFor(type, key)))
-            errors.Add(texts.NotForTheType(StrictJson.Join(where, key), type.Name));
+        IReadOnlyList<ListFieldType> types = ReadTypes(isOnlyType ? element : properties[TypeKey], isOnlyType ? where : StrictJson.Join(where, TypeKey));
         if (errors.Count > before)
             return null;
 
-        ListField field = new(name, type)
+        foreach (string key in properties.Keys.Where(key => !types.Any(type => IsFor(type, key))))
+            errors.Add(texts.NotForTheType(StrictJson.Join(where, key), [.. types.Select(type => type.Name)]));
+        if (errors.Count > before)
+            return null;
+
+        ListField field = new(name, types)
         {
             Title = ReadText(properties, TitleKey, where, OptionsParser.MaxTitleLength),
             Description = ReadText(properties, DescriptionKey, where, MaxDescriptionLength),
             IsRequired = ReadBoolean(properties, RequiredKey, where) ?? false,
             IsMany = ReadBoolean(properties, ManyKey, where) ?? false,
             RenamedFrom = ReadName(properties, RenamedFromKey, where),
-            IsColumn = ReadBoolean(properties, ColumnKey, where) ?? type.IsColumnByDefault,
             FixedWidthPercent = ReadPercent(properties, FixedWidthPercentKey, where),
-            Min = ReadLimit(properties, MinKey, type, where),
-            Max = ReadLimit(properties, MaxKey, type, where),
             Values = ReadList(properties, ValuesKey, MaxValues, where, IsValue, at => texts.NotAChoice(at, MaxValueLength)),
             To = ReadList(properties, ToKey, MaxDirectories, where, path => KeywordSources.IsPath(path, MaxDirectoryBytes), texts.NotADirectory),
             ReferenceStyle = ReadReferenceStyle(properties, where)
         };
-        if (field is { Min: { } min, Max: { } max } && ListFieldType.Compare(min.Value, max.Value) > 0)
+        field = field with
+        {
+            IsColumn = ReadBoolean(properties, ColumnKey, where) ?? field.IsColumn,
+            Min = ReadLimit(properties, MinKey, field, where),
+            Max = ReadLimit(properties, MaxKey, field, where)
+        };
+        if (field is { Min: { } min, Max: { } max } && min.Kind == max.Kind && ListFieldType.Compare(min.Value, max.Value) > 0)
             errors.Add(texts.MinAboveMax(StrictJson.Join(where, MinKey)));
-        if (type == ListFieldType.Choice && !properties.ContainsKey(ValuesKey))
+        if (field.Has(ListFieldType.Choice) && !properties.ContainsKey(ValuesKey))
             errors.Add(texts.NeedsValues(where));
         // (What fits depends on all of the above)
         if (errors.Count == before)
@@ -95,6 +101,30 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
         ToKey or ReferenceTypeKey => type == ListFieldType.Reference,
         _ => true
     };
+
+    /// <summary>One type, or a list of them. Nothing (and why is reported) if any is wrong.</summary>
+    private List<ListFieldType> ReadTypes(JsonElement element, string where)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+            return ReadType(element, where) is { } only ? [only] : [];
+        List<ListFieldType> types = [];
+        if (element.GetArrayLength() == 0)
+            errors.Add(texts.EmptyList(where));
+        else if (element.GetArrayLength() > ListFieldType.All.Count)
+            errors.Add(configTexts.TooManyItems(where, ListFieldType.All.Count));
+        else
+            foreach ((int index, JsonElement item) in element.EnumerateArray().Index())
+            {
+                string at = $"{where}[{index}]";
+                if (ReadType(item, at) is not { } type)
+                    continue;
+                if (types.Contains(type))
+                    errors.Add(texts.ListedTwice(at));
+                else
+                    types.Add(type);
+            }
+        return types;
+    }
 
     private ListFieldType? ReadType(JsonElement element, string where)
     {
@@ -145,22 +175,22 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
         return null;
     }
 
-    /// <summary>A value as it is written in a file: a text, or what JSON has for values of the type (<c>5</c>, <c>true</c>). Null for anything else.</summary>
-    private static string? WrittenOf(JsonElement value, ListFieldType type) => value.ValueKind switch
+    /// <summary>A value as it is written in a file: a text, or what JSON has for values of one of its types (<c>5</c>, <c>true</c>). Null for anything else.</summary>
+    private static string? WrittenOf(JsonElement value, ListField field) => value.ValueKind switch
     {
         JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number when type.IsNumber => value.GetRawText(),
-        JsonValueKind.True or JsonValueKind.False when type.Display == ValueDisplay.Switch => value.GetRawText(),
+        JsonValueKind.Number when field.Types.Any(type => type.Kind == ValueKind.Number) => value.GetRawText(),
+        JsonValueKind.True or JsonValueKind.False when field.Types.Any(type => type.Kind == ValueKind.Switch) => value.GetRawText(),
         _ => null
     };
 
-    private FieldLimit? ReadLimit(Dictionary<string, JsonElement> properties, string key, ListFieldType type, string where)
+    private FieldLimit? ReadLimit(Dictionary<string, JsonElement> properties, string key, ListField field, string where)
     {
         if (!properties.TryGetValue(key, out JsonElement element))
             return null;
-        if (WrittenOf(element, type)?.Trim() is { } written && type.Read(written) is { } value)
-            return new FieldLimit(written, value);
-        errors.Add(texts.NotAValue(StrictJson.Join(where, key), texts.IsNotA(type.Name)));
+        if (WrittenOf(element, field)?.Trim() is { } written && field.LimitOf(written, isMax: key == MaxKey) is { } limit)
+            return limit;
+        errors.Add(texts.NotAValue(StrictJson.Join(where, key), texts.IsNotA([.. field.Types.Where(type => type.HasLimits).Select(type => type.Name)])));
         return null;
     }
 
@@ -221,13 +251,13 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
 
         void Add(JsonElement value, string at)
         {
-            if (WrittenOf(value, field.Type) is not { } text)
+            if (WrittenOf(value, field) is not { } text)
                 errors.Add(element.ValueKind == JsonValueKind.Array && !field.IsMany ? texts.OnlyOneDefault(at) : configTexts.NotAString(at));
             // (An empty one is an empty field, as without a default)
             else if (!string.IsNullOrWhiteSpace(text))
             {
                 text = text.ReplaceLineEndings("\n").Trim();
-                bool isLonger = field.Type.TakesLongerValues || text.Contains('\n');
+                bool isLonger = field.IsWrittenLonger(text);
                 if (field.MisfitOf(new FieldValue(field.Name, text, isLonger, 1, IsCut: false)) is { } misfit)
                     errors.Add(texts.NotAValue(at, texts.WhyNot(field, misfit)));
                 else if (!FieldValue.IsReadBack(field.Name, text, isLonger))

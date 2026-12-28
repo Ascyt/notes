@@ -28,7 +28,7 @@ public sealed class ItemsInText(ListDefinitionStore definitions, IPathService pa
 
     /// <summary>What the list says about the field that something in a file of the directory is in; null outside of one, or of a list.</summary>
     public ListField? FieldOf(string directory, FieldAround? field, MarkdownPage page)
-        => field is not null && AreShown(page) ? (page.Definition ?? DefinitionOf(directory))?.Find(field.Name) : null;
+        => field is not null && AreShown(page) ? (page.Definition ?? DefinitionOf(directory))?.Find(field.Value.Name) : null;
 
     /// <summary>(An earlier state of a list is shown as an ordinary directory.)</summary>
     private static bool AreShown(MarkdownPage page) => page is { ShowsFieldsByLists: true, IsEarlierState: false };

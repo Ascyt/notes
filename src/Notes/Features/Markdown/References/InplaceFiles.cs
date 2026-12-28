@@ -39,7 +39,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
 
     /// <summary>The reference with the type its field gives it, or null for one that its field doesn't show as a reference.</summary>
     private EntryReference? AsDefined(FoundReference reference, string directory, MarkdownPage page)
-        => ItemReferences.AsDefined(reference.Reference, items.FieldOf(directory, reference.Field, page), reference.Field?.IsWhole == true);
+        => ItemReferences.AsDefined(reference.Reference, items.FieldOf(directory, reference.Field, page), reference.Field);
 
     /// <summary>The text of the file as its own page shows it, or null if it can't be put in.</summary>
     private async Task<string?> ReadAsync(string physicalPath, long mostBytes)
@@ -189,7 +189,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         /// <param name="isValue">Whether it is all of the value of a field of the type <c>reference</c>, which then is a longer one.</param>
         private bool IsInplace(FoundReference reference, ReferenceTarget target, string directory, out bool isValue)
         {
-            ListField? field = items.FieldOf(directory, reference.Field, page) is { Type.Display: ValueDisplay.Reference } known ? known : null;
+            ListField? field = ItemReferences.IfReference(items.FieldOf(directory, reference.Field, page), reference.Field);
             isValue = field is not null;
             return ItemReferences.TypeOf(reference.Reference, target, field) == ReferenceType.Inplace
                 && (field is null || ItemReferences.LeadsWhereItShould(target, field, directory));

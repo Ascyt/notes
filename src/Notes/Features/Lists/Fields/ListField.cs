@@ -1,11 +1,15 @@
 using Notes.Features.Keywords;
 using Notes.Features.Markdown.Fields;
+using Notes.Features.Markdown.References;
 
 namespace Notes.Features.Lists.Fields;
 
 /// <summary>A field that the items of a list have.</summary>
-public sealed record ListField(string Name, ListFieldType Type)
+/// <param name="Types">At least one, each once, as they are written. A value has to fit one of them.</param>
+public sealed record ListField(string Name, params IReadOnlyList<ListFieldType> Types)
 {
+    private readonly IReadOnlyList<ListFieldType> _mostSpecificFirst = [.. Types.OrderBy(type => type.Rank)];
+
     /// <summary>What it is called where it is shown, or null for its name.</summary>
     public string? Title { get; init; }
 
@@ -27,7 +31,7 @@ public sealed record ListField(string Name, ListFieldType Type)
     public string? RenamedFrom { get; init; }
 
     /// <summary>Whether it is a column of the table.</summary>
-    public bool IsColumn { get; init; } = Type.IsColumnByDefault;
+    public bool IsColumn { get; init; } = Types.All(type => type.IsColumnByDefault);
 
     /// <summary>How wide its column is, in percent of the table (above 0, at most 100), or null for as wide as its values need.</summary>
     public double? FixedWidthPercent { get; init; }
@@ -47,17 +51,37 @@ public sealed record ListField(string Name, ListFieldType Type)
     /// <summary>What the definition says about how a <see cref="ListFieldType.Reference"/> is shown.</summary>
     public KeywordStyle ReferenceStyle { get; init; } = new();
 
+    public bool Has(ListFieldType type) => Types.Contains(type);
+
+    /// <summary>The type that counts for the value (not an empty one): the most specific one it fits, whatever the limits. Null if there is none.</summary>
+    public ListFieldType? TypeOf(FieldValue value) => TypesOf(value).FirstOrDefault();
+
+    /// <summary>All types that the value fits, the most specific one first.</summary>
+    private IEnumerable<ListFieldType> TypesOf(FieldValue value)
+        => _mostSpecificFirst.Where(type => value.IsLonger ? type.TakesLongerValues
+            : type == ListFieldType.Choice ? Values.Contains(value.Text) : type.Read(value.Text) is not null);
+
+    /// <summary>How the value is shown. One that doesn't fit is as it is written, but text stays text, however many lines it has.</summary>
+    public ValueDisplay DisplayOf(FieldValue value) => TypeOf(value)?.Display
+        ?? (Types.Any(type => type.Display == ValueDisplay.Markdown) ? ValueDisplay.Markdown : ValueDisplay.AsWritten);
+
+    /// <summary>The same for one that turned out to be no reference: a word that is no keyword for who reads it, which may be another type.</summary>
+    public ValueDisplay? DisplayWithoutReference(FieldValue value)
+        => EntryReference.ParseWhole(value.Text) is { IsKeyword: true } ? TypesOf(value).FirstOrDefault(type => type != ListFieldType.Reference)?.Display : null;
+
+    /// <summary>Whether every value is Markdown, so that there is no need to look at them.</summary>
+    public bool IsMarkdown => Types.All(type => type.Display == ValueDisplay.Markdown);
+
     /// <summary>Why the value (not an empty one) is none that the field can have, or null if it is one.</summary>
     public Misfit? MisfitOf(FieldValue value)
     {
-        if (value.IsLonger)
-            return Type.TakesLongerValues ? null : Misfit.SeveralLines;
-        if (Type == ListFieldType.Choice)
-            return Values.Contains(value.Text) ? null : Misfit.NoneOfTheValues;
-        if (Type.Read(value.Text) is not { } read)
-            return Misfit.NotOfTheType;
-        return Min is not null && ListFieldType.Compare(read, Min.Value) < 0 ? Misfit.TooSmall
-            : Max is not null && ListFieldType.Compare(read, Max.Value) > 0 ? Misfit.TooLarge : null;
+        if (TypeOf(value) is not { } type)
+            return value.IsLonger ? Misfit.SeveralLines : Types is [var only] && only == ListFieldType.Choice ? Misfit.NoneOfTheValues : Misfit.NotOfTheType;
+        if (value.IsLonger || !type.HasLimits)
+            return null;
+        object read = Read(type, value.Text)!;
+        return Min?.Kind == type.Kind && ListFieldType.Compare(read, Min.Value) < 0 ? Misfit.TooSmall
+            : Max?.Kind == type.Kind && ListFieldType.Compare(read, Max.Value) > 0 ? Misfit.TooLarge : null;
     }
 
     public bool Fits(FieldValue value) => MisfitOf(value) is null;
@@ -67,12 +91,33 @@ public sealed record ListField(string Name, ListFieldType Type)
     /// values. Null for one that doesn't fit.
     /// </summary>
     public object? OrderOf(FieldValue value)
-        => !Fits(value) ? null : Type == ListFieldType.Choice ? Values.Index().First(choice => choice.Item == value.Text).Index : Type.Read(value.Text);
+    {
+        if (!Fits(value))
+            return null;
+        ListFieldType type = TypeOf(value)!;
+        object read = type == ListFieldType.Choice ? Values.Index().First(choice => choice.Item == value.Text).Index : Read(type, value.Text)!;
+        return Types.Count == 1 ? read : new GroupedValue(Types.Index().First(other => other.Item.Kind == type.Kind).Index, read);
+    }
+
+    /// <summary>What is written as the smallest or the largest value, or null if it is none of a type that has them.</summary>
+    public FieldLimit? LimitOf(string written, bool isMax)
+        => _mostSpecificFirst.FirstOrDefault(type => type.HasLimits && type.Read(written) is not null) is { } type
+            ? new FieldLimit(written, type.Kind, Read(type, written, isMax)!) : null;
+
+    private object? Read(ListFieldType type, string written, bool isMax = false)
+        => Types.Count == 1 ? type.Read(written) : type.ReadForSeveral(written, isMax);
+
+    /// <summary>
+    /// Whether the value (as it is written, may be empty) is on lines of its own in a new item: always for a text, but where one line would do
+    /// as well only if it needs them.
+    /// </summary>
+    public bool IsWrittenLonger(string value) => Types.All(type => type.TakesLongerValues) || value.Contains('\n');
 }
 
 /// <summary>The smallest or the largest value of a field.</summary>
 /// <param name="Written">As it is written in the definition.</param>
-public sealed record FieldLimit(string Written, object Value);
+/// <param name="Kind">Of the values it is for.</param>
+public sealed record FieldLimit(string Written, ValueKind Kind, object Value);
 
 /// <summary>Why a value is none that its field can have.</summary>
 public enum Misfit { SeveralLines, NotOfTheType, NoneOfTheValues, TooSmall, TooLarge }

@@ -11,13 +11,17 @@ internal static class ItemReferences
     /// field shows it as it is written.
     /// </summary>
     /// <param name="field">The field it is in, or null outside of the fields of a list.</param>
-    /// <param name="isWhole">Whether it is all that is in the value.</param>
-    public static EntryReference? AsDefined(EntryReference reference, ListField? field, bool isWhole) => field?.Type.Display switch
+    /// <param name="around">Where in the file it is; null outside of a field.</param>
+    public static EntryReference? AsDefined(EntryReference reference, ListField? field, FieldAround? around) => around is null ? reference : field?.DisplayOf(around.Value) switch
     {
         null or ValueDisplay.Markdown => reference,
-        ValueDisplay.Reference when isWhole => reference with { Type = reference.Type ?? field.ReferenceStyle.Type },
+        ValueDisplay.Reference when around.IsWhole => reference with { Type = reference.Type ?? field!.ReferenceStyle.Type },
         _ => null
     };
+
+    /// <summary>The field, if what is in it is a value of the type <c>reference</c>.</summary>
+    public static ListField? IfReference(ListField? field, FieldAround? around)
+        => around is not null && field?.DisplayOf(around.Value) == ValueDisplay.Reference ? field : null;
 
     /// <summary>What the reference is shown as: what is written closest to it counts.</summary>
     /// <param name="field">The field of the type <c>reference</c> that it is the value of, or null.</param>

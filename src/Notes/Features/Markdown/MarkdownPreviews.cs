@@ -113,7 +113,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                 {
                     string directory = source.PartAt(reference.TextPosition).File.Directory;
                     WrittenReference written = reference.Reference.In(directory);
-                    if (items?.FieldOf(directory, reference.Field, page)?.Type.Display == ValueDisplay.Reference
+                    if (ItemReferences.IfReference(items?.FieldOf(directory, reference.Field, page), reference.Field) is not null
                         && targets.GetValueOrDefault(written) is { EntryTitle: null } target)
                         targets[written] = resolver.WithTitle(target, page.Reader);
                 }

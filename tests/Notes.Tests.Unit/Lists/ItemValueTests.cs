@@ -57,6 +57,29 @@ public sealed class ItemValueTests
     }
 
     [Fact]
+    public void Of_several_types_each_value_is_shown_as_what_it_is()
+    {
+        const string either = "[\"line\", \"reference\", \"bool\"]";
+        Assert.Equal("<a href=\"/dogs/rex.md\">Rex &lt;the&gt; dog</a>", Shown(either, " @rex", ("@rex", Rex)));
+        Assert.Contains("fa-check", Shown(either, " true"));
+        Assert.Equal("my <em>dog</em>", Shown(either, " my *dog*"));
+        // In a text, a reference is what it is anywhere else
+        Assert.Contains("class=\"reference\"", Shown(either, " my ./rex.md", ("./rex.md", Rex)));
+        Assert.Equal(AsWritten("my ./rex.md"), Shown("[\"string\", \"reference\"]", " my ./rex.md", ("./rex.md", Rex)));
+        Assert.Equal(InRed("soon"), Shown("[\"DateOnly\", \"DateTime\"]", " soon"));
+    }
+
+    [Fact]
+    public void A_word_that_is_no_keyword_is_the_next_type_it_fits()
+    {
+        Assert.Equal("Vienna", Shown("[\"reference\", \"line\"]", " Vienna"));
+        Assert.Equal(AsWritten("Vienna"), Shown("[\"reference\", \"string\"]", " Vienna"));
+        Assert.Equal(InRed("Vienna"), Shown("[\"reference\", \"int\"]", " Vienna"));
+        // A path is always meant as one
+        Assert.Equal(InRed("./rex.md"), Shown("[\"reference\", \"line\"]", " ./rex.md", ("./rex.md", null)));
+    }
+
+    [Fact]
     public void What_leads_nowhere_or_elsewhere_is_red()
     {
         Assert.Equal(InRed("./rex.md"), Shown(Reference, " ./rex.md", ("./rex.md", null)));

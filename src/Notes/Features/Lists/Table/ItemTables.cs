@@ -66,7 +66,8 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
     /// Markdown by itself (code that isn't closed any more).
     /// </summary>
     private static bool IsRendered(ListField column, FieldValue value)
-        => column.Type.Display is ValueDisplay.Markdown or ValueDisplay.Reference && column.Fits(value) && (!value.IsCut || FieldValue.IsReadBack(value.Name, Shown(value), value.IsLonger));
+        => column.DisplayOf(value) is ValueDisplay.Markdown or ValueDisplay.Reference && column.Fits(value)
+            && (!value.IsCut || FieldValue.IsReadBack(value.Name, Shown(value), value.IsLonger));
 
     private static string Shown(FieldValue value) => value.IsCut ? value.Text + Ellipsis : value.Text;
 
@@ -77,7 +78,7 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
         bool wasRendered = rendered.Count == values.Count(value => IsRendered(column, value));
         int next = 0;
         return [.. values.Select(value => new ShownValue(Shown(value),
-            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Fits(value), column.Type.Display == ValueDisplay.Switch))];
+            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Fits(value), column.DisplayOf(value) == ValueDisplay.Switch))];
     }
 
     /// <summary>Without the paragraph around a single line, and without ids, which only the page of the file itself may have.</summary>

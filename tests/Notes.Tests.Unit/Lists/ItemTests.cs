@@ -48,7 +48,7 @@ public sealed class ItemTests : IDisposable
         public override string HasNoValue(string field) => "empty " + field;
         public override string IsMissing(string field) => "missing " + field;
         public override string DoesNotFit(string field, string why) => $"{why} {field}";
-        public override string HasSeveralLines(string type) => "lines";
+        public override string HasSeveralLines(IReadOnlyList<string> types) => "lines";
         public override string IsThereTwice(string field) => "twice " + field;
         public override string IsNoField(string field) => "unknown " + field;
     }

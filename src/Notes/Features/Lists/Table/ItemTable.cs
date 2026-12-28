@@ -25,5 +25,5 @@ public sealed record ItemRow(IReadOnlyList<IReadOnlyList<ShownValue>> Cells, IRe
 /// <param name="Text">As it is written.</param>
 /// <param name="Html">What it is rendered as; null where it is shown as it is written.</param>
 /// <param name="Fits">Whether it is one of the type of its field.</param>
-/// <param name="IsSwitch">Whether its field is a <c>bool</c>.</param>
+/// <param name="IsSwitch">Whether it is a <c>bool</c>.</param>
 public sealed record ShownValue(string Text, string? Html, bool Fits, bool IsSwitch);

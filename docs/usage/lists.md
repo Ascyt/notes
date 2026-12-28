@@ -34,7 +34,7 @@ Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.m
 
 A click on the head of a column orders the items by it, a second click turns the order around, and a third one clears it: the items are in their usual order again, that of the option [`ordering`](../preferences/listing.md#order). Where the usual order is by that column already, clicks only go back and forth between the two directions. An order that isn't the usual one opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order). Where the configuration [forces](../preferences/layers.md) an order, the heads don't change it.
 
-Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet, a reference by the alphabet as it is written. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
+Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet, a reference by the alphabet as it is written. A field with [several types](../administration/lists.md#several-types) has them in groups, where days with and without a time are together, and so are all numbers. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
 
 ## A new item
 

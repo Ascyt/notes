@@ -22,7 +22,7 @@ public sealed class ListDefinitionReaderTests
 
         Assert.Equal(["phone", "born", "about", "pets", "größe"], definition.Fields.Select(field => field.Name));
         ListField phone = definition.Fields[0], born = definition.Find("BORN")!;
-        Assert.Equal((ListFieldType.Line, null, false, false, true), (phone.Type, phone.Title, phone.IsRequired, phone.IsMany, phone.IsColumn));
+        Assert.Equal((ListFieldType.Line, null, false, false, true), (phone.Types[0], phone.Title, phone.IsRequired, phone.IsMany, phone.IsColumn));
         Assert.Equal(("Birthday", "Of the person", true, false), (born.Title, born.Description, born.IsRequired, born.IsColumn));
         Assert.False(definition.Find("about")!.IsColumn);
         Assert.Equal(["Rex", "Tom"], definition.Find("pets")!.Defaults);
@@ -79,6 +79,36 @@ public sealed class ListDefinitionReaderTests
     [Fact]
     public void The_definition_that_is_offered_is_valid_and_has_no_fields()
         => Assert.Empty(ListsInTest.Reader.Read(ListDefinitionSchema.EmptyDefinition()).Value!.Own!.Fields);
+
+    [Fact]
+    public void A_field_may_have_several_types()
+    {
+        ListDefinition definition = ListsInTest.Define("""
+            "met": ["DateOnly", "DateTime"],
+            "same": ["line"],
+            "owner": { "type": ["reference", "text"], "to": ["/people"], "default": "somebody" },
+            "size": { "type": ["choice", "int"], "values": ["small", "7"], "min": 5, "default": 6 }
+            """);
+        Assert.Equal(["DateOnly", "DateTime"], definition.Find("met")!.Types.Select(type => type.Name));
+        Assert.Equal([ListFieldType.Line], definition.Find("same")!.Types);
+        Assert.Equal([true, false], new[] { "met", "owner" }.Select(name => definition.Find(name)!.IsColumn));
+        Assert.Equal("6", definition.Find("size")!.Defaults[0]);
+        // A default that needs no lines of its own has none
+        Assert.Contains("\nowner:: somebody\n", NewItem.TextFor(definition));
+    }
+
+    [Theory]
+    [InlineData("\"type\": []", ".type")]
+    [InlineData("\"type\": [\"int\", \"int\"]", ".type[1]")]
+    [InlineData("\"type\": [\"int\", \"number\"]", ".type[1]")]
+    [InlineData("\"type\": [\"int\", [\"line\"]]", ".type[1]")]
+    [InlineData("\"type\": [\"line\", \"choice\"]", "")]
+    [InlineData("\"type\": [\"line\", \"string\"], \"min\": 1", ".min")]
+    [InlineData("\"type\": [\"int\", \"line\"], \"min\": \"a\"", ".min")]
+    [InlineData("\"type\": [\"DateOnly\", \"DateTime\"], \"min\": \"2026-01-02\", \"max\": \"2026-01-01T10:00\"", ".min")]
+    [InlineData("\"type\": [\"DateOnly\", \"DateTime\"], \"default\": \"soon\"", ".default")]
+    public void Wrong_types_are_refused_where_they_are(string properties, string where)
+        => Assert.StartsWith("fields.x" + where + ":", Assert.Single(ListsInTest.Reader.Read(ListDefinitions.Of($"\"x\": {{ {properties} }}")).Errors));
 
     [Fact]
     public void What_belongs_to_a_type_is_read_by_it()

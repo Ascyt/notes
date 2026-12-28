@@ -79,10 +79,10 @@ public sealed class ItemMigration(ListDefinition after, ListDefinitionChange cha
     /// <param name="meant">The fields of the text, which gets the new one too.</param>
     private string With(string text, ListField field, List<Meant> meant, string lineBreak)
     {
-        bool isLonger = field.Type.TakesLongerValues;
+        bool isLonger = NewItem.HasLongerValues(field);
         string block = NewItem.Written(field).ReplaceLineEndings(lineBreak);
-        IEnumerable<Meant> added = (field.Defaults.Count > 0 ? field.Defaults : [""])
-            .Select(value => new Meant(field.Name, value.ReplaceLineEndings(lineBreak), isLonger));
+        IEnumerable<Meant> added = NewItem.ValuesOf(field)
+            .Select(value => new Meant(field.Name, value.ReplaceLineEndings(lineBreak), field.IsWrittenLonger(value)));
 
         IReadOnlyList<WrittenField> written = new WrittenFields(text).InOrder;
         int inDefinition = after.Fields.Index().First(other => other.Item == field).Index;

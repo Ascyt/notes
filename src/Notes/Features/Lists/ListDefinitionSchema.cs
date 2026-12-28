@@ -91,12 +91,20 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
         };
     }
 
-    private Dictionary<string, object> TypeOf(IEnumerable<ListFieldType> types) => new()
+    /// <summary>One of the types, or a list of them.</summary>
+    private Dictionary<string, object> TypeOf(IEnumerable<ListFieldType> types)
     {
-        ["description"] = texts.SchemaType,
-        ["enum"] = types.Select(type => type.Name).ToArray(),
-        ["enumDescriptions"] = types.Select(DescriptionOf).ToArray()
-    };
+        Dictionary<string, object> one = new()
+        {
+            ["enum"] = types.Select(type => type.Name).ToArray(),
+            ["enumDescriptions"] = types.Select(DescriptionOf).ToArray()
+        };
+        return new()
+        {
+            ["description"] = texts.SchemaType,
+            ["anyOf"] = new[] { one, new() { ["type"] = "array", ["minItems"] = 1, ["uniqueItems"] = true, ["items"] = one } }
+        };
+    }
 
     private string DescriptionOf(ListFieldType type) => type.Name switch
     {

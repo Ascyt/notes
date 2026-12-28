@@ -272,11 +272,11 @@ public static class MarkdownRenderer
         {
             (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
             return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
-                !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference));
+                !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference, markdown));
         })], MarkdownSections.Of(document, markdown));
     }
 
-    private static FieldAround? FieldAround(ReferenceInline reference)
+    private static FieldAround? FieldAround(ReferenceInline reference, string markdown)
     {
         ContainerInline? outermost = reference.Parent;
         while (outermost?.Parent is { } above)
@@ -285,7 +285,7 @@ public static class MarkdownRenderer
             return null;
         // (In a file that is put in place as a value, it is as outside of a field)
         return written.IsPutIn ? null
-            : new FieldAround(written.Name, !written.IsLonger && reference.Span.Start == written.Value.Start && reference.Span.End + 1 == written.Value.End);
+            : new FieldAround(FieldValue.Of(written, markdown), !written.IsLonger && reference.Span.Start == written.Value.Start && reference.Span.End + 1 == written.Value.End);
     }
 
     /// <summary>Whether the reference is where it says to be. It always should: this is so that no mistake there cuts up a text.</summary>
