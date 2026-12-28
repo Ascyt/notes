@@ -10,8 +10,8 @@ using Notes.Features.Preferences.Options;
 namespace Notes.Features.Lists;
 
 /// <summary>
-/// What the editor of a definition is given: the JSON Schema that completes, explains and checks what is typed, and the empty definition for
-/// a directory that has none. The server doesn't depend on either: <see cref="ListDefinitionReader"/> is what decides.
+/// What the editor of a definition is given: the JSON Schema that completes, explains and checks what is typed, and the definitions
+/// that a directory without one is offered. The server doesn't depend on either: <see cref="ListDefinitionReader"/> is what decides.
 /// </summary>
 public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configTexts)
 {
@@ -23,6 +23,10 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
     /// <summary>A definition without fields.</summary>
     public static string EmptyDefinition()
         => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsKey}\": {{\n    }}\n}}\n";
+
+    /// <summary>A definition with the fields of the list that the directory is in.</summary>
+    public static string DefinitionFromAbove
+        => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsFromKey}\": \"..\"\n}}\n";
 
     private Dictionary<string, object> Build()
     {

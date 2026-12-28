@@ -7,6 +7,7 @@ using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
 using Notes.Features.Lists;
+using Notes.Features.OwnFiles;
 using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
 
@@ -19,7 +20,7 @@ namespace Notes.Features.Components.Create;
 public sealed class CreateHandler(IPathService path, AccessTree tree, EntryLocks entryLocks, ZippedFolders.NewEntryLocks newEntryLocks,
     FolderConfigStore configs, HistoryService history, LimitsConfig limits, TimeProvider time, CreateTexts texts, EntryTexts entryTexts,
     NameTexts nameTexts, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler, EntryOptions entryOptions,
-    ListDefinitionStore lists) : IEntryPostAction
+    ListDefinitionStore lists, OwnFileStore ownFiles) : IEntryPostAction
 {
     public const string CreateParameter = "create";
 
@@ -70,8 +71,11 @@ public sealed class CreateHandler(IPathService path, AccessTree tree, EntryLocks
             if (limits.IsTooLong(path.ToVirtualPath(newPhysicalPath)))
                 return new BadRequestObjectResult(nameTexts.PathTooLong(path.ToVirtualPath(newPhysicalPath), limits.MaxPathBytes));
 
-            // The configuration of the directory gets an entry for a new file
-            string[] changed = isFile ? [newPhysicalPath, .. configs.SettingsPathsOf(physicalDirectory)] : [newPhysicalPath];
+            // The configuration of the directory gets an entry for a new file,
+            // and a new directory in a list the fields of that
+            bool isInList = !isFile && lists.Get(physicalDirectory).Definition is not null;
+            string[] changed = isFile ? [newPhysicalPath, .. configs.SettingsPathsOf(physicalDirectory)]
+                : isInList ? [newPhysicalPath, ownFiles.PathOf(newPhysicalPath, OwnFile.ListDefinition)] : [newPhysicalPath];
             history.BeforeChange(user, changed);
             // A new file is there to be written: it opens in the editor, not as the (empty) preview of a markdown file
             string editor = isFile ? "?edit" : "";
@@ -87,7 +91,11 @@ public sealed class CreateHandler(IPathService path, AccessTree tree, EntryLocks
                 configs.FileAdded(physicalDirectory, name);
             }
             else
+            {
                 _ = Directory.CreateDirectory(newPhysicalPath);
+                if (isInList)
+                    ownFiles.Write(newPhysicalPath, OwnFile.ListDefinition, ListDefinitionSchema.DefinitionFromAbove);
+            }
             history.AfterChange(user, changed, HistoryChangeKind.Change);
 
             // Below an onLowestLevel folder, a directory that holds a file now is archived right away

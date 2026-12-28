@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Notes.Features.Lists;
 using Notes.Features.Lists.Changes;
 using Notes.Features.ZippedFolders;
 using Notes.Tests.Integration.Operations;
@@ -64,6 +65,73 @@ public sealed class SharedDefinitionTests : OngoingWorkTest
         await AssertStatus(HttpStatusCode.NoContent, await Client.DeleteAsync(Users.Alice, "/docs/people?listdef"));
         await AssertStatus(HttpStatusCode.OK, await SaveAsync("/docs/nested", ListDefinitions.From("../people") + "\n"));
         Assert.Contains("id=\"invalid-list-definition\"", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/nested")));
+    }
+
+    /// <summary>What the editor of the definition starts with.</summary>
+    private async Task<string> OfferedAsync(string address, TestUser user)
+    {
+        HttpResponseMessage response = await Client.GetAsync(user, address + "?listdef");
+        await AssertStatus(HttpStatusCode.OK, response);
+        return WebUtility.HtmlDecode(await BodyOf(response)).Replace("\\u0022", "\"").Replace("\\\"", "\"");
+    }
+
+    [Fact]
+    public async Task Directly_inside_of_a_list_its_fields_are_offered()
+    {
+        const string fromAbove = "\"fieldsFrom\": \"..\"";
+        MakeLists();
+        foreach (string directory in new[] { "docs/people/close/old", "docs/nested", "vault/list" })
+            _ = Directory.CreateDirectory(Tree.Physical(directory));
+
+        Assert.Contains(fromAbove, await OfferedAsync("/docs/people/close", Users.Alice));
+        // Nothing is a list by that alone. Once it is one, it offers its fields in turn
+        Assert.DoesNotContain(fromAbove, await OfferedAsync("/docs/people/close/old", Users.Alice));
+        await AssertStatus(HttpStatusCode.OK, await SaveAsync("/docs/people/close", ListDefinitionSchema.DefinitionFromAbove));
+        Assert.Contains(fromAbove, await OfferedAsync("/docs/people/close/old", Users.Alice));
+        _ = Tree.File("docs/people/close/tom.md", "born:: 1\n");
+        Assert.Contains("ordering.by=field:born", WebUtility.UrlDecode(WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/people/close")))));
+
+        Assert.DoesNotContain(fromAbove, await OfferedAsync("/docs/nested", Users.Alice));
+        Assert.DoesNotContain(fromAbove, await OfferedAsync("", Users.Admin));
+    }
+
+    private async Task<string> CreateDirectoryAsync(string address, TestUser user)
+    {
+        HttpResponseMessage response = await Client.PostAsync(user, address + "?create=directory");
+        await AssertStatus(HttpStatusCode.Redirect, response);
+        return response.Headers.Location!.ToString();
+    }
+
+    [Fact]
+    public async Task A_directory_that_is_created_in_a_list_is_one_with_the_same_fields()
+    {
+        MakeLists();
+        // (Bob may create here, but not change a definition)
+        Tree.Config("docs", Cfg.Folder(Cfg.Perms(configAllow: ["u:alice"], rwAllow: ["u:alice", "u:bob"], cdAllow: ["u:alice", "u:bob"])));
+        string created = await CreateDirectoryAsync("/docs/people", Users.Bob);
+        string below = await CreateDirectoryAsync(created, Users.Bob);
+
+        foreach (string directory in new[] { created, below })
+        {
+            Assert.Equal(ListDefinitionSchema.DefinitionFromAbove, Tree.Read(directory[1..] + "/" + ListDefinitions.FileName));
+            HttpResponseMessage item = await Client.PostAsync(Users.Bob, directory + "?create=file");
+            Assert.Contains("born:: \nphone:: \n", Tree.Read(item.Headers.Location!.ToString()[1..].Split('?')[0]));
+        }
+        await AssertStatus(HttpStatusCode.Forbidden, await Client.PostAsync(Users.Bob, created + "?listdef", Before));
+
+        // The items in all of them follow a change, and nothing is wrong once the list is renamed
+        await AssertStatus(HttpStatusCode.OK, await SaveAsync("/docs/people", After, query: "&items=change"));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/people?rename=persons"));
+        string page = await BodyOf(await Client.GetAsync(Users.Alice, below.Replace("people", "persons")));
+        Assert.Contains("ordering.by=field:mobile", WebUtility.UrlDecode(WebUtility.HtmlDecode(page)));
+    }
+
+    [Fact]
+    public async Task A_directory_that_is_created_elsewhere_or_in_an_invalid_list_is_an_ordinary_one()
+    {
+        _ = Tree.File("docs/broken/" + ListDefinitions.FileName, "{");
+        foreach (string address in new[] { "/docs", "/docs/broken" })
+            Assert.False(Tree.IsFile((await CreateDirectoryAsync(address, Users.Alice))[1..] + "/" + ListDefinitions.FileName));
     }
 
     [Fact]

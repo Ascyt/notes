@@ -25,8 +25,8 @@ namespace Notes.Features.Lists;
 /// (docs/development/security-specification.md, The definition of a list).
 /// </remarks>
 public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStore definitions, SentDefinitions sentDefinitions,
-    SharedDefinitions shared, EntryLocks entryLocks, EntryLocations locations, ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts,
-    ItemsMigrator migrator, OngoingWork ongoingWork, OperationNotifications notifications, PasswordLocks passwordLocks)
+    SharedDefinitions shared, EntryLocks entryLocks, EntryLocations locations, ListDefinitionSchema schema, SettingsSaving saving,
+    OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts, ItemsMigrator migrator, OngoingWork ongoingWork, OperationNotifications notifications, PasswordLocks passwordLocks)
     : IEntryPostAction, IEntryDeleteAction
 {
     public const string DefinitionParameter = "listdef";
@@ -57,15 +57,15 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
         if (access == ConfigAccess.None)
             return null;
         string? saved = files.ReadText(physicalPath, OwnFile.ListDefinition);
-        string empty = ListDefinitionSchema.EmptyDefinition();
+        string offered = DefinitionToStartWith(user, physicalPath);
         WrittenDefinition? written = definitions.WrittenIn(physicalPath);
         return new ListDefinitionView
         {
             VirtualPath = virtualPath,
             IsReadOnly = access != ConfigAccess.ReadAndWrite,
             HasDefinition = saved is not null,
-            Contents = saved ?? empty,
-            DefaultContents = empty,
+            Contents = saved ?? offered,
+            DefaultContents = offered,
             Schema = schema.Json,
             // (Where the user may not open it, its path is only in the text)
             FieldsFrom = written is not null && definitions.SourceOf(physicalPath, written) is { } source && tree.CanOpen(user, source)
@@ -75,6 +75,13 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
                 ? texts.SavedIsInvalid + "\n" + ParseResult<ListDefinition>.Failed(invalid.Errors).ErrorText
                 : null
         };
+    }
+
+    /// <summary>What the editor has where there is no definition: directly inside of a list the fields of that one, if they could be saved so.</summary>
+    private string DefinitionToStartWith(ClaimsPrincipal user, string physicalPath)
+    {
+        string fromAbove = ListDefinitionSchema.DefinitionFromAbove;
+        return sentDefinitions.Read(user, physicalPath, fromAbove) is { Definition: not null, Errors.Count: 0 } ? fromAbove : ListDefinitionSchema.EmptyDefinition();
     }
 
     /// <summary>The other lists (virtual paths) with the fields of this one that the user may open.</summary>
