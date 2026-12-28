@@ -30,10 +30,10 @@ public sealed class UploadDirectoryUiTests(UiFixture fixture) : UiTest(fixture),
 
     private void DeletePicked() => _picked.ForEach(directory => Directory.Delete(directory, recursive: true));
 
-    private async Task UploadAsync()
+    private async Task UploadAsync(int timeoutSeconds = 30)
     {
         await Page.Locator("#upload-confirm").ClickAsync();
-        await Expect(ToastOf("success")).ToBeVisibleAsync(new() { Timeout = 30000 });
+        await Expect(ToastOf("success")).ToBeVisibleAsync(new() { Timeout = timeoutSeconds * 1000 });
         DeletePicked();
     }
 
@@ -146,7 +146,8 @@ public sealed class UploadDirectoryUiTests(UiFixture fixture) : UiTest(fixture),
         string[] files = [.. Enumerable.Range(0, 300).Select(n => $"{n % 7}/file-{n}.md")];
 
         await PickAsync("many-ui", files);
-        await UploadAsync();
+        // (About 10 seconds alone, but several times that while the other tests run)
+        await UploadAsync(timeoutSeconds: 120);
 
         Assert.All(files, file => Assert.Equal(file, Tree.Read("docs/many-ui/" + file)));
     }

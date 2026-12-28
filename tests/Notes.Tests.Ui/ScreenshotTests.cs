@@ -281,8 +281,16 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
             atAppTime: true);
     }
 
-    private static Task WaitForMonacoAsync(IPage page)
-        => page.WaitForFunctionAsync("() => window.editor && typeof window.editor.getValue === 'function'");
+    /// <summary>Until the editor is there and has colored its text, which it does later, a bit at a time (2: all of it), and drawn that.</summary>
+    private static async Task WaitForMonacoAsync(IPage page)
+    {
+        _ = await page.WaitForFunctionAsync("""
+            () => window.editor && typeof window.editor.getModel === 'function'
+                && window.editor.getModel().tokenization.backgroundTokenizationState === 2
+                && document.querySelector(".view-line [class*='mtk']:not(.mtk1)")
+            """);
+        _ = await page.EvaluateAsync("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+    }
 
     /// <param name="atAppTime">
     /// Whether the browser goes by the app's clock (stopped there), in UTC and in British English, for a page that shows times: so that it

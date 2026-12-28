@@ -13,7 +13,7 @@ public sealed class DocumentedPropertiesUiTests(UiFixture fixture) : UiTest(fixt
     [InlineData("/docs?config", "archive", "compressionLevel", "number")]
     [InlineData("/docs/a.md?config", "options", "pinned", "boolean | null")]
     [InlineData("/docs?perms", "perms", "inherit", "boolean")]
-    [InlineData("/docs?listdef", "fields", "", "string | object")]
+    [InlineData("/docs?listdef", "fields", "", "string | array of string | object")]
     [InlineData("/_/Account", "profile", "color", "string | null")]
     public async Task What_is_in_an_object_opens_below_it(string url, string of, string inner, string type)
     {
