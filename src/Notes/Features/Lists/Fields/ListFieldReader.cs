@@ -17,6 +17,7 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
     public const string ManyKey = "many";
     public const string DefaultKey = "default";
     public const string ColumnKey = "column";
+    public const string FixedWidthPercentKey = "fixedWidthPercent";
     public const string MinKey = "min";
     public const string MaxKey = "max";
     public const string ValuesKey = "values";
@@ -30,11 +31,14 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
     public const int MaxDirectoryBytes = 4096;
 
     private static readonly string[] Keys =
-        [TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, ColumnKey, MinKey, MaxKey, ValuesKey, ToKey, ReferenceTypeKey];
+    [
+        TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, ColumnKey, FixedWidthPercentKey, MinKey, MaxKey, ValuesKey, ToKey,
+        ReferenceTypeKey
+    ];
 
     /// <summary>Of a keyword, what a reference in a field can have too: the rest would do nothing there.</summary>
     public static readonly string[] ReferenceStyleKeys =
-        [KeywordsParser.TypeKey, KeywordsParser.TitleKey, KeywordsParser.EditorColorKey, KeywordsParser.PreviewColorKey];
+        [KeywordsParser.TypeKey, KeywordsParser.TitleKey, KeywordsParser.ColorKey, KeywordsParser.EditorColorKey, KeywordsParser.PreviewColorKey];
 
     /// <summary>The field, or null (and why is reported) if anything about it is wrong.</summary>
     public ListField? Read(string name, JsonElement element, string where)
@@ -65,6 +69,7 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
             IsRequired = ReadBoolean(properties, RequiredKey, where) ?? false,
             IsMany = ReadBoolean(properties, ManyKey, where) ?? false,
             IsColumn = ReadBoolean(properties, ColumnKey, where) ?? type.IsColumnByDefault,
+            FixedWidthPercent = ReadPercent(properties, FixedWidthPercentKey, where),
             Min = ReadLimit(properties, MinKey, type, where),
             Max = ReadLimit(properties, MaxKey, type, where),
             Values = ReadList(properties, ValuesKey, MaxValues, where, IsValue, at => texts.NotAChoice(at, MaxValueLength)),
@@ -115,6 +120,16 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
         if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
             return element.GetBoolean();
         errors.Add(configTexts.NotABoolean(StrictJson.Join(where, key)));
+        return null;
+    }
+
+    private double? ReadPercent(Dictionary<string, JsonElement> properties, string key, string where)
+    {
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return null;
+        if (element.ValueKind == JsonValueKind.Number && element.TryGetDouble(out double percent) && percent is > 0 and <= 100)
+            return percent;
+        errors.Add(texts.NotAPercentage(StrictJson.Join(where, key)));
         return null;
     }
 

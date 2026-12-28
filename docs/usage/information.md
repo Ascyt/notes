@@ -1,6 +1,6 @@
 # Information about an entry
 
-The icon of a file with a question mark in the toolbar of every file and directory (or F1, also while writing) opens a dialog that says what there is to know about it; F1 or Escape closes it. It is there for everyone who may open the entry, but not in an earlier state, which has no times and sizes of its own.
+The "i" in the toolbar of every file and directory (or F1, also while writing) opens a dialog that says what there is to know about it; F1 or Escape closes it. It is there for everyone who may open the entry, but not in an earlier state, which has no times and sizes of its own.
 
 ## A file
 

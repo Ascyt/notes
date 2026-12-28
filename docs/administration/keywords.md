@@ -6,7 +6,7 @@ What is set is kept in a file called `.keywords.json` in each directory, next to
 
 ```jsonc
 {
-    "version": "1.0.0",                       // the version of this format, not changed by hand
+    "version": "1.1.0",                       // the version of this format, not changed by hand
     "includeFrom": [{ "path": "/people" }],   // where the keywords that the files of this directory can use come from
     "default": { "namePrefix": "@" },         // what the keywords in this directory have in common
     "keywords": [{ "name": "team" }],         // the keywords of this directory itself
@@ -30,7 +30,7 @@ The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`)
 | **Default values** | What the keywords of the entries in it have in common ([`default`](#what-keywords-have-in-common)) | What applies to the keywords of this file, read-only |
 | **Include keywords from** | Whose keywords the files in it can use ([`includeFrom`](#using-keywords)) | Not there: the directory decides it |
 
-1. Each part has a small editor with the text of that property, comments included. It is the editor of the option `editor`, so the simple one on phones. A part that isn't set is empty, and emptying one unsets it. A comment can only be inside of the brackets.
+1. Each part has a small code editor with the text of that property, comments included, whatever the option `editor` says, and also on phones: it completes and checks what is typed. A part that isn't set is empty, and emptying one unsets it. A comment can only be inside of the brackets. **What can be set** below each editor (Alt+1 for the first, and so on) lists every property with its values.
 2. Below the keywords is each of them as it is written in a file, with the prefixes that apply to it: `johndoe` in the list is shown as `@johndoe` where the directory sets `"namePrefix": "@"`. It follows what is typed.
 3. The default values of a file are put together from all the directories above it, in the same format, as if a single one had set them. Which directories they are from isn't said.
 4. The dialog of a directory doesn't show the keywords of its files. Those are in the dialog of each file.
@@ -55,6 +55,7 @@ Who has the button is up to the [permissions](permissions.md#what-they-mean): wi
 | `title` | The text it is shown as, or `null` for the keyword as it is written in the file. Does nothing for `inplace` | `null` |
 | `includeWhitespace` | `false` takes away the spaces directly before and after it, on its line, when it is shown | `true` |
 | `requireExplicitTag` | `true`: it only counts in [angle brackets](../usage/references.md#angle-brackets) (`<@johndoe>`) | `false` |
+| `color` | Its color everywhere, `"#rrggbb"`: short for `editorColor` and `previewColor` with the same value. Where one of them is written too, that one counts for its place | As for these two |
 | `editorColor` | Its color in the editors, `"#rrggbb"` | Green |
 | `previewColor` | Its color where the file is shown rendered, `"#rrggbb"`, or `null` for that of the text around it (of a link, for `link`). Does nothing for `inplace` | `null` |
 
@@ -70,8 +71,8 @@ A keyword with everything that can be set, each at a value other than the usual:
     "title": "John Doe",         // "Ask <@johndoe>" is shown as "Ask John Doe"
     "includeWhitespace": false,  // "a <@johndoe> b" is shown as "aJohn Doeb"
     "requireExplicitTag": true,  // only <@johndoe> counts, and @johndoe stays ordinary text
-    "editorColor": "#c2185b",    // in the editors
-    "previewColor": "#c2185b"    // in the rendered file
+    "color": "#c2185b",          // in the editors, and in the rendered file but for the next line
+    "previewColor": "#1a7f37"    // in the rendered file
 }
 ```
 
@@ -133,14 +134,14 @@ If two entries a file takes keywords from have the same keyword, it isn't decide
 |---|---|---|
 | `recursive` | `false`: only for the files and directories directly in this one. `true`: for everything below it | `false` |
 | `namePrefix` | Put before every `name`: with `"@"`, the name `johndoe` is the keyword `@johndoe` | `""` |
-| `type`, `includeWhitespace`, `requireExplicitTag`, `editorColor`, `previewColor`, `title` | As [for a keyword](#giving-an-entry-keywords) | As there |
+| `type`, `includeWhitespace`, `requireExplicitTag`, `color`, `editorColor`, `previewColor`, `title` | As [for a keyword](#giving-an-entry-keywords) | As there |
 
 It is about what is **in** the directory: the directory's own `keywords` aren't changed by its own `default`, only by those above it.
 
 Where several directories on the way to an entry have a `default` that reaches it:
 
 - **Prefixes are put together**, from the outermost directory in.
-- **Anything else** is that of the nearest directory that sets it.
+- **Anything else** is that of the nearest directory that sets it. A `color` sets both colors there, so it counts before an `editorColor` further out.
 
 Nothing has to be written into the directories below for this. For example:
 

@@ -7,8 +7,15 @@ namespace Notes.Features.Components.Upload;
 public class UploadTexts
 {
     public virtual string DropFiles => "Drop files or directories to upload";
-    public virtual string Title => "Upload files";
+    public virtual string Title => "Upload";
     public virtual string Progress => "Upload progress";
+
+    // What the dialog asks for first
+    public virtual string ChooseFiles => "Files...";
+    public virtual string ChooseDirectory => "Directory...";
+    public virtual string OrDrop => "Files and directories can also be dropped anywhere on the page.";
+
+    // Next to the list
     public virtual string AddMore => "Add files...";
     public virtual string AddDirectory => "Add directory...";
     public virtual string Cancel => "Cancel";

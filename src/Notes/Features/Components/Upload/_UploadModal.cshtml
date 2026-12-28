@@ -1,9 +1,21 @@
 @model _UploadModal
 @inject UploadTexts Texts
 
-@* The files that are to be uploaded, and how far the upload is (_Upload.ts, which fetches it once there are files). Left only by its buttons. *@
+@* Asks for files or a directory, then has the files that are to be uploaded, and how far the upload is (_Upload.ts). Left only by its buttons. *@
 <modal id="upload-modal" title="@Texts.Title" scrollable static-backdrop>
     <div class="modal-body">
+        @* Only while there are no files yet *@
+        <div id="upload-choice" hidden>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="upload-choose-files" class="btn btn-outline-secondary col py-3" key="U">
+                    <i class="fa-regular fa-file"></i> @Texts.ChooseFiles
+                </button>
+                <button type="button" id="upload-choose-directory" class="btn btn-outline-secondary col py-3" key="D" hidden>
+                    <i class="fa-regular fa-folder"></i> @Texts.ChooseDirectory
+                </button>
+            </div>
+            <div class="form-text">@Texts.OrDrop</div>
+        </div>
         @* Going on with an upload that didn't finish (_Upload.ts): its files have to be picked again *@
         <div id="upload-resume-note" class="alert alert-info" hidden>
             @* (d-flex would show it although it is hidden) *@

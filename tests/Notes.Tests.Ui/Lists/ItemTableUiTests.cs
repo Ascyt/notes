@@ -22,7 +22,7 @@ public sealed class ItemTableUiTests(UiFixture fixture) : UiTest(fixture), IClas
     private ILocator SelectAll => Page.Locator("#items-group .entry-select-all");
 
     [Fact]
-    public async Task A_click_on_a_head_orders_by_it_and_another_turns_it_around_without_selecting()
+    public async Task Clicks_on_a_head_order_by_it_turn_it_around_and_clear_it_without_selecting()
     {
         await OpenListAsync();
         await Head("Birthday").ClickAsync();
@@ -33,10 +33,39 @@ public sealed class ItemTableUiTests(UiFixture fixture) : UiTest(fixture), IClas
         await Expect(Page).ToHaveURLAsync(new Regex("direction=desc"));
         await Expect(Rows).ToHaveTextAsync([new Regex("John"), new Regex("Jane")]);
 
+        await Head("Birthday").ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(@"/docs/?\??$"));
+        await Expect(Page.Locator("#items-group th[aria-sort]")).ToHaveCountAsync(0);
+
         await Head("Name").ClickAsync();
         await Expect(Rows).ToHaveTextAsync([new Regex("Jane"), new Regex("John")]);
         await Expect(SelectAll).Not.ToBeCheckedAsync();
         await Expect(Page.Locator("#selection-bar")).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task A_column_is_as_wide_as_the_definition_says_but_not_too_narrow_on_a_phone()
+    {
+        _ = Tree.File("docs/" + ListDefinitions.FileName, ListDefinitions.Of("""
+            "born": { "type": "line", "fixedWidthPercent": 12.5 }, "note": { "type": "line", "fixedWidthPercent": 50 }, "city": "line"
+            """));
+        _ = Tree.File("docs/a.md", "# John\n\nborn:: A long text that would need much more room than there is\nnote:: 1\ncity:: Vienna\n");
+        await OpenAsync("/docs");
+        float table = (await Page.Locator("#items-group").BoundingBoxAsync())!.Width;
+        ILocator heads = Page.Locator("#items-group th");
+        Assert.Equal(0.125, (await heads.Nth(1).BoundingBoxAsync())!.Width / table, 0.01);
+        Assert.Equal(0.5, (await heads.Nth(2).BoundingBoxAsync())!.Width / table, 0.01);
+
+        await Page.SetViewportSizeAsync(375, 800);
+        Assert.True((await heads.Nth(1).BoundingBoxAsync())!.Width >= 90, "it can still be read");
+    }
+
+    [Fact]
+    public async Task Items_have_no_icon_and_the_other_files_do()
+    {
+        await OpenListAsync();
+        await Expect(Rows.First.Locator("td").First.Locator("i")).ToHaveCountAsync(0);
+        await Expect(Page.Locator("tr[data-path='docs/c.txt'] td").First.Locator("i")).ToHaveCountAsync(1);
     }
 
     [Fact]

@@ -96,19 +96,34 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
     }
 
     [Fact]
-    public async Task With_the_simple_editor_it_has_text_fields()
+    public async Task With_the_simple_editor_it_has_code_editors_too()
     {
         Permit();
         await OpenAsync("/docs/a.md?editor=simple");
         await Page.Locator("#keywords-button").ClickAsync();
-        ILocator field = Part("keywords").Locator("textarea");
-        await Expect(field).ToBeFocusedAsync();
-        await field.FillAsync("[{ \"name\": \"a\" }]");
+        await Expect(Dialog.Locator(".monaco-editor .view-lines")).ToHaveCountAsync(1);
+        await SetAsync("keywords", "[{ \"name\": \"a\" }]");
         await Expect(Names).ToHaveTextAsync(["a"]);
         await Save.ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
         Assert.Contains("[{ \"name\": \"a\" }]", Tree.ReadKeywords("docs"));
-        Assert.False(await Page.EvaluateAsync<bool>("() => 'monaco' in window"));
+    }
+
+    [Fact]
+    public async Task What_can_be_written_is_listed_below_each_part()
+    {
+        Permit();
+        await OpenAsync("/docs/a.md");
+        await OpenDialogAsync(1);
+        ILocator documentation = Dialog.Locator("[data-documented-properties]");
+        // (The default values are only shown here, not changed)
+        await Expect(documentation).ToHaveCountAsync(1);
+        await Expect(documentation.Locator("dl")).ToBeHiddenAsync();
+
+        await Page.Keyboard.PressAsync("Alt+1");
+        await Expect(documentation.Locator("dt code")).ToHaveTextAsync(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag",
+            "color", "editorColor", "previewColor"]);
+        await Expect(documentation.Locator("dl")).ToBeVisibleAsync();
     }
 
     [Fact]

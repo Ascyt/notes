@@ -11,6 +11,9 @@ public sealed class _ItemHead
     /// <summary>Leads to the list ordered by the column, or null where the order can't be changed.</summary>
     public string? Href { get; init; }
 
+    /// <summary>Whether that is the usual order of the list, no longer one by the column.</summary>
+    public bool ClearsOrder { get; init; }
+
     /// <summary>Which way the items are ordered by it; null if they aren't.</summary>
     public bool? IsDescending { get; init; }
 

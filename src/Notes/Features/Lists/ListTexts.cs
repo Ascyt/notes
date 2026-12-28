@@ -33,6 +33,8 @@ public class ListTexts
 
     public virtual string NotForTheType(string where, string type) => $"{where}: is nothing that a \"{type}\" can have.";
     public virtual string MinAboveMax(string where) => $"{where}: is above \"max\".";
+    public virtual string NotAPercentage(string where) => $"{where}: must be a number above 0 and at most 100.";
+    public virtual string WidthsAboveAll(string where, string key) => $"{where}: the \"{key}\" of all columns together must be at most 100.";
     public virtual string NeedsValues(string where) => $"{where}: needs \"values\", the list of what can be chosen.";
     public virtual string EmptyList(string where) => $"{where}: has nothing in it.";
     public virtual string ListedTwice(string where) => $"{where}: is there more than once.";
@@ -91,6 +93,7 @@ public class ListTexts
     public virtual string SchemaMany => "true: the field may have several values.";
     public virtual string SchemaDefault => "What a new item has, written as in a file. With \"many\", it may be a list of values.";
     public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, for a \"text\" false.";
+    public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the table, at most 100 for all columns together. Without it: as wide as its values need.";
     public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";
     public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime.";
     public virtual string SchemaValues => "What can be chosen, in the order the items are ordered by. Only for a \"choice\", which needs it.";
@@ -107,6 +110,9 @@ public class ListTexts
 
     /// <summary>The head of a column, whose link orders the items by it.</summary>
     public virtual string OrderBy(string title) => $"Order by {title}";
+
+    /// <summary>The same where the items are ordered by the column already, and the link takes that back.</summary>
+    public virtual string ClearOrder => "Back to the usual order";
 
     public virtual string DoesNotFollow => "This item doesn't follow the definition of the list:";
     public virtual string AtLine(int line, string reason) => $"Line {line}: {reason}";

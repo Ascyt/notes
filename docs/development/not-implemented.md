@@ -54,6 +54,7 @@ Not specified yet, only kept in mind:
 - **More types:** links, e-mail addresses, coordinates, users, text that matches a pattern.
 - **One definition for several directories.**
 - **Addons**, compiled C# that adds to the app, which could work with the values of items by their C# types.
+- **Items that follow a change of the definition:** a field that is new, renamed or removed in it is so in the items that followed it before. Until this is specified, a change of the definition never changes an item.
 
 ### Writing Markdown, and information about entries
 
@@ -67,6 +68,7 @@ Specified in [Storage operations](storage-operations.md). All of it is built.
 
 ## Where the code doesn't match the documents
 
+- [What can be written in JSON](principles.md): only the dialog of the keywords lists what can be set below its editors. The pages of the configuration, the permissions and the definition of a list say it in the comments of what they start with or are reset to, and in the tooltips of the editor.
 - [Items that don't follow the definition](../usage/lists.md#items-that-dont-follow-the-definition): on the rendered file, the notice follows only changes that show there. An empty field that is added or removed elsewhere doesn't, so the notice is right again once the page is loaded again (the editor is always up to date).
 - [Editing preferences](../preferences/editing.md):
   - The pages of the preferences, the account page and the configuration have no simple editor (the phone icon) yet: they always open in the code editor.

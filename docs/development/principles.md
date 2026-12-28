@@ -51,6 +51,11 @@ Every page works at phone width and in every [theme](../usage/browsing.md#themes
 
 A descriptive icon matters more than a label: the toolbar has icons only. Every icon that does something has its description as tooltip and `aria-label`, so it can still be found and read out.
 
+Two icons for finding something out are easily mixed up, so each has one meaning:
+
+- **An "i"** (`fa-info`, `fa-circle-info`) is for information about what is there now, which is different for each entry or moment: the size of this file, a message.
+- **A question mark** (`fa-circle-question`) is for how something works, which is the same everywhere: help, shortcuts, what colors mean, which values something takes.
+
 ### 9. Gray unless it should stand out
 
 Everything is gray (Bootstrap's secondary styles, low emphasis), unless it is something that should catch the eye. For example:
@@ -146,6 +151,8 @@ A change to a format that is stored raises its version and comes with a migratio
 ### 21. A configuration file says what can be done with it
 
 What can be set in a `.config.json` is clear from reading the file alone, without the documentation: a new file has every setting there is, with its default value even where that is "nothing" (`"password": null`), and a comment above it that says what it does and which values it takes. A setting that is only described somewhere else is one nobody finds.
+
+The same goes for the app: wherever JSON, or anything else with a syntax of its own, is written in it, the page or dialog says what can be written there, in a sensible place next to the editor: every property, what it does, the values it takes, and what counts without it. An error message that lists the values, or a tooltip in the editor, isn't enough, as nobody sees it before they already typed something. The list is made from the schema the editor has (`DocumentedProperty`, shown by `_DocumentedProperties`), so that a new property is in it by itself.
 
 ### 22. Code that reads easily
 

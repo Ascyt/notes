@@ -9,9 +9,11 @@ internal static class KeywordsSchema
 {
     public static Dictionary<string, object> Keywords(ConfigTexts texts)
     {
-        Dictionary<string, object> properties = Style(texts);
-        properties[ConfigParser.NameKey] = Name(texts.SchemaKeywordName, minLength: 1);
-        properties[KeywordsParser.InheritKey] = Boolean(texts.SchemaKeywordInherit);
+        Dictionary<string, object> properties = WithStyle(new()
+        {
+            [ConfigParser.NameKey] = Name(texts.SchemaKeywordName, minLength: 1),
+            [KeywordsParser.InheritKey] = Boolean(texts.SchemaKeywordInherit)
+        }, texts);
         return ListOf(properties, ConfigParser.NameKey, KeywordsParser.MaxPerEntry, "array", texts.SchemaKeywords);
     }
 
@@ -24,14 +26,20 @@ internal static class KeywordsSchema
 
     public static Dictionary<string, object> Default(ConfigTexts texts)
     {
-        Dictionary<string, object> properties = Style(texts);
-        properties[KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordDefaultRecursive);
-        properties[KeywordsParser.NamePrefixKey] = Name(texts.SchemaKeywordNamePrefix, minLength: 0);
+        Dictionary<string, object> properties = WithStyle(new()
+        {
+            [KeywordsParser.NamePrefixKey] = Name(texts.SchemaKeywordNamePrefix, minLength: 0),
+            [KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordDefaultRecursive)
+        }, texts);
         return new()
         {
             ["type"] = new[] { "object", "null" }, ["description"] = texts.SchemaKeywordDefault, ["additionalProperties"] = false, ["properties"] = properties
         };
     }
+
+    /// <summary>The properties, and after them what says how a keyword is shown: the order they are documented in (<see cref="DocumentedProperty"/>).</summary>
+    private static Dictionary<string, object> WithStyle(Dictionary<string, object> properties, ConfigTexts texts)
+        => properties.Concat(Style(texts)).ToDictionary();
 
     /// <summary>What says how a keyword is shown.</summary>
     public static Dictionary<string, object> Style(ConfigTexts texts) => new()
@@ -43,6 +51,7 @@ internal static class KeywordsSchema
         },
         [KeywordsParser.IncludeWhitespaceKey] = Boolean(texts.SchemaKeywordIncludeWhitespace),
         [KeywordsParser.RequireExplicitTagKey] = Boolean(texts.SchemaKeywordRequireExplicitTag),
+        [KeywordsParser.ColorKey] = Color("string", texts.SchemaKeywordColor),
         [KeywordsParser.EditorColorKey] = Color("string", texts.SchemaKeywordEditorColor),
         [KeywordsParser.PreviewColorKey] = Color(new[] { "string", "null" }, texts.SchemaKeywordPreviewColor)
     };

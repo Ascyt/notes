@@ -102,13 +102,18 @@ public class _EntryGroup : PageModel
     private bool OfDirectories => Kind is EntryGroupKind.Directories or EntryGroupKind.Lists;
 
     /// <summary>The head of a column of the table, which orders the items by it.</summary>
-    public _ItemHead HeadOf(string title, string? description, string orderedBy) => new()
+    public _ItemHead HeadOf(string title, string? description, string orderedBy)
     {
-        Title = title,
-        Description = description,
-        Href = Listing.OrderLinks?.HrefOf(orderedBy),
-        IsDescending = Listing.OrderLinks?.IsDescendingBy(orderedBy)
-    };
+        OrderLink? link = Listing.OrderLinks?.LinkOf(orderedBy);
+        return new _ItemHead
+        {
+            Title = title,
+            Description = description,
+            Href = link?.Href,
+            ClearsOrder = link?.Clears == true,
+            IsDescending = Listing.OrderLinks?.IsDescendingBy(orderedBy)
+        };
+    }
 
     private IEnumerable<EntryRow> RowsOf(EntryType type, bool pinned)
     {
@@ -143,7 +148,12 @@ public class _EntryGroup : PageModel
         _ => "media"
     };
 
-    public string IconOf(EntryRow row) => row.Type == EntryType.Directory ? EntryIcons.OfDirectory(row.Entry.IsList) : EntryIcons.OfFile(Listing.NameOf(row.Entry.Path));
+    /// <summary>The icon before the name; null for the items of a list, which are all Markdown files.</summary>
+    public string? IconOf(EntryRow row) => Kind == EntryGroupKind.Items ? null
+        : row.Type == EntryType.Directory ? EntryIcons.OfDirectory(row.Entry.IsList) : EntryIcons.OfFile(Listing.NameOf(row.Entry.Path));
+
+    /// <summary>What the shortcut of a row is shown at: the icon, or the number where there is none (<c>key-anchor</c>).</summary>
+    public static string KeyAnchorOf(string? icon) => icon is null ? ".entry-index" : "i";
 
     // The shortcuts: the number opens, with Ctrl it selects, "a" selects all; with Shift for the files, Alt for the media (which select with
     // Alt+Shift, as Ctrl+Alt is AltGr on many keyboards)

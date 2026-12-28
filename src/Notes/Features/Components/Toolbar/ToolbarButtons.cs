@@ -152,14 +152,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton DownloadAsArchive()
         => new(Id: "download-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-download", Label: texts.DownloadAsArchive, Key: "!PageDown");
 
+    /// <summary>Opens the dialog that asks for files or a directory to upload (_UploadModal).</summary>
     public ToolbarButton Upload(string? disabledReason = null)
         => new(Id: "upload-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-upload",
             Label: texts.Upload, Key: "!PageUp", DisabledReason: disabledReason);
-
-    /// <summary>Uploads a whole directory. The page's script shows it only in a browser that can pick one.</summary>
-    public ToolbarButton UploadDirectory(string? disabledReason = null)
-        => new(Id: "upload-directory-button", Group: ToolbarGroup.Entry, Icon: "fa-solid fa-folder-plus",
-            Label: texts.UploadDirectory, Key: "!+PageUp", DisabledReason: disabledReason, IsHidden: true);
 
     /// <summary>
     /// The way to the page of the permissions, left of that to the configuration. Only for admins, and not there at all for anyone else (unlike
@@ -210,7 +206,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
 
     /// <summary>Opens what there is to know about the entry (information.ts). Not in earlier states, which have no times and sizes of their own.</summary>
     public ToolbarButton Information(bool isFile)
-        => new(Id: "information-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-file-circle-question", Label: texts.Information(isFile), Key: "F1");
+        => new(Id: "information-button", Group: ToolbarGroup.Options, Icon: "fa-solid fa-info", Label: texts.Information(isFile), Key: "F1");
 
     /// <summary>Puts <c>{}</c> into the editor of the preferences of an entry (it is only saved by Save).</summary>
     public ToolbarButton ResetPreferences()

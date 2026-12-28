@@ -37,6 +37,7 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
             (ListFieldReader.ManyKey, false, texts.SchemaMany),
             (ListFieldReader.DefaultKey, "", texts.SchemaDefault),
             (ListFieldReader.ColumnKey, true, texts.SchemaColumn),
+            (ListFieldReader.FixedWidthPercentKey, 15, texts.SchemaFixedWidthPercent),
             (ListFieldReader.MinKey, "1900-01-01", texts.SchemaMin),
             (ListFieldReader.MaxKey, "2099-12-31", texts.SchemaMax));
         AddField(text, texts.DefaultChoiceName, isLast: false,
@@ -87,6 +88,10 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
                     ["description"] = texts.SchemaDefault
                 },
                 [ListFieldReader.ColumnKey] = Switch(texts.SchemaColumn),
+                [ListFieldReader.FixedWidthPercentKey] = new Dictionary<string, object>
+                {
+                    ["type"] = "number", ["exclusiveMinimum"] = 0, ["maximum"] = 100, ["description"] = texts.SchemaFixedWidthPercent
+                },
                 [ListFieldReader.MinKey] = Limit(texts.SchemaMin),
                 [ListFieldReader.MaxKey] = Limit(texts.SchemaMax),
                 [ListFieldReader.ValuesKey] = ListOfTexts(texts.SchemaValues, ListFieldReader.MaxValues),

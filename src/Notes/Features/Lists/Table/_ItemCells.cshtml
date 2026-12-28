@@ -1,9 +1,10 @@
-@model ItemRow
+@using Notes.Features.Lists.Fields
+@model _ItemCells
 
 @* Rendered by MarkdownRenderer, which leaves nothing in it that could run a script *@
-@foreach (IReadOnlyList<ShownValue> cell in Model.Cells)
+@foreach ((ListField column, IReadOnlyList<ShownValue> cell) in Model.Columns.Zip(Model.Row.Cells))
 {
-    <td class="item-value">
+    <td class="item-value @_ItemCells.WidthClassOf(column)">
         @foreach (ShownValue value in cell)
         {
             if (value.Html is not null)

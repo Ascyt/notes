@@ -45,6 +45,18 @@ public sealed class KeywordsParserTests
     }
 
     [Theory]
+    [InlineData("\"color\": \"#000001\"", 1, 1)]
+    [InlineData("\"color\": \"#000001\", \"editorColor\": \"#000002\"", 2, 1)]
+    [InlineData("\"previewColor\": \"#000002\", \"color\": \"#000001\"", 1, 2)]
+    [InlineData("\"color\": \"#000001\", \"previewColor\": null", 1, null)]
+    public void Color_is_short_for_both_colors_and_each_of_them_counts_before_it(string colors, int editor, int? preview)
+    {
+        KeywordStyle style = Assert.Single(Parse($"\"keywords\": [{{ \"name\": \"x\", {colors} }}]").Value!.Own).Style;
+        Assert.Equal(new KeywordColor(editor), style.EditorColor);
+        Assert.Equal(new Written<KeywordColor?>(preview is { } rgb ? new KeywordColor(rgb) : null), style.PreviewColor);
+    }
+
+    [Theory]
     [InlineData("\"keywords\": {}", "keywords:")]
     [InlineData("\"keywords\": [\"x\"]", "keywords[0]:")]
     [InlineData("\"keywords\": [{ \"type\": \"link\" }]", "keywords[0].name:")]
@@ -53,6 +65,7 @@ public sealed class KeywordsParserTests
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"type\": \"card\" }]", "keywords[0].type:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"type\": null }]", "keywords[0].type:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"title\": \"\" }]", "keywords[0].title:")]
+    [InlineData("\"keywords\": [{ \"name\": \"x\", \"color\": null }]", "keywords[0].color:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"editorColor\": \"red\" }]", "keywords[0].editorColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"editorColor\": null }]", "keywords[0].editorColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"previewColor\": \"#12345g\" }]", "keywords[0].previewColor:")]

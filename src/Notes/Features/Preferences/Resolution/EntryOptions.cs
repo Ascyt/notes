@@ -25,6 +25,10 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public ResolvedOptions For(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => resolver.Resolve(physicalPath, isDirectory, PreferencesOf(user), AddressFor(user));
 
+    /// <summary>The same without the options of the address: what counts wherever the entry is opened by its plain address.</summary>
+    public ResolvedOptions WithoutAddressFor(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+        => resolver.Resolve(physicalPath, isDirectory, PreferencesOf(user), address: null);
+
     /// <summary>One setting of the entry (physical path; need not exist) for the user, for what asks for many entries.</summary>
     public ResolvedSetting SettingFor(ClaimsPrincipal user, string physicalPath, bool isDirectory, string setting)
         => resolver.ResolveOne(physicalPath, isDirectory, setting, PreferencesOf(user), AddressFor(user));

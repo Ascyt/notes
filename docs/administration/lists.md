@@ -18,9 +18,9 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "fields": {
-        "born": { "type": "DateOnly", "title": "Birthday", "required": true },
+        "born": { "type": "DateOnly", "title": "Birthday", "required": true, "fixedWidthPercent": 15 },
         "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
         "phone": "line", // the same as { "type": "line" }
         "pets": { "type": "reference", "to": ["/dogs", "/cats"], "many": true },
@@ -47,6 +47,7 @@ A property that the type of the field doesn't have, such as `min` of a `line`, i
 | `many` | `true`: it may have several values | `false` |
 | `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
 | `column` | Whether it is a column of the table | `true`, for `text` `false` |
+| `fixedWidthPercent` | How wide its column is, in percent of the table: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. On a phone, a column is never too narrow to read | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
 | `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list (`./dogs`, `../dogs`). Only for `reference` | Any entry |
@@ -109,7 +110,7 @@ A **reference** is shown as a link with the title of the entry (what the listing
 |---|---|---|
 | `type` | One of [the three types](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"link"` |
 | `title` | The text it is shown as, or `null` for the title of the entry. Does nothing for `inplace` | `null` |
-| `editorColor`, `previewColor` | Its colors, as for a keyword | As the keyword says, if it is one |
+| `color`, `editorColor`, `previewColor` | Its colors, as for a keyword | As the keyword says, if it is one |
 
 A keyword's other properties are errors here, as they would do nothing: a field has its own name, and nothing but the reference is in its value, so there is no text around it that spaces or brackets would matter to.
 

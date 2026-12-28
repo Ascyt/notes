@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Notes.Features.Auth;
+using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 
@@ -9,7 +11,9 @@ namespace Notes.Features.Keywords.Editing;
 /// <param name="Text">As it is written there; "" where nothing is set.</param>
 /// <param name="Schema">The JSON schema the editor completes and checks against, or null for what applies to a file, which is only shown.</param>
 /// <param name="Problem">What is wrong with it as it is saved, or null.</param>
-public sealed record KeywordsPart(string Key, string Text, string? Schema, string? Problem)
+/// <param name="Properties">What can be written in it, for the list below its editor. The script doesn't need it.</param>
+public sealed record KeywordsPart(string Key, string Text, string? Schema, string? Problem,
+    [property: JsonIgnore] IReadOnlyList<DocumentedProperty> Properties)
 {
     public bool IsApplied => Schema is null;
 }

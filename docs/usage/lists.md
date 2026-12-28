@@ -21,8 +21,8 @@ A list that the user may not open is shown among the directories with a lock, as
 
 The Markdown files directly in the list are its items, each a row of the table. Subdirectories, other files and media are in their own sections, as in any directory.
 
-- **The first column is always the name of the item:** its [title](../preferences/listing.md#titles) (the first `# Heading`, unless another is set), or the name of its file. It opens the item, and stays in sight where the table scrolls sideways, such as on a phone.
-- **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise.
+- **The first column is always the name of the item:** its [title](../preferences/listing.md#titles) (the first `# Heading`, unless another is set), or the name of its file. It opens the item, and stays in sight where the table scrolls sideways, such as on a phone. There is no icon before it, as all items are Markdown files.
+- **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise. A column is as wide as its values need, unless the definition gives it a [width](../administration/lists.md#a-field).
 - **Several values** are below each other in their cell. A field that is empty or isn't there is an empty cell.
 - **Values are shown as in the rendered file**, with their formulas and [references](references.md). Two things are shorter: of a value of more than about 1,000 characters only the start is there, with "…" after it, and a file that would be put [in place](references.md#in-place) is a link.
 - **A value that doesn't fit its type** is shown as it is written, in red. So it is in the rendered file, except for a longer value where only one line is allowed: that stays Markdown there.
@@ -32,7 +32,7 @@ Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.m
 
 ### Order
 
-A click on the head of a column orders the items by it, another click turns the order around. This opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order). Where the configuration [forces](../preferences/layers.md) an order, the heads don't change it.
+A click on the head of a column orders the items by it, a second click turns the order around, and a third one clears it: the items are in their usual order again, that of the option [`ordering`](../preferences/listing.md#order). Where the usual order is by that column already, clicks only go back and forth between the two directions. An order that isn't the usual one opens the list with `?ordering.by=field:born`, so the address can be kept as a bookmark. An order for everyone, or for oneself, is the option [`ordering`](../preferences/listing.md#order). Where the configuration [forces](../preferences/layers.md) an order, the heads don't change it.
 
 Values are ordered by their type: numbers by their size, dates by time, a choice in the order of its values in the definition, text by the alphabet, a reference by the alphabet as it is written. Of several values, the first counts. Items without a value come last in either direction, after those whose value doesn't fit. Where two are the same, their names decide.
 

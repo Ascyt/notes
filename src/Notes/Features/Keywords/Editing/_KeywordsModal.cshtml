@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.Options
 @using Notes.Features.Components.Assets
+@using Notes.Features.Components.DocumentedProperties
 @using Notes.Features.Editor
 @using Notes.Features.Keywords
 @model Notes.Features.Keywords.Editing._KeywordsModal
@@ -22,10 +23,11 @@
         {
             <p class="small text-secondary">@Texts.IsReadOnly</p>
         }
-        @foreach (Notes.Features.Keywords.Editing.KeywordsPart part in Model.Parts)
+        @foreach ((int index, Notes.Features.Keywords.Editing.KeywordsPart part) in Model.Parts.Index())
         {
             bool canChange = Model.CanChange(part);
             string headingId = "keywords-heading-" + part.Key;
+            string documentationKey = $"!{index + 1}";
             <section class="mb-4" data-part="@part.Key">
                 <h3 class="h6 mb-1" id="@headingId">@Texts.Heading(part.Key, part.IsApplied)</h3>
                 <p class="small text-secondary mb-2">
@@ -44,6 +46,11 @@
                     <p class="small fst-italic mb-0">@Texts.NothingSet</p>
                 }
                 <div class="alert alert-danger small keywords-problem mt-2 mb-0" role="alert" data-problem hidden="@(part.Problem is null)">@part.Problem</div>
+                @if (canChange)
+                {
+                    <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+                        model="new _DocumentedProperties { Properties = part.Properties, Key = documentationKey }"/>
+                }
                 @if (part.Key == KeywordsParser.KeywordsKey)
                 {
                     <p class="small mt-2 mb-0" data-names hidden>@Texts.WrittenAs <span></span></p>

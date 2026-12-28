@@ -25,11 +25,11 @@
                 checked="@Model.IsSelected"/>}
             else if (Model.ShowsCheckbox)
             {<input type="checkbox" class="form-check-input entry-select" disabled
-                aria-label="@Texts.CantBeSelected(Model.Name)"/>}<span class="entry-index">@Model.Number</span><i
-                class="@Model.Icon"></i>
+                aria-label="@Texts.CantBeSelected(Model.Name)"/>}<span class="entry-index">@Model.Number</span>@if (Model.Icon is not null)
+            {<i class="@Model.Icon"></i>}
             @if (Model.Href is not null)
             {
-                <a class="@emphasis text-decoration-none" href="@Model.Href" key="@Model.Key" key-anchor="i"
+                <a class="@emphasis text-decoration-none" href="@Model.Href" key="@Model.Key" key-anchor="@_EntryGroup.KeyAnchorOf(Model.Icon)"
                     data-peek="hold">@Model.Name</a>
             }
             else

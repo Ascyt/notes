@@ -8,6 +8,7 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
 {
     private ILocator Modal => Page.Locator("#insert-media-modal");
     private ILocator PathField => Page.Locator("#insert-media-path");
+    private ILocator InPlace => Page.Locator("#insert-media-in-place");
 
     private Task<string> MonacoValueAsync() => Page.EvaluateAsync<string>("() => window.editor.getValue()");
 
@@ -82,6 +83,28 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
         await Expect(Page.Locator("#markdown-preview video")).ToHaveAttributeAsync("src", "../media/clips/clip.mp4?raw");
     }
 
+    [Theory]
+    [InlineData("photo.png", "image/png", true, "![photo](./assets/photo.png)")]
+    [InlineData("photo.png", "image/png", false, "[photo](./assets/photo.png)")]
+    [InlineData("list.md", "text/markdown", true, "[list](./assets/list.md:inplace)")]
+    [InlineData("list.md", "text/markdown", false, "[list](./assets/list.md)")]
+    public async Task The_switch_says_whether_it_is_shown_in_place(string name, string type, bool isInPlace, string expected)
+    {
+        // (Each its own: what was typed into one is kept for a while)
+        string note = $"docs/in-place-{Path.GetExtension(name)[1..]}-{isInPlace}.md";
+        _ = Tree.File(note, "");
+        await OpenAsync($"/{note}?edit");
+        await WaitForEditorAsync();
+
+        await SendFileAsync("#editor", "drop", name, type);
+        await Expect(InPlace).ToBeCheckedAsync();
+        await InPlace.SetCheckedAsync(isInPlace);
+        await Page.Locator("#insert-media-confirm").ClickAsync();
+        await Expect(Modal).ToBeHiddenAsync();
+
+        Assert.Equal(expected, await MonacoValueAsync());
+    }
+
     [Fact]
     public async Task Any_other_file_is_linked()
     {
@@ -90,6 +113,8 @@ public sealed partial class InsertMediaUiTests(UiFixture fixture) : UiTest(fixtu
         await WaitForEditorAsync();
 
         await SendFileAsync("#editor", "drop", "notes (draft).zip", "application/zip");
+        await Expect(InPlace).ToBeDisabledAsync();
+        await Expect(InPlace).Not.ToBeCheckedAsync();
         await Page.Locator("#insert-media-confirm").ClickAsync();
         await Expect(Modal).ToBeHiddenAsync();
 

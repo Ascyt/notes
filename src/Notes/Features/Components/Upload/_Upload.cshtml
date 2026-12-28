@@ -1,8 +1,8 @@
 @model _Upload
 @inject UploadTexts Texts
 
-@* Uploading to the current directory: the file picker, the drop target and the script behind the Upload button of the toolbar (#upload-button, see
-   ToolbarButtons.Upload) and the one for a whole directory (#upload-directory-button). The dialog with the files is fetched once some were chosen (_UploadModal). *@
+@* Uploading to the current directory: the pickers for files and for a directory, the drop target and the script behind the Upload button of the
+   toolbar (#upload-button, see ToolbarButtons.Upload). It opens the dialog that asks for either and lists the files (_UploadModal). *@
 
 <input type="file" id="upload-input" multiple hidden data-chunk-size="@Model.ChunkSize" data-upload-denied="@Model.DisabledReason"
        data-left-out="@_Upload.LeftOutNames"/>

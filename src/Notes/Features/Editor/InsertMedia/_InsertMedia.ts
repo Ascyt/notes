@@ -1,7 +1,8 @@
 // Putting a file into a markdown file (_InsertMedia.cshtml): the toolbar's button opens the dialog, and so does a file pasted or dropped
 // into either editor (with that file chosen already). The file is uploaded to the path of the dialog, relative to the markdown file (folders
-// that aren't there are made by the server), and a link to it is written where the cursor was: an image, video or audio file is shown
-// (![name](path), see MarkdownMedia), anything else is linked ([name](path)).
+// that aren't there are made by the server), and a link to it is written where the cursor was, which shows the file itself if the switch for it
+// is on: an image, video or audio file (![name](path), see MarkdownMedia), or a markdown file ([name](path:inplace)). Otherwise, and for
+// anything else, it is only linked ([name](path)).
 (function () {
     type MediaKind = 'image' | 'video' | 'audio';
 
@@ -17,6 +18,10 @@
     let fileInput: HTMLInputElement;
     let preview: HTMLElement;
     let pathInput: HTMLInputElement;
+    let inPlaceSwitch: HTMLInputElement;
+    let isInPlaceWanted: boolean;        // what the switch was last set to
+    let inPlaceHelp: HTMLElement;
+    let inPlaceHelpText: string; // what the switch does
     let progress: HTMLElement;
     let statusText: HTMLElement;
     let bar: HTMLElement;
@@ -58,7 +63,18 @@
         const folder = pathInput.value.includes('/') ? pathInput.value.slice(0, pathInput.value.lastIndexOf('/') + 1) : defaultFolder;
         pathInput.value = file ? folder + nameFor(file, isPasted) : '';
         showPreview(file);
+        updateInPlace();
         errorBox.hidden = true;
+    }
+
+    const isMarkdown = (path: string) => /\.md$/i.test(path);
+
+    // For a file that can't be shown in place, the switch is off and says so instead of what it does. It is as it was again for the next file
+    function updateInPlace(): void {
+        const canBeShown = !chosen || kindOf(chosen) !== null || isMarkdown(pathInput.value.trim());
+        inPlaceSwitch.disabled = isUploading || !canBeShown;
+        inPlaceSwitch.checked = canBeShown && isInPlaceWanted;
+        inPlaceHelp.textContent = canBeShown ? inPlaceHelpText : texts.onlyLinked;
     }
 
     function showPreview(file: File | null): void {
@@ -101,7 +117,7 @@
                 continue;
             if (name === '..') {
                 if (names.length === 0)
-                    throw new Error(texts.outsideOfTheNotes);
+                    throw new Error(texts.outsideOfTheApp);
                 names.pop();
             } else
                 names.push(name);
@@ -145,10 +161,12 @@
         return true;
     }
 
-    function markdownFor(file: File, virtualPath: string): string {
+    function markdownFor(file: File, virtualPath: string, isInPlace: boolean): string {
         const fileName = virtualPath.split('/').pop()!;
         const label = fileName.replace(/\.[^.]+$/, '').replace(/[\\\[\]]/g, c => '\\' + c);
-        return (kindOf(file) ? '!' : '') + '[' + label + '](' + relativeLink(virtualPath) + ')';
+        const isMedia = kindOf(file) !== null;
+        return (isInPlace && isMedia ? '!' : '') + '[' + label + '](' + relativeLink(virtualPath)
+            + (isInPlace && !isMedia && isMarkdown(fileName) ? ':inplace' : '') + ')';
     }
 
     // ---- The dialog ----
@@ -158,6 +176,7 @@
         progress.hidden = !busy;
         for (const control of [fileInput, pathInput, cancelButton, confirmButton])
             control.disabled = busy;
+        updateInPlace();
     }
 
     function showError(message: string): void {
@@ -213,6 +232,10 @@
         fileInput = part('file');
         preview = part('preview');
         pathInput = part('path');
+        inPlaceSwitch = part('in-place');
+        isInPlaceWanted = inPlaceSwitch.checked;
+        inPlaceHelp = part('in-place-help');
+        inPlaceHelpText = inPlaceHelp.textContent!;
         progress = part('progress');
         statusText = part('status');
         bar = part('bar');
@@ -236,6 +259,8 @@
         });
 
         fileInput.addEventListener('change', () => choose(fileInput.files?.[0] ?? null, false));
+        pathInput.addEventListener('input', updateInPlace);
+        inPlaceSwitch.addEventListener('change', () => { isInPlaceWanted = inPlaceSwitch.checked; });
         cancelButton.addEventListener('click', function () {
             queue = [];
             close();
@@ -285,7 +310,7 @@
                 });
                 setBusy(false);
                 close();
-                if (!insertIntoEditor(markdownFor(file, virtualPath)))
+                if (!insertIntoEditor(markdownFor(file, virtualPath, inPlaceSwitch.checked)))
                     notify(texts.noEditor, 'warning');
             } catch (error) {
                 setBusy(false);

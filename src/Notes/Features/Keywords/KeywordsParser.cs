@@ -22,6 +22,7 @@ public static class KeywordsParser
     public const string TitleKey = "title";
     public const string IncludeWhitespaceKey = "includeWhitespace";
     public const string RequireExplicitTagKey = "requireExplicitTag";
+    public const string ColorKey = "color";
     public const string EditorColorKey = "editorColor";
     public const string PreviewColorKey = "previewColor";
 
@@ -31,7 +32,8 @@ public static class KeywordsParser
     /// <summary>The most directories <c>includeFrom</c> may list.</summary>
     public const int MaxSources = 100;
 
-    private static readonly string[] StyleKeys = [TypeKey, TitleKey, IncludeWhitespaceKey, RequireExplicitTagKey, EditorColorKey, PreviewColorKey];
+    private static readonly string[] StyleKeys =
+        [TypeKey, TitleKey, IncludeWhitespaceKey, RequireExplicitTagKey, ColorKey, EditorColorKey, PreviewColorKey];
 
     /// <param name="maxPathBytes">
     /// The longest path a directory in <c>includeFrom</c> may have (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
@@ -147,11 +149,16 @@ public static class KeywordsParser
                 errors.Add(errors.Texts.NotATitle(StrictJson.Join(path, TitleKey), OptionsParser.MaxTitleLength));
         }
 
-        KeywordColor? editorColor = null;
+        // Short for the other two, each of which counts before it
+        KeywordColor? color = null;
+        if (properties.TryGetValue(ColorKey, out JsonElement colorValue) && (color = ColorOf(colorValue)) is null)
+            errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, ColorKey), orNull: false));
+
+        KeywordColor? editorColor = color;
         if (properties.TryGetValue(EditorColorKey, out JsonElement editorValue) && (editorColor = ColorOf(editorValue)) is null)
             errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, EditorColorKey), orNull: false));
 
-        Written<KeywordColor?>? previewColor = null;
+        Written<KeywordColor?>? previewColor = color is null ? null : new Written<KeywordColor?>(color);
         if (properties.TryGetValue(PreviewColorKey, out JsonElement previewValue))
         {
             previewColor = new Written<KeywordColor?>(ColorOf(previewValue));

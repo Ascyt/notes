@@ -371,7 +371,8 @@ public sealed class IndexModel(Config config,
             {
                 Directory.ItemTable = await itemTables.OfAsync(definition, Directory.Items.Where(item => item.CanOpen).Select(item => item.Path), User,
                     Request.Host.Host);
-                Directory.OrderLinks = ListingOrderLinks.Of(Directory.Order, entryOptions.For(User, PhysicalPath, isDirectory: true), Request.Query);
+                Directory.OrderLinks = ListingOrderLinks.Of(Directory.Order, entryOptions.WithoutAddressFor(User, PhysicalPath, isDirectory: true),
+                    Request.Query);
             }
         }
         else if (System.IO.File.Exists(PhysicalPath))

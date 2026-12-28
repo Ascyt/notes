@@ -24,6 +24,9 @@ public sealed record ListField(string Name, ListFieldType Type)
     /// <summary>Whether it is a column of the table.</summary>
     public bool IsColumn { get; init; } = Type.IsColumnByDefault;
 
+    /// <summary>How wide its column is, in percent of the table (above 0, at most 100), or null for as wide as its values need.</summary>
+    public double? FixedWidthPercent { get; init; }
+
     /// <summary>The smallest value, or null for no limit.</summary>
     public FieldLimit? Min { get; init; }
 

@@ -108,7 +108,7 @@ public sealed class KeywordsFileTests : IDisposable
     public void Entries_follow_the_files_and_only_those_with_keywords_are_there()
     {
         _notes.Files.Keywords("dir", Cfg.Keywords("", ("a.md", "{ \"name\": \"a\" }")));
-        _notes.Files.Keywords("bare", $"{{ \"version\": \"1.0.0\", {Other} }}");
+        _notes.Files.Keywords("bare", $"{{ \"version\": \"{KeywordsVersions.Current}\", {Other} }}");
         string dir = _notes.P("dir");
 
         _notes.Store.FileAdded(dir, "b.md");

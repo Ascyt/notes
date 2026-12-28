@@ -6,7 +6,7 @@
 }
 @if (Model.Href is not null)
 {
-    <a class="item-table-order" href="@Model.Href" title="@(Model.Description ?? Texts.OrderBy(Model.Title))">@Model.Title</a>
+    <a class="item-table-order" href="@Model.Href" title="@(Model.Description ?? (Model.ClearsOrder ? Texts.ClearOrder : Texts.OrderBy(Model.Title)))">@Model.Title</a>
 }
 else
 {

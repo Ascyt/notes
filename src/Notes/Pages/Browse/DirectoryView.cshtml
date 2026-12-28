@@ -53,13 +53,13 @@
         toolbarButtons.Add(Buttons.Config(isFile: false, Model.SettingsInUse.Configuration, canChange: Model.ConfigAccess == ConfigAccess.ReadAndWrite));
     if (Model.KeywordsAccess >= KeywordsAccess.Read)
         toolbarButtons.Add(Buttons.Keywords(isFile: false, Model.SettingsInUse.Keywords, canChange: Model.KeywordsAccess == KeywordsAccess.ReadAndWrite));
+    // (Next to each other are those that a file has too)
+    if (!Model.ShowsEarlierState)
+        toolbarButtons.Add(Buttons.Preferences(Model.SettingsInUse.Preferences));
     if (Model.ListDefinitionAccess >= ConfigAccess.Read)
         toolbarButtons.Add(Buttons.ListDefinition(isList: !Model.ListDefinition.IsMissing, canChange: Model.ListDefinitionAccess == ConfigAccess.ReadAndWrite));
     if (!Model.ShowsEarlierState)
-    {
-        toolbarButtons.Add(Buttons.Preferences(Model.SettingsInUse.Preferences));
         toolbarButtons.Add(Buttons.Information(isFile: false));
-    }
     // (Only an admin may ask for what isn't listed, and only where there is some)
     if (Model.IsAdmin && Model.HasUnlisted && !Model.ShowsEarlierState)
         toolbarButtons.Add(Buttons.ShowUnlisted(Model.ShowsUnlisted));
@@ -77,10 +77,7 @@
     else if (!Model.ShowsChanges)
         toolbarButtons.Add(Buttons.Download(isFile: false));
     if (!Model.IsReadOnly)
-    {
         toolbarButtons.Add(Buttons.Upload(Model.CreateDeniedReason));
-        toolbarButtons.Add(Buttons.UploadDirectory(Model.CreateDeniedReason));
-    }
 
     IReadOnlyList<EntryGroupKind> groups = Model.Groups;
 }

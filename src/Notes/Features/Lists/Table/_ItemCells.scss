@@ -12,6 +12,16 @@
     overflow-wrap: anywhere;
   }
 
+  // As wide as the definition says, in a style attribute of the head. On a phone, that may be too narrow to read
+  .item-column-of-fixed-width {
+    min-width: 0;
+    max-width: none;
+
+    @include on-phone {
+      min-width: 7rem;
+    }
+  }
+
   // The names: over what scrolls below them
   th:first-child,
   td:first-child {

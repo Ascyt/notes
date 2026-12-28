@@ -279,19 +279,19 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaForcedOptions => "As options, but nobody can set otherwise, not in their preferences or the address, admins included.";
 
     public virtual string SchemaIncludeFrom
-        => "The directories whose keywords the files here and below can use, instead of those the folder above says. null: as the folder above; []: none. "
-           + "Where no folder says anything, files can use the keywords of their own folder.";
+        => "The directories whose keywords the files here and below can use, instead of those the directory above says. null: as the directory above; []: none. "
+           + "Where no directory says anything, files can use the keywords of their own directory.";
 
     public virtual string SchemaKeywordSourcePath => "A directory: from the root (/people), or from this one (., ./terms, ../people).";
     public virtual string SchemaKeywordSourceRecursive => "Whether the keywords of everything below it count too. Default false.";
 
     public virtual string SchemaKeywordDefault
-        => "What the keywords of the entries in this folder have in common, where they don't say otherwise. Not for the folder's own keywords.";
+        => "What the keywords of the entries in this directory have in common, where they don't say otherwise. Not for the directory's own keywords.";
 
-    public virtual string SchemaKeywordDefaultRecursive => "Whether it is for everything below, not only what is directly in this folder. Default false.";
+    public virtual string SchemaKeywordDefaultRecursive => "Whether it is for everything below, not only what is directly in this directory. Default false.";
 
     public virtual string SchemaKeywordNamePrefix
-        => "Put before the name of every keyword: with \"@\", the name johndoe is the keyword @johndoe. Those of several folders are put together, the outermost first.";
+        => "Put before the name of every keyword: with \"@\", the name johndoe is the keyword @johndoe. Those of several directories are put together, the outermost first.";
 
     public virtual string SchemaKeywords => "Names that Markdown files can mention this entry by, such as @johndoe. Each is an object with at least a name: [{ \"name\": \"@johndoe\", \"type\": \"link\" }].";
     public virtual string SchemaKeywordName => "The keyword, without the prefix that a default above puts before it. Case matters.";
@@ -303,6 +303,7 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaKeywordTitle => "The text it is shown as; null for the keyword as it is written.";
     public virtual string SchemaKeywordIncludeWhitespace => "false takes away the spaces directly before and after it when it is shown. Default true.";
     public virtual string SchemaKeywordRequireExplicitTag => "true: it only counts in angle brackets (<@johndoe>). Default false.";
+    public virtual string SchemaKeywordColor => "Its color everywhere, as \"#rrggbb\": short for editorColor and previewColor, each of which counts before it.";
     public virtual string SchemaKeywordEditorColor => "Its color in the editors, as \"#rrggbb\". Default green.";
     public virtual string SchemaKeywordPreviewColor => "Its color in the rendered file, as \"#rrggbb\"; null for that of the text around it. Does nothing for \"inplace\".";
 

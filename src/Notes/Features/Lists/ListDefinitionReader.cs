@@ -68,6 +68,9 @@ public sealed class ListDefinitionReader(ListDefinitionMigrator migrator, Config
             else if (reader.Read(property.Name, property.Value, where) is { } field)
                 fields.Add(field);
         }
+        // (With a little room, as binary fractions don't add up exactly)
+        if (fields.Where(field => field.IsColumn).Sum(field => field.FixedWidthPercent ?? 0) > 100.001)
+            errors.Add(texts.WidthsAboveAll(FieldsKey, ListFieldReader.FixedWidthPercentKey));
         return fields;
     }
 }

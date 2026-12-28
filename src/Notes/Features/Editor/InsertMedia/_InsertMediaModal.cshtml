@@ -15,6 +15,14 @@
             aria-describedby="insert-media-path-help"/>
         <div id="insert-media-path-help" class="form-text">@Texts.SavedAsHelp</div>
 
+        <div class="form-check form-switch mt-3">
+            <input type="checkbox" role="switch" class="form-check-input" id="insert-media-in-place" checked autocomplete="off"
+                aria-describedby="insert-media-in-place-help" key="!p"/>
+            <label class="form-check-label" for="insert-media-in-place">@Texts.ShowInPlace</label>
+        </div>
+        @* (What it does, or why it can't be used for the file: _InsertMedia.ts) *@
+        <div id="insert-media-in-place-help" class="form-text">@Texts.ShowInPlaceHelp</div>
+
         <partial name="/Features/Components/Upload/_UploadProgress.cshtml" model='new _UploadProgress { IdPrefix = "insert-media", CssClass = "mt-3" }'/>
         <div id="insert-media-error" class="alert alert-danger mt-3 mb-0" hidden></div>
     </div>

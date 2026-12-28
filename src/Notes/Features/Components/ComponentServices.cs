@@ -5,6 +5,7 @@ using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Busy;
 using Notes.Features.Components.Create;
 using Notes.Features.Components.Delete;
+using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Components.Download;
 using Notes.Features.Components.Rename;
 using Notes.Features.Components.Selection;
@@ -68,6 +69,7 @@ public static class ComponentServices
         services.TryAddSingleton<BusyTexts>();
         services.TryAddSingleton<Loading.LoadingTexts>();
         services.TryAddSingleton<ProgressTexts>();
+        services.TryAddSingleton<DocumentedPropertiesTexts>();
         _ = services.AddSingleton<ToolbarButtons>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,
             _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles, Operations._EntriesInWork.Styles);

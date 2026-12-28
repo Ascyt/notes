@@ -15,6 +15,7 @@
     }
     string virtualPath = listing.ToVirtualPath(entry.Path);
     string name = listing.NameOf(entry.Path);
+    string? icon = Model.Group.IconOf(row);
     // An entry with a title (or a markdown file with a title) is shown by it, with its name as the tooltip, and in its place while
     // Right Ctrl is held (key-held-text)
     string shownName = entry.Title ?? name;
@@ -24,9 +25,10 @@
 <tr class="entry-row @(isSelected ? "table-active" : "")" data-group="@_EntryGroup.SelectionGroupOf(row)" data-path="@virtualPath">
     <td>@if (listing.CanSelect)
         {<input type="checkbox" class="form-check-input entry-select" key="@_EntryGroup.SelectKey(row)" aria-label="@Texts.Select(shownName)"
-            checked="@isSelected"/>}<span class="entry-index">@Model.Group.Number(row)</span><i class="@Model.Group.IconOf(row)"></i>
+            checked="@isSelected"/>}<span class="entry-index">@Model.Group.Number(row)</span>@if (icon is not null)
+        {<i class="@icon"></i>}
         <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
-            key-anchor="i" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
+            key-anchor="@_EntryGroup.KeyAnchorOf(icon)" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
             data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
             key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)
         {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (entry.IsUnlocked)
@@ -42,6 +44,6 @@
         {<partial name="/Features/Lists/Table/_ItemMark.cshtml" model="wrong.Problems"/>}</td>
     @if (Model.Values is { } values)
     {
-        <partial name="/Features/Lists/Table/_ItemCells.cshtml" model="values"/>
+        <partial name="/Features/Lists/Table/_ItemCells.cshtml" model="new Notes.Features.Lists.Table._ItemCells { Columns = Model.Group.Table!.Columns, Row = values }"/>
     }
 </tr>

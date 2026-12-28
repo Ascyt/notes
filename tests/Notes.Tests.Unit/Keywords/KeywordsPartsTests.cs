@@ -9,7 +9,8 @@ namespace Notes.Tests.Unit.Keywords;
 /// <summary>The parts of a <c>.keywords.json</c> as the dialog edits them: how they are taken out of its text and put back, and checked.</summary>
 public sealed class KeywordsPartsTests
 {
-    private const string Text = """
+    // (However git checked this file out)
+    private static readonly string Text = """
         {
             "version": "1.0.0",
             // mine
@@ -30,7 +31,7 @@ public sealed class KeywordsPartsTests
                 }
             ]
         }
-        """;
+        """.ReplaceLineEndings("\n");
 
     private static readonly KeywordsPartChecks Checks = new(new Config
     {

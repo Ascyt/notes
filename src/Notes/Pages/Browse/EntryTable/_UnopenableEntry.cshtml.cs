@@ -12,8 +12,8 @@ public class _UnopenableEntry : PageModel
     public string Name { get; init; } = "";
     public bool IsDirectory { get; init; }
 
-    /// <summary>The icon of the entry (<see cref="EntryIcons"/>), as the other rows have it.</summary>
-    public string Icon { get; init; } = "";
+    /// <summary>The icon of the entry (<see cref="EntryIcons"/>), as the other rows have it; null where they have none.</summary>
+    public string? Icon { get; init; }
 
     /// <summary>
     /// Why it can't be opened: <see cref="ListedKind.Locked"/>, <see cref="ListedKind.PasswordLocked"/> or <see cref="ListedKind.NoHistory"/>.

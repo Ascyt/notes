@@ -31,6 +31,20 @@ public sealed class ListDefinitionReaderTests
     }
 
     [Fact]
+    public void The_widths_of_the_columns_are_read_and_are_at_most_all_together()
+    {
+        ListDefinition definition = ListsInTest.Define("""
+            "a": { "type": "line", "fixedWidthPercent": 12.5 }, "b": { "type": "line", "fixedWidthPercent": 87.5 }, "c": "line",
+            "d": { "type": "line", "fixedWidthPercent": 50, "column": false }
+            """);
+        Assert.Equal([12.5, 87.5, null, 50], definition.Fields.Select(field => field.FixedWidthPercent));
+
+        Assert.StartsWith("fields:", Assert.Single(ListsInTest.Reader.Read(ListDefinitions.Of("""
+            "a": { "type": "line", "fixedWidthPercent": 60 }, "b": { "type": "line", "fixedWidthPercent": 41 }
+            """)).Errors));
+    }
+
+    [Fact]
     public void A_definition_may_have_no_fields_yet()
         => Assert.Empty(ListsInTest.Define("").Fields);
 
@@ -86,6 +100,10 @@ public sealed class ListDefinitionReaderTests
     [InlineData("\"type\": \"line\", \"to\": [\"/a\"]", ".to")]
     [InlineData("\"type\": \"choice\", \"values\": [\"a\"], \"referenceType\": \"link\"", ".referenceType")]
     [InlineData("\"type\": \"choice\"", "")]
+    // What is no width
+    [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 0", ".fixedWidthPercent")]
+    [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 100.5", ".fixedWidthPercent")]
+    [InlineData("\"type\": \"line\", \"fixedWidthPercent\": \"15%\"", ".fixedWidthPercent")]
     // What doesn't fit it
     [InlineData("\"type\": \"int\", \"min\": 1.5", ".min")]
     [InlineData("\"type\": \"int\", \"min\": true", ".min")]

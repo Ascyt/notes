@@ -1,5 +1,5 @@
-// Uploading to the current directory (_Upload.cshtml): the pickers, the drop target, the dialog with the list (upload-list.ts) and the progress,
-// and the Upload buttons of the toolbar. The size of the chunks, what is left out of directories, and why nothing may be uploaded here (if so),
+// Uploading to the current directory (_Upload.cshtml): the pickers, the drop target, and the dialog, which the Upload button of the toolbar opens
+// to ask for files or a directory, and which then has the list (upload-list.ts) and the progress. The size of the chunks, what is left out of directories, and why nothing may be uploaded here (if so),
 // come from the server as data- attributes of the picker. The files are sent by upload-queue.ts, which leaves out those that are there already.
 //
 // Archives that are ticked are unzipped by the server once they are uploaded (in the background: the listing shows a bar for each).
@@ -27,6 +27,7 @@
     let bar: HTMLElement;
     let detail: HTMLElement;
     let errorBox: HTMLElement;
+    let choice: HTMLElement;
     let addMoreButton: HTMLButtonElement;
     let addDirectoryButton: HTMLButtonElement;
     let pickDirectoryAgainButton: HTMLElement;
@@ -48,7 +49,10 @@
         errorBox = part('error');
         addMoreButton = part('add-more');
         addDirectoryButton = part('add-directory');
-        addDirectoryButton.hidden = !canPickDirectories;
+        choice = part('choice');
+        const chooseFilesButton = part('choose-files');
+        const chooseDirectoryButton = part('choose-directory');
+        chooseDirectoryButton.hidden = !canPickDirectories;
         pickDirectoryAgainButton = part('pick-directory-again');
         leftOutNote = part('left-out');
         cancelButton = part('cancel');
@@ -62,20 +66,26 @@
                 item.unzip = unzipAll!.checked;
             render();
         });
-        addMoreButton.addEventListener('click', () => input.click());
-        addDirectoryButton.addEventListener('click', () => directoryInput.click());
-        part('pick-again').addEventListener('click', () => input.click());
-        pickDirectoryAgainButton.addEventListener('click', () => directoryInput.click());
+        for (const button of [chooseFilesButton, addMoreButton, part('pick-again')])
+            button.addEventListener('click', () => input.click());
+        for (const button of [chooseDirectoryButton, addDirectoryButton, pickDirectoryAgainButton])
+            button.addEventListener('click', () => directoryInput.click());
         cancelButton.addEventListener('click', function () {
             if (isUploading) {
                 controller!.abort();
                 return;
             }
-            discardStored();
+            // (Without files, one that is kept is another that didn't finish)
+            if (items.length > 0)
+                discardStored();
             empty();
             closeModal();
         });
         confirmButton.addEventListener('click', () => void upload());
+        dialog.addEventListener('shown.bs.modal', function () {
+            if (items.length === 0)
+                chooseFilesButton.focus();
+        });
         dialog.addEventListener('hidden.bs.modal', () => unzipAll = null);
         render();
     }
@@ -139,6 +149,10 @@
                 render();
             }
         });
+        const isEmpty = items.length === 0;
+        choice.hidden = !isEmpty;
+        addMoreButton.hidden = confirmButton.hidden = isEmpty;
+        addDirectoryButton.hidden = isEmpty || !canPickDirectories;
         unzipField.hidden = archivesToDo().length === 0;
         unzipAll!.disabled = isUploading;
         updateUnzipAll();
@@ -223,7 +237,7 @@
         };
     }
 
-    // Shows the files there are now: in the dialog, which is fetched first if it isn't open
+    // Shows the files there are now, or asks for some: in the dialog, which is fetched first if it isn't open
     async function openModal(): Promise<void> {
         const isOpen = unzipAll !== null;
         if (!await openDialog('upload', { button: document.getElementById('upload-button')!, prepare: bind })) {
@@ -375,10 +389,7 @@
     }
     window.addEventListener('beforeunload', warnBeforeUnload);
 
-    document.getElementById('upload-button')!.addEventListener('click', () => input.click());
-    const directoryButton = document.getElementById('upload-directory-button')!;
-    directoryButton.hidden = !canPickDirectories;
-    directoryButton.addEventListener('click', () => directoryInput.click());
+    onClickOf('upload-button', () => void openModal());
     for (const picker of [input, directoryInput])
         picker.addEventListener('change', function () {
             const files = uploadFiles.ofInput(picker);

@@ -41,10 +41,16 @@ public sealed class UploadDirectoryUiTests(UiFixture fixture) : UiTest(fixture),
     public async Task A_directory_is_one_line_and_arrives_with_all_that_is_in_it()
     {
         await OpenAsync("/docs");
-        await Expect(Page.Locator("#upload-directory-button")).ToBeVisibleAsync();
+        // The dialog asks what to upload first
+        await Page.Locator("#upload-button").ClickAsync();
+        await Expect(Page.Locator("#upload-choose-files")).ToBeFocusedAsync();
+        await Expect(Page.Locator("#upload-confirm")).ToBeHiddenAsync();
+        IFileChooser chooser = await Page.RunAndWaitForFileChooserAsync(() => Page.Keyboard.PressAsync("d"));
+        Assert.Equal("upload-directory-input", await chooser.Element.GetAttributeAsync("id"));
 
         await PickAsync("trip-ui", "list.md", "beach/one.md", "beach/two.md", "beach/deep/three.md", ".config.json", "beach/_.zip");
 
+        await Expect(Page.Locator("#upload-choice")).ToBeHiddenAsync();
         await Expect(Page.Locator("#upload-list li")).ToHaveCountAsync(1);
         await Expect(Page.Locator("#upload-left-out")).ToContainTextAsync("2");
         await UploadAsync();

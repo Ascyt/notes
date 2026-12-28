@@ -11,10 +11,15 @@ public class InsertMediaTexts
     public virtual string File => "File";
     public virtual string SavedAs => "Saved as";
     public virtual string SavedAsHelp => "Relative to this file. Directories that are not there are created.";
+    public virtual string ShowInPlace => "Show file in-place";
+    public virtual string ShowInPlaceHelp => "Shows the image, video, audio or text itself. Otherwise, there is only a link to the file.";
     public virtual string Cancel => "Cancel";
     public virtual string Insert => "Insert";
 
     // The script's
+
+    /// <summary>Why a file can't be shown in place.</summary>
+    public virtual string OnlyLinked => "Only images, videos, audio and Markdown files can be shown. There will be a link to this one.";
 
     public virtual string NoFileChosen => "No file has been chosen.";
     public virtual string NoFileName => "The path has no file name.";
