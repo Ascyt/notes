@@ -122,7 +122,13 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
     /// Sets the user's options for the path ("" for the root) to the block, or removes them for <c>{}</c>, keeping everything else. Refused
     /// (false) while their file is invalid: what is in it would be lost.
     /// </summary>
-    public bool SetEntry(string userId, string path, OptionsBlock options)
+    public bool SetEntry(string userId, string path, OptionsBlock options) => ChangeEntry(userId, path, _ => options);
+
+    /// <summary>
+    /// The same for a block that is made from the one that is there (<see cref="OptionsBlock.Empty"/> for none), which nothing else changes
+    /// meanwhile.
+    /// </summary>
+    public bool ChangeEntry(string userId, string path, Func<OptionsBlock, OptionsBlock> change)
     {
         string name = UserFolders.NameOf(userId);
         lock (_writing.GetOrAdd(name, _ => new object()))
@@ -130,7 +136,7 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
             UserPreferencesState state = _users.TryGetValue(name, out Loaded? loaded) ? loaded.State : UserPreferencesState.Missing;
             if (state.Preferences is not { } preferences)
                 return false;
-            UserPreferences changed = UserPreferencesText.WithEntry(preferences, path, options);
+            UserPreferences changed = UserPreferencesText.WithEntry(preferences, path, change(preferences.OptionsOf(path) ?? OptionsBlock.Empty));
             Write(name, UserPreferencesText.Of(changed), changed);
             return true;
         }

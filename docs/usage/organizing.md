@@ -17,7 +17,7 @@ At the bottom of the listing, above what was recently opened, is **Create other.
     - **Name**: its short name, which is also its address in the directory.
     - **Only for me**: ticked, it goes into the user's own preferences, and only they have it. Otherwise it goes into the configuration of the directory, for everyone. Whoever may not change that configuration finds the box ticked, and it can't be unticked; the reason is next to it.
 2. **List...** (`l`) makes a directory that is a [list](lists.md), named as any new directory:
-    - **Take the fields from**: the path of another list. In a list it is `..` at first, which is that list, so that Enter makes a list with the same fields and goes to it. Elsewhere it is empty at first.
+    - **Take the fields from**: the path of another list. In a list it is `..` at first, which is that list, so that Enter makes a list with the same fields and goes to it. Whoever may not change the configuration there can't name another one. Elsewhere it is empty at first.
     - Left empty, the new directory has no definition yet, and its [definition](../administration/lists.md#editing) opens (`?listdef`), to write its fields. Saving that makes it a list.
 
 Choosing one shows its fields in the same dialog, with the cursor in the first one. Enter creates it, **Back** (Alt+B) goes back to the choice, and Escape closes the dialog. If something is wrong, the dialog stays open and says what.

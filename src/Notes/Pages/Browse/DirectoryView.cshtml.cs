@@ -164,6 +164,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// </summary>
     public bool CanSelect => Viewer.Identity?.IsAuthenticated == true && !ShowsEarlierState;
 
+    /// <summary>Whether there is <b>Create other...</b> below the listing, for whoever could at least make a redirect for themselves.</summary>
+    public bool OffersCreatingOther => CanSelect && CanBrowse;
+
     /// <summary>
     /// Whether downloading the directory (and the selection) asks how to make the archive first (_ArchiveModal). The archive is made for the
     /// user's own id, as the selection is kept, so it is where selecting is; elsewhere the directory is downloaded as a zip at once.

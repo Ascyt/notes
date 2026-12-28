@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Notes.Features.Preferences.Options;
@@ -43,6 +45,14 @@ public static class OptionsJson
 
         return json;
     }
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The redirect as it is written into a configuration, on one line: <c>{ "to": "/docs", "listed": true }</c>.</summary>
+    public static string TextOf(Redirect redirect)
+        => RedirectToJson(redirect) is JsonObject json
+            ? "{ " + string.Join(", ", json.Select(property => $"\"{property.Key}\": {property.Value!.ToJsonString(Readable)}")) + " }"
+            : JsonSerializer.Serialize(redirect.To, Readable);
 
     private static JsonObject RedirectsToJson(IReadOnlyDictionary<string, Redirect?> redirects)
     {

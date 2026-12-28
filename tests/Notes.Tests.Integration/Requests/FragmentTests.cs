@@ -30,6 +30,7 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
     [InlineData("upload-resume", "/")]
     [InlineData("selection-delete", "/docs")]
     [InlineData("upload", "/docs")]
+    [InlineData("create-other", "/docs")]
     [InlineData("archive", "/docs")]
     [InlineData("insert-media", "/docs/a.md")]
     [InlineData("recently-opened", "/docs")]
@@ -56,6 +57,24 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
         // Nor of what it isn't about
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=upload"));
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs?fragment=insert-media"));
+    }
+
+    [Fact]
+    public async Task Creating_something_else_is_offered_in_every_directory_that_can_be_opened_as_it_is_now()
+    {
+        // Bob may change nothing: only a redirect for himself is left
+        string readOnly = await BodyOf(await Client.GetAsync(Users.Bob, "/docs?fragment=create-other"));
+        Assert.Contains("id=\"create-other-modal\"", readOnly);
+        Assert.Contains("id=\"create-redirect-only-for-me-reason\"", readOnly);
+        Assert.Contains("data-disabled-reason", readOnly);
+
+        string admin = await BodyOf(await Client.GetAsync(Users.Admin, "/docs?fragment=create-other"));
+        Assert.DoesNotContain("id=\"create-redirect-only-for-me-reason\"", admin);
+        Assert.DoesNotContain("data-disabled-reason", admin);
+
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=create-other"));
+        Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Alice, "/vault?fragment=create-other")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Admin, "/docs?fragment=create-other&before=2020-01-01T00:00:00Z")).StatusCode);
     }
 
     [Fact]

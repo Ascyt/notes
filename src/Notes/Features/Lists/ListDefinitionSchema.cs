@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Notes.Features.Configuration;
 using Notes.Features.Keywords;
@@ -25,8 +26,13 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
         => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsKey}\": {{\n    }}\n}}\n";
 
     /// <summary>A definition with the fields of the list that the directory is in.</summary>
-    public static string DefinitionFromAbove
-        => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsFromKey}\": \"..\"\n}}\n";
+    public static string DefinitionFromAbove => DefinitionFrom("..");
+
+    /// <summary>A definition with the fields of the list at the path, which isn't checked here.</summary>
+    public static string DefinitionFrom(string path)
+        => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsFromKey}\": {JsonSerializer.Serialize(path, Readable)}\n}}\n";
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private Dictionary<string, object> Build()
     {

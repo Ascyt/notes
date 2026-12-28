@@ -95,43 +95,20 @@ public sealed class SharedDefinitionTests : OngoingWorkTest
         Assert.DoesNotContain(fromAbove, await OfferedAsync("", Users.Admin));
     }
 
-    private async Task<string> CreateDirectoryAsync(string address, TestUser user)
-    {
-        HttpResponseMessage response = await Client.PostAsync(user, address + "?create=directory");
-        await AssertStatus(HttpStatusCode.Redirect, response);
-        return response.Headers.Location!.ToString();
-    }
-
     [Fact]
-    public async Task A_directory_that_is_created_in_a_list_is_one_with_the_same_fields()
+    public async Task Lists_in_a_list_follow_a_change_of_it_and_nothing_is_wrong_once_it_is_renamed()
     {
         MakeLists();
-        // (Bob may create here, but not change a definition)
-        Tree.Config("docs", Cfg.Folder(Cfg.Perms(configAllow: ["u:alice"], rwAllow: ["u:alice", "u:bob"], cdAllow: ["u:alice", "u:bob"])));
-        string created = await CreateDirectoryAsync("/docs/people", Users.Bob);
-        string below = await CreateDirectoryAsync(created, Users.Bob);
-
-        foreach (string directory in new[] { created, below })
+        foreach (string directory in new[] { "docs/people/close", "docs/people/close/old" })
         {
-            Assert.Equal(ListDefinitionSchema.DefinitionFromAbove, Tree.Read(directory[1..] + "/" + ListDefinitions.FileName));
-            HttpResponseMessage item = await Client.PostAsync(Users.Bob, directory + "?create=file");
-            Assert.Contains("born:: \nphone:: \n", Tree.Read(item.Headers.Location!.ToString()[1..].Split('?')[0]));
+            _ = Tree.File(directory + "/" + ListDefinitions.FileName, ListDefinitionSchema.DefinitionFromAbove);
+            _ = Tree.File(directory + "/tom.md", "born:: 1\nphone:: 2\n");
         }
-        await AssertStatus(HttpStatusCode.Forbidden, await Client.PostAsync(Users.Bob, created + "?listdef", Before));
 
-        // The items in all of them follow a change, and nothing is wrong once the list is renamed
         await AssertStatus(HttpStatusCode.OK, await SaveAsync("/docs/people", After, query: "&items=change"));
         await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/people?rename=persons"));
-        string page = await BodyOf(await Client.GetAsync(Users.Alice, below.Replace("people", "persons")));
+        string page = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/persons/close/old"));
         Assert.Contains("ordering.by=field:mobile", WebUtility.UrlDecode(WebUtility.HtmlDecode(page)));
-    }
-
-    [Fact]
-    public async Task A_directory_that_is_created_elsewhere_or_in_an_invalid_list_is_an_ordinary_one()
-    {
-        _ = Tree.File("docs/broken/" + ListDefinitions.FileName, "{");
-        foreach (string address in new[] { "/docs", "/docs/broken" })
-            Assert.False(Tree.IsFile((await CreateDirectoryAsync(address, Users.Alice))[1..] + "/" + ListDefinitions.FileName));
     }
 
     [Fact]

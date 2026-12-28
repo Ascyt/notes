@@ -2,6 +2,7 @@
 @using Notes.Features.Components.Archive
 @using Notes.Features.Components.Breadcrumb
 @using Notes.Features.Components.Create
+@using Notes.Features.Components.CreateOther
 @using Notes.Features.Components.Selection
 @using Notes.Features.Components.Toolbar
 @using Notes.Features.Components.Upload
@@ -15,6 +16,7 @@
 @inject ToolbarButtons Buttons
 @inject BreadcrumbStarts BreadcrumbStarts
 @inject ListingTexts Texts
+@inject CreateOtherTexts CreateOtherTexts
 @inject Notes.Features.Lists.ListTexts ListTexts
 @inject MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
@@ -186,6 +188,14 @@
     @if (Model.UnpinnedRedirects.Count > 0)
     {
         <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Redirects = Model.UnpinnedRedirects, CanSelect = Model.CanSelect }"/>
+    }
+    @* (Not after what was recently opened, which is loaded later and would push it down) *@
+    @if (Model.OffersCreatingOther)
+    {
+        <button type="button" id="create-other-button" class="btn btn-sm p-0 ms-2 mt-3 text-secondary" key="!n">
+            <button-icon icon="fa-solid fa-plus" small/><span class="fst-italic ms-2">@CreateOtherTexts.CreateOther</span>
+        </button>
+        <script component-asset="@_CreateOtherModal.Script"></script>
     }
     @if (Model.MaxRecentlyOpened > 0)
     {

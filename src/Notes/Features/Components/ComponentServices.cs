@@ -4,6 +4,7 @@ using Notes.Features.Components.Assets;
 using Notes.Features.Components.Breadcrumb;
 using Notes.Features.Components.Busy;
 using Notes.Features.Components.Create;
+using Notes.Features.Components.CreateOther;
 using Notes.Features.Components.Delete;
 using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Components.Download;
@@ -61,6 +62,7 @@ public static class ComponentServices
         services.TryAddSingleton<BreadcrumbTexts>();
         services.TryAddSingleton<RenameTexts>();
         services.TryAddSingleton<CreateTexts>();
+        services.TryAddSingleton<CreateOtherTexts>();
         services.TryAddSingleton<ToastTexts>();
         services.TryAddSingleton<SelectionTexts>();
         services.TryAddSingleton<UploadTexts>();
@@ -71,6 +73,7 @@ public static class ComponentServices
         services.TryAddSingleton<ProgressTexts>();
         services.TryAddSingleton<DocumentedPropertiesTexts>();
         _ = services.AddSingleton<ToolbarButtons>();
+        _ = services.AddSingleton<NewEntryCreator>().AddSingleton<ListCreator>().AddSingleton<RedirectCreator>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,
             _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles, Operations._EntriesInWork.Styles);
 
@@ -79,6 +82,7 @@ public static class ComponentServices
             .AddFragment<ArchiveDialog>()
             .AddFragment<SelectionDeleteDialog>()
             .AddFragment<UploadDialog>()
+            .AddFragment<CreateOtherDialog>()
             .AddFragment<UploadResumeDialog>()
             .AddFragment<Operations.OperationsDialog>();
         _ = services.AddSingleton<Operations.OperationsForPages>();

@@ -35,6 +35,7 @@ public static class ConfigurationServices
         _ = services.AddSingleton<PermsSchema>();
         _ = services.AddOwnFiles();
         _ = services.AddSingleton<FolderConfigStore>();
+        _ = services.AddSingleton<FolderConfigChanges>();
         _ = services.AddScoped<RescanConfigsJob>();
         // The configuration page: its texts are the site's to replace (see ConfigEditorTexts)
         services.TryAddSingleton<ConfigEditorTexts>();

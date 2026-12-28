@@ -4,7 +4,6 @@ using Notes.Features.Auth;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
-using Notes.Features.History;
 using Notes.Features.Operations;
 using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
@@ -28,7 +27,7 @@ namespace Notes.Features.Configuration;
 /// only be changed or removed while the entry is unlocked, by admins too: otherwise editing the configuration would be a way around it.
 /// </remarks>
 public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrator, SettingsSaving saving, EntryLocks entryLocks,
-    HistoryService history, AccessTree tree, ConfigForUsers forUsers, ConfigSchema schema, ConfigTexts texts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
+    FolderConfigChanges changes, AccessTree tree, ConfigForUsers forUsers, ConfigSchema schema, ConfigTexts texts, PasswordLocks passwordLocks, PasswordUnlocks unlocks, Config config,
     IPathService paths, ZippedFolders.ArchivedFolders archives, ZippedFolders.ArchivingReconciler reconciler,
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivingSwitch archivingSwitch,
     Bridges.EntryLocations locations, ArchiveEncryptionChanges encryptionChanges, Redirects.RedirectChecks redirectChecks,
@@ -211,7 +210,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         }
 
         string? textBefore = store.ReadText(folder);
-        Write(context.User, folder, text);
+        changes.Write(context.User, folder, text);
         UnlockNewPasswords(context, folder, before, completed.Value!);
 
         // What is on disk follows the configurations (ArchivingReconciler.ReconcileAsync): archiving on makes what is in the folder its unzipped
@@ -237,7 +236,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 // Nothing of the folder itself changed: neither does its configuration
                 logger.LogWarning("Could not change whether {folder} is archived now", folderPath);
                 if (textBefore is not null)
-                    Write(user, folder, textBefore);
+                    changes.Write(user, folder, textBefore);
                 _ = await reconciler.ReconcileAsync(folderPath);
                 ObjectResult notSaved = NotSaved(notDone);
                 // (Its editor shows it as saved: they are told wherever they are)
@@ -362,7 +361,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
             if (store.Get(directory).Config is not { OwnArchive: not null } || store.ReadText(directory) is not { } current
                 || ConfigText.SetArchiveToInherit(current) is not { } inheriting)
                 continue;
-            Write(user, directory, inheriting);
+            changes.Write(user, directory, inheriting);
         }
     }
 
@@ -375,8 +374,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         // The entry goes into the configuration of the folder (made now if it has none), whose other entries and comments stay
         string folder = Path.GetDirectoryName(physicalPath)!;
         string name = Path.GetFileName(physicalPath);
-        string folderText = store.ReadText(folder) ?? ConfigText.Default(FolderConfigStore.FileNamesOf(folder), migrator.Current, store.IsLeftOutOfHistory(folder),
-            store.LeavesArchiveToAbove(folder));
+        string folderText = changes.TextOf(folder);
         string? withPassword = ConfigText.SetFileBody(folderText, name, text);
         if (withPassword is null)
             return Failed(StatusCodes.Status409Conflict,
@@ -396,7 +394,7 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
                 texts.FolderInvalid + "\n"
                 + whole.ErrorText);
 
-        Write(context.User, folder, updated);
+        changes.Write(context.User, folder, updated);
         UnlockNewPasswords(context, folder, before, whole.Value!);
         return Saved(ConfigText.GetFileBody(updated, name) ?? text);
     }
@@ -463,14 +461,5 @@ public sealed class ConfigHandler(FolderConfigStore store, ConfigMigrator migrat
         foreach ((string path, Protection protection) in ProtectionsIn(folder, saved))
             if (!old.TryGetValue(path, out Protection? was) || was.Hash != protection.Hash)
                 unlocks.Unlock(context, protection);
-    }
-
-    /// <summary>Writes the folder's configuration file, which the history sees as a save of it.</summary>
-    private void Write(ClaimsPrincipal user, string folder, string text)
-    {
-        string path = store.ConfigPathOf(folder);
-        history.BeforeChange(user, [path], text);
-        store.WriteText(folder, text);
-        history.AfterChange(user, [path], HistoryChangeKind.Save);
     }
 }

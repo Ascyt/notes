@@ -15,26 +15,34 @@ public sealed class RedirectChecks(IPathService paths, AppAddresses app, OptionT
     public IReadOnlyList<string> ProblemsOf(OptionsBlock block, string virtualDirectory, string where)
     {
         List<string> problems = [];
-        string[] directoryNames = virtualDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries);
         foreach ((string shortName, Redirect? redirect) in block.Redirects)
         {
             if (redirect is null)
                 continue;
             string at = StrictJson.Join(StrictJson.Join(where, OptionSettings.Redirects), shortName);
-
-            // The entry would never be reached by its address any more
-            if (paths.ToPhysicalPath(virtualDirectory == "" ? shortName : virtualDirectory + "/" + shortName) is not null)
-                problems.Add(texts.ShortNameNamesEntry(at));
-
-            // (Another site's address leads nowhere in the app)
-            if (RedirectTargets.KindOf(redirect.To) is RedirectTargetKind.OtherSite)
-                continue;
-            if (RedirectTargets.PathOf(redirect.To, directoryNames) is not { } target)
-                problems.Add(texts.TargetAboveRoot(at));
-            else if (target.Count > 0 && app.TakesPath(target[0]))
-                problems.Add(texts.TargetIsAppAddress(at));
+            problems.AddRange(new[] { ProblemOfShortName(shortName, virtualDirectory, at), ProblemOfTarget(redirect.To, virtualDirectory, at) }
+                .OfType<string>());
         }
 
         return problems;
+    }
+
+    /// <summary>What is wrong with the short name in the directory (as for <see cref="ProblemsOf"/>), or null.</summary>
+    /// <param name="where">What the message calls it.</param>
+    public string? ProblemOfShortName(string shortName, string virtualDirectory, string where)
+        // The entry would never be reached by its address any more
+        => paths.ToPhysicalPath(virtualDirectory == "" ? shortName : virtualDirectory + "/" + shortName) is not null
+            ? texts.ShortNameNamesEntry(where) : null;
+
+    /// <summary>What is wrong with a target (one that <see cref="RedirectTargets.KindOf"/> takes) in the directory, or null.</summary>
+    /// <param name="where">What the message calls it.</param>
+    public string? ProblemOfTarget(string target, string virtualDirectory, string where)
+    {
+        // (Another site's address leads nowhere in the app)
+        if (RedirectTargets.KindOf(target) is RedirectTargetKind.OtherSite)
+            return null;
+        if (RedirectTargets.PathOf(target, virtualDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries)) is not { } names)
+            return texts.TargetAboveRoot(where);
+        return names.Count > 0 && app.TakesPath(names[0]) ? texts.TargetIsAppAddress(where) : null;
     }
 }

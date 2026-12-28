@@ -232,7 +232,7 @@ Requests run at the same time, and a check is only worth something if what it ch
 | Headers of every answer | `src/Notes/Extensions/SecurityHeaders.cs` |
 | The options and password of an archive | `src/Notes/Features/Components/Archive/ArchiveOptions.cs`, `ArchiveHandler.cs` |
 | Options: their values, a block of them, redirects' short names and targets | `src/Notes/Features/Preferences/Options/*` (`OptionSettings`, `OptionsParser`, `RedirectTargets`, `NewNameFormat`) |
-| Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`; `EntryOptions.IsKeywordIn`, asked by `CreateHandler`, `UploadHandler` and `TransferPlanner` |
+| Redirects where they are saved (a short name that names an entry, a target above the root or at the app's addresses), and new entries named like a short name | `src/Notes/Features/Redirects/RedirectChecks.cs`, for a single one that is created `RedirectCreator`; `EntryOptions.IsShortNameIn`, asked by `NewEntryCreator`, `UploadHandler` and `TransferPlanner` |
 | Keywords, their names, the directories of `includeFrom` | `src/Notes/Features/Keywords/*` (`KeywordsParser`, `KeywordNames`, `KeywordSources`) |
 | References in a file, and the files put in place in it | `src/Notes/Features/Markdown/References/*` (`EntryReference`, `ReferenceParser`, `InplaceFiles`) |
 | Fields in a file | `src/Notes/Features/Markdown/Fields/*` (`WrittenFields` finds them, `FieldsRenderer` shows them, `ItemValues` by their types) |

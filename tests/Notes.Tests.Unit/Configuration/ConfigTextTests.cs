@@ -422,4 +422,71 @@ public sealed class ConfigTextTests
         Assert.DoesNotContain(hash[7..], hidden);
         Assert.Equal(3, hidden.Split(ConfigText.HiddenHash).Length - 1);
     }
+
+    [Theory]
+    // No options yet, none that are redirects, and some
+    [InlineData("""
+        {
+            // keep
+            "gitignore": false, "files": []
+        }
+        """)]
+    [InlineData("""
+        {
+            "options": {}, // keep
+            "gitignore": false, "files": []
+        }
+        """)]
+    [InlineData("""
+        {
+            "options": {
+                "zoom": 120 // keep
+            },
+            "gitignore": false, "files": []
+        }
+        """)]
+    [InlineData("""
+        {
+            "options": { "redirects": { "old": "/a" /* keep */ } },
+            "gitignore": false, "files": []
+        }
+        """)]
+    [InlineData("""
+        {
+            "options": {
+                "redirects": {
+                    // keep
+                    "old": "/a",
+                    "Plan": null
+                }
+            },
+            "gitignore": false, "files": []
+        }
+        """)]
+    public void A_redirect_is_set_and_everything_else_stays(string text)
+    {
+        const string redirect = "{ \"to\": \"/b\", \"listed\": true }";
+        text = text.ReplaceLineEndings("\n");
+
+        string? once = ConfigText.SetRedirect(text, "plan", redirect, replaced: text.Contains("\"Plan\"") ? "Plan" : null);
+        AssertValidConfig(once);
+        string? twice = ConfigText.SetRedirect(once!, "ü & co", redirect);
+        AssertValidConfig(twice);
+
+        Assert.Contains("keep", twice);
+        Assert.DoesNotContain("Plan", twice);
+        FolderConfig config = ConfigParser.ParseFolder(twice!, existingFiles: null).Value!;
+        Assert.Equal(text.Contains("\"old\"") ? ["old", "plan", "ü & co"] : ["plan", "ü & co"], config.Options.Redirects.Keys.Order(StringComparer.Ordinal));
+        Assert.True(config.Options.Redirects["plan"] is { To: "/b", Listed: true });
+    }
+
+    [Fact]
+    public void The_first_redirect_gets_a_line_of_its_own_and_so_do_the_next()
+    {
+        const string text = "{\n    \"options\": {},\n    \"files\": []\n}";
+
+        string? first = ConfigText.SetRedirect(text, "a", "\"/a\"");
+        Assert.Equal("{\n    \"options\": {\n        \"redirects\": {\n            \"a\": \"/a\"\n        }\n    },\n    \"files\": []\n}", first);
+        Assert.Contains("\n            \"b\": \"/b\",\n            \"a\": \"/a\"\n        }", ConfigText.SetRedirect(first!, "b", "\"/b\""));
+    }
 }

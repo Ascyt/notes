@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace Notes.Features.EntryActions;
 
@@ -12,4 +13,20 @@ public sealed record EntryRequest(HttpContext Context, string VirtualPath, strin
     public HttpRequest Request => Context.Request;
     public HttpResponse Response => Context.Response;
     public bool IsRoot => VirtualPath == "";
+
+    /// <summary>The JSON in the body, or null if it is none that can be read as that.</summary>
+    public async Task<T?> ReadJsonAsync<T>() where T : class
+    {
+        // (ReadFromJsonAsync throws something other than a JsonException for a body that isn't sent as JSON)
+        if (!Request.HasJsonContentType())
+            return null;
+        try
+        {
+            return await Request.ReadFromJsonAsync<T>();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

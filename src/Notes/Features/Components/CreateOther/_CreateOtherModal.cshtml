@@ -1,0 +1,64 @@
+@model _CreateOtherModal
+@inject CreateOtherTexts Texts
+
+@{
+    // (Whoever may not define fields can still make a list with those of the list that this is)
+    bool onlyFromAbove = Model.IsInList && !Model.CanChangeConfiguration;
+}
+
+@* What to create, and the fields of each choice, of which _CreateOtherModal.ts shows one at a time *@
+<modal id="create-other-modal" title="@Texts.CreateOther" close-label="@Texts.Cancel">
+    <div class="modal-body">
+        <div data-choice>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary col py-3" key="r" data-choose="redirect">
+                    <i class="fa-solid fa-share"></i> @Texts.RedirectTo
+                </button>
+                <button type="button" class="btn btn-outline-secondary col py-3" key="l" data-choose="list"
+                    action-label="@Texts.List" disabled-reason="@Model.ListDeniedReason">
+                    <i class="fa-solid fa-table-list"></i> @Texts.List
+                </button>
+            </div>
+        </div>
+
+        <form id="create-redirect-form" data-create="redirect" data-title="@Texts.RedirectTo" autocomplete="off" novalidate hidden>
+            <div class="mb-3">
+                <label class="form-label" for="create-redirect-to">@Texts.Target</label>
+                <input type="text" class="form-control" id="create-redirect-to" name="to" spellcheck="false" autocapitalize="off"
+                    aria-describedby="create-redirect-to-help"/>
+                <div id="create-redirect-to-help" class="form-text">@Texts.TargetHelp</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="create-redirect-name">@Texts.ShortName</label>
+                <input type="text" class="form-control" id="create-redirect-name" name="shortName" spellcheck="false" autocapitalize="off"/>
+            </div>
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="create-redirect-only-for-me" name="onlyForMe" checked="@(!Model.CanChangeConfiguration)"
+                    disabled="@(!Model.CanChangeConfiguration)" aria-describedby="@(Model.CanChangeConfiguration ? null : "create-redirect-only-for-me-reason")"/>
+                <label class="form-check-label" for="create-redirect-only-for-me">@Texts.OnlyForMe</label>
+                @if (!Model.CanChangeConfiguration)
+                {
+                    <div id="create-redirect-only-for-me-reason" class="form-text mt-0">@Texts.OnlyForMeReason</div>
+                }
+            </div>
+        </form>
+
+        <form id="create-list-form" data-create="list" data-title="@Texts.List" autocomplete="off" novalidate hidden>
+            <label class="form-label" for="create-list-fields-from">@Texts.FieldsFrom</label>
+            <input type="text" class="form-control" id="create-list-fields-from" name="fieldsFrom" value="@(Model.IsInList ? ListCreator.FromAbove : "")"
+                readonly="@onlyFromAbove" spellcheck="false" autocapitalize="off" aria-describedby="create-list-fields-from-help"/>
+            <div id="create-list-fields-from-help" class="form-text">@(onlyFromAbove ? Texts.OnlyFieldsFromAbove : Texts.FieldsFromHelp)</div>
+        </form>
+
+        <div class="alert alert-danger small mt-3 mb-0" role="alert" data-problem hidden></div>
+        @Html.AntiForgeryToken()
+        <script-texts id="create-other-texts" texts="@Texts"/>
+    </div>
+    <modal-footer cancel-label="@Texts.Cancel">
+        <button type="button" class="btn btn-outline-secondary order-first me-auto" key="!b" data-back hidden>@Texts.Back</button>
+        <button type="submit" class="btn btn-primary" data-submit hidden>
+            <button-icon icon="fa-solid fa-plus" small/>
+            @Texts.Create
+        </button>
+    </modal-footer>
+</modal>
