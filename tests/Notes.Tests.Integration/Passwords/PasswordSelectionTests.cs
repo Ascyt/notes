@@ -61,6 +61,20 @@ public sealed class PasswordSelectionTests(NotesAppFactory app) : PasswordTest(a
     }
 
     [Fact]
+    public async Task A_locked_selection_is_not_pinned_before_its_password_is_given()
+    {
+        JsonNode selection = await SelectAsync("safe");
+        string before = Tree.Snapshot();
+
+        foreach (string whom in new[] { "me", "everyone" })
+            await AssertPasswordRequired("/safe",
+                await Client.PostJsonAsync(Users.Alice, "/?pin=" + whom, new { version = (long)selection["version"]! }));
+
+        Assert.Equal(before, Tree.Snapshot());
+        Assert.DoesNotContain("id=\"pinned-group\"", await BodyOf(await Client.GetAsync(Users.Alice, "/")));
+    }
+
+    [Fact]
     public async Task Once_unlocked_it_is_no_longer_locked_but_unlocked()
     {
         _ = await SelectAsync("safe");

@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Notes.Features.Components.Pinning;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
@@ -13,8 +15,9 @@ namespace Notes.Features.Components.Selection;
 /// <param name="Zipped">The addresses of the selected archived folders that are zipped now (and not locked).</param>
 /// <param name="Unzipped">The addresses of the selected archived folders that are unzipped now (and not locked).</param>
 /// <param name="Unlocked">The addresses of the selected entries whose own password is unlocked now.</param>
+/// <param name="Pin">What can be done with their pins, if they are all in the same directory; otherwise null.</param>
 public sealed record SelectionStatus(IReadOnlyList<string> Locked, IReadOnlyList<string> Unlock, IReadOnlyList<string> Zipped,
-    IReadOnlyList<string> Unzipped, IReadOnlyList<string> Unlocked)
+    IReadOnlyList<string> Unzipped, IReadOnlyList<string> Unlocked, PinOffer? Pin = null)
 {
     public static SelectionStatus None { get; } = new([], [], [], [], []);
 }
@@ -28,10 +31,11 @@ public sealed record SelectionView(long Version, bool Busy, IReadOnlyList<string
 }
 
 /// <summary>Tells the <see cref="SelectionStatus"/> of selected entries, inside a request (the unlocks are those of its browser).</summary>
-public sealed class SelectionStatusReader(IPathService path, PasswordLocks passwordLocks, PasswordGate gate, ArchivedFolders archives)
+public sealed class SelectionStatusReader(IPathService path, PasswordLocks passwordLocks, PasswordGate gate, ArchivedFolders archives,
+    PinOffers pinOffers)
 {
-    /// <summary>Of the selected entries (virtual paths). Those that are gone are left out.</summary>
-    public SelectionStatus Of(IReadOnlyList<string> virtualPaths)
+    /// <summary>Of the entries the user selected (virtual paths). Those that are gone are left out.</summary>
+    public SelectionStatus Of(ClaimsPrincipal user, IReadOnlyList<string> virtualPaths)
     {
         if (virtualPaths.Count == 0)
             return SelectionStatus.None;
@@ -41,6 +45,7 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
         List<string> locked = [], zipped = [], unzipped = [], unlocked = [];
         List<string> unlock = [];
         HashSet<string> asked = new(StringComparer.OrdinalIgnoreCase);
+        List<PinnableEntry> pinnable = [];
         foreach (string virtualPath in virtualPaths)
         {
             if (path.ToPhysicalPath(virtualPath) is not { } physical)
@@ -48,6 +53,7 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
             bool isDirectory = Directory.Exists(physical);
             if (!isDirectory && !File.Exists(physical))
                 continue;
+            pinnable.Add(new PinnableEntry(physical, isDirectory));
 
             string address = VirtualPaths.ToAddress(virtualPath);
             if (passwordLocks.FirstLocked(physical) is { } protection)
@@ -76,6 +82,17 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
 
         // Outermost first: unlocking a folder above may unlock what is below it too
         unlock.Sort((a, b) => a.Length.CompareTo(b.Length));
-        return new SelectionStatus(locked, unlock, zipped, unzipped, unlocked);
+        return new SelectionStatus(locked, unlock, zipped, unzipped, unlocked, AreInOneDirectory(virtualPaths) ? pinOffers.For(user, pinnable) : null);
     }
+
+    private static bool AreInOneDirectory(IReadOnlyList<string> virtualPaths)
+    {
+        ReadOnlySpan<char> directory = ParentOf(virtualPaths[0]);
+        foreach (string virtualPath in virtualPaths)
+            if (!ParentOf(virtualPath).Equals(directory, StringComparison.OrdinalIgnoreCase))
+                return false;
+        return true;
+    }
+
+    private static ReadOnlySpan<char> ParentOf(string virtualPath) => virtualPath.AsSpan(0, Math.Max(0, virtualPath.LastIndexOf('/')));
 }

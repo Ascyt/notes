@@ -47,7 +47,7 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
         if (userId is null || !MayReadTheRoot(request.User))
             return Task.FromResult<IActionResult>(new NotFoundResult());
 
-        return Task.FromResult<IActionResult>(Answer(selection.Get(userId)));
+        return Task.FromResult<IActionResult>(Answer(request.User, selection.Get(userId)));
     }
 
     public async Task<IActionResult> PostAsync(EntryRequest entryRequest)
@@ -96,11 +96,11 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
 
         return result is null
             ? new ConflictObjectResult(texts.TransferInProgress)
-            : Answer(result);
+            : Answer(user, result);
     }
 
-    private JsonResult Answer(SelectionSnapshot snapshot)
-        => new(SelectionView.Of(snapshot, status.Of(snapshot.Paths)));
+    private JsonResult Answer(ClaimsPrincipal user, SelectionSnapshot snapshot)
+        => new(SelectionView.Of(snapshot, status.Of(user, snapshot.Paths)));
 
     /// <summary>
     /// The entries that can be selected among the paths: those the user may open, also where a password of their own locks them (the card then offers to

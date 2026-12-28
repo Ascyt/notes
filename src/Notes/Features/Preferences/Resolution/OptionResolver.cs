@@ -52,6 +52,18 @@ public sealed class OptionResolver(EntryLocations locations, FolderConfigStore c
         return new EntryOnlyOptions(title.Value?.GetValue<string>(), pinned.Value?.GetValue<bool>() == true);
     }
 
+    /// <summary>Whether the entry itself is pinned, and by which layers.</summary>
+    public EntryPin PinOf(string physicalPath, bool isDirectory, UserPreferences? user)
+    {
+        Step own = StepsOf(physicalPath, isDirectory, ownOnly: true)[0];
+        ResolvedSetting pinned = Decide(OptionSettings.Find(OptionSettings.Pinned)!, [own], user, address: null);
+        return new EntryPin(pinned.Value?.GetValue<bool>() == true, pinned.Source == OptionSource.Forced, PinIn(own.Options) == true,
+            PinIn(user?.OptionsOf(own.VirtualPath)));
+
+        static bool? PinIn(OptionsBlock? block)
+            => block is not null && block.TryGet(OptionSettings.Pinned, out JsonNode? value) ? value?.GetValue<bool>() == true : null;
+    }
+
     /// <summary>
     /// What the forced options of the entry say about each setting they set (and only those), for checking the options of an address against.
     /// </summary>

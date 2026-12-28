@@ -8,6 +8,7 @@ using Notes.Features.Components.CreateOther;
 using Notes.Features.Components.Delete;
 using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Components.Download;
+using Notes.Features.Components.Pinning;
 using Notes.Features.Components.Rename;
 using Notes.Features.Components.Selection;
 using Notes.Features.Components.Toast;
@@ -37,6 +38,7 @@ public static class ComponentServices
         _ = services.AddSingleton<IUploadService, UploadService>();
         _ = services.AddSingleton<UploadedArchiveUnzipper>();
         _ = services.AddSingleton<SelectionStatusReader>();
+        _ = services.AddSingleton<PinOffers>().AddSingleton<PinWriter>().AddSingleton<SelectionPinner>();
         _ = services.AddSingleton<Operations.StorageOperations>();
         _ = services.AddSingleton<Operations.OngoingWork>();
         _ = services.AddHostedService(provider => provider.GetRequiredService<Operations.OngoingWork>());
@@ -65,6 +67,7 @@ public static class ComponentServices
         services.TryAddSingleton<CreateOtherTexts>();
         services.TryAddSingleton<ToastTexts>();
         services.TryAddSingleton<SelectionTexts>();
+        services.TryAddSingleton<PinTexts>();
         services.TryAddSingleton<UploadTexts>();
         services.TryAddSingleton<TransferTexts>();
         services.TryAddSingleton<ArchiveTexts>();
@@ -90,6 +93,8 @@ public static class ComponentServices
         return services
             .AddEntryAction<SelectionHandler>()
             .AddEntryAction<TransferHandler>()
+            .AddEntryAction<PinHandler>()
+            .AddEntryAction<UnpinHandler>()
             .AddEntryAction<DownloadHandler>()
             .AddEntryAction<ArchiveHandler>()
             .AddEntryAction<UploadHandler>()

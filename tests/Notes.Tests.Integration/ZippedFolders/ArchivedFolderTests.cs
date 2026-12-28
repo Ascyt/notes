@@ -835,4 +835,30 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
         Assert.Contains("class=\"reference\">themore</a>", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md")));
     }
+
+    [Fact]
+    public async Task It_is_pinned_for_everyone_beside_its_archive_whether_it_is_zipped_or_not()
+    {
+        await ArchiveVaultAsync();
+        foreach (bool isZipped in new[] { false, true })
+        {
+            if (isZipped)
+            {
+                AdvancePastIdle();
+                await RunZipJobAsync();
+            }
+            Assert.Equal(isZipped, Archives.IsZipped(Outer));
+            // (Not kept as long as that takes)
+            SelectionSnapshotDto selection = await SelectAsync(Users.Admin, "docs/vault");
+
+            await AssertStatus(HttpStatusCode.NoContent, await Client.PostJsonAsync(Users.Admin, "/docs?pin=everyone", new { version = selection.Version }));
+            Assert.Contains("\"pinned\": true", Tree.ReadConfig("docs/vault"));
+            Assert.Contains("id=\"pinned-group\"", await BodyOf(await Client.GetAsync(Users.Alice, "/docs")));
+            Assert.Equal(isZipped, Archives.IsZipped(Outer));
+
+            await AssertStatus(HttpStatusCode.NoContent, await Client.PostJsonAsync(Users.Admin, "/docs?unpin=everyone", new { version = selection.Version }));
+            Assert.DoesNotContain("\"pinned\"", Tree.ReadConfig("docs/vault"));
+        }
+        Assert.Equal("inside", await ContentsOf(Users.Alice, "/docs/vault/note.md"));
+    }
 }

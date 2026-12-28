@@ -79,14 +79,14 @@ Before anything is copied, moved or deleted, everything is checked; if something
 
 ### Pinning
 
-If everything that is selected is in the directory that is shown, the card also has **Pin...**, which lists the entries under [Pinned](../preferences/listing.md#pinned), at the top. If any of them is pinned already, it has **Unpin...** instead, which unpins those that are.
+If everything that is selected is in the directory that is shown, the card also has **Pin...** (Shift+P), which lists the entries under [Pinned](../preferences/listing.md#pinned), at the top. If any of them is pinned already, it has **Unpin...** instead, which unpins those that are. The entries stay selected.
 
-Both open a menu that asks for whom:
+Both open a menu that asks for whom (Enter takes the first, the arrow keys lead to the other):
 
 - **For me** saves it in the user's own preferences. Unpinning something that is pinned for everyone this way only takes it away from the top of one's own listing.
 - **For everyone** saves it in the configuration of the entries. Whoever unpinned one of them only for themselves before still doesn't see it at the top.
 
-Where only one of the two can be done, there is no menu: the button is **Pin for me** or **Unpin for me**. That is so if the configuration of any of the entries may not be changed, and for unpinning also if none of them is pinned for everyone. An entry whose pin the configuration [forces](../preferences/layers.md#the-layers) can't be changed here, and the button says so.
+Where only one of the two can be done, there is no menu: the button is **Pin for me** or **Unpin for me**. That is so if the configuration of any of the entries may not be changed (a file's is in its directory's, a directory has its own), and for unpinning also if none of them is pinned for everyone. An entry whose pin the configuration [forces](../preferences/layers.md#the-layers) can't be changed here, and the button says so.
 
 ### Selecting redirects
 

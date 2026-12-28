@@ -28,10 +28,9 @@ Also:
 
 ### Creating something else, pinning, and selecting redirects
 
-Specified in [Organizing](../usage/organizing.md#creating-something-else) and [Redirects](../preferences/redirects.md#without-writing-json), with who may do what in the [security specification](security-specification.md). Built so far: **Create other...** with **Redirect to...** and **List...**. Not built yet, in the order they are planned:
+Specified in [Organizing](../usage/organizing.md#creating-something-else) and [Redirects](../preferences/redirects.md#without-writing-json), with who may do what in the [security specification](security-specification.md). Built so far: **Create other...** with **Redirect to...** and **List...**, and **[pinning](../usage/organizing.md#pinning)** entries from the card of the selection. Not built yet:
 
-1. **[Pinning](../usage/organizing.md#pinning)** entries from the card of the selection (`pin`, `unpin`).
-2. **[Selecting redirects](../usage/organizing.md#selecting-redirects)**: to delete, pin, copy and move them. Until then they have no boxes.
+1. **[Selecting redirects](../usage/organizing.md#selecting-redirects)**: to delete, pin, copy and move them. Until then they have no boxes.
 
 ### References and keywords
 

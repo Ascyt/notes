@@ -42,6 +42,13 @@ public sealed record ResolvedSetting(string Name, JsonNode? Value, OptionSource 
 /// <param name="Title">The title that is set, or null where it is automatic (the Markdown title, else the name).</param>
 public sealed record EntryOnlyOptions(string? Title, bool Pinned);
 
+/// <summary>Whether an entry is pinned, and what decides it (<see cref="OptionResolver.PinOf"/>), for changing it.</summary>
+/// <param name="IsPinned">For the user.</param>
+/// <param name="IsForced">Whether the forced options decide it, which nobody can change but in the configuration.</param>
+/// <param name="IsPinnedForEveryone">Whether the options of the configuration pin it, whatever the user set.</param>
+/// <param name="IsPinnedByUser">What the user's own preferences set (automatic is not pinned), or null if they set nothing.</param>
+public sealed record EntryPin(bool IsPinned, bool IsForced, bool IsPinnedForEveryone, bool? IsPinnedByUser);
+
 /// <summary>A short name of a directory, and where it comes from.</summary>
 public sealed record ResolvedRedirect(string ShortName, Redirect Redirect, OptionSource Source);
 

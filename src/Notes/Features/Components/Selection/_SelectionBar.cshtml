@@ -1,5 +1,7 @@
+@using Notes.Features.Components.Pinning
 @model _SelectionBar
 @inject SelectionTexts Texts
+@inject PinTexts PinTexts
 
 @* The card at the bottom of a directory listing, and the script behind all of the selecting: the checkboxes of the listing
    (.entry-row with a .entry-select, and a .entry-select-all above each group of them: rows of the tables, tiles of the media) are plain
@@ -39,6 +41,7 @@
             <button type="button" id="selection-move" class="btn btn-sm btn-outline-primary d-none" data-key="+v" data-label="@Texts.MoveHere">
                 <i class="fa-solid fa-arrow-right-to-bracket"></i> @Texts.MoveHere
             </button>
+            <partial name="/Features/Components/Pinning/_PinButton.cshtml" model="new _PinButton()"/>
             @* Delete and Download are icons only (their label is the tooltip): their icons say what they do *@
             <button type="button" id="selection-delete" class="btn btn-sm btn-outline-secondary btn-danger-on-hover d-none" data-key="Delete"
                 data-label="@Texts.Delete" aria-label="@Texts.Delete" title="@Texts.Delete">
@@ -62,5 +65,7 @@
 @* What the selection is when the page is made, for the script *@
 <script type="application/json" id="selection-state">@Json.Serialize(SelectionView.Of(Model.Selection, Model.Status))</script>
 <script-texts id="selection-texts" texts="@Texts"/>
+<script-texts id="pin-texts" texts="@PinTexts"/>
 <script component-asset="@_SelectionBar.DragScript"></script>
+<script component-asset="@_PinButton.Script"></script>
 <script component-asset="@_SelectionBar.Script"></script>

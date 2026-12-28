@@ -742,6 +742,29 @@ interface SelectionDrag {
 
 declare var selectionDrag: SelectionDrag;
 
+/** What the card of the selection offers to do with the pins of what is selected (PinOffer). */
+interface PinOffer {
+    /** Whether it unpins those that are pinned; otherwise it pins all of them. */
+    unpins: boolean;
+    forEveryone: boolean;
+    /** Whether the configuration forces one of them, so that it can't be done. */
+    forced: boolean;
+}
+
+/** Pinning the selection (_PinButton.ts), for the card of the selection (_SelectionBar.ts). */
+interface SelectionPin {
+    /** Null: there is nothing to pin here. */
+    render(offer: PinOffer | null, disabledReason: string | null): void;
+    bind(options: {
+        /** The version of the selection, once the server has all changes of it. */
+        version(): Promise<number>;
+        /** Loads the listing again, with the selection as it is. */
+        reload(message: string): void;
+    }): void;
+}
+
+declare var selectionPin: SelectionPin;
+
 /**
  * How far a view of a file is scrolled, as the line of its text at the top of the view, with the part of it scrolled past (12.5: halfway
  * through line 12, counted from 1), for file-scroll-memory.ts. Null while the view isn't shown.

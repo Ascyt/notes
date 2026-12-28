@@ -2,7 +2,7 @@ using Notes.Features.Preferences.Options;
 
 namespace Notes.Features.Configuration;
 
-// The options of a folder as they are changed one by one, without its editor (docs/preferences/redirects.md, Without writing JSON).
+// The options of a folder or a file as they are changed one by one, without their editor (docs/preferences/redirects.md, Without writing JSON).
 public static partial class ConfigText
 {
     /// <summary>
@@ -23,6 +23,34 @@ public static partial class ConfigText
             && WithProperty(options, OptionSettings.Redirects, changedRedirects) is { } changedOptions
                 ? WithProperty(text, ConfigParser.OptionsKey, changedOptions)
                 : null;
+    }
+
+    /// <summary>
+    /// The text with the option in the <c>options</c> of the folder, or of the entry of a file, set to the value (as JSON), or without it for null.
+    /// Nothing else changes, comments included, but for the <c>options</c> of a file that have nothing in them any more, which go. Null if the text
+    /// can't be edited.
+    /// </summary>
+    /// <param name="file">The name of the file, or null for the folder.</param>
+    /// <param name="setting">A setting that isn't inside of another (<c>pinned</c>, not <c>ordering.by</c>).</param>
+    public static string? SetOption(string text, string? file, string setting, string? value)
+    {
+        string entry = file is null ? text : GetFileBody(text, file) ?? "{}";
+        string options = GetProperty(entry, ConfigParser.OptionsKey) ?? "{}";
+        if (value is null && GetProperty(options, setting) is null)
+            return FileNames(text) is null ? null : text;
+
+        string? changed = value is null ? RemoveProperties(options, [setting]) : SetProperty(options, setting, value);
+        if (changed is null)
+            return null;
+        if (IsEmptyObject(changed))
+        {
+            if (file is not null)
+                return RemoveProperties(entry, [ConfigParser.OptionsKey]) is { } rest ? SetFileBody(text, file, IsEmptyObject(rest) ? "{}" : rest) : null;
+            changed = "{}";
+        }
+        return SetProperty(entry, ConfigParser.OptionsKey, Indented(entry, ConfigParser.OptionsKey, changed)) is not { } changedEntry ? null
+            : file is null ? changedEntry
+            : SetFileBody(text, file, changedEntry);
     }
 
     /// <summary>The object with the property, which gets a line of its own if it is the first one.</summary>

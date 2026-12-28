@@ -37,6 +37,10 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public EntryOnlyOptions EntryOnlyFor(ClaimsPrincipal user, string physicalPath, bool isDirectory)
         => resolver.ResolveEntryOnly(physicalPath, isDirectory, PreferencesOf(user));
 
+    /// <summary>Whether the entry itself is pinned for the user, and by which layers.</summary>
+    public EntryPin PinOf(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+        => resolver.PinOf(physicalPath, isDirectory, PreferencesOf(user));
+
     /// <summary>The redirects of the directory (physical path) for the user.</summary>
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(ClaimsPrincipal user, string physicalDirectory)
         => resolver.RedirectsOf(physicalDirectory, PreferencesOf(user));

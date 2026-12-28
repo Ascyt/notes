@@ -489,4 +489,35 @@ public sealed class ConfigTextTests
         Assert.Equal("{\n    \"options\": {\n        \"redirects\": {\n            \"a\": \"/a\"\n        }\n    },\n    \"files\": []\n}", first);
         Assert.Contains("\n            \"b\": \"/b\",\n            \"a\": \"/a\"\n        }", ConfigText.SetRedirect(first!, "b", "\"/b\""));
     }
+
+    [Theory]
+    [InlineData("""{ "options": {}, "files": [] }""", null, """{ "options": { "pinned": true }, "files": [] }""")]
+    [InlineData("""{ "options": { "zoom": 120 /* keep */ }, "files": [] }""", null, """{ "options": { "pinned": true, "zoom": 120 /* keep */ }, "files": [] }""")]
+    [InlineData("""{ "files": [{ "name": "a.md" }] }""", "a.md", """{ "files": [{ "name": "a.md", "options": { "pinned": true } }] }""")]
+    [InlineData("""{ "files": [{ "name": "a.md", "options": { "title": "A" } }] }""", "a.md", """{ "files": [{ "name": "a.md", "options": { "pinned": true, "title": "A" } }] }""")]
+    [InlineData("""{ "files": [{ "name": "a.md", "options": { "pinned": false } }] }""", "a.md", """{ "files": [{ "name": "a.md", "options": { "pinned": true } }] }""")]
+    public void An_option_is_set_for_a_folder_or_a_file(string text, string? file, string expected)
+        => Assert.Equal(JsonOf(expected), JsonOf(ConfigText.SetOption(text, file, "pinned", "true")!));
+
+    [Theory]
+    [InlineData("""{ "options": { "pinned": true }, "files": [] }""", null, """{ "options": {}, "files": [] }""")]
+    [InlineData("""{ "options": { "zoom": 120, "pinned": true }, "files": [] }""", null, """{ "options": { "zoom": 120 }, "files": [] }""")]
+    [InlineData("""{ "files": [{ "name": "a.md", "options": { "pinned": true } }] }""", "a.md", """{ "files": [{ "name": "a.md" }] }""")]
+    [InlineData("""{ "files": [{ "name": "a.md", "options": { "pinned": true, "title": "A" } }] }""", "a.md", """{ "files": [{ "name": "a.md", "options": { "title": "A" } }] }""")]
+    [InlineData("""{ "files": [] }""", null, """{ "files": [] }""")]
+    [InlineData("""{ "files": [] }""", "a.md", """{ "files": [] }""")]
+    public void An_option_is_taken_away_from_a_folder_or_a_file(string text, string? file, string expected)
+        => Assert.Equal(JsonOf(expected), JsonOf(ConfigText.SetOption(text, file, "pinned", null)!));
+
+    [Fact]
+    public void Setting_an_option_and_taking_it_away_leaves_the_text_and_its_comments_as_they_were()
+    {
+        const string text = "{\n    // folder\n    \"options\": {\n        // zoom\n        \"zoom\": 120\n    },\n    \"files\": [\n"
+                            + "        { \"name\": \"a.md\" }, // a\n        { \"name\": \"b.md\" }\n    ]\n}\n";
+        foreach (string? file in new[] { null, "a.md", "b.md" })
+            Assert.Equal(text, ConfigText.SetOption(ConfigText.SetOption(text, file, "pinned", "true")!, file, "pinned", null));
+    }
+
+    private static string JsonOf(string text)
+        => System.Text.Json.Nodes.JsonNode.Parse(text, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.ToJsonString();
 }

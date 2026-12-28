@@ -5,3 +5,17 @@
   width: 8rem;
   height: 0.5rem;
 }
+
+// On a phone the buttons often take a line of their own: what closes the card stays beside the count, instead of coming after them
+@media (max-width: 575.98px) {
+  #selection-bar .card-body {
+    position: relative;
+    padding-right: 2.75rem !important;
+  }
+
+  #selection-clear {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+}

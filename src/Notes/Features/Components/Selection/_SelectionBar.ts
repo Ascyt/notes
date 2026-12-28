@@ -11,6 +11,8 @@
         zipped: string[];
         unzipped: string[];
         unlocked: string[];
+        /** What can be done with their pins, if they are all in the same directory. */
+        pin?: PinOffer | null;
     }
 
     // The selection as the server last said it
@@ -134,6 +136,8 @@
         setButtonDisabled(moveButton, lockedReason || createDeniedReason || removeDeniedReason);
         setButtonDisabled(deleteButton, lockedReason || removeDeniedReason);
         setButtonDisabled(downloadButton, lockedReason);
+        // (Only here, where what it does is seen)
+        selectionPin.render(allHere ? status.pin ?? null : null, lockedReason);
     }
 
     // (A page made before there was a status, or an answer without one, has nothing special selected)
@@ -440,6 +444,14 @@
 
     // (For what else changes the listing: _EntriesInWork.ts)
     window.reloadKeepingSelection = reloadKeepingSelection;
+
+    selectionPin.bind({
+        version: async () => {
+            await queue;
+            return state.version;
+        },
+        reload: message => reloadKeepingSelection(message, 'success')
+    });
 
     // Asks for each password in turn (the dialog of _PasswordModal.ts), the outermost first; closing the dialog stops there
     unlockButton.addEventListener('click', async function () {

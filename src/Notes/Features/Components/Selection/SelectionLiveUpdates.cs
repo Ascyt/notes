@@ -37,6 +37,6 @@ public sealed class SelectionLiveUpdates(ISelectionService selection, SelectionS
         SelectionSnapshot snapshot = (hasOne ? selection.Peek(connection.UserId!) : null) ?? SelectionSnapshot.Empty;
         if (snapshot.Work is { } work)
             snapshot = snapshot with { Work = operations.StatusFor(connection.User, work, tree) };
-        return SelectionView.Of(snapshot, status.Of(snapshot.Paths));
+        return SelectionView.Of(snapshot, status.Of(connection.User, snapshot.Paths));
     }
 }
