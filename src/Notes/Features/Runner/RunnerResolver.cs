@@ -93,6 +93,10 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
         => path.ToPhysicalPath(virtualPath) is { } physicalPath && Directory.Exists(physicalPath) && tree.CanOpen(user, physicalPath)
            && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
 
+    /// <summary>What is in the directory that the user may open, as the listing shows it and in its order; nothing if they can't go into it.</summary>
+    public IReadOnlyList<RunnerCandidate> OpenableIn(ClaimsPrincipal user, string virtualDirectory)
+        => CanGoInto(user, virtualDirectory) ? CandidatesIn(user, virtualDirectory, withPasswordLocked: false) ?? [] : [];
+
     /// <summary>
     /// The entries of the directory the user may go to, as the listing shows them (directories, lists, files, media, each in the order of the listing,
     /// the pinned first, see <see cref="ListingArranger"/>), by their titles, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.

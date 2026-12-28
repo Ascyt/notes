@@ -54,6 +54,7 @@ A value the option doesn't take is refused with 400, and so is one that differs 
 | `listdef` | Directory, *action* | Its [definition](../administration/lists.md), which makes it a list: the page (`GET`), saving it (`POST`), deleting it (`DELETE`). The dialog that asks before that is `fragment=delete-list-definition`. Saved with `items=change`, the items [follow the change](../administration/lists.md#changing-the-items-too), and `deleteValues=fax,pager` names the removed fields whose values are deleted too. With `Prefer: respond-async`, that goes on [after the answer](storage-operations.md#going-on-without-the-page) (202). |
 | `definitionChanges` (`POST`) | Directory, *action* | What saving the definition that is sent could change in the items, as the dialog that asks for it (HTML), or 204 if nothing. Nothing is saved. |
 | `references` (`POST`) | File, *action* | Where in the text that is sent [references](../usage/references.md#in-the-editors) are, and their colors, as JSON. Nothing is saved. |
+| `suggestions` (`POST`) | File, *action* | How the reference whose start is sent can [go on](../usage/references.md#suggestions), as JSON: what is before the cursor, from the last whitespace on (with the `<` or the `](` it is in, if any). |
 | `itemProblems` (`POST`) | File, *action* | Why the text that is sent doesn't follow the definition of the list the file is in, as HTML. Nothing is saved. For the file as it is, it is `fragment=item-problems`. |
 | `perms` | Entry, *action* | Its permissions, for admins: the page (`GET`), saving them (`POST`). |
 

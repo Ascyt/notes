@@ -505,6 +505,20 @@ interface EditorReferences {
 
 declare var editorReferences: EditorReferences;
 
+/** How a reference that is being typed can go on, as the server tells it (ReferenceSuggestions.cs). */
+interface ReferenceSuggestion {
+    start: number;
+    text: string;
+    kind: 'Keyword' | 'Directory' | 'File' | 'Section' | 'Variable' | 'Type';
+    detail: string | null;
+}
+
+interface ReferenceSuggestions {
+    bind(editor: MonacoCodeEditor): void;
+}
+
+declare var referenceSuggestions: ReferenceSuggestions;
+
 interface EditorToolbar {
     bindToMonaco(editor: MonacoCodeEditor): void;
     update(): void;

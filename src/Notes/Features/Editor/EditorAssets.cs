@@ -51,6 +51,9 @@ public static class EditorAssets
     /// <summary>The colors of references, in both editors.</summary>
     public const string References = "Features/Markdown/References/InEditor/editor-references.js";
 
+    /// <summary>What the code editor suggests while a reference is typed.</summary>
+    public const string ReferenceSuggestions = "Features/Markdown/References/InEditor/reference-suggestions.js";
+
     /// <summary>Folding in the code editor: the part the cursor is in, or everything.</summary>
     public const string Folding = "Features/Editor/editor-folding.js";
 

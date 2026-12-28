@@ -384,6 +384,7 @@
                 if (continuesLists) {
                     markdownLists.bindToMonaco(editor);
                     markdownBoxes.bind(editor);
+                    referenceSuggestions.bind(editor);
                 }
                 editorFolding.bind(editor);
                 if (options.language === 'markdown') {

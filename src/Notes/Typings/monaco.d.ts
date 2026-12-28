@@ -85,6 +85,10 @@ interface MonacoEditorOptions {
     fontSize?: number;
     wordBasedSuggestions?: 'off';
     quickSuggestions?: boolean;
+    /** smart: only where that changes the text. */
+    acceptSuggestionOnEnter?: 'on' | 'smart' | 'off';
+    /** selectionMode: whether a suggestion is selected when the list opens by itself. */
+    suggest?: { selectionMode?: 'always' | 'never' | 'whenTriggerCharacter' | 'whenQuickSuggestion' };
     useInlineViewWhenSpaceIsLimited?: boolean;
     originalEditable?: boolean;
     lineNumbers?: 'on' | 'off' | ((lineNumber: number) => string);
@@ -185,6 +189,26 @@ interface MonacoDiffEditor {
     updateOptions(options: MonacoEditorOptions): void;
 }
 
+/** A suggestion while typing (Monaco's CompletionItem). */
+interface MonacoCompletionItem {
+    label: { label: string; description?: string };
+    /** monaco.languages.CompletionItemKind: its icon. */
+    kind: number;
+    insertText: string;
+    /** What is replaced, up to the cursor. What is typed there is what is looked for. */
+    range: MonacoRange;
+    filterText?: string;
+    sortText?: string;
+    /** Runs once it was taken. */
+    command?: { id: string; title: string };
+}
+
+interface MonacoCompletionProvider {
+    triggerCharacters?: string[];
+    provideCompletionItems(model: MonacoModel, position: MonacoPosition, context: { triggerCharacter?: string },
+        cancelled: { onCancellationRequested(listener: () => void): unknown }): Promise<{ suggestions: MonacoCompletionItem[]; incomplete?: boolean } | null>;
+}
+
 /** How a language is colored (Monaco's IMonarchLanguage), as far as it is added to here. */
 interface MonacoMonarchLanguage {
     tokenizer: { root: unknown[]; [state: string]: unknown[] };
@@ -216,6 +240,8 @@ interface MonacoApi {
         /** The loader isn't in Monaco's own typings: it gives what colors the language. */
         getLanguages(): Array<{ id: string; loader?: () => Promise<{ language: MonacoMonarchLanguage }> }>;
         setMonarchTokensProvider(language: string, provider: MonacoMonarchLanguage): unknown;
+        CompletionItemKind: { Reference: number; Folder: number; File: number; Field: number; Variable: number; EnumMember: number };
+        registerCompletionItemProvider(language: string, provider: MonacoCompletionProvider): unknown;
         registerFoldingRangeProvider(language: string, provider: { provideFoldingRanges(model: MonacoModel): TextLines[] }): unknown;
         json: { jsonDefaults: { readonly diagnosticsOptions: object; setDiagnosticsOptions(options: object): void } };
     };

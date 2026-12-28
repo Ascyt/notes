@@ -36,7 +36,7 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
 - [The value of a field](../usage/references.md#a-field-of-the-entry) (`@johndoe#phone`) and [something about the entry](../usage/references.md#something-about-the-entry) (`@johndoe$title`).
 - The [card](../usage/references.md#the-card) of a reference.
-- Their colors [in both editors](../usage/references.md#in-the-editors).
+- Their colors [in both editors](../usage/references.md#in-the-editors), and [suggestions](../usage/references.md#suggestions) in the code editor.
 
 ### Fields, lists and the keywords button
 
@@ -67,6 +67,7 @@ Specified in [Storage operations](storage-operations.md). All of it is built.
 
 ## Where the code doesn't match the documents
 
+- [The value of a field](../usage/references.md#a-field-of-the-entry): where a heading before the field has the same name, `./john.md#phone` leads to the heading but shows the value of the field.
 - [Items that don't follow the definition](../usage/lists.md#items-that-dont-follow-the-definition): on the rendered file, the notice follows only changes that show there. An empty field that is added or removed elsewhere doesn't, so the notice is right again once the page is loaded again (the editor is always up to date).
 - [Editing preferences](../preferences/editing.md):
   - The pages of the preferences, the account page and the configuration have no simple editor (the phone icon) yet: they always open in the code editor.

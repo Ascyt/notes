@@ -173,6 +173,27 @@ A reference is colored in the code editor and in the simple editor: a keyword in
 - A change elsewhere (another file gets the keyword, or is deleted) shows with the next change of the text, or once the page is loaded again.
 - The file as [Markdown for elsewhere](commonmark.md) has no colors.
 
+### Suggestions
+
+While a reference is typed in the code editor, a list suggests how it can go on:
+
+| Typed | Suggested |
+|---|---|
+| `@` | The [keywords](../administration/keywords.md) that count in this file, with the title of their entry |
+| `./`, `../people/`, `/` | What is in that directory, with its title. After a directory is taken, what is in it follows |
+| `@johndoe#`, `./shop.md#` | The [fields](#a-field-of-the-entry) of the file with their values, and its [sections](viewing-and-editing.md#sections) |
+| `@johndoe$`, `./shop.md$` | What there is to show [about the entry](#something-about-the-entry), with what it is |
+| `@johndoe:`, `./shop.md:` | The [types](#the-three-types) |
+
+- Typing on narrows the list, also by the title: `@doe` finds `@johndoe`, whose entry is called "John Doe". Enter or Tab takes what is selected, Escape closes the list.
+- Right after one of these characters nothing is selected yet, so that Enter still starts a new line after "Ask @johndoe:". So it does where what is selected is written out already. The arrow keys select, and so does typing on.
+- Ctrl+Space opens the list anywhere, also for a keyword that starts with a letter. By itself it only opens after the characters above, not while ordinary words are typed.
+- It works in [angle brackets](#angle-brackets) and as the target of a link (`[text](@jo`) too. A keyword that [only counts in brackets](../administration/keywords.md#giving-an-entry-keywords) is put into them.
+- Characters that a path can't have as they are, such as a space, are written as in an address (`%20`).
+- Only entries are suggested that the reader may open and that are listed for them. What needs a password or is in a zipped directory isn't, nor is a keyword that two entries have, nor the short name of a redirect.
+- At most 1,000 are suggested at once. Typing on finds the others.
+- There are none in blocks of code or math, in the simple editor, and for whoever may not change the file.
+
 ## Earlier states
 
 In an [earlier state](../administration/history.md) of a file, every reference is a link (also `inplace`) as it is written, without values, found by the keywords as they are now and leading to the entry as it was then. Whether a path leads anywhere isn't looked up there.

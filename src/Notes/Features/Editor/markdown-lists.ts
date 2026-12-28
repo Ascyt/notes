@@ -132,7 +132,7 @@
         bindToMonaco(editor) {
             editor.addCommand(monaco.KeyCode.Tab, () => onTabInMonaco(editor), 'editorTextFocus && !editorReadonly && !suggestWidgetVisible && !inSnippetMode && !editorHasMultipleSelections && !editorTabMovesFocus');
 
-            // Not while a suggestion is shown, which Enter takes; with several cursors, Enter stays as it is
+            // Not while a suggestion is selected that Enter takes; with several cursors, Enter stays as it is
             editor.addCommand(monaco.KeyCode.Enter, function () {
                 const selection = editor.getSelection()!;
                 const line = editor.getModel()!.getLineContent(selection.startLineNumber);
@@ -162,7 +162,7 @@
                 }
                 editor.pushUndoStop();
                 editor.revealPosition(editor.getPosition()!);
-            }, 'editorTextFocus && !editorReadonly && !suggestWidgetVisible && !inSnippetMode && !editorHasMultipleSelections');
+            }, 'editorTextFocus && !editorReadonly && !(suggestWidgetVisible && suggestWidgetHasFocusedSuggestion && suggestionMakesTextEdit) && !inSnippetMode && !editorHasMultipleSelections');
         }
     };
 })();

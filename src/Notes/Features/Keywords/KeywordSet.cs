@@ -54,6 +54,9 @@ public sealed class KeywordSet
 
     public IReadOnlyList<char> FirstCharacters { get; }
 
+    /// <summary>All of them, those of the same name together.</summary>
+    public IEnumerable<IReadOnlyList<EntryKeyword>> ByName => _byName.Values;
+
     /// <summary>Whether the text may mention one of them: false only if it doesn't. Quick, so that most texts needn't be parsed to find out.</summary>
     public bool MayBeIn(string text) => !IsEmpty && text.AsSpan().ContainsAny(_names);
 

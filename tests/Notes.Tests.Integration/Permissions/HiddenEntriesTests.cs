@@ -44,6 +44,7 @@ public sealed class HiddenEntriesTests(NotesAppFactory app) : IntegrationTest(ap
         ("POST", "", "overwritten"),
         ("POST", "?render", "# Text"),
         ("POST", "?references", "./a.md"),
+        ("POST", "?suggestions", "./"),
         ("POST", "?config", """{ "files": [] }"""),
         ("POST", "?perms", """{ "perms": { "inherit": true }, "files": [] }"""),
         ("POST", "?rename=renamed.md", null),

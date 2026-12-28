@@ -110,6 +110,19 @@ public sealed partial record EntryReference(string Text, ReferenceType? Type, bo
         return name == "" ? null : name;
     }
 
+    /// <summary>The name of an entry as a part of a path: as it is, but for what would end the path, or mean something else in it.</summary>
+    public static string WrittenNameOf(string name)
+    {
+        string written = string.Concat(name.EnumerateRunes().Select(rune => rune.IsBmp && (!MayContain((char)rune.Value) || "#%:?".Contains((char)rune.Value))
+            ? Uri.EscapeDataString(rune.ToString()) : rune.ToString()));
+        (string withoutVariable, string? variable) = ReferenceVariables.Split(written);
+        if (variable is not null)
+            return withoutVariable + Uri.EscapeDataString(ReferenceVariables.Start.ToString()) + variable;
+        // (What is at its end would be the punctuation of the sentence. EscapeDataString leaves some of it as it is.)
+        int length = LengthWithoutPunctuation(written);
+        return written[..length] + string.Concat(written[length..].Select(character => $"%{(int)character:X2}"));
+    }
+
     /// <summary>
     /// The names from the root to what the path leads to from a directory, or null if it leads above the root or has a name that can't be one.
     /// </summary>

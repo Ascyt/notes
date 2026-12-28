@@ -157,6 +157,13 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             .Select(reference => (reference, targets[reference.Reference.In(directory)])).OrderBy(reference => reference.reference.Start)];
     }
 
+    /// <summary>The names of the sections (and fields) of a text, in order. None of one that isn't rendered, as it is too large or takes too long.</summary>
+    /// <param name="directory">The virtual path of the directory its file is in.</param>
+    public async Task<IReadOnlyList<string>> SectionsInAsync(string markdown, string directory)
+        => Encoding.UTF8.GetByteCount(markdown) > limits.MaxRenderedMarkdownBytes ? []
+            : [.. (await FindReferencesAndSectionsAsync(new MarkdownSource(markdown, directory))).Sections
+                .Where(section => section.Value.Count > 0).OrderBy(section => section.Value[0].Start).Select(section => section.Key)];
+
     /// <summary>The same for two that have the same in them.</summary>
     private static string HashOf<T>(T value)
         => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, HashedJson)));
