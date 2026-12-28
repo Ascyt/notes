@@ -56,7 +56,7 @@ The fields are in the order of the definition, with their defaults. That order i
 
 Every way the app makes a new file in the list does this, also [by an address](../development/url-parameters.md#creating-by-an-address). A file that is uploaded, copied or moved into the list stays as it is.
 
-**A new subdirectory** is a list with the same fields, which it takes from this one (see [Subdirectories of a list](../administration/lists.md#subdirectories-of-a-list)).
+**A new subdirectory** is an ordinary directory. One that is a list with the same fields is made with **Create other...** (Alt+N) and then **List...** (see [Creating something else](organizing.md#creating-something-else)).
 
 ## Items that don't follow the definition
 

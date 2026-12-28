@@ -8,6 +8,20 @@ The plus below the subdirectories creates a subdirectory (`n`), the one below th
 
 An address can do the same, for a bookmark: `/docs?new-file` makes a file in `docs` as soon as it is opened, `/docs?new-directory` a directory, and `/docs?new-directory&new-file&edit` a directory with a file in it, opened in the editor (see [URL parameters](../development/url-parameters.md#creating-by-an-address)).
 
+### Creating something else
+
+At the bottom of the listing, above what was recently opened, is **Create other...** (Alt+N), for everyone who is logged in, but not in earlier states. It opens a dialog that asks what to create. All of it is fetched when the dialog opens, so choosing something loads nothing more. What can't be created here is grayed out and says why.
+
+1. **Redirect to...** (`r`) makes a [redirect](../preferences/redirects.md) in this directory, which is listed:
+    - **Path or address**: where it leads, as in [Short names and targets](../preferences/redirects.md#short-names-and-targets).
+    - **Name**: its short name, which is also its address in the directory.
+    - **Only for me**: ticked, it goes into the user's own preferences, and only they have it. Otherwise it goes into the configuration of the directory, for everyone. Whoever may not change that configuration finds the box ticked, and it can't be unticked; the reason is next to it.
+2. **List...** (`l`) makes a directory that is a [list](lists.md), named as any new directory:
+    - **Take the fields from**: the path of another list. In a list it is `..` at first, which is that list, so that Enter makes a list with the same fields and goes to it. Elsewhere it is empty at first.
+    - Left empty, the new directory has no definition yet, and its [definition](../administration/lists.md#editing) opens (`?listdef`), to write its fields. Saving that makes it a list.
+
+Choosing one shows its fields in the same dialog, with the cursor in the first one. Enter creates it, **Back** (Alt+B) goes back to the choice, and Escape closes the dialog. If something is wrong, the dialog stays open and says what.
+
 ## Uploading
 
 The upload icon (or Alt+PageUp) opens a dialog that asks what to upload into the directory: files (`u`) or a [whole directory](#uploading-directories) (`d`). Dropping files or directories onto the page opens it too, with those in it. A list of the files shows first, and more can be added to it; how far the upload is shows below it, and stays in view while the list scrolls. Files of any size can be uploaded: they are sent in parts, up to three files at once. If the connection is lost for a moment, it goes on by itself where it stopped; after about a minute without one, it stops and says so, and Upload goes on from there. While it runs, only Cancel can be used (not Escape): it stops the upload, keeps what was uploaded and discards the file that was being sent. Closing the tab asks first.
@@ -62,6 +76,31 @@ A card at the bottom says how many entries are selected. The selection is kept w
 The page is loaded again afterwards, with the selection as it was.
 
 Before anything is copied, moved or deleted, everything is checked; if something isn't allowed, nothing happens and the message says what is in the way. Copying leaves out what may not be read.
+
+### Pinning
+
+If everything that is selected is in the directory that is shown, the card also has **Pin...**, which lists the entries under [Pinned](../preferences/listing.md#pinned), at the top. If any of them is pinned already, it has **Unpin...** instead, which unpins those that are.
+
+Both open a menu that asks for whom:
+
+- **For me** saves it in the user's own preferences. Unpinning something that is pinned for everyone this way only takes it away from the top of one's own listing.
+- **For everyone** saves it in the configuration of the entries. Whoever unpinned one of them only for themselves before still doesn't see it at the top.
+
+Where only one of the two can be done, there is no menu: the button is **Pin for me** or **Unpin for me**. That is so if the configuration of any of the entries may not be changed, and for unpinning also if none of them is pinned for everyone. An entry whose pin the configuration [forces](../preferences/layers.md#the-layers) can't be changed here, and the button says so.
+
+### Selecting redirects
+
+The [redirects](../preferences/redirects.md) of a listing have boxes too, and are selected together with entries or alone. They have no numbers; the box above **Redirects** selects all of that section. As soon as one is selected, the card counts them first ("2 redirects selected (+3 others)"), whatever else is selected, and has no Download.
+
+- **Deleting** takes the redirect away, not what it leads to.
+- **Pinning** changes the redirect itself, so it counts for whoever has the redirect. The menu is only about the entries that are selected with it; without any, the button is just **Pin** or **Unpin**.
+- **Copying and moving** ask who is to have the redirects in the new directory. **Copy here...** and **Move here...** open a menu with **Redirects for everyone** and **Redirects only for me**. Whoever may not change the configuration of the new directory has no menu: the button is **Copy here (redirects only for me)**. Entries that are selected too are copied or moved as always.
+- **They lead to the same place afterwards.** A target that is a path from the directory of the redirect (`../manual`) is written anew where that is needed.
+- **If the name is taken** in the new directory, by an entry or another redirect, nothing is copied or moved, as for entries.
+
+A redirect that is for everyone can only be changed by who may change the configuration of its directory. If one that can't be changed is selected, Pin, Move and Delete are grayed out and say why. Copying still works.
+
+### While it runs
 
 **What takes longer goes on by itself.** The page can be used again after a moment, and closed too:
 

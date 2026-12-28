@@ -9,7 +9,8 @@ A listing has these sections, each only where it has anything:
 1. **Pinned**: the entries with `pinned`, and the listed redirects with it.
 2. **Directories**, **Lists**, **Files** and **Media** (see [Browsing](../usage/browsing.md#directories) and [Lists](../usage/lists.md#in-a-listing)). In a list, its items are in a table of their own before the other files.
 3. **Redirects**: the directory's other redirects that are `listed` (see [Redirects](redirects.md#in-the-listing)).
-4. **Recently opened**: what the user opened last further down in the directory (see [Recently opened](#recently-opened)).
+4. **Create other...**, which makes [something else](../usage/organizing.md#creating-something-else) than a file or a directory. It is above what was recently opened, as that is loaded after the page and would push it down.
+5. **Recently opened**: what the user opened last further down in the directory (see [Recently opened](#recently-opened)).
 
 Below them, in low emphasis, how many entries a lock hides here, for whoever would see them otherwise (see [Locks](locks.md#what-is-told-about-a-lock)).
 
@@ -31,9 +32,18 @@ An entry with `"pinned": true` is listed under **Pinned**, at the top of the lis
 
 Under Pinned, entries are rows, as files are (also media), with directories first, then files, then media, each in the order of the listing. They keep the numbers and shortcuts of their kind, numbered first: the pinned directories are `1`, `2`, …, and the other directories go on from there.
 
-A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the short names. It has no number and can't be selected, as it is no entry.
+A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the short names. It has no number, as it is no entry.
 
 `pinned` is an option of the entry itself (*entry only*): set for `/photos`, it pins `/photos` in the root, not what is in it. As every option, it can be set in the configuration (for everyone) or in a user's preferences (for them).
+
+The card of the selection [pins and unpins](../usage/organizing.md#pinning) entries, for oneself or for everyone. It writes no more than is needed:
+
+| | For me (the user's preferences) | For everyone (`options` of the entry) |
+|---|---|---|
+| **Pin** | `true`, or nothing if the configuration pins it already: then only the user's own `false` is taken away | `true`. The user's own `false` is taken away too, so that they see what they did |
+| **Unpin** | The user's own `true` is taken away. If the configuration pins it, it is `false` | `pinned` is taken away. So is the user's own `true` |
+
+`forcedOptions` are never changed by it.
 
 ## Order
 

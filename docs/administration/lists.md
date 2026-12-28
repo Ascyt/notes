@@ -7,7 +7,7 @@ A [list](../usage/lists.md) is a directory with a definition: a file called `.li
 The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`, or `l`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
 
 - **Making a list:** in a directory without a definition, the editor has one without fields. Directly inside of another list, it has `"fieldsFrom": ".."` instead, which takes [the fields of that list](#the-fields-of-another-list). Saving it makes the directory a list. Its files stay as they are.
-- **A subdirectory that is created in a list** is a list with the same fields [from the start](#subdirectories-of-a-list).
+- **Making a new directory that is a list** is done with [**Create other...**](../usage/organizing.md#creating-something-else) below a listing, also with [the fields of the list it is in](#subdirectories-of-a-list).
 - **What can be set** below the editor (Alt+1) lists every property with its type and what it does, also those of a field.
 - **Saving** checks the text completely, says what is wrong, and saves it exactly as written. If the items could follow what changed, it [asks](#changing-the-items-too) whether they should.
 - **Making it an ordinary directory again:** the bin icon (or `Delete`) deletes the definition, after asking. The items stay as they are, with their fields.
@@ -91,7 +91,7 @@ The page of a definition says where its fields are from, and which lists use the
 
 #### Subdirectories of a list
 
-A directory that is created in a list gets a definition of its own at once, which takes the fields of the list:
+A directory that is created in a list is an ordinary one. To have a list with the same fields, **List...** in [**Create other...**](../usage/organizing.md#creating-something-else) makes a directory with a definition that takes them from the list it is in:
 
 ```jsonc
 {
@@ -100,9 +100,9 @@ A directory that is created in a list gets a definition of its own at once, whic
 }
 ```
 
-- **Whoever may create the directory** gets this, also without being allowed to change definitions, as it is nothing they choose. Changing or deleting it afterwards needs what it always does.
+- **Whoever may create a directory in the list** may make such a list, also without being allowed to change definitions, as `..` gives it nothing but the fields of the list they are in. Any other path, or none (to write fields of its own), needs what changing a definition needs, as does changing or deleting it afterwards.
 - **It is an ordinary definition:** delete it to have an ordinary directory, or write other fields into it.
-- **Only new directories get it.** Those that were there before the list was one, and those that are uploaded, unzipped, copied or moved into it, or made on the server, stay as they are. In their definition, the editor offers the same text.
+- **A directory that is there already** becomes such a list by its definition, in which the editor offers the same text.
 - **`..` is the directory above, wherever that is.** Renaming or moving the list with everything in it changes nothing. A subdirectory that is moved out of it takes the fields of the directory it is in then, or is an ordinary one if that is no list.
 
 ### A field

@@ -94,7 +94,18 @@ A redirect with `"listed": true` is listed in the listing of its directory, unde
 
 A title works as [that of an entry](listing.md#titles): holding Right Ctrl shows the short name in its place, the tooltip says the short name too, and the redirects stay in the order of their short names. It is shown in the listing only: the address, and the message "Redirected from …", have the short name.
 
-It is listed for whoever sees the listing of the directory, and only there. Redirects aren't selected, copied, moved, renamed or deleted (they are no entries). A user's own listed redirects are listed for them only.
+It is listed for whoever sees the listing of the directory, and only there. A user's own listed redirects are listed for them only.
+
+## Without writing JSON
+
+A redirect is made with [**Create other...**](../usage/organizing.md#creating-something-else) below the listing, and a listed one can be [selected](../usage/organizing.md#selecting-redirects) to pin, copy, move or delete it. Everything else (its `title`, one that isn't listed, one in `forcedOptions`) is written in the configuration or the preferences.
+
+- **A new one is listed**, as it could only be found by its address otherwise. It goes into `options` of the directory's configuration, or into the user's own preferences.
+- **Its name must be free.** Beyond what [saving refuses](#short-names-and-targets), a short name that already leads somewhere in the directory for the user is refused, whichever layer it is from. Setting one's own redirect in place of one from the configuration is done in the preferences.
+- **What is changed is the redirect that is listed**, in the layer it is from. If a user deletes their own `cats`, and the configuration has a `cats` too, that one is listed again.
+- **A copy** has the `title`, `listed` and `pinned` of the original. It goes into `options` or the user's own preferences, also if the original is in `forcedOptions`.
+- **A move** adds the redirect in the new directory and takes it away in the old one: both, or neither.
+- **Changing one for everyone** is a change of the configuration, so it is in the [history](../administration/history.md) as such. A user's preferences have no history: one of their own that is deleted is gone.
 
 ## In the runner
 
