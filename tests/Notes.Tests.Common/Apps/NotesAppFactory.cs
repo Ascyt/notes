@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Notes.Features.Auth;
@@ -51,8 +52,14 @@ public class NotesAppFactory : WebApplicationFactory<Program>
     public NotesTree Tree => new(NotesDir, ConfigsChangedOnDisk, MarkdownChangedOnDisk);
 
     private IHost? _host;
+    private IHostApplicationLifetime? _lifetime;
 
-    protected override IHost CreateHost(IHostBuilder builder) => _host = base.CreateHost(builder);
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        _host = base.CreateHost(builder);
+        _lifetime = _host.Services.GetRequiredService<IHostApplicationLifetime>();
+        return _host;
+    }
 
     /// <summary>
     /// A test changed configuration files on disk, as someone on the server would: the app is told at once, rather than when its background
@@ -124,6 +131,10 @@ public class NotesAppFactory : WebApplicationFactory<Program>
             services.AddSingleton<EntryAccess>();
             services.AddSingleton<IEntryAccess>(provider => new ObservedEntryAccess(provider.GetRequiredService<EntryAccess>(), this));
 
+            // Nothing of a test belongs into the event log of the computer (which is also the only logger that throws once it is disposed)
+            foreach (ServiceDescriptor eventLog in services.Where(service => service.ImplementationType == typeof(EventLogLoggerProvider)).ToList())
+                _ = services.Remove(eventLog);
+
             // Hangfire's server would run the stale-uploads job by the real clock, whenever the hour is full
             foreach (ServiceDescriptor hangfireServer in services.Where(IsHangfireServer).ToList())
                 _ = services.Remove(hangfireServer);
@@ -158,6 +169,22 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         AntiforgeryTokenSet set = scope.ServiceProvider.GetRequiredService<IAntiforgery>().GetAndStoreTokens(context);
         string cookieName = scope.ServiceProvider.GetRequiredService<IOptions<AntiforgeryOptions>>().Value.Cookie.Name!;
         return new AntiforgeryTokens(cookieName, set.CookieToken!, set.HeaderName!, set.RequestToken!);
+    }
+
+    /// <summary>
+    /// Stops the app before it is disposed. Otherwise it would be stopped twice at the same time, by the factory and by the end of its own
+    /// Run(), and whichever is done first disposes the services while they still stop for the other.
+    /// </summary>
+    public override async ValueTask DisposeAsync()
+    {
+        if (_lifetime is { } lifetime)
+        {
+            TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using CancellationTokenRegistration registration = lifetime.ApplicationStopped.Register(stopped.SetResult);
+            lifetime.StopApplication();
+            await stopped.Task.WaitAsync(TimeSpan.FromMinutes(1));
+        }
+        await base.DisposeAsync();
     }
 
     protected override void Dispose(bool disposing)
