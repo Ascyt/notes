@@ -72,13 +72,49 @@ public sealed class UserPreferencesTests : IDisposable
     {
         OptionsBlock hidden = OptionsBlock.Empty with { Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["lock"] = "hidden" } };
 
-        Assert.True(_store.SetEntry("alice-id", "work/archive", hidden));
+        Assert.Empty(_store.SetEntry("alice-id", "work/archive", hidden));
 
         Assert.NotNull(_store.Get("alice-id").Counting.OptionsOf("work/archive"));
         Assert.True(Parse(File.ReadAllText(FileOf("alice-id"))).IsValid);
-        Assert.True(_store.SetEntry("alice-id", "work/archive", OptionsBlock.Empty));
+        Assert.Empty(_store.SetEntry("alice-id", "work/archive", OptionsBlock.Empty));
         Assert.Null(_store.Get("alice-id").Counting.OptionsOf("work/archive"));
         Assert.Empty(_store.Get("bob-id").Counting.Entries);
+    }
+
+    [Fact]
+    public void Entries_that_are_set_never_make_a_file_that_is_too_long_to_be_read()
+    {
+        OptionsBlock large = OptionsBlock.Empty with
+        {
+            Redirects = Enumerable.Range(0, 900).ToDictionary(i => "r" + i, Redirect? (i) => new("https://example.com/" + new string('a', 500) + i))
+        };
+
+        List<bool> saved = [.. Enumerable.Range(0, 4).Select(i => _store.SetEntry("alice-id", "d" + i, large).Count == 0)];
+
+        Assert.Contains(true, saved);
+        Assert.Contains(false, saved);
+        AssertReadAsSaved(saved.Count(isSaved => isSaved));
+    }
+
+    [Fact]
+    public void Entries_that_are_set_are_never_more_than_can_be_read()
+    {
+        OptionsBlock pinned = OptionsBlock.Empty with { Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["pinned"] = true } };
+        string most = string.Join(",", Enumerable.Range(0, UserPreferencesParser.MaxEntries).Select(i => $"{{\"path\":\"/e{i}\",\"options\":{{}}}}"));
+        Assert.Empty(_store.SaveText("alice-id", $$"""{"version":"3.3.0","entries":[{{most}}]}"""));
+
+        Assert.NotEmpty(_store.SetEntry("alice-id", "one-more", pinned));
+
+        AssertReadAsSaved(UserPreferencesParser.MaxEntries);
+    }
+
+    /// <summary>What is read after a restart is what counted before it.</summary>
+    private void AssertReadAsSaved(int entries)
+    {
+        Assert.Equal(entries, _store.Get("alice-id").Counting.Entries.Count);
+        _store.LoadAll();
+        Assert.Empty(_store.Get("alice-id").Errors);
+        Assert.Equal(entries, _store.Get("alice-id").Counting.Entries.Count);
     }
 
     [Fact]
@@ -110,7 +146,7 @@ public sealed class UserPreferencesTests : IDisposable
         Assert.NotEmpty(state.Errors);
         Assert.Empty(state.Counting.Entries);
         // (What it holds would be lost: nothing is changed in it until it is fixed)
-        Assert.False(_store.SetEntry("alice-id", "", OptionsBlock.Empty));
+        Assert.NotEmpty(_store.SetEntry("alice-id", "", OptionsBlock.Empty));
     }
 
     [Fact]
@@ -167,7 +203,7 @@ public sealed class UserPreferencesTests : IDisposable
     [Fact]
     public void A_user_id_that_isnt_safe_as_a_name_gets_a_folder_named_after_its_hash()
     {
-        Assert.True(_store.SetEntry("../evil", "", OptionsBlock.Empty with { Inherit = false }));
+        Assert.Empty(_store.SetEntry("../evil", "", OptionsBlock.Empty with { Inherit = false }));
 
         Assert.False(File.Exists(Path.Combine(_notes.Root, "_", "evil", UserPreferencesStore.FileName)));
         Assert.Single(Directory.GetDirectories(Path.Combine(_notes.Root, "_", "users")), folder => Path.GetFileName(folder).Length == 64);

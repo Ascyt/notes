@@ -119,26 +119,37 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
     }
 
     /// <summary>
-    /// Sets the user's options for the path ("" for the root) to the block, or removes them for <c>{}</c>, keeping everything else. Refused
-    /// (false) while their file is invalid: what is in it would be lost.
+    /// Sets the user's options for the path ("" for the root) to the block, or removes them for <c>{}</c>, keeping everything else. Returns why
+    /// nothing was saved, as <see cref="Change"/>.
     /// </summary>
-    public bool SetEntry(string userId, string path, OptionsBlock options) => ChangeEntry(userId, path, _ => options);
+    public IReadOnlyList<string> SetEntry(string userId, string path, OptionsBlock options) => ChangeEntry(userId, path, _ => options);
 
     /// <summary>
     /// The same for a block that is made from the one that is there (<see cref="OptionsBlock.Empty"/> for none), which nothing else changes
     /// meanwhile.
     /// </summary>
-    public bool ChangeEntry(string userId, string path, Func<OptionsBlock, OptionsBlock> change)
+    public IReadOnlyList<string> ChangeEntry(string userId, string path, Func<OptionsBlock, OptionsBlock> change)
+        => Change(userId, preferences => UserPreferencesText.WithEntry(preferences, path, change(preferences.OptionsOf(path) ?? OptionsBlock.Empty)));
+
+    /// <summary>
+    /// Saves what is made of the user's preferences, which nothing else changes meanwhile. Returns why nothing was saved, which is empty if it
+    /// was: their file is invalid (what is in it would be lost), or it would be by this, as it has too much in it.
+    /// </summary>
+    public IReadOnlyList<string> Change(string userId, Func<UserPreferences, UserPreferences> change)
     {
         string name = UserFolders.NameOf(userId);
         lock (_writing.GetOrAdd(name, _ => new object()))
         {
             UserPreferencesState state = _users.TryGetValue(name, out Loaded? loaded) ? loaded.State : UserPreferencesState.Missing;
             if (state.Preferences is not { } preferences)
-                return false;
-            UserPreferences changed = UserPreferencesText.WithEntry(preferences, path, change(preferences.OptionsOf(path) ?? OptionsBlock.Empty));
-            Write(name, UserPreferencesText.Of(changed), changed);
-            return true;
+                return [texts.SavedIsInvalid];
+            string text = UserPreferencesText.Of(change(preferences));
+            // As it will be read with the next start: none of a file that isn't valid counts
+            ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes);
+            if (!parsed.IsValid)
+                return parsed.Errors;
+            Write(name, text, parsed.Value!);
+            return [];
         }
     }
 

@@ -39,7 +39,6 @@ public class PreferencesTexts : OptionTexts
     /// <summary><c>inherit</c> inside an entry's options, where it is the entry's own.</summary>
     public virtual string InheritOfEntry(string where, string entryWhere) => $"{where}: is written next to options ({entryWhere}), not in them.";
 
-    /// <summary>The user's preferences file is there, but not valid (edited on the server by hand), so none of it counts.</summary>
     // What the schema of the account page says about each part of the preferences
 
     public virtual string SchemaPreferences => "Your preferences: your profile, and options for paths of the app.";
@@ -51,5 +50,6 @@ public class PreferencesTexts : OptionTexts
     public virtual string SchemaPath => "The path from the root, like \"/work/plan.md\". Case is ignored.";
     public virtual string SchemaEntryOptions => "The options for this path, and for what is in it.";
 
+    /// <summary>The user's preferences file is there, but not valid (edited on the server by hand), so none of it counts.</summary>
     public virtual string SavedIsInvalid => "The saved preferences are not valid, so none of them count until they are fixed.";
 }

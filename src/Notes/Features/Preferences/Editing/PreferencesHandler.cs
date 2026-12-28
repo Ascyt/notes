@@ -109,8 +109,8 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         if (redirectChecks.ProblemsOf(block, request.VirtualPath, "") is { Count: > 0 } redirectProblems)
             return Failed(StatusCodes.Status400BadRequest, string.Join("\n", redirectProblems));
 
-        if (!store.SetEntry(userId, request.VirtualPath, block))
-            return Failed(StatusCodes.Status409Conflict, texts.SavedIsInvalid);
+        if (store.SetEntry(userId, request.VirtualPath, block) is { Count: > 0 } notSaved)
+            return Failed(StatusCodes.Status409Conflict, string.Join("\n", notSaved));
 
         return new JsonResult(new { text = TextOf(block), applies = AppliesTo(context.User, request.PhysicalPath, isDirectory) });
     }

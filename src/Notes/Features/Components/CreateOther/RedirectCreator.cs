@@ -97,7 +97,7 @@ public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewE
     private ObjectResult? AddToPreferences(string userId, string virtualDirectory, string shortName, Redirect redirect)
     {
         bool isFull = false;
-        bool isValid = preferences.ChangeEntry(userId, virtualDirectory, block =>
+        IReadOnlyList<string> notSaved = preferences.ChangeEntry(userId, virtualDirectory, block =>
         {
             isFull = IsFull(block.Redirects, shortName);
             // (A null of the same name, which took away one of the configuration, makes room for it)
@@ -106,7 +106,7 @@ public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewE
                 Redirects = new Dictionary<string, Redirect?>(block.Redirects, StringComparer.OrdinalIgnoreCase) { [shortName] = redirect }
             };
         });
-        return !isValid ? Failed(StatusCodes.Status409Conflict, optionTexts.SavedIsInvalid)
+        return notSaved.Count > 0 ? Failed(StatusCodes.Status409Conflict, string.Join("\n", notSaved))
             : isFull ? Failed(StatusCodes.Status400BadRequest, TooMany) : null;
     }
 
