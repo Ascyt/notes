@@ -176,10 +176,12 @@ public sealed class ReferenceCardUiTests(UiFixture fixture) : UiTest(fixture), I
 
         await Page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Microsoft.Playwright.Media.Print });
 
-        // (Going over to printing closes it here, as the page gets another size; a browser that doesn't say so leaves it there, but not shown)
-        await Expect(Card).ToHaveCountAsync(0);
+        // (Going over to printing closes it if the browser says that the page gets another size, which it doesn't always. Otherwise it is there, but
+        // not shown, as one is that is put there now)
+        await Expect(Card).ToBeHiddenAsync();
         await Page.EvaluateAsync("""
             () => {
+                document.getElementById('reference-card')?.remove();
                 const card = document.createElement('div');
                 card.id = 'reference-card';
                 card.className = 'markdown-body';
