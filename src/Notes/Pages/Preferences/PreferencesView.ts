@@ -34,6 +34,7 @@
         redirectsDescription: string;
         redirectsValues: string;
         redirectsImplemented: boolean;
+        notImplementedYet: string;
     }
 
     interface PreferencesPageOptions {
@@ -277,7 +278,7 @@
 
         // The comment above an option, which says first where nothing applies it yet
         function describe(description: string, implemented: boolean): string {
-            return implemented ? description : texts.notImplementedYet + ' ' + description;
+            return implemented ? description : applies.notImplementedYet + ' ' + description;
         }
 
         const hasRedirects = applies.redirects !== null;
@@ -474,6 +475,16 @@
         ownEditor.focus();
     }
 
+    /** What can be set in the layer, opened if that of the other one was. */
+    function showDocumentationOfLayer(): void {
+        const lists = [...document.querySelectorAll<HTMLDetailsElement>('[data-documented-properties]')];
+        const isOpen = lists.some(list => !list.hidden && list.open);
+        for (const list of lists) {
+            list.hidden = list.dataset.documentedProperties !== layer;
+            list.open = isOpen;
+        }
+    }
+
     // The switch between the user's own and the browser's (only for those logged in); changes that aren't saved are lost, after asking
     document.querySelectorAll<HTMLInputElement>('input[name="preferences-layer"]').forEach(function (input) {
         input.addEventListener('change', function () {
@@ -485,6 +496,7 @@
             }
             layer = input.value === 'local' ? 'local' : 'user';
             loadLayer();
+            showDocumentationOfLayer();
             ownEditor.focus();
         });
     });

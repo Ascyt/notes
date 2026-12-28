@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using System.Text;
 using System.Text.Json;
 using Notes.Features.Configuration;
 using Notes.Features.Keywords;
@@ -21,49 +20,9 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
     /// <summary>The schema, as JSON.</summary>
     public string Json => _json ??= JsonSerializer.Serialize(Build());
 
-    /// <summary>A definition without fields, with fields in comments that together have all there is.</summary>
-    public string EmptyDefinition()
-    {
-        StringBuilder text = new();
-        _ = text.Append("{\n")
-            .Append($"    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n")
-            .Append($"    // {texts.SchemaFields}\n")
-            .Append($"    \"{ListDefinitionReader.FieldsKey}\": {{\n");
-        AddField(text, texts.DefaultFieldName, isLast: false,
-            (ListFieldReader.TypeKey, "DateOnly", texts.SchemaType + " " + string.Join(", ", ListFieldType.All.Select(type => $"\"{type.Name}\""))),
-            (ListFieldReader.TitleKey, texts.DefaultFieldTitle, texts.SchemaTitle),
-            (ListFieldReader.DescriptionKey, texts.DefaultFieldDescription, texts.SchemaDescription),
-            (ListFieldReader.RequiredKey, false, texts.SchemaRequired),
-            (ListFieldReader.ManyKey, false, texts.SchemaMany),
-            (ListFieldReader.DefaultKey, "", texts.SchemaDefault),
-            (ListFieldReader.RenamedFromKey, texts.DefaultFormerName, texts.SchemaRenamedFrom),
-            (ListFieldReader.ColumnKey, true, texts.SchemaColumn),
-            (ListFieldReader.FixedWidthPercentKey, 15, texts.SchemaFixedWidthPercent),
-            (ListFieldReader.MinKey, "1900-01-01", texts.SchemaMin),
-            (ListFieldReader.MaxKey, "2099-12-31", texts.SchemaMax));
-        AddField(text, texts.DefaultChoiceName, isLast: false,
-            (ListFieldReader.TypeKey, ListFieldType.Choice.Name, null),
-            (ListFieldReader.ValuesKey, texts.DefaultChoiceValues, texts.SchemaValues));
-        AddField(text, texts.DefaultReferenceName, isLast: true,
-            (ListFieldReader.TypeKey, ListFieldType.Reference.Name, null),
-            (ListFieldReader.ToKey, new[] { texts.DefaultReferenceDirectory }, texts.SchemaTo),
-            (ListFieldReader.ReferenceTypeKey, "link", texts.SchemaReferenceType));
-        return text.Append("    }\n}\n").ToString();
-    }
-
-    private static readonly JsonSerializerOptions AsTyped = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
-    private static void AddField(StringBuilder text, string name, bool isLast, params (string Key, object Value, string? Comment)[] parts)
-    {
-        _ = text.Append($"        // \"{name}\": {{\n");
-        foreach ((int index, (string key, object value, string? comment)) in parts.Index())
-        {
-            if (comment is not null)
-                _ = text.Append($"        //     // {comment}\n");
-            _ = text.Append($"        //     \"{key}\": {JsonSerializer.Serialize(value, AsTyped)}{(index == parts.Length - 1 ? "" : ",")}\n");
-        }
-        _ = text.Append(isLast ? "        // }\n" : "        // },\n");
-    }
+    /// <summary>A definition without fields.</summary>
+    public static string EmptyDefinition()
+        => $"{{\n    \"{ConfigParser.VersionKey}\": \"{ListDefinitionVersions.Current}\",\n    \"{ListDefinitionReader.FieldsKey}\": {{\n    }}\n}}\n";
 
     private Dictionary<string, object> Build()
     {
@@ -120,7 +79,10 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
                     ["description"] = texts.SchemaFields,
                     ["maxProperties"] = ListDefinitionReader.MaxFields,
                     ["propertyNames"] = new Dictionary<string, object> { ["maxLength"] = WrittenFields.MostInName },
-                    ["additionalProperties"] = new Dictionary<string, object> { ["anyOf"] = new object[] { onlyType, field } }
+                    ["additionalProperties"] = new Dictionary<string, object>
+                    {
+                        ["description"] = texts.SchemaField, ["anyOf"] = new object[] { onlyType, field }
+                    }
                 }
             }
         };

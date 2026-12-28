@@ -1,19 +1,11 @@
 @model Notes.Features.Components.DocumentedProperties._DocumentedProperties
 @inject Notes.Features.Components.DocumentedProperties.DocumentedPropertiesTexts Texts
+@{
+    DocumentedProperty whole = DocumentedProperty.Of(Model.Schema);
+}
 
-<details class="small mt-2" data-documented-properties>
+<details class="small mt-2" data-documented-properties="@Model.Of" hidden="@Model.IsHidden">
     <summary key="@Model.Key">@Texts.Title</summary>
-    <dl class="mt-2 mb-0">
-        @foreach (DocumentedProperty property in Model.Properties)
-        {
-            <dt>
-                <code>@property.Name</code>
-                @if (property.IsRequired)
-                {
-                    <span class="fw-normal text-secondary">@Texts.IsRequired</span>
-                }
-            </dt>
-            <dd>@property.Description</dd>
-        }
-    </dl>
+    <p class="mt-2 mb-2">@Texts.Whole <code data-type>@whole.Type</code></p>
+    <partial name="/Features/Components/DocumentedProperties/_DocumentedPropertyList.cshtml" model="whole.Properties"/>
 </details>

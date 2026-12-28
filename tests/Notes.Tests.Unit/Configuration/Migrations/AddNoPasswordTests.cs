@@ -18,7 +18,7 @@ public sealed class AddNoPasswordTests
     }
 
     [Fact]
-    public void A_file_of_1_3_0_keeps_its_comments_and_gets_a_password_of_null_with_its_comment_before_files()
+    public void A_file_of_1_3_0_keeps_its_comments_and_gets_a_password_of_null_before_files()
     {
         string old = """
                            {
@@ -39,7 +39,6 @@ public sealed class AddNoPasswordTests
         // The comment above files stays right above it, the new lines (and those of the archive, from 1.5.0) come before that comment
         // (and the options of 1.8.0 after the archive)
         Assert.Matches(@"""password"": null,\n(    //[^\n]*\n)*    ""archive"": [^\n]*,\n(    [^\n]*\n)*    // the files\n    ""files""", result.Text);
-        Assert.Matches(@"\n    // [^\n]*passwordHash[^\n]*\n    // [^\n]*\n    ""password"": null,", result.Text);
         Assert.Equal(Cfg.Version, JsonNode.Parse(result.Text, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!["version"]!.GetValue<string>());
         Assert.Null(Parsed(result.Text).PasswordHash);
     }
@@ -91,7 +90,7 @@ public sealed class AddNoPasswordTests
         string? text = ConfigText.AddNoPassword("{\n    \"files\": []\n}\n");
 
         Assert.NotNull(text);
-        Assert.Matches("^\\{\n    // [^\n]*\n    // [^\n]*\n    \"password\": null,\n    \"files\": \\[\\]\n\\}\n$", text);
+        Assert.Equal("{\n    \"password\": null,\n    \"files\": []\n}\n", text);
     }
 
     [Fact]
@@ -100,7 +99,7 @@ public sealed class AddNoPasswordTests
         string? text = ConfigText.AddNoPassword("{\r\n    \"gitignore\": false, // x\r\n    \"files\": []\r\n}\r\n");
 
         Assert.NotNull(text);
-        Assert.Contains("\"gitignore\": false, // x\r\n    //", text);
+        Assert.Contains("\"gitignore\": false, // x\r\n    \"password\"", text);
         Assert.Contains("\"password\": null,\r\n    \"files\"", text);
         Assert.DoesNotMatch("[^\r]\n", text);
         _ = JsonNode.Parse(text, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip });

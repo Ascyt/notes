@@ -56,7 +56,7 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
         if (access == ConfigAccess.None)
             return null;
         string? saved = files.ReadText(physicalPath, OwnFile.ListDefinition);
-        string empty = schema.EmptyDefinition();
+        string empty = ListDefinitionSchema.EmptyDefinition();
         return new ListDefinitionView
         {
             VirtualPath = virtualPath,

@@ -21,10 +21,13 @@ public sealed class PermsSchema(ConfigTexts texts)
 
     private Dictionary<string, object> Build(bool forFile)
     {
-        Dictionary<string, object> properties = new() { [PermsParser.PermsKey] = PermsOf(forFile) };
+        // (In the order of the file, which is how what can be set is listed)
+        Dictionary<string, object> properties = [];
+        if (!forFile)
+            properties[ConfigParser.VersionKey] = ConfigSchema.Version(texts, PermsVersions.Current);
+        properties[PermsParser.PermsKey] = PermsOf(forFile);
         if (!forFile)
         {
-            properties[ConfigParser.VersionKey] = ConfigSchema.Version(texts, PermsVersions.Current);
             properties[ConfigParser.FilesKey] = new Dictionary<string, object>
             {
                 ["description"] = texts.SchemaPermsFiles,
@@ -61,7 +64,7 @@ public sealed class PermsSchema(ConfigTexts texts)
     }
 
     private Dictionary<string, object> PermsOf(bool isFile)
-        => new() { ["$ref"] = "#/definitions/perms", ["description"] = texts.SchemaPerms(isFile) };
+        => new() { ["$ref"] = "#/definitions/perms", ["description"] = texts.SchemaPerms(isFile) + " " + texts.SchemaOneListOfEach };
 
     private Dictionary<string, object> Perms()
     {
@@ -73,7 +76,7 @@ public sealed class PermsSchema(ConfigTexts texts)
             properties[key] = new Dictionary<string, object>
             {
                 ["$ref"] = "#/definitions/" + (PermsParser.NoAnonymousKeys.Contains(key) ? "changingPrincipals" : "principals"),
-                ["description"] = texts.SchemaList(key) + " " + texts.SchemaOneListOfEach
+                ["description"] = texts.SchemaList(key)
             };
 
         return new Dictionary<string, object>

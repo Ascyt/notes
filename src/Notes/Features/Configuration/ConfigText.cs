@@ -38,29 +38,16 @@ public static partial class ConfigText
         StringBuilder text = new();
         text.Append($$"""
                     {
-                        // The version of this file's format. Kept up to date automatically: don't change it.
                         "version": "{{version}}",
-                        // true leaves the files of this folder and its subfolders out of the history (.config.json, .perms.json and .keywords.json are always kept).
-                        // What a subfolder sets in its own configuration counts there instead.
                         "gitignore": {{(gitignore ? "true" : "false")}},
-                        // {{PasswordComment(FolderProtects)}}
-                        // {{FilesHavePasswordsToo}}
                         "password": null,
-                        // {{ArchiveComment[0]}}
-                        // {{ArchiveComment[1]}}
                         {{(leavesArchiveToAbove ? InheritedArchive : DisabledArchive)}},
-                        // {{OptionsComment[0]}}
-                        // {{OptionsComment[1]}}
                         {{NoOptions}},
-                        // {{ForcedOptionsComment}}
                         {{NoForcedOptions}},
-                        // {{FilesComment}}
                         "files": [
                     """);
         return WithEntries(text, fileNames, NewEntry);
     }
-
-    private const string FilesComment = "The files of this folder, kept up to date automatically.";
 
     /// <summary>The text (which ends with the opening bracket of <c>files</c>) with an entry for each file, in order, and its end.</summary>
     private static string WithEntries(StringBuilder text, IEnumerable<string> fileNames, Func<string, string> newEntry)
@@ -75,20 +62,7 @@ public static partial class ConfigText
 
     /// <summary>The text of a single file's configuration (the editor of a file shows this) that was never written.</summary>
     public static string DefaultFileBody()
-        => "{\n    // " + PasswordComment("this file")
-           + "\n    \"password\": null,\n    // " + FileOptionsComment + "\n    " + NoOptions + ",\n    // " + ForcedOptionsComment + "\n    "
-           + NoForcedOptions + "\n}\n";
-
-    /// <summary>The comment above the <c>options</c> of a single file's configuration.</summary>
-    private const string FileOptionsComment
-        = "Options of this file, for everyone who doesn't set otherwise. The sliders button (P) shows every option, its value and what it means.";
-
-    /// <summary>What the comment above <c>"password": null</c> says, so that it is clear from the file alone how one is set.</summary>
-    private static string PasswordComment(string protects)
-        => $"A password protects {protects}, admins included. null for none; saving replaces a password with its hash (passwordHash).";
-
-    private const string FolderProtects = "this folder and everything in it";
-    private const string FilesHavePasswordsToo = "The entry of a file can have a \"password\" too.";
+        => $"{{\n    \"{ConfigParser.PasswordKey}\": null,\n    {NoOptions},\n    {NoForcedOptions}\n}}\n";
 
     private static string NewEntry(string name)
         => $"{{ \"name\": {Quote(name)} }}";
@@ -243,24 +217,22 @@ public static partial class ConfigText
     }
 
     /// <summary>
-    /// The text with <c>"password": null</c> and its comment added before <c>files</c>, where <see cref="Default"/> has it, so that an older
-    /// file says how a password is set too. Unchanged if the folder has a <c>password</c> or <c>passwordHash</c> already, or no <c>files</c>
+    /// The text with <c>"password": null</c> added before <c>files</c>, where <see cref="Default"/> has it. Unchanged if the folder has a <c>password</c> or <c>passwordHash</c> already, or no <c>files</c>
     /// (which the parser reports). Nothing else changes, comments included. Null if the text isn't valid JSON or its root isn't an object.
     /// </summary>
     public static string? AddNoPassword(string text)
         => InsertBeforeFiles(text, [ConfigParser.PasswordKey, ConfigParser.PasswordHashKey],
-            [PasswordComment(FolderProtects), FilesHavePasswordsToo], $"\"{ConfigParser.PasswordKey}\": null");
+            $"\"{ConfigParser.PasswordKey}\": null");
 
     /// <summary>
-    /// The text with <c>archive</c> added before <c>files</c>, as in <see cref="Default"/> (not archived, with its comment), as
+    /// The text with <c>archive</c> added before <c>files</c>, as in <see cref="Default"/> (not archived), as
     /// <see cref="AddNoPassword"/> adds the password. Unchanged if it has one already, or no <c>files</c>.
     /// </summary>
     public static string? AddDisabledArchive(string text)
-        => InsertBeforeFiles(text, [ConfigParser.ArchiveKey], ArchiveComment, DisabledArchive);
+        => InsertBeforeFiles(text, [ConfigParser.ArchiveKey], DisabledArchive);
 
     /// <summary>
-    /// The text with <c>"archive": null</c>: in place of the value <c>archive</c> has, or added before <c>files</c> (with its comment) if it has
-    /// none. What a folder below an <c>onLowestLevel</c> one says, which leaves it to that one. Nothing else changes, comments included. Null if
+    /// The text with <c>"archive": null</c>: in place of the value <c>archive</c> has, or added before <c>files</c> if it has none. What a folder below an <c>onLowestLevel</c> one says, which leaves it to that one. Nothing else changes, comments included. Null if
     /// the text isn't valid JSON or its root isn't an object.
     /// </summary>
     public static string? SetArchiveToInherit(string text)
@@ -286,7 +258,7 @@ public static partial class ConfigText
             return null;
         }
 
-        return InsertBeforeFiles(text, [ConfigParser.ArchiveKey], ArchiveComment, InheritedArchive);
+        return InsertBeforeFiles(text, [ConfigParser.ArchiveKey], InheritedArchive);
     }
 
     /// <summary>What a folder says that leaves it to the folder above.</summary>
@@ -297,39 +269,22 @@ public static partial class ConfigText
         = "\"archive\": { \"enabled\": false, \"filetype\": \"7z\", \"compressionLevel\": 2, \"encrypted\": false, \"onLowestLevel\": false }";
 
     /// <summary>
-    /// The text with <c>"options": {}</c> and <c>"forcedOptions": {}</c> added before <c>files</c>, with their comments, as in <see cref="Default"/>.
+    /// The text with <c>"options": {}</c> and <c>"forcedOptions": {}</c> added before <c>files</c>, as in <see cref="Default"/>.
     /// Each is left as it is if it is there already. Unchanged without <c>files</c>.
     /// </summary>
     public static string? AddNoOptions(string text)
-        => InsertBeforeFiles(text, [ConfigParser.OptionsKey], OptionsComment, NoOptions) is { } withOptions
-            ? InsertBeforeFiles(withOptions, [ConfigParser.ForcedOptionsKey], [ForcedOptionsComment], NoForcedOptions)
+        => InsertBeforeFiles(text, [ConfigParser.OptionsKey], NoOptions) is { } withOptions
+            ? InsertBeforeFiles(withOptions, [ConfigParser.ForcedOptionsKey], NoForcedOptions)
             : null;
 
     private const string NoOptions = "\"" + ConfigParser.OptionsKey + "\": {}";
     private const string NoForcedOptions = "\"" + ConfigParser.ForcedOptionsKey + "\": {}";
 
-    /// <summary>The lines of the comment above <c>options</c>, which says where to see them all (the file doesn't list them).</summary>
-    private static readonly string[] OptionsComment =
-    [
-        "Options of this folder and of what is in it (the order, the names of new entries, a lock, ...). Users may set otherwise for themselves.",
-        "The sliders button (P) shows every option, its value and what it means. A file's entry can have options and forcedOptions too."
-    ];
-
-    private const string ForcedOptionsComment = "As options, but nobody can set otherwise, admins included.";
-
-    /// <summary>The lines of the comment above <c>archive</c>.</summary>
-    private static readonly string[] ArchiveComment =
-    [
-        "true keeps this folder in an archive (_.7z or _.zip in it), unzipped while it is used and zipped again after a while.",
-        "filetype: \"7z\" or \"zip\". compressionLevel: 0 (none; for 7z the least), 1, 2 or 3 (most). encrypted: with the folder's password.",
-        "onLowestLevel: true archives only the folders below that hold files, instead of this one. Below such a folder, null leaves it to that one."
-    ];
-
     /// <summary>
-    /// The text with the property (and the comment above it, a line for each) added to the root object right before <c>files</c>, laid out as
+    /// The text with the property added to the root object right before <c>files</c>, laid out as
     /// the other properties are. Unchanged if one of <paramref name="presentKeys"/> is there already, or there is no <c>files</c>.
     /// </summary>
-    private static string? InsertBeforeFiles(string text, string[] presentKeys, string[] commentLines, string property)
+    private static string? InsertBeforeFiles(string text, string[] presentKeys, string property)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(text);
         try
@@ -367,8 +322,7 @@ public static partial class ConfigText
             string indent = IndentOfLine(bytes, files);
             int at = EndOfLine(bytes, afterPrevious);
             string lineBreak = at < bytes.Length && bytes[at] == '\r' ? "\r\n" : "\n";
-            string comment = string.Concat(commentLines.Select(line => lineBreak + indent + "// " + line));
-            return Encoding.UTF8.GetString(Replace(bytes, at, at, comment + lineBreak + indent + property + ","));
+            return Encoding.UTF8.GetString(Replace(bytes, at, at, lineBreak + indent + property + ","));
         }
         catch (JsonException)
         {

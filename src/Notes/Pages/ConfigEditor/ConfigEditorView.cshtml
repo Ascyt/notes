@@ -1,4 +1,5 @@
 @using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.DocumentedProperties
 @using Notes.Features.Components.Toolbar
 @model Notes.Pages.ConfigEditor.ConfigEditorView
 @inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
@@ -12,6 +13,7 @@
    told by the server when saving, and by the schema while typing. *@
 
 @{
+    const string documentationKey = "!1";
     List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath))];
     if (!Model.IsReadOnly)
     {
@@ -33,7 +35,7 @@
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 
 <p class="small text-secondary mb-2">
-    @* Only what it is: what each setting means is in the comments of the default (Reset) and in the schema's tooltips *@
+    @* Only what it is: what each setting means is below the editor, and in the schema's tooltips *@
     <i class="fa-solid @(Model.IsPermissions ? "fa-user-shield" : "fa-gear")"></i>
     @(Model.IsPermissions ? Texts.PermissionsOf(Model.IsFile) : Texts.ConfigurationOf(Model.IsFile))
     @(Model.IsFile ? Texts.OfAFile(Model.IsPermissions) : Texts.OfADirectory)
@@ -61,6 +63,8 @@
 <div id="config-editor-page">
     <div id="editor" key="Enter"></div>
 </div>
+<partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
 @if (Model.PhysicalPath is not null)
 {
     <p id="config-physical-path" class="small text-secondary mt-2 mb-0 text-break"><i

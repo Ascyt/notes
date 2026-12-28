@@ -7,6 +7,7 @@
         key: string;
         text: string;
         schema: string | null;
+        skeleton: string | null;
     }
 
     interface KeywordsDialogOptions {
@@ -35,6 +36,12 @@
     const uriOf = (key: string) => `inmemory://app/keywords/${key}.json`;
     // (How the lines end, and what is around the value, is nothing that would be saved)
     const normalized = (text: string) => text.replace(/\r\n/g, '\n').trim();
+    const withoutSpace = (text: string) => text.replace(/\s/g, '');
+    /** What the editor of a part starts with: a skeleton to fill in where nothing is set. */
+    const startOf = ({ part, canChange }: ShownPart) => part.text === '' && canChange ? part.skeleton ?? '' : part.text;
+    // (The skeleton alone is still nothing)
+    const isChanged = (part: KeywordsPart, text: string) => normalized(text) !== part.text
+        && !(part.text === '' && part.skeleton !== null && withoutSpace(text) === withoutSpace(part.skeleton));
 
     onClickOf('keywords-button', async function () {
         const button = document.getElementById('keywords-button')!;
@@ -57,7 +64,7 @@
         let isSaved = false;
         let restoreJsonChecks: (() => void) | null = null;
 
-        const changedParts = () => shown.filter(({ editor, part, canChange }) => canChange && editor && normalized(editor.value()) !== part.text);
+        const changedParts = () => shown.filter(({ editor, part, canChange }) => canChange && editor && isChanged(part, editor.value()));
         const hasUnsaved = () => !isSaved && changedParts().length > 0;
 
         function update(): void {
@@ -85,10 +92,12 @@
                 shown.find(({ canChange }) => canChange)?.editor?.focus();
         }
 
-        async function codeEditor(element: HTMLElement, { part, canChange }: ShownPart): Promise<TextEditor> {
+        async function codeEditor(element: HTMLElement, item: ShownPart): Promise<TextEditor> {
+            const { part, canChange } = item;
+            const start = startOf(item);
             const editor = await createEditor(element, {
                 basePath: options.monacoPath,
-                value: part.text,
+                value: start,
                 language: 'json',
                 uri: uriOf(part.key),
                 isSmall: true,
@@ -97,6 +106,8 @@
                 onBeforeCreate: monaco => { restoreJsonChecks ??= checkJson(monaco, options.parts); }
             });
             editor.onDidChangeModelContent(update);
+            if (start !== part.text)
+                editor.setPosition(editor.getModel()!.getPositionAt(placeToWriteIn(start)));
             return {
                 value: () => editor.getValue(),
                 focus: () => editor.focus(),
@@ -181,14 +192,23 @@
         dialog.addEventListener('shown.bs.modal', () => void makeEditors(), { once: true });
     }
 
-    function textField(element: HTMLElement, { part, canChange }: ShownPart, onChange: () => void): TextEditor {
+    /** Where the cursor starts in a skeleton: between its first quotes with nothing in them, or at the end of its second line. */
+    function placeToWriteIn(skeleton: string): number {
+        const quotes = skeleton.indexOf('""');
+        return quotes >= 0 ? quotes + 1 : skeleton.indexOf('\n', skeleton.indexOf('\n') + 1);
+    }
+
+    function textField(element: HTMLElement, item: ShownPart, onChange: () => void): TextEditor {
+        const start = startOf(item);
         const field = document.createElement('textarea');
         field.className = 'font-monospace';
         field.spellcheck = false;
         field.autocapitalize = 'off';
-        field.readOnly = !canChange;
+        field.readOnly = !item.canChange;
         field.setAttribute('aria-labelledby', element.getAttribute('aria-labelledby')!);
-        field.value = part.text;
+        field.value = start;
+        if (start !== item.part.text)
+            field.setSelectionRange(placeToWriteIn(start), placeToWriteIn(start));
         field.addEventListener('input', onChange);
         element.append(field);
         return { value: () => field.value, focus: () => field.focus(), dispose: () => field.remove() };

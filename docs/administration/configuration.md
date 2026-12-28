@@ -13,6 +13,8 @@ The configuration of an entry that a [lock](../preferences/locks.md) hides still
 - For a **directory** the editor shows its whole `.config.json`.
 - For a **file** it shows only that file's entry in the `.config.json` of the directory it is in, without the `name`.
 
+**What can be set** below the editor (Alt+1) lists every setting with its type, what it does and the values it takes. Those with settings of their own, such as `archive` and `options`, can be opened in it.
+
 For admins, below the editor is where the entry is on disk (its physical path), which tells which folder its `.config.json` is in, also for a [bridge](bridges.md).
 
 `.config.json` is never listed, can't be opened or created by any other means, and is left out of downloads and copies by everyone but admins. For admins it is part of a zip download of a directory, and of a copy or move of it. When a non-admin copies or moves a directory, the copy has no configuration of its own and has that of where it went.
@@ -41,7 +43,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 - **`gitignore`** says whether the [history](history.md) leaves out the files of the directory and of everything below it. A subdirectory with a `.config.json` of its own decides for itself (so `false` there brings it back); one without follows the directory above. The `.config.json`, `.perms.json` and the app's other files themselves are always kept, also in a directory that is left out.
 - **`files`** has an entry for every file of the directory. The app adds one when a file is created, uploaded, copied or moved in, renames it when the file is renamed, and removes it when the file is deleted or moved away; saving the directory's configuration adds the ones that are missing. Entries are for files only: a directory has its own `.config.json`. A file without an entry has the settings of its directory.
 
-- **`password`** (in the editor) or **`passwordHash`** (as it is saved), of the directory or of a file's entry, protects it with a password that everyone needs to open it, admins included. Saving replaces a password with its hash. `"password": null` is no password; a new configuration has it, so that it says how one is set. How it works is in [Passwords](passwords.md).
+- **`password`** (in the editor) or **`passwordHash`** (as it is saved), of the directory or of a file's entry, protects it with a password that everyone needs to open it, admins included. Saving replaces a password with its hash. `"password": null` is no password; a new configuration has it. How it works is in [Passwords](passwords.md).
 
 - **`unzipPending`** and **`unzipError`** (a file's entry only) are the app's: an uploaded archive that is being unzipped into a directory next to it (see [Organizing](../usage/organizing.md#uploading)), and why that failed. Removing `unzipPending` stops the unzipping (what was unzipped so far is thrown away); removing `unzipError` takes the red mark away. Neither is kept when the file is renamed. Setting `unzipPending` by hand on a `.zip` or `.7z` unzips it once its directory is listed (after the app has found the change: see [Permissions](permissions.md)).
 
@@ -68,17 +70,17 @@ The migrations there are:
 | 1.1.0 | `gitignore` comes in, and every file gets `"gitignore": false`: everything stays in the history. |
 | 1.2.0 | `historyAllow`, `historyExistingOnly` and `historyDeny` come in. They are optional, so files only get the new version: nobody but admins may see the history until it is given. |
 | 1.3.0 | `password` and `passwordHash` come in (see [Passwords](passwords.md)). They are optional, so files only get the new version. |
-| 1.4.0 | A directory without a password gets `"password": null` before `files`, with the comment a new configuration has there, so that every file says how a password is set. This migration works on the text: comments and layout stay. (A file's entry doesn't get one; the comment says that it can.) |
-| 1.5.0 | `archive` comes in. Every directory gets it, not enabled, with every setting at its default and a comment, before `files` (on the text, so comments stay). |
+| 1.4.0 | A directory without a password gets `"password": null` before `files`, as a new configuration has it. This migration works on the text: comments and layout stay. (A file's entry doesn't get one; it may have it.) |
+| 1.5.0 | `archive` comes in. Every directory gets it, not enabled, with every setting at its default, before `files` (on the text, so comments stay). |
 | 1.6.0 | `unzipPending` and `unzipError` come in, in the entries of files. They are optional, so files only get the new version. |
 | 1.7.0 | `listedAllow` and `listedDeny` come in (see [Permissions](permissions.md)). Every `perms` block, the directory's and each file's, gets `"listedAllow": ["l"]` (on the text, so comments stay): everything stays listed as it was. |
-| 1.8.0 | `options` and `forcedOptions` come in (see [Preferences](../preferences.md)). Every directory gets both, empty, with the comments a new configuration has, before `files` (on the text, so comments stay): nothing changes. A file's entry doesn't get them; it may have them. |
+| 1.8.0 | `options` and `forcedOptions` come in (see [Preferences](../preferences.md)). Every directory gets both, empty, before `files` (on the text, so comments stay): nothing changes. A file's entry doesn't get them; it may have them. |
 | 2.0.0 | The option `displayName` is called `title`, in `options` and `forcedOptions` (the directory's and each file's) and in their `redirects` (on the text, so comments stay). |
 | 2.1.0 | The option `recentlyOpened` comes in (see [Recently opened](../preferences/listing.md#recently-opened)). It is optional, so files only get the new version. |
 | 2.2.0 | The option `theme` takes `"midnight"` (see [Themes](../usage/browsing.md#themes)). Files only get the new version. |
 | 2.3.0 | `perms` moves out of `.config.json`, the directory's and each file's, into a [`.perms.json`](permissions.md#the-file) next to it (on the text: the comments in a `perms` block go along with it, and those above it that the app didn't write). The `.perms.json` is written first, so that a directory is never without its permissions. One that is there already is replaced. |
 | 2.4.0 | The option `newFolderName` is called `newDirectoryName`, in `options` and `forcedOptions` (on the text, so comments stay). |
-| 2.5.0 | `useKeywordsFrom`, `keywordDefault` and `keywords` come in (see [Keywords](keywords.md)). Every directory gets them, with nothing set, and a comment for each, before `files` (on the text, so comments stay). A file's entry doesn't get `keywords`; it may have it. |
+| 2.5.0 | `useKeywordsFrom`, `keywordDefault` and `keywords` come in (see [Keywords](keywords.md)). Every directory gets them, with nothing set, before `files` (on the text, so comments stay). A file's entry doesn't get `keywords`; it may have it. |
 | 2.6.0 | `useKeywordsFrom`, `keywordDefault` and `keywords`, the directory's and each file's, move into a [`.keywords.json`](keywords.md#installations-from-before-there-was-a-keywordsjson) next to it, where the first two are called `includeFrom` and `default` (on the text: their comments go along, but for those the app wrote). Where nothing is set, they are only taken out. The `.keywords.json` is written first. |
 
 The editor doesn't take the text of a configuration from before 2.3.0 (pasted in, say), as its permissions would be lost: it says so, and that they go into the permissions. The same goes for one from before 2.6.0 that sets keywords.

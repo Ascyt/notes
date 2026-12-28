@@ -15,8 +15,8 @@ public static partial class ConfigText
 
     /// <param name="OldKey">What it was called in a configuration.</param>
     /// <param name="Unset">Its value where nothing is set.</param>
-    /// <param name="Comment">What the app writes above it, a line each.</param>
-    private sealed record KeywordsPart(string Key, string OldKey, string Unset, string[] Comment);
+    /// <param name="OldComment">What the app wrote above it in a configuration, a line each.</param>
+    private sealed record KeywordsPart(string Key, string OldKey, string Unset, string[] OldComment);
 
     private static readonly KeywordsPart[] KeywordsParts =
     [
@@ -43,21 +43,21 @@ public static partial class ConfigText
     public static string DefaultKeywords(SemVersion version) => KeywordsText(version, _ => null, _ => [], []);
 
     /// <param name="valueOf">The value of a part, its lines after the first indented for where it goes; null for one that isn't set.</param>
-    /// <param name="ownComments">Lines (with their slashes) that go below the app's comment above a part.</param>
+    /// <param name="ownComments">Lines (with their slashes) that go above a part.</param>
     /// <param name="files">The entries of <c>files</c>.</param>
     private static string KeywordsText(SemVersion version, Func<KeywordsPart, string?> valueOf, Func<KeywordsPart, IEnumerable<string>> ownComments,
         IReadOnlyList<string> files)
     {
         StringBuilder text = new();
-        _ = text.Append("{\n    // The version of this file's format. Kept up to date automatically: don't change it.\n    \"version\": \"")
+        _ = text.Append("{\n    \"version\": \"")
             .Append(version).Append("\",\n");
         foreach (KeywordsPart part in KeywordsParts)
         {
-            foreach (string line in part.Comment.Select(line => "// " + line).Concat(ownComments(part)))
+            foreach (string line in ownComments(part))
                 _ = text.Append("    ").Append(line).Append('\n');
             _ = text.Append("    \"").Append(part.Key).Append("\": ").Append(valueOf(part) ?? part.Unset).Append(",\n");
         }
-        _ = text.Append("    // The keywords of the files in this folder. Only those that have some are here.\n    \"files\": [");
+        _ = text.Append("    \"files\": [");
         for (int i = 0; i < files.Count; i++)
             _ = text.Append("\n        ").Append(files[i]).Append(i < files.Count - 1 ? "," : "");
         return text.Append(files.Count > 0 ? "\n    ]\n}\n" : "]\n}\n").ToString();
@@ -146,7 +146,7 @@ public static partial class ConfigText
                     string value = TakeValue(bytes, ref reader, start, "    ");
                     if (value != part.Unset && !(part.Unset == EmptyList && IsEmptyList(value)))
                         values[part] = value;
-                    string[] ofTheApp = [.. part.Comment, OldKeywordsOfFilesComment];
+                    string[] ofTheApp = [.. part.OldComment, OldKeywordsOfFilesComment];
                     List<string> own = [.. CommentAbove(bytes, start).Lines.Where(line => !StartsWithAny(line, ofTheApp))];
                     if (own.Count > 0)
                         ownComments[part] = own;
@@ -232,15 +232,13 @@ public static partial class ConfigText
     }
 
     /// <summary>
-    /// The text of the configuration (from before 2.5.0) with what 2.5.0 had about keywords added before <c>files</c>, with nothing set and the
-    /// comments. Each is left as it is if it is there already. Unchanged without <c>files</c>.
+    /// The text of the configuration (from before 2.5.0) with what 2.5.0 had about keywords added before <c>files</c>, with nothing set. Each is left as it is if it is there already. Unchanged without <c>files</c>.
     /// </summary>
     public static string? AddNoKeywords(string text)
     {
         string? result = text;
         foreach (KeywordsPart part in KeywordsParts)
-            result = result is null ? null : InsertBeforeFiles(result, [part.OldKey],
-                part.Key == KeywordsParser.KeywordsKey ? [.. part.Comment, OldKeywordsOfFilesComment] : part.Comment, $"\"{part.OldKey}\": {part.Unset}");
+            result = result is null ? null : InsertBeforeFiles(result, [part.OldKey], $"\"{part.OldKey}\": {part.Unset}");
         return result;
     }
 }

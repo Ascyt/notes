@@ -148,11 +148,13 @@ A change to a format that is stored raises its version and comes with a migratio
 
 ## Code
 
-### 21. A configuration file says what can be done with it
+### 21. What can be written is said where it is written
 
-What can be set in a `.config.json` is clear from reading the file alone, without the documentation: a new file has every setting there is, with its default value even where that is "nothing" (`"password": null`), and a comment above it that says what it does and which values it takes. A setting that is only described somewhere else is one nobody finds.
+Wherever JSON, or anything else with a syntax of its own, is written in the app, the page or dialog says what can be written there, without the documentation. A setting that is only described somewhere else is one nobody finds.
 
-The same goes for the app: wherever JSON, or anything else with a syntax of its own, is written in it, the page or dialog says what can be written there, in a sensible place next to the editor: every property, what it does, the values it takes, and what counts without it. An error message that lists the values, or a tooltip in the editor, isn't enough, as nobody sees it before they already typed something. The list is made from the schema the editor has (`DocumentedProperty`, shown by `_DocumentedProperties`), so that a new property is in it by itself.
+- **What can be set**, below the editor, opens a list of every property: its type (`string`, `number`, `boolean`, `object`, `array of …`, and `null` where that is a value), whether it is required, what it does, the values it takes, and what counts without it. A property that has properties of its own can be opened too, and so on, down to the last one. An error message that lists the values, or a tooltip in the editor, isn't enough, as nobody sees it before they already typed something. The list is made from the schema the editor has (`DocumentedProperty`, shown by `_DocumentedProperties`), so that a new property is in it by itself.
+- **Nothing starts empty.** Brackets and quotes are a pain to write by hand, above all on a phone, so an editor for something that isn't set yet starts with a skeleton to fill in. A new `.config.json`, `.perms.json`, `.keywords.json` or `.listdef.json` has every setting that is one of its own, with its default value even where that is "nothing" (`"password": null`).
+- **The app writes no comments** into these files to explain them: the list is where that is said, once, and always as the app is now. Comments that are in a file, whoever wrote them, stay.
 
 ### 22. Code that reads easily
 

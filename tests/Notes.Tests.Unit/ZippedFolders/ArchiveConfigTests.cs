@@ -59,7 +59,7 @@ public sealed class ArchiveConfigTests
     }
 
     [Fact]
-    public void A_new_configuration_has_it_with_every_setting_and_a_comment()
+    public void A_new_configuration_has_it_with_every_setting()
     {
         string text = ConfigText.Default(["a.md"], ConfigVersions.Current);
 
@@ -68,7 +68,6 @@ public sealed class ArchiveConfigTests
         JsonObject archive = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!
             ["archive"]!.AsObject();
         Assert.Equal(["enabled", "filetype", "compressionLevel", "encrypted", "onLowestLevel"], archive.Select(property => property.Key));
-        Assert.Matches(@"//[^\n]*\n    ""archive""", text);
     }
 
     [Fact]
@@ -89,7 +88,7 @@ public sealed class ArchiveConfigTests
         Assert.Null(result.Error);
         Assert.Contains("// mine", result.Text);
         // (The options of 1.8.0 come after it)
-        Assert.Matches(@"""password"": null,\n(    //[^\n]*\n)+    ""archive"": \{[^\n]*\},\n(    //[^\n]*\n)+    ""options"": \{\},\n", result.Text);
+        Assert.Matches(@"""password"": null,\n    ""archive"": \{[^\n]*\},\n    ""options"": \{\},\n", result.Text);
         ParseResult<FolderConfig> parsed = ConfigParser.ParseFolder(result.Text, existingFiles: null);
         Assert.True(parsed.IsValid, parsed.ErrorText);
         Assert.False(parsed.Value!.Archive.Enabled);

@@ -73,12 +73,15 @@ public static class OptionsSchema
                 { ["type"] = new[] { "string", "null" }, ["minLength"] = 1, ["maxLength"] = OptionsParser.MaxTitleLength },
             _ => new() { ["type"] = new[] { "string", "null" }, ["minLength"] = 1 }
         };
-        return Described(schema, texts, setting.Name);
+        _ = Described(schema, texts, setting.Name);
+        if (!setting.IsImplemented)
+            schema["description"] = texts.NotImplementedYet + " " + schema["description"];
+        return schema;
     }
 
     private static Dictionary<string, object> Redirects(OptionTexts texts)
     {
-        Dictionary<string, object> target = new() { ["type"] = "string", ["minLength"] = 1 };
+        Dictionary<string, object> target = new() { ["type"] = "string", ["minLength"] = 1, ["description"] = texts.RedirectTo };
         return Described(new()
         {
             ["type"] = "object",

@@ -49,7 +49,7 @@
                 @if (canChange)
                 {
                     <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-                        model="new _DocumentedProperties { Properties = part.Properties, Key = documentationKey }"/>
+                        model="new _DocumentedProperties { Schema = part.Schema!, Key = documentationKey }"/>
                 }
                 @if (part.Key == KeywordsParser.KeywordsKey)
                 {

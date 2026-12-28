@@ -40,7 +40,6 @@ public sealed class AddKeywordsListsTests
             "version": "1.1.0",
             // listedAllow, listedDeny (shown in the listing of the folder above; its address works either way for whoever may read it),
             // configAllow, configReadonly, configDeny (edit or see the configuration, .config.json; nobody else may, also without configDeny).
-            // keywordsAllow, keywordsReadonly, keywordsDeny (the same for the keywords, .keywords.json).
             // mine
             "perms": {
                 "inherit": true,
@@ -111,14 +110,14 @@ public sealed class AddKeywordsListsTests
 
     /// <summary>A configuration from before the permissions had a file goes through both, one after the other.</summary>
     [Fact]
-    public void Permissions_out_of_an_old_configuration_have_the_comment_once()
+    public void Permissions_out_of_an_old_configuration_get_no_comments()
     {
         MigrationResult config = new ConfigMigrator(ConfigVersions.Current, ConfigMigrations.All, NullLogger<ConfigMigrator>.Instance)
             .Migrate("""{ "version": "2.2.0", "perms": { "inherit": true, "listedAllow": ["l"] }, "gitignore": false, "files": [] }""");
 
         MigrationResult perms = Migrator.Migrate(config.SplitOff[OwnFile.Permissions]);
 
-        Assert.Equal(2, perms.Text.Split("keywordsAllow").Length);
+        Assert.DoesNotContain("//", perms.Text);
         Assert.True(PermsParser.ParseFolder(perms.Text, existingFiles: null).IsValid);
     }
 }

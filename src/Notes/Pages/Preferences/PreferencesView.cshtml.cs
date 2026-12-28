@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Notes.Pages.Preferences;
@@ -28,8 +29,9 @@ public sealed record AppliedRedirect(string ShortName, string To, string? Title,
 /// <summary>Everything that applies to the entry, as the server decides it.</summary>
 /// <param name="Redirects">The short names of a directory; null for a file, which has none.</param>
 /// <param name="RedirectsImplemented">Whether anything applies the redirects yet.</param>
+/// <param name="NotImplementedYet">Said before what an option does, where nothing applies it yet.</param>
 public sealed record AppliedOptions(IReadOnlyList<AppliedSetting> Settings, IReadOnlyList<AppliedRedirect>? Redirects,
-    string RedirectsDescription, string RedirectsValues, bool RedirectsImplemented);
+    string RedirectsDescription, string RedirectsValues, bool RedirectsImplemented, string NotImplementedYet);
 
 /// <summary>What the page's script (PreferencesView.ts) is told.</summary>
 /// <param name="MonacoPath">Where Monaco is served from.</param>
@@ -56,6 +58,10 @@ public class PreferencesView : PageModel
     public string? Warning { get; init; }
 
     public required PreferencesPageOptions Options { get; init; }
+
+    /// <summary>The schemas of the two layers, as JSON, for the lists of what can be set.</summary>
+    public string UserSchema => JsonSerializer.Serialize(Options.UserSchema);
+    public string LocalSchema => JsonSerializer.Serialize(Options.LocalSchema);
 
     public PreferencesPageOptions PageOptions(string monacoPath) => Options with { MonacoPath = monacoPath };
 }

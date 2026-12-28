@@ -26,7 +26,7 @@ public sealed class AddNoOptionsTests
             .Select(property => property.Key)];
 
     [Fact]
-    public void A_file_of_1_7_0_keeps_its_comments_and_gets_both_with_their_comments_before_files()
+    public void A_file_of_1_7_0_keeps_its_comments_and_gets_both_before_files()
     {
         string old = """
                            {
@@ -46,8 +46,7 @@ public sealed class AddNoOptionsTests
         Assert.Null(result.Error);
         Assert.Contains("// mine", result.Text);
         Assert.Contains("\"archive\": { \"enabled\": false }, // not zipped\n", result.Text);
-        Assert.Matches(@"// not zipped\n(    //[^\n]*\n)+    ""options"": \{\},\n(    //[^\n]*\n)+    ""forcedOptions"": \{\},\n    // the files\n",
-            result.Text);
+        Assert.Contains("// not zipped\n    \"options\": {},\n    \"forcedOptions\": {},\n    // the files\n", result.Text);
         Assert.Equal(["version", "gitignore", "password", "archive", "options", "forcedOptions", "files"], Keys(result.Text));
         FolderConfig config = Parsed(result.Text);
         Assert.True(config.Options.IsEmpty);
@@ -68,11 +67,11 @@ public sealed class AddNoOptionsTests
     }
 
     [Fact]
-    public void A_new_configuration_has_both_empty_and_says_where_to_see_them()
+    public void A_new_configuration_has_both_empty()
     {
         string text = ConfigText.Default(["a.md"], ConfigVersions.Current);
 
-        Assert.Matches(@"(    //[^\n]*\(P\)[^\n]*\n)    ""options"": \{\},\n", text);
+        Assert.Contains("    \"options\": {},\n    \"forcedOptions\": {},\n", text);
         Assert.True(Parsed(text).Options.IsEmpty);
         Assert.True(ConfigParser.ParseFileBody(ConfigText.DefaultFileBody()).IsValid);
     }

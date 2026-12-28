@@ -1,4 +1,5 @@
 @using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.DocumentedProperties
 @using Notes.Features.Components.Toolbar
 @using Notes.Pages.ConfigEditor
 @model Notes.Pages.ListDefinitionEditor.ListDefinitionView
@@ -13,6 +14,7 @@
    it, and asking whether the items should follow what is saved. *@
 
 @{
+    const string documentationKey = "!1";
     List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(isFile: false, VirtualPaths.ToAddress(Model.VirtualPath))];
     if (!Model.IsReadOnly)
     {
@@ -53,6 +55,8 @@
 <div id="config-editor-page">
     <div id="editor" key="Enter"></div>
 </div>
+<partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
 
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
 <script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>

@@ -124,6 +124,32 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
         await Expect(documentation.Locator("dt code")).ToHaveTextAsync(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag",
             "color", "editorColor", "previewColor"]);
         await Expect(documentation.Locator("dl")).ToBeVisibleAsync();
+        await Expect(documentation.Locator("[data-type]").First).ToHaveTextAsync("array of object");
+    }
+
+    [Fact]
+    public async Task A_part_that_is_not_set_starts_with_a_skeleton_which_is_nothing_until_it_is_filled_in()
+    {
+        Permit();
+        await OpenAsync("/docs");
+        await OpenDialogAsync(3);
+        // (Ready to type into, and nothing that would have to be saved)
+        await ExpectDisabledWithReason(Save);
+        await Page.Keyboard.TypeAsync("team");
+        await Expect(Names).ToHaveTextAsync(["team"]);
+        await Save.ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+
+        string saved = Tree.ReadKeywords("docs")!;
+        Assert.Contains("{ \"name\": \"team\" }", saved);
+        // The others are still not set, and "none" is still something else than nothing
+        Assert.Contains("\"default\": null", saved);
+        Assert.Contains("\"includeFrom\": null", saved);
+        await OpenDialogAsync(3);
+        await SetAsync("includeFrom", "[]");
+        await Save.ClickAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+        Assert.Contains("\"includeFrom\": []", Tree.ReadKeywords("docs"));
     }
 
     [Fact]

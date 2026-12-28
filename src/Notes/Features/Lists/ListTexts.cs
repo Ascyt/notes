@@ -79,17 +79,6 @@ public class ListTexts
     /// <summary>Said to whoever may change it, on the page of the directory and above the editor; why comes below.</summary>
     public virtual string SavedIsInvalid => "The definition of this list is not valid, so it is shown as an ordinary directory:";
 
-    // The fields in the comments of the definition that a directory without one is offered. Each name has to be one that a field can have.
-
-    public virtual string DefaultFieldName => "born";
-    public virtual string DefaultFieldTitle => "Birthday";
-    public virtual string DefaultFieldDescription => "When the person was born";
-    public virtual string DefaultFormerName => "birthday";
-    public virtual string DefaultChoiceName => "status";
-    public virtual IReadOnlyList<string> DefaultChoiceValues => ["family", "friend", "work"];
-    public virtual string DefaultReferenceName => "employer";
-    public virtual string DefaultReferenceDirectory => "/companies";
-
     // What each part means, in the editor
 
     public virtual string SchemaVersion => "The version of the format of this file. It is kept up to date.";
@@ -97,7 +86,8 @@ public class ListTexts
     public virtual string SchemaFields
         => "The fields of each Markdown file in this directory, by name, in the order they are shown and written into a new one.";
 
-    public virtual string SchemaType => "What the values are:";
+    public virtual string SchemaField => "A field, by its name: only its type, or an object with its type and more.";
+    public virtual string SchemaType => "What the values are.";
     public virtual string SchemaTypeLine => "One line of Markdown.";
     public virtual string SchemaTypeText => "Markdown of any length.";
     public virtual string SchemaTypeString => "One line, shown exactly as it is written.";

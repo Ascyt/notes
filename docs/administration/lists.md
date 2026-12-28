@@ -6,7 +6,8 @@ A [list](../usage/lists.md) is a directory with a definition: a file called `.li
 
 The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`, or `l`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
 
-- **Making a list:** in a directory without a definition, the editor has an empty one, with a comment for each part. Saving it makes the directory a list. Its files stay as they are.
+- **Making a list:** in a directory without a definition, the editor has one without fields. Saving it makes the directory a list. Its files stay as they are.
+- **What can be set** below the editor (Alt+1) lists every property with its type and what it does, also those of a field.
 - **Saving** checks the text completely, says what is wrong, and saves it exactly as written. If the items could follow what changed, it [asks](#changing-the-items-too) whether they should.
 - **Making it an ordinary directory again:** the bin icon (or `Delete`) deletes the definition, after asking. The items stay as they are, with their fields.
 

@@ -9,22 +9,7 @@ namespace Notes.Features.Configuration;
 // get there out of a configuration from before they had a file of their own.
 public static partial class ConfigText
 {
-    /// <summary>The comment above the folder's <c>perms</c>, a line each.</summary>
-    private static readonly string[] PermsComment =
-    [
-        "Who may do what in this folder. Subfolders and files start from these permissions.",
-        "\"inherit\": true also applies what the folder above gives to those the lists don't mention; false gives them nothing.",
-        "Principals: \"u:<user name>\", \"g:<group>\", \"r:<role>\", \"l\" for all who are logged in, or \"a\" for all users (who may",
-        "only be allowed to read, and to see the history, the configuration and the keywords).",
-        "Admins may always do everything (but open what a password protects without it).",
-        "Lists: rwAllow, rwReadOnly, rwDeny (see and change what is in it), cdAllow, cdCreateOnly, cdDeny (create and delete),",
-        "historyAllow, historyExistingOnly (only of what exists now), historyDeny (see earlier states),",
-        "listedAllow, listedDeny (shown in the listing of the folder above; its address works either way for whoever may read it),",
-        "configAllow, configReadonly, configDeny (edit or see the configuration, .config.json; nobody else may, also without configDeny).",
-        KeywordsListsComment
-    ];
-
-    /// <summary>How the lines start that the app wrote above <c>perms</c> in a configuration, in any version. The new file has its own.</summary>
+    /// <summary>How the lines start that the app wrote above <c>perms</c> in a configuration, in any version.</summary>
     private static readonly string[] OldPermsCommentStarts =
     [
         "Who may do what in this folder.", "\"inherit\": true also applies", "Principals: \"u:<user name>\"", "only be allowed to read",
@@ -57,21 +42,18 @@ public static partial class ConfigText
         => Edit(text, (bytes, files) => FindEntry(files, name) is null ? Insert(bytes, files, NewPermsEntry(name)) : bytes);
 
     /// <summary>The start of a <c>.perms.json</c>, up to the bracket that opens <c>files</c>.</summary>
-    /// <param name="ownComments">Lines (with their slashes) that go below the app's comment about the permissions.</param>
+    /// <param name="ownComments">Lines (with their slashes) that go above the permissions.</param>
     /// <param name="perms">The value of <c>perms</c>, its lines after the first indented for where it goes; null to leave the property out.</param>
     private static StringBuilder PermsUpToFiles(SemVersion version, IEnumerable<string> ownComments, string? perms)
     {
         StringBuilder text = new();
-        _ = text.Append("{\n    // The version of this file's format. Kept up to date automatically: don't change it.\n    \"version\": \"")
+        _ = text.Append("{\n    \"version\": \"")
             .Append(version).Append("\",\n");
-        foreach (string line in PermsComment)
-            _ = text.Append("    // ").Append(line).Append('\n');
         foreach (string line in ownComments)
             _ = text.Append("    ").Append(line).Append('\n');
         if (perms is not null)
             _ = text.Append("    \"perms\": ").Append(perms).Append(",\n");
-        return text.Append("    // ").Append(FilesComment).Append(" A file with \"inherit\": true and no other lists has the\n"
-            + "    // permissions of the folder; each is listed by its own listedAllow.\n    \"files\": [");
+        return text.Append("    \"files\": [");
     }
 
     // ---- Out of a configuration that has the permissions in it
@@ -166,7 +148,7 @@ public static partial class ConfigText
 
     /// <summary>
     /// The text of the configuration (from before 2.3.0) without any <c>perms</c>, the folder's and each file's, and without the comment above
-    /// the folder's. The app's comment above <c>files</c> no longer tells of permissions. Null if the text isn't valid JSON, its root isn't an
+    /// the folder's. So is the app's comment above <c>files</c>, which told of the permissions. Null if the text isn't valid JSON, its root isn't an
     /// object, or a <c>perms</c> can't be taken out of it (a comment between it and its comma).
     /// </summary>
     public static string? RemovePerms(string text)
@@ -180,7 +162,7 @@ public static partial class ConfigText
             string indent = IndentOfLine(bytes, files);
             List<string> kept = [.. lines.Where(line => !StartsWithAny(line, OldFilesCommentStarts))];
             if (kept.Count < lines.Count)
-                bytes = Replace(bytes, from, to, string.Concat(kept.Append("// " + FilesComment).Select(line => indent + line + LineBreakAt(bytes, to))));
+                bytes = Replace(bytes, from, to, string.Concat(kept.Select(line => indent + line + LineBreakAt(bytes, to))));
         }
         if (PropertyStart(bytes, PermsParser.PermsKey) is { } perms)
         {

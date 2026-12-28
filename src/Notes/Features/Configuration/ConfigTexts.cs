@@ -364,8 +364,8 @@ public class ConfigTexts : OptionTexts
         _ => ""
     };
 
-    /// <summary>After each of <see cref="SchemaList"/>.</summary>
+    /// <summary>After <see cref="SchemaPerms"/>, about the lists.</summary>
     public virtual string SchemaOneListOfEach
-        => "Each principal may be in one of the rw lists, one of the cd lists, one of the history lists, one of the listed lists, one of the config "
+        => "Each principal (a user, a group, …) may be in one of the rw lists, one of the cd lists, one of the history lists, one of the listed lists, one of the config "
            + "lists and one of the keywords lists.";
 }

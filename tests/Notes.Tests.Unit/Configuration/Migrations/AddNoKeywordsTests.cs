@@ -19,13 +19,13 @@ public sealed class AddNoKeywordsTests
         """;
 
     [Fact]
-    public void They_are_added_with_a_comment_each_and_nothing_else_changes()
+    public void They_are_added_and_nothing_else_changes()
     {
         string text = new AddNoKeywords().ApplyToText(Old).ReplaceLineEndings("\n");
 
         foreach (string line in new[] { "    \"useKeywordsFrom\": null,", "    \"keywordDefault\": null,", "    \"keywords\": [],", "    \"gitignore\": true, // mine", "    // the files" })
             Assert.Contains("\n" + line, text);
-        Assert.Equal(6, text.Split('\n').Count(line => line.StartsWith("    // ")) - 1);
+        Assert.Single(text.Split('\n'), line => line.StartsWith("    // "));
     }
 
     /// <summary>2.6.0 takes them out again: with nothing set, nothing of them is left, and there is no file for them.</summary>

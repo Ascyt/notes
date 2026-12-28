@@ -46,7 +46,7 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
         List<KeywordsPart> parts = [.. PartsOf(file is not null).Select(key => PartOf(key, saved is null || !canBeEdited ? ""
             : ConfigText.GetKeywordsPart(saved, file, key)))];
         if (file is not null)
-            parts.Add(new KeywordsPart(KeywordsParser.DefaultKey, AppliedDefaultText.Of(applies), Schema: null, Problem: null, Properties: []));
+            parts.Add(new KeywordsPart(KeywordsParser.DefaultKey, AppliedDefaultText.Of(applies), Schema: null, Problem: null, Skeleton: null));
         return new _KeywordsModal
         {
             IsFile = file is not null,
@@ -67,8 +67,8 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
             KeywordsParser.DefaultKey => KeywordsSchema.Default(configTexts),
             _ => KeywordsSchema.IncludeFrom(configTexts)
         };
-        return new KeywordsPart(key, text, JsonSerializer.Serialize(schema), read.IsValid ? null : string.Join('\n', read.Errors),
-            DocumentedProperty.Of(schema));
+        string json = JsonSerializer.Serialize(schema);
+        return new KeywordsPart(key, text, json, read.IsValid ? null : string.Join('\n', read.Errors), JsonSkeleton.Of(DocumentedProperty.Of(json)));
     }
 
     /// <summary>

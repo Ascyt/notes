@@ -32,7 +32,7 @@ public class KeywordsDialogTexts
         KeywordsParser.KeywordsKey => "Names that Markdown files can mention this directory by.",
         KeywordsParser.DefaultKey when isApplied => "What applies to the keywords of this file where they don't say otherwise. The directories above set it.",
         KeywordsParser.DefaultKey => "What the keywords of the files and directories in this one have in common.",
-        KeywordsParser.IncludeFromKey => "Whose keywords the files in this directory and below can use. If it is empty, that is as in the directory above.",
+        KeywordsParser.IncludeFromKey => "Whose keywords the files in this directory and below can use. Where nothing is set, that is as in the directory above.",
         _ => ""
     };
 

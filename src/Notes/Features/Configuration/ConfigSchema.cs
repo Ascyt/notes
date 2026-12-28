@@ -25,15 +25,8 @@ public sealed class ConfigSchema(ConfigTexts texts)
 
     private Dictionary<string, object> Build(bool forFile)
     {
-        Dictionary<string, object> properties = new()
-        {
-            ["password"] = Password(isFile: forFile),
-            ["passwordHash"] = PasswordHash()
-        };
-        AddOptions(properties, forFile ? OptionsPlace.File : OptionsPlace.Directory);
-        if (forFile)
-            AddUnzip(properties);
-
+        // (In the order of the file, which is how what can be set is listed)
+        Dictionary<string, object> properties = [];
         if (!forFile)
         {
             properties["version"] = Version(texts, ConfigVersions.Current);
@@ -42,6 +35,11 @@ public sealed class ConfigSchema(ConfigTexts texts)
                 ["type"] = "boolean",
                 ["description"] = texts.SchemaGitignore
             };
+        }
+        properties["password"] = Password(isFile: forFile);
+        properties["passwordHash"] = PasswordHash();
+        if (!forFile)
+        {
             properties[ConfigParser.ArchiveKey] = new Dictionary<string, object>
             {
                 // (null: left to an onLowestLevel folder above)
@@ -64,6 +62,12 @@ public sealed class ConfigSchema(ConfigTexts texts)
                         { ["type"] = "boolean", ["description"] = texts.SchemaArchiveOnLowestLevel }
                 }
             };
+        }
+        AddOptions(properties, forFile ? OptionsPlace.File : OptionsPlace.Directory);
+        if (forFile)
+            AddUnzip(properties);
+        else
+        {
             properties["files"] = new Dictionary<string, object>
             {
                 ["description"] = texts.SchemaFiles,

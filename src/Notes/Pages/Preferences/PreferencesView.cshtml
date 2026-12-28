@@ -1,4 +1,5 @@
 @using Notes.Features.Components.Breadcrumb
+@using Notes.Features.Components.DocumentedProperties
 @using Notes.Features.Components.Toolbar
 @model Notes.Pages.Preferences.PreferencesView
 @inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
@@ -12,6 +13,9 @@
    by where it comes from. The script writes the right editor from what the server decided and the local preferences. *@
 
 @{
+    const string documentationKey = "!1";
+    const string userLayer = "user";
+    const string localLayer = "local";
     List<ToolbarButton> toolbarButtons =
     [
         Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath)),
@@ -67,6 +71,14 @@
             }
         </div>
         <div id="editor" class="preferences-editor" key="Enter"></div>
+        @* Of the layer the editor has: the script switches them with it *@
+        @if (Model.IsLoggedIn)
+        {
+            <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+                model="new _DocumentedProperties { Schema = Model.UserSchema, Key = documentationKey, Of = userLayer }"/>
+        }
+        <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+            model="new _DocumentedProperties { Schema = Model.LocalSchema, Key = documentationKey, Of = localLayer, IsHidden = Model.IsLoggedIn }"/>
     </div>
     <div class="col-lg-6">
         <div class="d-flex align-items-center gap-2 mb-1">

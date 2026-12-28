@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Notes.Features.Permissions;
 
 namespace Notes.Features.Configuration;
@@ -8,27 +7,15 @@ namespace Notes.Features.Configuration;
 // What a migration adds to every perms block, the folder's and each file's.
 public static partial class ConfigText
 {
-    /// <summary>What <see cref="PermsComment"/> says of the lists about keywords.</summary>
-    private const string KeywordsListsComment = "keywordsAllow, keywordsReadonly, keywordsDeny (the same for the keywords, .keywords.json).";
-
-    /// <summary>The line about the lists of the configuration, as the app wrote it when there were none about keywords.</summary>
-    [GeneratedRegex(@"^([ \t]*// )configAllow, configReadonly, configDeny \(edit or see[^\r\n]*", RegexOptions.Multiline)]
-    private static partial Regex ConfigListsComment { get; }
-
     /// <summary>
     /// The text of a <c>.perms.json</c> (from before 1.1.0) in which every block has its <c>config</c> lists as its <c>keywords</c> lists too, as
-    /// they are written there, laid out as the block's other properties are. The app's comment tells of the new lists. Nothing else changes.
+    /// they are written there, laid out as the block's other properties are. Nothing else changes.
     /// Null if the text isn't valid JSON or its root isn't an object.
     /// </summary>
     public static string? AddKeywordsLists(string text)
-    {
-        string? added = AddToPermsBlocks(text, lists => PermsParser.KeywordsKeys.Any(lists.ContainsKey) ? []
+        => AddToPermsBlocks(text, lists => PermsParser.KeywordsKeys.Any(lists.ContainsKey) ? []
             : PermsParser.ConfigKeys.Zip(PermsParser.KeywordsKeys).Where(pair => lists.ContainsKey(pair.First))
                 .Select(pair => $"\"{pair.Second}\": {lists[pair.First]}"));
-        return added is null || added.Contains(KeywordsListsComment, StringComparison.Ordinal) ? added
-            : ConfigListsComment.Replace(added, line => line.Value + (added.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n")
-                + line.Groups[1].Value + KeywordsListsComment, 1);
-    }
 
     /// <summary>
     /// The text with properties added at the end of every <c>perms</c> block, laid out as the block's others are. Nothing else changes, comments

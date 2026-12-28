@@ -62,26 +62,8 @@ public sealed class ListDefinitionReaderTests
         => Assert.Empty(ListsInTest.Define("").Fields);
 
     [Fact]
-    public void The_definition_that_is_offered_is_valid_and_what_its_comments_show_too()
-    {
-        string offered = new ListDefinitionSchema(new ListTexts(), new ConfigTexts()).EmptyDefinition();
-        Assert.Empty(ListsInTest.Reader.Read(offered).Value!.Fields);
-
-        // Without its outer comments, it has the fields
-        string uncommented = string.Join('\n', offered.Split('\n').Select(line => line.StartsWith("        // ") ? line["        // ".Length..] : line));
-        ParseResult<ListDefinition> read = ListsInTest.Reader.Read(uncommented);
-        Assert.Empty(read.Errors);
-        Assert.Equal(["Birthday", null, null], read.Value!.Fields.Select(field => field.Title));
-        // It has everything there is
-        Assert.All(new ListDefinitionSchemaKeys(), key => Assert.Contains($"\"{key}\"", offered));
-    }
-
-    /// <summary>The properties of a field that the schema knows.</summary>
-    private sealed class ListDefinitionSchemaKeys : List<string>
-    {
-        public ListDefinitionSchemaKeys() => AddRange(System.Text.Json.Nodes.JsonNode.Parse(new ListDefinitionSchema(new ListTexts(), new ConfigTexts()).Json)!
-            ["properties"]!["fields"]!["additionalProperties"]!["anyOf"]![1]!["properties"]!.AsObject().Select(property => property.Key));
-    }
+    public void The_definition_that_is_offered_is_valid_and_has_no_fields()
+        => Assert.Empty(ListsInTest.Reader.Read(ListDefinitionSchema.EmptyDefinition()).Value!.Fields);
 
     [Fact]
     public void What_belongs_to_a_type_is_read_by_it()

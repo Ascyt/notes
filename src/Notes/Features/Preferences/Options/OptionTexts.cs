@@ -114,8 +114,13 @@ public class OptionTexts
         _ => ""
     };
 
+    /// <summary>Before what an option does, where nothing applies it yet.</summary>
+    public virtual string NotImplementedYet => "(Not implemented yet)";
+
     // What the properties of a redirect mean (in the schema of the editors)
 
+    public virtual string RedirectTo
+        => "Where it leads: a path from the root (/pictures) or from this directory (./pictures, ../other), or the address of another site (https://...).";
     public virtual string RedirectTitle => "Shown in the listing in place of the short name, if it is listed. null: the short name.";
     public virtual string RedirectListed => "Whether the listing of the directory shows it, under \"Redirects\".";
     public virtual string RedirectPinned => "Whether it is shown under \"Pinned\", at the top of the listing, if it is listed.";

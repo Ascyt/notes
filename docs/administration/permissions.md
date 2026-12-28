@@ -15,7 +15,7 @@ Like `.config.json`, `.perms.json` is never listed, can't be opened or created b
 
 ## The file
 
-JSON in which comments are allowed, checked as strictly as a [configuration](configuration.md#the-file), and laid out like one.
+JSON in which comments are allowed, checked as strictly as a [configuration](configuration.md#the-file), and laid out like one. **What can be set** below its editor (Alt+1) lists everything there is, with its type.
 
 ```jsonc
 {

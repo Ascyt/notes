@@ -5,13 +5,13 @@ using Notes.Features.Preferences.Options;
 namespace Notes.Features.Keywords;
 
 /// <summary>The schemas of the parts of a <c>.keywords.json</c>, and of how a keyword is shown, which the definition of a list has too (<see cref="Lists.ListDefinitionSchema"/>).</summary>
-internal static class KeywordsSchema
+public static class KeywordsSchema
 {
     public static Dictionary<string, object> Keywords(ConfigTexts texts)
     {
         Dictionary<string, object> properties = WithStyle(new()
         {
-            [ConfigParser.NameKey] = Name(texts.SchemaKeywordName, minLength: 1),
+            [ConfigParser.NameKey] = Name(texts.SchemaKeywordName),
             [KeywordsParser.InheritKey] = Boolean(texts.SchemaKeywordInherit)
         }, texts);
         return ListOf(properties, ConfigParser.NameKey, KeywordsParser.MaxPerEntry, "array", texts.SchemaKeywords);
@@ -20,7 +20,7 @@ internal static class KeywordsSchema
     public static Dictionary<string, object> IncludeFrom(ConfigTexts texts)
         => ListOf(new()
         {
-            [KeywordsParser.PathKey] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = 1, ["description"] = texts.SchemaKeywordSourcePath },
+            [KeywordsParser.PathKey] = new Dictionary<string, object> { ["type"] = "string", ["description"] = texts.SchemaKeywordSourcePath },
             [KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordSourceRecursive)
         }, KeywordsParser.PathKey, KeywordsParser.MaxSources, new[] { "array", "null" }, texts.SchemaIncludeFrom);
 
@@ -28,7 +28,7 @@ internal static class KeywordsSchema
     {
         Dictionary<string, object> properties = WithStyle(new()
         {
-            [KeywordsParser.NamePrefixKey] = Name(texts.SchemaKeywordNamePrefix, minLength: 0),
+            [KeywordsParser.NamePrefixKey] = Name(texts.SchemaKeywordNamePrefix),
             [KeywordsParser.RecursiveKey] = Boolean(texts.SchemaKeywordDefaultRecursive)
         }, texts);
         return new()
@@ -66,9 +66,9 @@ internal static class KeywordsSchema
             }
         };
 
-    // (Which characters it may have is checked when it is saved)
-    private static Dictionary<string, object> Name(string description, int minLength)
-        => new() { ["type"] = "string", ["minLength"] = minLength, ["maxLength"] = KeywordNames.MaxLength, ["description"] = description };
+    // (Which characters it may have, and that it isn't empty, is checked when it is saved: the editor starts with an empty one, JsonSkeleton)
+    private static Dictionary<string, object> Name(string description)
+        => new() { ["type"] = "string", ["maxLength"] = KeywordNames.MaxLength, ["description"] = description };
 
     private static Dictionary<string, object> Boolean(string description) => new() { ["type"] = "boolean", ["description"] = description };
 

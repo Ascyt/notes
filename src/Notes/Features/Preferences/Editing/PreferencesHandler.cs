@@ -159,7 +159,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         // (Said whether any are left out or not: otherwise it would tell that there are some)
         string redirectsDescription = texts.Description(OptionSettings.Redirects) + (isAdmin ? "" : " " + viewTexts.UnlistedRedirectsLeftOut);
         return new AppliedOptions(settings, redirects, redirectsDescription, texts.Values(OptionSettings.Redirects),
-            OptionSettings.RedirectsImplemented);
+            OptionSettings.RedirectsImplemented, texts.NotImplementedYet);
     }
 
     /// <summary>

@@ -180,6 +180,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `ListTexts`, `ListDefinitionViewTexts`, `DefinitionChangesTexts` | What is said about the definition of a list (errors, the meaning of each property) and about items that don't follow it, the page that edits it, the dialog that asks whether the items should follow a change |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |
 | `RunnerTexts` | The runner (the field that goes to an entry by name) |
+| `DocumentedPropertiesTexts` | What is around the list of what can be set, below the editors for JSON (`_DocumentedProperties`; see [principle 21](principles.md#21-what-can-be-written-is-said-where-it-is-written)) |
 | `DialogTexts`, `LoadingTexts`, `PeekTexts` | What is said while a dialog or an extra loads (or that it can't be), the peek |
 | `LayoutTexts`, `AppPageTexts`, `AuthTexts`, `KillSwitchTexts` | The layout, the pages of the app, the login, the page of a shut down app |
 

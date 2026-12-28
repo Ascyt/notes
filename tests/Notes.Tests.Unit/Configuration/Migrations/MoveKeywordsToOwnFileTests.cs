@@ -70,20 +70,13 @@ public sealed class MoveKeywordsToOwnFileTests
             """), result.Text);
         Assert.Equal(Lines("""
             {
-                // The version of this file's format. Kept up to date automatically: don't change it.
                 "version": "1.0.0",
-                // Whose keywords the files here and below can use: [{ "path": "/people", "recursive": true }]. null is as the folder above says;
-                // where none says anything, files can use the keywords of their own folder.
                 // (ask bob)
                 "includeFrom": [
                     { "path": "/people" } // all of them
                 ],
-                // What the keywords of what is in this folder have in common, such as { "namePrefix": "@", "type": "link" }.
                 "default": null,
-                // Names that Markdown files can mention this folder by: [{ "name": "@team" }].
-                // Next to its name, each can have: inherit, type ("default", "link", "inplace"), title, includeWhitespace, requireExplicitTag, color, editorColor, previewColor.
                 "keywords": [{ "name": "docs" }],
-                // The keywords of the files in this folder. Only those that have some are here.
                 "files": [
                     { "name": "b.md", "keywords": [{ "name": "b" }] },
                     {

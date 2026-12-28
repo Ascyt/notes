@@ -65,16 +65,16 @@ public sealed class MovePermsToOwnFileTests
         MigrationResult result = Migrator.Migrate(Old);
 
         Assert.DoesNotContain("perm", result.Text);
-        foreach (string kept in new[] { "// mine", "// a's", "// The files of this folder" })
+        foreach (string kept in new[] { "// mine", "// a's" })
             Assert.Contains(kept, result.Text);
         foreach (string moved in new[] { "// ask bob before changing this", "// on purpose", "// b only" })
         {
             Assert.DoesNotContain(moved, result.Text);
             Assert.Contains(moved, result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
         }
-        // The app's own comment is there once, as the current version has it
-        Assert.Equal(2, result.SplitOff[OwnFile.Permissions].Split("// Who may do what").Length);
-        Assert.Contains("configAllow", result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
+        // The app's own comments don't go along
+        Assert.DoesNotContain("// Who may do what", result.SplitOff[OwnFile.Permissions]);
+        Assert.DoesNotContain("The files of this folder", result.Text);
         Assert.DoesNotContain("passwordHash", result.SplitOff.GetValueOrDefault(OwnFile.Permissions));
     }
 
