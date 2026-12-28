@@ -43,21 +43,22 @@ public sealed class ItemTableUiTests(UiFixture fixture) : UiTest(fixture), IClas
         await Expect(Page.Locator("#selection-bar")).ToBeHiddenAsync();
     }
 
-    [Fact]
-    public async Task A_column_is_as_wide_as_the_definition_says_but_not_too_narrow_on_a_phone()
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(844)]
+    [InlineData(375)]
+    public async Task A_column_is_as_wide_as_the_definition_says_also_on_a_phone(int width)
     {
+        await Page.SetViewportSizeAsync(width, 800);
         _ = Tree.File("docs/" + ListDefinitions.FileName, ListDefinitions.Of("""
             "born": { "type": "line", "fixedWidthPercent": 12.5 }, "note": { "type": "line", "fixedWidthPercent": 50 }, "city": "line"
             """));
         _ = Tree.File("docs/a.md", "# John\n\nborn:: A long text that would need much more room than there is\nnote:: 1\ncity:: Vienna\n");
         await OpenAsync("/docs");
-        float table = (await Page.Locator("#items-group").BoundingBoxAsync())!.Width;
+        float seen = (await Page.Locator(".item-table-frame").BoundingBoxAsync())!.Width;
         ILocator heads = Page.Locator("#items-group th");
-        Assert.Equal(0.125, (await heads.Nth(1).BoundingBoxAsync())!.Width / table, 0.01);
-        Assert.Equal(0.5, (await heads.Nth(2).BoundingBoxAsync())!.Width / table, 0.01);
-
-        await Page.SetViewportSizeAsync(375, 800);
-        Assert.True((await heads.Nth(1).BoundingBoxAsync())!.Width >= 90, "it can still be read");
+        Assert.Equal(0.125, (await heads.Nth(1).BoundingBoxAsync())!.Width / seen, 0.01);
+        Assert.Equal(0.5, (await heads.Nth(2).BoundingBoxAsync())!.Width / seen, 0.01);
     }
 
     [Fact]

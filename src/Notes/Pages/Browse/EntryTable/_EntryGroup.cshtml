@@ -29,7 +29,10 @@
             @foreach (Notes.Features.Lists.Fields.ListField column in Model.Table?.Columns ?? [])
             {
                 _ItemHead head = Model.HeadOf(column.Title ?? column.Name, column.Description, ListingOrder.ByField(column.Name));
-                string? width = column.FixedWidthPercent is { } percent ? string.Create(CultureInfo.InvariantCulture, $"width: {percent}%") : null;
+                // (The minimum is the same width, of what is seen of the table: otherwise the other columns would take it on a phone)
+                string? width = column.FixedWidthPercent is { } percent
+                    ? string.Create(CultureInfo.InvariantCulture, $"width: {percent}%; min-width: {percent}cqi")
+                    : null;
                 <th class="fw-normal small text-secondary @_ItemCells.WidthClassOf(column)" style="@width" aria-sort="@head.AriaSort">
                     <partial name="/Features/Lists/Table/_ItemHead.cshtml" model="head"/>
                 </th>

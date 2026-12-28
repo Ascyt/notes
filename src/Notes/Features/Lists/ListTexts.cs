@@ -128,7 +128,7 @@ public class ListTexts
         => "The name the field had before. Saving the definition then renames it in the items too, if you want that. Not needed any more afterwards.";
 
     public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, but false if it can be a \"text\".";
-    public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the table, at most 100 for all columns together. Without it: as wide as its values need.";
+    public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the width that is seen of the table, at most 100 for all columns together. Without it: as wide as its values need.";
     public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";
     public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime. If both of these are types of the field, a day is all of it.";
     public virtual string SchemaValues => "What can be chosen, in the order the items are ordered by. Only for a \"choice\", which needs it.";

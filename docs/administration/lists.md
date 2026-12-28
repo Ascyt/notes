@@ -117,7 +117,7 @@ A directory that is created in a list gets a definition of its own at once, whic
 | `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
 | `renamedFrom` | The name it had before, for the [items](#changing-the-items-too) that still have that. Not the name of a field that is in the definition, and not the same for two fields | |
 | `column` | Whether it is a column of the table | `true`, but `false` if `text` is a type of it |
-| `fixedWidthPercent` | How wide its column is, in percent of the table: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. On a phone, a column is never too narrow to read | As wide as its values need |
+| `fixedWidthPercent` | How wide its column is, in percent of the width that is seen of the table, on a phone as well: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. If the other columns don't fit next to it, the table scrolls sideways | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
 | `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list the item is in (`./dogs`, `../dogs`). Only for `reference` | Any entry |

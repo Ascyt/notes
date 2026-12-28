@@ -33,7 +33,7 @@ public sealed record ListField(string Name, params IReadOnlyList<ListFieldType> 
     /// <summary>Whether it is a column of the table.</summary>
     public bool IsColumn { get; init; } = Types.All(type => type.IsColumnByDefault);
 
-    /// <summary>How wide its column is, in percent of the table (above 0, at most 100), or null for as wide as its values need.</summary>
+    /// <summary>How wide its column is, in percent of what is seen of the table (above 0, at most 100), or null for as wide as its values need.</summary>
     public double? FixedWidthPercent { get; init; }
 
     /// <summary>The smallest value, or null for no limit.</summary>
