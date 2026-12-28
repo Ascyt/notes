@@ -298,6 +298,10 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     public bool IsSelected(string virtualPath)
         => (_selectedPaths ??= new HashSet<string>(Selection.Paths, StringComparer.OrdinalIgnoreCase)).Contains(virtualPath);
 
+    /// <summary>The same for a redirect, by the path an entry of its name would have.</summary>
+    public bool IsRedirectSelected(string path)
+        => Selection.Redirects.Any(redirect => string.Equals(redirect.Path, path, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The file with how its unzipping goes, if it is an uploaded archive that is to be unzipped (or couldn't be).</summary>
     private ListedEntry WithUnzipping(ListedEntry file)
     {

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Notes.Features.Components.Pinning;
+using Notes.Features.Components.SelectedRedirects;
 using Notes.Features.Helpers;
 using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
@@ -10,34 +11,37 @@ namespace Notes.Features.Components.Selection;
 /// What the selected entries are like for this browser now, which the selection itself (the user's, for all their tabs) can't say: password
 /// unlocks are per browser, and an archived folder is zipped and unzipped as it is used. Made for every answer about the selection.
 /// </summary>
-/// <param name="Locked">The selected entries a password locks for this browser (they are selected, but nothing can be done with them).</param>
+/// <param name="Locked">The selected entries a password locks for this browser (they are selected, but nothing can be done with them), and the
+/// redirects of directories that are locked.</param>
 /// <param name="Unlock">The addresses whose passwords unlock them, outermost first, each once (a folder above may lock several).</param>
 /// <param name="Zipped">The addresses of the selected archived folders that are zipped now (and not locked).</param>
 /// <param name="Unzipped">The addresses of the selected archived folders that are unzipped now (and not locked).</param>
 /// <param name="Unlocked">The addresses of the selected entries whose own password is unlocked now.</param>
 /// <param name="Pin">What can be done with their pins, if they are all in the same directory; otherwise null.</param>
+/// <param name="RedirectsDeniedReason">Why some of the selected redirects can't be changed (pinned, moved or deleted), or null if all can.</param>
 public sealed record SelectionStatus(IReadOnlyList<string> Locked, IReadOnlyList<string> Unlock, IReadOnlyList<string> Zipped,
-    IReadOnlyList<string> Unzipped, IReadOnlyList<string> Unlocked, PinOffer? Pin = null)
+    IReadOnlyList<string> Unzipped, IReadOnlyList<string> Unlocked, PinOffer? Pin = null, string? RedirectsDeniedReason = null)
 {
     public static SelectionStatus None { get; } = new([], [], [], [], []);
 }
 
 /// <summary>The selection as the pages get it: the user's (<see cref="SelectionSnapshot"/>), with what it is like for this browser.</summary>
 public sealed record SelectionView(long Version, bool Busy, IReadOnlyList<string> Paths, int DirectoryCount, bool CanDelete, WorkStatus? Work,
-    SelectionStatus Status)
+    SelectionStatus Status, IReadOnlyList<SelectedRedirect> Redirects)
 {
     public static SelectionView Of(SelectionSnapshot snapshot, SelectionStatus status)
-        => new(snapshot.Version, snapshot.Busy, snapshot.Paths, snapshot.DirectoryCount, snapshot.CanDelete, snapshot.Work, status);
+        => new(snapshot.Version, snapshot.Busy, snapshot.Paths, snapshot.DirectoryCount, snapshot.CanDelete, snapshot.Work, status,
+            snapshot.Redirects);
 }
 
 /// <summary>Tells the <see cref="SelectionStatus"/> of selected entries, inside a request (the unlocks are those of its browser).</summary>
 public sealed class SelectionStatusReader(IPathService path, PasswordLocks passwordLocks, PasswordGate gate, ArchivedFolders archives,
-    PinOffers pinOffers)
+    PinOffers pinOffers, SelectedRedirectFinder redirectFinder)
 {
-    /// <summary>Of the entries the user selected (virtual paths). Those that are gone are left out.</summary>
-    public SelectionStatus Of(ClaimsPrincipal user, IReadOnlyList<string> virtualPaths)
+    /// <summary>Of what the user selected. What is gone is left out.</summary>
+    public SelectionStatus Of(ClaimsPrincipal user, SelectionSnapshot selection)
     {
-        if (virtualPaths.Count == 0)
+        if (selection.IsEmpty)
             return SelectionStatus.None;
 
         // (Mostly in the same folders: their configurations are read once)
@@ -46,7 +50,7 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
         List<string> unlock = [];
         HashSet<string> asked = new(StringComparer.OrdinalIgnoreCase);
         List<PinnableEntry> pinnable = [];
-        foreach (string virtualPath in virtualPaths)
+        foreach (string virtualPath in selection.Paths)
         {
             if (path.ToPhysicalPath(virtualPath) is not { } physical)
                 continue;
@@ -56,12 +60,9 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
             pinnable.Add(new PinnableEntry(physical, isDirectory));
 
             string address = VirtualPaths.ToAddress(virtualPath);
-            if (passwordLocks.FirstLocked(physical) is { } protection)
+            if (IsLocked(physical))
             {
                 locked.Add(virtualPath);
-                string unlockAddress = gate.AddressOf(protection, physical);
-                if (asked.Add(unlockAddress))
-                    unlock.Add(unlockAddress);
                 continue;
             }
 
@@ -80,12 +81,31 @@ public sealed class SelectionStatusReader(IPathService path, PasswordLocks passw
                 }
         }
 
+        // (A redirect is locked with its directory)
+        foreach (IGrouping<string, SelectedRedirect> inDirectory in selection.Redirects.GroupBy(redirect => redirect.Directory))
+            if (path.ToPhysicalPath(inDirectory.Key) is { } directory && IsLocked(directory))
+                locked.AddRange(inDirectory.Select(redirect => redirect.Path));
+        List<FoundRedirect> redirects = [.. redirectFinder.Find(user, selection.Redirects).OfType<FoundRedirect>()];
+
         // Outermost first: unlocking a folder above may unlock what is below it too
         unlock.Sort((a, b) => a.Length.CompareTo(b.Length));
-        return new SelectionStatus(locked, unlock, zipped, unzipped, unlocked, AreInOneDirectory(virtualPaths) ? pinOffers.For(user, pinnable) : null);
+        return new SelectionStatus(locked, unlock, zipped, unzipped, unlocked,
+            AreInOneDirectory([.. selection.Paths, .. selection.Redirects.Select(redirect => redirect.Path)]) ? pinOffers.For(user, pinnable, redirects) : null,
+            redirectFinder.WhyNotChanged(user, redirects)?.Reason);
+
+        // Whether a password locks it for this browser; the address that asks for it is then one of those to unlock
+        bool IsLocked(string physical)
+        {
+            if (passwordLocks.FirstLocked(physical) is not { } protection)
+                return false;
+            string unlockAddress = gate.AddressOf(protection, physical);
+            if (asked.Add(unlockAddress))
+                unlock.Add(unlockAddress);
+            return true;
+        }
     }
 
-    private static bool AreInOneDirectory(IReadOnlyList<string> virtualPaths)
+    private static bool AreInOneDirectory(List<string> virtualPaths)
     {
         ReadOnlySpan<char> directory = ParentOf(virtualPaths[0]);
         foreach (string virtualPath in virtualPaths)

@@ -187,7 +187,7 @@
     }
     @if (Model.UnpinnedRedirects.Count > 0)
     {
-        <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Redirects = Model.UnpinnedRedirects, CanSelect = Model.CanSelect }"/>
+        <partial name="/Pages/Browse/EntryTable/_RedirectGroup.cshtml" model="new _RedirectGroup { Listing = Model }"/>
     }
     @* (Not after what was recently opened, which is loaded later and would push it down) *@
     @if (Model.OffersCreatingOther)
@@ -228,7 +228,8 @@
         DirectoryPath = Model.CanonicalVirtualPath,
         Selection = Model.Selection,
         Status = Model.SelectionStatus,
-        CreateDeniedReason = Model.CreateDeniedReason
+        CreateDeniedReason = Model.CreateDeniedReason,
+        CanAddRedirectsForEveryone = Model.ConfigAccess == ConfigAccess.ReadAndWrite
     }"/>
 }
 

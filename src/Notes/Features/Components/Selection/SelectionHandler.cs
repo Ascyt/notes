@@ -3,26 +3,28 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
+using Notes.Features.Components.SelectedRedirects;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 
 namespace Notes.Features.Components.Selection;
 
-/// <summary>Body of the requests that select or unselect entries.</summary>
-public sealed record SelectionRequest(string[]? Paths);
+/// <summary>Body of the requests that select or unselect entries (virtual paths) and redirects. Either may be left out.</summary>
+public sealed record SelectionRequest(string[]? Paths, RedirectName[]? Redirects);
 
 /// <summary>
 /// Answers <c>?selection</c>. A GET returns the user's selection; a POST changes it: <c>?selection=add</c> and <c>?selection=remove</c>
-/// take the virtual paths in the body, <c>?selection=clear</c> unselects everything. Every answer is the selection as it is afterwards, with
+/// take what is in the body, <c>?selection=clear</c> unselects everything. Every answer is the selection as it is afterwards, with
 /// what it is like for this browser (<see cref="SelectionView"/>).
 /// </summary>
 /// <remarks>The selection is of all of the entries, so it doesn't matter which entry it is asked of.</remarks>
 public sealed class SelectionHandler(EntryLocations locations, IPathService path, AccessTree tree, ISelectionService selection,
-    SelectionTexts texts, EntryTexts entryTexts, Passwords.PasswordLocks passwordLocks, SelectionStatusReader status)
+    SelectionTexts texts, EntryTexts entryTexts, Passwords.PasswordLocks passwordLocks, SelectionStatusReader status,
+    SelectedRedirectFinder redirectFinder)
     : IEntryGetAction, IEntryPostAction
 {
-    /// <summary>More entries than this in one request is not something a page does.</summary>
+    /// <summary>More entries and redirects than this in one request is not something a page does.</summary>
     private const int MaxPathsPerRequest = 10_000;
 
     public const string SelectionParameter = "selection";
@@ -79,14 +81,18 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
                     return new BadRequestObjectResult(entryTexts.InvalidRequest);
                 }
 
-                if (body?.Paths is not { } paths || paths.Length > MaxPathsPerRequest || paths.Any(path => path is null))
+                if (body is not { Paths: not null } and not { Redirects: not null })
+                    return new BadRequestObjectResult(entryTexts.InvalidRequest);
+                (string[] paths, RedirectName[] redirects) = (body.Paths ?? [], body.Redirects ?? []);
+                if (paths.Length + redirects.Length > MaxPathsPerRequest || paths.Any(path => path is null)
+                    || redirects.Any(redirect => redirect is not { Directory: not null, ShortName: not null }))
                     return new BadRequestObjectResult(entryTexts.InvalidRequest);
 
                 // Paths are stored the way the listing shows them. Unselecting needs no checks (the entry may be gone by now),
                 // and entries that can't be selected (gone, hidden, may not be opened) are left out instead of failing the rest.
                 result = action == "add"
-                    ? selection.Add(userId, ToEntries(user, paths))
-                    : selection.Remove(userId, paths);
+                    ? selection.Add(userId, ToEntries(user, paths), redirectFinder.Find(user, redirects).OfType<FoundRedirect>().Select(found => found.Name))
+                    : selection.Remove(userId, paths, redirects);
 
                 break;
 
@@ -100,7 +106,7 @@ public sealed class SelectionHandler(EntryLocations locations, IPathService path
     }
 
     private JsonResult Answer(ClaimsPrincipal user, SelectionSnapshot snapshot)
-        => new(SelectionView.Of(snapshot, status.Of(user, snapshot.Paths)));
+        => new(SelectionView.Of(snapshot, status.Of(user, snapshot)));
 
     /// <summary>
     /// The entries that can be selected among the paths: those the user may open, also where a password of their own locks them (the card then offers to

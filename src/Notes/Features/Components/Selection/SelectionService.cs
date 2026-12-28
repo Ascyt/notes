@@ -4,39 +4,6 @@ using Notes.Features.Helpers;
 
 namespace Notes.Features.Components.Selection;
 
-/// <summary>What a user has selected, as the pages see it.</summary>
-/// <param name="Version">Changes with every change of the selection, so a page can tell that it is showing an outdated one.</param>
-/// <param name="Busy">Whether a copy or move of the selection is running.</param>
-/// <param name="Paths">Virtual paths of the selected files and directories.</param>
-/// <param name="DirectoryCount">How many of the <paramref name="Paths"/> are directories (the rest are files).</param>
-/// <param name="CanDelete">Whether the user may delete (and so move away) every selected entry itself, as far as was known when it was selected.
-/// Not what is inside a directory: that is up to the transfer.</param>
-/// <param name="Work">While <paramref name="Busy"/>: how far the transfer got. Otherwise null.</param>
-public sealed record SelectionSnapshot(long Version, bool Busy, IReadOnlyList<string> Paths, int DirectoryCount, bool CanDelete,
-    WorkStatus? Work = null)
-{
-    public static SelectionSnapshot Empty { get; } = new(0, false, [], 0, true);
-}
-
-/// <summary>
-/// An entry to select: its virtual path, whether it is a directory, and what was found out about its permissions when it was selected.
-/// That is only for showing what can be done with the selection (and only about the entry itself, not what is inside it); whatever is done
-/// with it checks everything again.
-/// </summary>
-public sealed record SelectionEntry(string Path, bool IsDirectory, bool CanDelete);
-
-public enum TransferBeginOutcome
-{
-    Started,
-    /// <summary>A transfer of this user's selection is already running (e.g. started in another tab).</summary>
-    Busy,
-    /// <summary>The selection is not the one the page that asked was showing.</summary>
-    Changed,
-    Empty
-}
-
-public sealed record TransferBegin(TransferBeginOutcome Outcome, IReadOnlyList<string> Paths);
-
 /// <summary>
 /// Keeps the selection of every user. It belongs to the user (not to a tab), so it follows them through the directories and
 /// is shared by all their tabs, and it is forgotten after a while.
@@ -57,11 +24,11 @@ public interface ISelectionService
     /// <summary>As <see cref="Get"/>, but without keeping it longer or making a new one: null if the user has none now.</summary>
     SelectionSnapshot? Peek(string userId);
 
-    /// <summary>Selects the entries. Returns null (and changes nothing) while a transfer is running.</summary>
-    SelectionSnapshot? Add(string userId, IEnumerable<SelectionEntry> entries);
+    /// <summary>Selects the entries and redirects. Returns null (and changes nothing) while a transfer is running.</summary>
+    SelectionSnapshot? Add(string userId, IEnumerable<SelectionEntry> entries, IEnumerable<SelectedRedirect>? redirects = null);
 
-    /// <summary>Unselects the paths. Returns null (and changes nothing) while a transfer is running.</summary>
-    SelectionSnapshot? Remove(string userId, IEnumerable<string> paths);
+    /// <summary>Unselects the entries at the paths, and the redirects. Returns null (and changes nothing) while a transfer is running.</summary>
+    SelectionSnapshot? Remove(string userId, IEnumerable<string> paths, IEnumerable<RedirectName>? redirects = null);
 
     /// <summary>Unselects everything. Returns null (and changes nothing) while a transfer is running.</summary>
     SelectionSnapshot? Clear(string userId);
@@ -82,10 +49,10 @@ public interface ISelectionService
     /// As <see cref="EndTransfer"/> with the selection cleared, for a transfer that goes on without it. Returns what was selected, for
     /// <see cref="PutBack"/>.
     /// </summary>
-    IReadOnlyList<SelectionEntry> LetGo(string userId);
+    SelectedItems LetGo(string userId);
 
     /// <summary>Selects again what was let go of, as its transfer failed, unless something else was selected since.</summary>
-    void PutBack(string userId, IReadOnlyList<SelectionEntry> entries);
+    void PutBack(string userId, SelectedItems items);
 }
 
 public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : ISelectionService
@@ -118,11 +85,11 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
             return state.Snapshot();
     }
 
-    public SelectionSnapshot? Add(string userId, IEnumerable<SelectionEntry> entries)
-        => Change(userId, state => entries.Count(entry => state.Paths.TryAdd(entry.Path, entry)));
+    public SelectionSnapshot? Add(string userId, IEnumerable<SelectionEntry> entries, IEnumerable<SelectedRedirect>? redirects = null)
+        => Change(userId, state => state.Add(entries, redirects ?? []));
 
-    public SelectionSnapshot? Remove(string userId, IEnumerable<string> paths)
-        => Change(userId, state => paths.Count(state.Paths.Remove));
+    public SelectionSnapshot? Remove(string userId, IEnumerable<string> paths, IEnumerable<RedirectName>? redirects = null)
+        => Change(userId, state => paths.Count(state.Paths.Remove) + (redirects ?? []).Count(redirect => state.Redirects.Remove(redirect.Path)));
 
     /// <summary>Applies the change (which returns how many entries it changed) unless a transfer is running.</summary>
     private SelectionSnapshot? Change(string userId, Func<State, int> change)
@@ -156,10 +123,10 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
             if (state.Busy)
                 return null;
 
-            changed = state.Paths.Count > 0;
+            changed = !state.IsEmpty;
             if (changed)
             {
-                state.Paths.Clear();
+                state.Clear();
                 state.Version++;
             }
 
@@ -180,13 +147,14 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
                 return new TransferBegin(TransferBeginOutcome.Busy, []);
             if (state.Version != version)
                 return new TransferBegin(TransferBeginOutcome.Changed, []);
-            if (state.Paths.Count == 0)
+            if (state.IsEmpty)
                 return new TransferBegin(TransferBeginOutcome.Empty, []);
 
             state.Busy = true;
             state.Version++; // pages showing the selection as it was before are outdated now
             _transferring[userId] = state;
-            begin = new TransferBegin(TransferBeginOutcome.Started, state.Snapshot().Paths);
+            SelectionSnapshot taken = state.Snapshot();
+            begin = new TransferBegin(TransferBeginOutcome.Started, taken.Paths) { Redirects = taken.Redirects };
         }
         RaiseChanged();
         return begin;
@@ -210,7 +178,7 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
             state.Busy = false;
             state.Work = null;
             if (clear)
-                state.Paths.Clear();
+                state.Clear();
             state.Version++;
         }
 
@@ -220,18 +188,18 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
         RaiseChanged();
     }
 
-    public IReadOnlyList<SelectionEntry> LetGo(string userId)
+    public SelectedItems LetGo(string userId)
     {
         State state = GetState(userId);
-        SelectionEntry[] selected;
+        SelectedItems selected;
         lock (state)
-            selected = [.. state.Paths.Values];
+            selected = new SelectedItems([.. state.Paths.Values], [.. state.Redirects.Values]);
         EndTransfer(userId, clear: true);
         return selected;
     }
 
-    public void PutBack(string userId, IReadOnlyList<SelectionEntry> entries)
-        => _ = Change(userId, state => state.Paths.Count > 0 ? 0 : entries.Count(entry => state.Paths.TryAdd(entry.Path, entry)));
+    public void PutBack(string userId, SelectedItems items)
+        => _ = Change(userId, state => state.IsEmpty ? state.Add(items.Entries, items.Redirects) : 0);
 
     /// <summary>Outside the lock of the state: a listener may look at it.</summary>
     private void RaiseChanged() => Changed?.Invoke();
@@ -260,15 +228,30 @@ public sealed class SelectionService(IMemoryCache cache, TimeProvider time) : IS
     {
         /// <summary>The selected entries by virtual path.</summary>
         public Dictionary<string, SelectionEntry> Paths { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The selected redirects by the path an entry of their name would have.</summary>
+        public Dictionary<string, SelectedRedirect> Redirects { get; } = new(StringComparer.OrdinalIgnoreCase);
         public long Version { get; set; } = version;
         public bool Busy { get; set; }
         /// <summary>The running transfer's, once it began.</summary>
         public WorkProgress? Work { get; set; }
 
+        public bool IsEmpty => Paths.Count + Redirects.Count == 0;
+
+        /// <summary>How many of them were not selected before.</summary>
+        public int Add(IEnumerable<SelectionEntry> entries, IEnumerable<SelectedRedirect> redirects)
+            => entries.Count(entry => Paths.TryAdd(entry.Path, entry)) + redirects.Count(redirect => Redirects.TryAdd(redirect.Path, redirect));
+
+        public void Clear()
+        {
+            Paths.Clear();
+            Redirects.Clear();
+        }
+
         public SelectionSnapshot Snapshot()
             => new(Version, Busy, [..Paths.Keys.Order(StringComparer.OrdinalIgnoreCase)],
                 Paths.Values.Count(entry => entry.IsDirectory),
                 Paths.Values.All(entry => entry.CanDelete),
-                Work?.Status);
+                Work?.Status)
+                { Redirects = [.. Redirects.OrderBy(redirect => redirect.Key, StringComparer.OrdinalIgnoreCase).Select(redirect => redirect.Value)] };
     }
 }

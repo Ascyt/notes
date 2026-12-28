@@ -1,0 +1,21 @@
+@using Notes.Features.Components.ChoiceButton
+@model _ChoiceButton
+
+@* Two buttons, of which the script shows one at a time: with a menu, and without *@
+<div id="@(Model.Id)-group" class="dropdown d-none">
+    <button type="button" id="@(Model.Id)-menu" class="btn btn-sm @Model.ButtonClass dropdown-toggle" data-key="@Model.Key" data-label="@Model.Label"
+        data-bs-toggle="dropdown" aria-expanded="false">
+        <button-icon icon="@Model.Icon" small/>
+        <span class="selection-label">@Model.Label</span>
+    </button>
+    <div class="dropdown-menu" aria-labelledby="@(Model.Id)-menu">
+        @foreach (Choice choice in Model.Choices)
+        {
+            <button type="button" class="dropdown-item" data-choice="@choice.Value"><i class="@choice.Icon fa-fw me-2"></i>@choice.Label</button>
+        }
+    </div>
+    <button type="button" id="@Model.Id" class="btn btn-sm @Model.ButtonClass" data-key="@Model.Key" data-label="@Model.Label">
+        <button-icon icon="@Model.Icon" small/>
+        <span class="selection-label">@Model.Label</span>
+    </button>
+</div>

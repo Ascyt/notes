@@ -1,7 +1,13 @@
+@using Notes.Features.Components.ChoiceButton
 @using Notes.Features.Components.Pinning
 @model _SelectionBar
 @inject SelectionTexts Texts
 @inject PinTexts PinTexts
+
+@{
+    // Who is to have the redirects that are copied or moved
+    Choice[] forWhom = [new Choice("everyone", Texts.RedirectsForEveryone, "fa-solid fa-users"), new Choice("me", Texts.RedirectsForMe, "fa-solid fa-user")];
+}
 
 @* The card at the bottom of a directory listing, and the script behind all of the selecting: the checkboxes of the listing
    (.entry-row with a .entry-select, and a .entry-select-all above each group of them: rows of the tables, tiles of the media) are plain
@@ -9,7 +15,8 @@
 
 @* The card is one of the floating cards (see _Toasts): the script moves it into their stack, below the messages. *@
 
-<div id="selection-bar" class="floating-card card shadow" data-directory="@Model.DirectoryPath" data-create-denied="@Model.CreateDeniedReason" hidden>
+<div id="selection-bar" class="floating-card card shadow" data-directory="@Model.DirectoryPath" data-create-denied="@Model.CreateDeniedReason"
+    data-redirects-for-everyone="@(Model.CanAddRedirectsForEveryone ? "true" : "false")" hidden>
     <div class="card-body d-flex align-items-center flex-wrap gap-3 py-2 px-3">
         <span id="selection-count"></span>
         <div id="selection-actions" class="d-flex flex-wrap gap-2">
@@ -34,20 +41,24 @@
             </button>
             @* Either Copy and Move (selection from elsewhere) or Delete (selection in this very directory), never both. Which ones there are
                is up to the script, which also gives them their shortcuts (data-key) only while they are there. Those that are there but
-               can't be used (permissions) are disabled with the reason, like the toolbar buttons (site.ts). *@
-            <button type="button" id="selection-copy" class="btn btn-sm btn-outline-primary d-none" data-key="v" data-label="@Texts.CopyHere">
-                <i class="fa-regular fa-copy"></i> @Texts.CopyHere
-            </button>
-            <button type="button" id="selection-move" class="btn btn-sm btn-outline-primary d-none" data-key="+v" data-label="@Texts.MoveHere">
-                <i class="fa-solid fa-arrow-right-to-bracket"></i> @Texts.MoveHere
-            </button>
+               can't be used (permissions) are disabled with the reason, like the toolbar buttons (site.ts). With redirects in the selection,
+               Copy and Move ask who is to have those. *@
+            <partial name="/Features/Components/ChoiceButton/_ChoiceButton.cshtml" model='new _ChoiceButton
+            {
+                Id = "selection-copy", Label = Texts.CopyHere, Icon = "fa-regular fa-copy", ButtonClass = "btn-outline-primary", Key = "v", Choices = forWhom
+            }'/>
+            <partial name="/Features/Components/ChoiceButton/_ChoiceButton.cshtml" model='new _ChoiceButton
+            {
+                Id = "selection-move", Label = Texts.MoveHere, Icon = "fa-solid fa-arrow-right-to-bracket", ButtonClass = "btn-outline-primary", Key = "+v",
+                Choices = forWhom
+            }'/>
             <partial name="/Features/Components/Pinning/_PinButton.cshtml" model="new _PinButton()"/>
             @* Delete and Download are icons only (their label is the tooltip): their icons say what they do *@
             <button type="button" id="selection-delete" class="btn btn-sm btn-outline-secondary btn-danger-on-hover d-none" data-key="Delete"
                 data-label="@Texts.Delete" aria-label="@Texts.Delete" title="@Texts.Delete">
                 <button-icon icon="fa-regular fa-trash-can" small/>
             </button>
-            @* Always there: one file downloads as it is, anything else as an archive (_ArchiveModal asks how) *@
+            @* Always there but with redirects selected: one file downloads as it is, anything else as an archive (_ArchiveModal asks how) *@
             <button type="button" id="selection-download" class="btn btn-sm btn-outline-secondary d-none" data-key="!+PageDown"
                 data-label="@Texts.Download" aria-label="@Texts.Download" title="@Texts.Download">
                 <button-icon icon="fa-solid fa-download" small/>
@@ -67,5 +78,6 @@
 <script-texts id="selection-texts" texts="@Texts"/>
 <script-texts id="pin-texts" texts="@PinTexts"/>
 <script component-asset="@_SelectionBar.DragScript"></script>
+<script component-asset="@_ChoiceButton.Script"></script>
 <script component-asset="@_PinButton.Script"></script>
 <script component-asset="@_SelectionBar.Script"></script>

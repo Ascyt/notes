@@ -48,7 +48,7 @@
     @foreach (Notes.Features.Redirects.RedirectLink redirect in Model.Redirects)
     {
         <partial name="/Pages/Browse/EntryTable/_RedirectRow.cshtml"
-            model="new _RedirectRow { Redirect = redirect, KeepsSpaceOfCheckbox = Model.Listing.CanSelect }"/>
+            model="new _RedirectRow { Redirect = redirect, Listing = Model.Listing }"/>
     }
     @if (Model.HasCreateButton)
     {

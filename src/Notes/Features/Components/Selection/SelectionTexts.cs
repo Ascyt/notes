@@ -10,6 +10,15 @@ public class SelectionTexts
 {
     public virtual string CopyHere => "Copy here";
     public virtual string MoveHere => "Move here";
+
+    /// <summary>The buttons with redirects in the selection: with a menu that asks who is to have them, or without the choice.</summary>
+    public virtual string CopyHereForWhom => "Copy here...";
+    public virtual string MoveHereForWhom => "Move here...";
+    public virtual string CopyHereForMe => "Copy here (redirects only for me)";
+    public virtual string MoveHereForMe => "Move here (redirects only for me)";
+    public virtual string RedirectsForEveryone => "Redirects for everyone";
+    public virtual string RedirectsForMe => "Redirects only for me";
+
     public virtual string Delete => "Delete";
     public virtual string Download => "Download";
     public virtual string Working => "Working";
@@ -30,6 +39,8 @@ public class SelectionTexts
 
     public virtual string OneSelected => "1 element selected";
     public virtual string ManySelected => "{count} elements selected";
+    public virtual string OneRedirectSelected => "1 redirect selected";
+    public virtual string ManyRedirectsSelected => "{count} redirects selected";
     public virtual string Busy => "A copy, move or delete of the selection is in progress.";
     public virtual string NothingToSelect => "There is nothing to select.";
     public virtual string CantDeleteOrMove => "Insufficient permissions to delete or move some of the selected entries.";
@@ -56,6 +67,11 @@ public class SelectionTexts
     public virtual string OneFile => "1 file";
     public virtual string ManyFiles => "{count} files";
     public virtual string DirectoriesAndFiles => "{directories} and {files}";
+    public virtual string OneRedirect => "1 redirect";
+    public virtual string ManyRedirects => "{count} redirects";
+    public virtual string RedirectsAndEntries => "{redirects} and {entries}";
+    public virtual string RedirectsDirectoriesAndFiles => "{redirects}, {directories} and {files}";
+    public virtual string RedirectTargetsStay => "What the redirects lead to is not deleted.";
     public virtual string InsideOneDirectory => ", including everything inside the selected directory,";
     public virtual string InsideManyDirectories => ", including everything inside the selected directories,";
 

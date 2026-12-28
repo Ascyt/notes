@@ -18,6 +18,10 @@ public class PinTexts
     public virtual string PinForMe => "Pin for me";
     public virtual string UnpinForMe => "Unpin for me";
 
+    /// <summary>The same where only pins of redirects change, which are for whoever has the redirect.</summary>
+    public virtual string PinRedirects => "Pin";
+    public virtual string UnpinRedirects => "Unpin";
+
     public virtual string Pinned => "Pinned.";
     public virtual string Unpinned => "Unpinned.";
 

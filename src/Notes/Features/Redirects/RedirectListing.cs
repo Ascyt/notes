@@ -37,6 +37,15 @@ public sealed class RedirectListing(EntryOptions options, AppAddresses app)
     public RedirectLink? Find(ClaimsPrincipal user, string physicalDirectory, string virtualDirectory, string shortName)
         => options.RedirectsOf(user, physicalDirectory).TryGetValue(shortName, out ResolvedRedirect? resolved) ? LinkOf(resolved, virtualDirectory) : null;
 
+    /// <summary>
+    /// The redirects of the directory that the user can select, by their short names (ignoring case): those its listing shows them, and their own
+    /// also where they aren't listed.
+    /// </summary>
+    public IReadOnlyDictionary<string, ResolvedRedirect> SelectableOf(ClaimsPrincipal user, string physicalDirectory, string virtualDirectory)
+        => options.RedirectsOf(user, physicalDirectory)
+            .Where(named => (named.Value.Redirect.Listed || named.Value.Source == OptionSource.User) && LinkOf(named.Value, virtualDirectory) is not null)
+            .ToDictionary(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The redirect as a link, or null where it can't be followed: above the root, or to the app's own addresses.</summary>
     private RedirectLink? LinkOf(ResolvedRedirect resolved, string virtualDirectory)
     {

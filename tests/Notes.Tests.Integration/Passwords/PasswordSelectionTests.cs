@@ -107,4 +107,28 @@ public sealed class PasswordSelectionTests(NotesAppFactory app) : PasswordTest(a
 
         await AssertPasswordRequired("/safe", refused);
     }
+
+    [Fact]
+    public async Task A_redirect_in_a_locked_directory_is_not_told_of_and_nothing_is_done_with_it_until_it_is_unlocked()
+    {
+        JsonObject config = JsonNode.Parse(WithPassword(Cfg.Folder(Cfg.Perms(configAllow: ["u:alice"])), SafePassword))!.AsObject();
+        config["options"] = JsonNode.Parse("""{ "redirects": { "way": { "to": "/docs", "listed": true } } }""");
+        Tree.Config("safe", config.ToJsonString());
+        object body = new { redirects = new[] { new { directory = "safe", shortName = "way" } } };
+
+        JsonNode refused = JsonNode.Parse(await BodyOf(await Client.PostJsonAsync(Users.Alice, "/?selection=add", body)))!;
+        Assert.Empty(refused["redirects"]!.AsArray());
+
+        // Selected where it is unlocked, it is locked for a browser without the password
+        await AssertStatus(HttpStatusCode.OK, await WithPasswordAsync(Users.Alice, HttpMethod.Post, "/?selection=add", SafePassword,
+            System.Net.Http.Json.JsonContent.Create(body)));
+        JsonNode selection = JsonNode.Parse(await BodyOf(await Client.GetAsync(Users.Alice, "/?selection")))!;
+        Assert.Equal("way", (string?)selection["redirects"]![0]!["shortName"]);
+        Assert.Equal(["safe/way"], ListOf(selection, "locked"));
+        Assert.Equal(["/safe"], ListOf(selection, "unlock"));
+        string before = Tree.Snapshot();
+        foreach (string address in new[] { "/docs?transfer=copy&redirects=me", "/docs?transfer=move&redirects=me", "/docs?transfer=delete", "/safe?pin=me" })
+            await AssertPasswordRequired("/safe", await Client.PostJsonAsync(Users.Alice, address, new { version = (long)selection["version"]! }));
+        Assert.Equal(before, Tree.Snapshot());
+    }
 }

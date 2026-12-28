@@ -24,6 +24,7 @@ public class ListingTexts
     public virtual string SelectAllDirectories => "Select all directories";
     public virtual string SelectAllFiles => "Select all files";
     public virtual string SelectAllMedia => "Select all media";
+    public virtual string SelectAllRedirects => "Select all redirects";
 
     /// <summary>The box of an entry, read out.</summary>
     public virtual string Select(string name) => $"Select {name}";

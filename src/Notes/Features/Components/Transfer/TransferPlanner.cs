@@ -21,9 +21,10 @@ namespace Notes.Features.Components.Transfer;
 public sealed class TransferPlanner(Config config, EntryLocations locations, IPathService path, AccessTree tree, AppAddresses appAddresses,
     TransferTexts texts, NameTexts nameTexts, Preferences.Resolution.EntryOptions entryOptions)
 {
+    /// <param name="withOthers">Whether redirects come into the directory too, so that there is something to do even if all entries are in it.</param>
     /// <exception cref="OperationCanceledException">If it was cancelled, which is looked at before each entry.</exception>
     public TransferPlan Plan(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool withOthers = false)
     {
         // Everything inside the selected directories asks about the same folders: read their configuration once
         using IDisposable scope = ConfigReadScope.Begin();
@@ -35,7 +36,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         List<TransferItem> items = [..selected.Where(item => !selected.Any(other => other.IsDirectory && IsInside(item.Source, other.Source)))];
 
         if (kind != TransferKind.Delete)
-            items = CheckAgainstTarget(kind, physicalTarget, items);
+            items = CheckAgainstTarget(kind, physicalTarget, items, withOthers);
 
         // Everything inside the selected directories counts as well
         bool leftOutUnreadable = false;
@@ -74,7 +75,9 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
         _ => WhatIsDone.Delete
     };
 
-    private void CheckTarget(ClaimsPrincipal user, string physicalTarget)
+    /// <summary>Checks that the user may know what is in the directory something is put into.</summary>
+    /// <exception cref="TransferException">If not.</exception>
+    public void CheckTarget(ClaimsPrincipal user, string physicalTarget)
     {
         // A directory the user can't know of is answered like one that doesn't exist. Putting something into one they may not read would
         // tell them which names are taken in it, so they must be able to open it.
@@ -107,7 +110,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
     /// Makes sure the entries can go into the target directory: not into themselves, not all of them already there, no name clashes.
     /// Returns the entries that actually have to be transferred (when moving, those already in the target directory stay where they are).
     /// </summary>
-    private List<TransferItem> CheckAgainstTarget(TransferKind kind, string physicalTarget, List<TransferItem> items)
+    private List<TransferItem> CheckAgainstTarget(TransferKind kind, string physicalTarget, List<TransferItem> items, bool withOthers)
     {
         foreach (TransferItem item in items)
         {
@@ -115,7 +118,7 @@ public sealed class TransferPlanner(Config config, EntryLocations locations, IPa
                 throw new TransferException(StatusCodes.Status400BadRequest, texts.IntoItself(What(kind), item.Name));
         }
 
-        if (items.All(item => TransferPaths.IsSame(locations.ParentOf(item.Source)!, physicalTarget)))
+        if (!withOthers && items.All(item => TransferPaths.IsSame(locations.ParentOf(item.Source)!, physicalTarget)))
             throw new TransferException(StatusCodes.Status400BadRequest, texts.AlreadyHere);
 
         if (kind == TransferKind.Move)

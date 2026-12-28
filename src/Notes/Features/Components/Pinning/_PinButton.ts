@@ -1,54 +1,38 @@
 // Pinning and unpinning what is selected (_PinButton.cshtml), for the card of the selection (_SelectionBar.ts), which says what can be done.
 (function () {
     const texts = textsOf('pin-texts');
-    const group = document.getElementById('selection-pin-group')!;
-    const menuButton = document.getElementById('selection-pin-menu')!;
-    const directButton = document.getElementById('selection-pin')!;
+    const button = choiceButton('selection-pin');
     let isUnpinning = false;
-
-    function show(button: HTMLElement, isShown: boolean, label: string, disabledReason: string | null): void {
-        button.classList.toggle('d-none', !isShown);
-        // (A hidden button's shortcut would still work)
-        if (isShown)
-            button.setAttribute('key', button.dataset.key!);
-        else
-            button.removeAttribute('key');
-        button.dataset.label = label;
-        button.querySelector('.selection-label')!.textContent = label;
-        const icon = button.querySelector('.btn-icon')!;
-        icon.classList.toggle('fa-thumbtack', !isUnpinning);
-        icon.classList.toggle('fa-thumbtack-slash', isUnpinning);
-        setButtonDisabled(button, disabledReason);
-    }
-
-    // The menu opens with the focus in it, from where Bootstrap has the arrow keys, so that Enter pins for the user
-    menuButton.addEventListener('shown.bs.dropdown', () => group.querySelector<HTMLElement>('.dropdown-item')!.focus());
 
     window.selectionPin = {
         render(offer, disabledReason) {
-            group.classList.toggle('d-none', offer === null);
             isUnpinning = offer?.unpins === true;
-            const hasMenu = offer?.forEveryone === true;
-            const reason = disabledReason || (offer?.forced ? texts.forced : null);
-            show(menuButton, offer !== null && hasMenu, isUnpinning ? texts.unpin : texts.pin, reason);
-            show(directButton, offer !== null && !hasMenu, isUnpinning ? texts.unpinForMe : texts.pinForMe, reason);
+            for (const icon of button.icons()) {
+                icon.classList.toggle('fa-thumbtack', !isUnpinning);
+                icon.classList.toggle('fa-thumbtack-slash', isUnpinning);
+            }
+            button.show(offer === null ? null : {
+                hasMenu: offer.forEveryone,
+                label: offer.forEveryone ? (isUnpinning ? texts.unpin : texts.pin)
+                    : offer.onlyRedirects ? (isUnpinning ? texts.unpinRedirects : texts.pinRedirects)
+                    : isUnpinning ? texts.unpinForMe : texts.pinForMe,
+                disabledReason: disabledReason || (offer.forced ? texts.forced : null)
+            });
         },
 
         bind(options) {
-            async function run(forWhom: string): Promise<void> {
-                const button = menuButton.classList.contains('d-none') ? directButton : menuButton;
+            button.onChosen(async function (forWhom) {
+                const used = button.shown();
                 const action = isUnpinning ? 'unpin' : 'pin';
-                setButtonBusy(button, true);
-                const failure = await post(action, forWhom, await options.version());
+                setButtonBusy(used, true);
+                const failure = await post(action, forWhom ?? 'me', await options.version());
                 if (failure === null) {
                     options.reload(isUnpinning ? texts.unpinned : texts.pinned);
                     return;
                 }
-                setButtonBusy(button, false);
+                setButtonBusy(used, false);
                 notify(failure, 'danger');
-            }
-            for (const button of group.querySelectorAll<HTMLElement>('[data-pin-for]'))
-                button.addEventListener('click', () => void run(button.dataset.pinFor!));
+            });
         }
     };
 

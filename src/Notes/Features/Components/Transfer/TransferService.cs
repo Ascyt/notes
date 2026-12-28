@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
+using Notes.Features.Components.SelectedRedirects;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.OwnFiles;
@@ -19,8 +20,9 @@ public interface ITransferService
     /// </summary>
     /// <param name="began">Told, as it begins, what says how far it gets, and which operation it is.</param>
     /// <param name="operationId">The id the page that waits for it knows it by (<see cref="Operations.StorageOperations.IdNamedBy"/>).</param>
+    /// <param name="redirects">The redirects that were selected with the entries. (Without any entries, <see cref="RedirectTransfer.RunAloneAsync"/>.)</param>
     Task<TransferResult> RunAsync(ClaimsPrincipal user, TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths,
-        Action<WorkProgress, Operations.StorageOperation>? began = null, Guid? operationId = null);
+        Action<WorkProgress, Operations.StorageOperation>? began = null, Guid? operationId = null, RedirectsToTransfer? redirects = null);
 }
 
 /// <summary>
@@ -39,11 +41,13 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
     ZippedFolders.Problems.FolderProblemFinder problemFinder, ZippedFolders.ArchivedFolders archives, ZippedFolders.FolderUnzipper unzipper,
     ZippedFolders.FolderUses folderUses, ZippedFolders.ZippedContentsReader zippedContents, ZippedFolders.ArchivingReconciler reconciler, ZippedFolders.FolderZipper zipper, ZippedFolders.UnzippedCopyMover copyMover, AccessTree tree,
     EntryTexts entryTexts, ProblemsForUsers problems, Keywords.TransferredKeywords keywords, ILogger<TransferService> logger,
-    Operations.StorageOperations operations, IHostApplicationLifetime lifetime) : ITransferService
+    Operations.StorageOperations operations, IHostApplicationLifetime lifetime, RedirectTransfer redirectTransfer) : ITransferService
 {
     public async Task<TransferResult> RunAsync(ClaimsPrincipal user, TransferKind kind, string physicalTarget,
-        IReadOnlyList<string> virtualPaths, Action<WorkProgress, Operations.StorageOperation>? began = null, Guid? operationId = null)
+        IReadOnlyList<string> virtualPaths, Action<WorkProgress, Operations.StorageOperation>? began = null, Guid? operationId = null,
+        RedirectsToTransfer? redirects = null)
     {
+        redirects ??= RedirectsToTransfer.None;
         if (operations.WhyNoneMayBegin is { } switchedOff)
             return new TransferResult(StatusCodes.Status409Conflict, switchedOff);
 
@@ -80,7 +84,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         // (A refusal of the request is a failure too: nothing was transferred)
         operation.EndAs(result.IsSuccess
             ? new Operations.OperationEnd(Operations.OperationOutcome.Done)
-                { Entries = virtualPaths.Count, Message = result.LeftOutUnreadable ? texts.LeftOutUnreadable : null }
+                { Entries = virtualPaths.Count + redirects.Selected.Count, Message = result.LeftOutUnreadable ? texts.LeftOutUnreadable : null }
             : result.IsCancelled ? new Operations.OperationEnd(Operations.OperationOutcome.Stopped)
             : new Operations.OperationEnd(Operations.OperationOutcome.Failed, result.FailedAs) { Message = result.Message });
         return result;
@@ -90,7 +94,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             // The unzipped folders it takes from and puts into aren't zipped meanwhile, which the request sees to only as long as it runs
             using IDisposable uses = await folderUses.UseThoseWithAsync(DirectoriesOf(kind, physicalTarget, virtualPaths), work);
             // Once started, a transfer is never abandoned half way because the request that asked for it went away
-            using (await entryLocks.EnterAsync(LockedPaths(kind, physicalTarget, virtualPaths), work))
+            using (await entryLocks.EnterAsync(LockedPaths(kind, physicalTarget, virtualPaths, redirects), work))
             {
                 work.ThrowIfCancelled();
                 // The target may have been made an archived folder while this waited: then it is in its unzipped copy now
@@ -133,14 +137,14 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 TransferPlan plan;
                 try
                 {
-                    plan = await Task.Run(() => planner.Plan(user, kind, physicalTarget, virtualPaths, work.Token));
+                    plan = await Task.Run(PlanAll);
                 }
                 catch (TransferException e)
                 {
                     return new TransferResult(e.StatusCode, e.Message);
                 }
                 operation.Announce();
-                TransferResult copied = await Task.Run(() => Run(user, kind, physicalTarget, plan, work));
+                TransferResult copied = await Task.Run(() => Run(user, kind, physicalTarget, plan, work, redirects, virtualPaths));
                 // Below an onLowestLevel folder, what holds files now is archived right away
                 await reconciler.ArchiveLowestLevelAfterChangeAsync(physicalTarget);
                 return copied;
@@ -186,7 +190,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                     plan = await Task.Run(() =>
                     {
                         using IDisposable shown = zipped.Show();
-                        TransferPlan checkedPlan = planner.Plan(user, kind, physicalTarget, virtualPaths, work.Token);
+                        TransferPlan checkedPlan = PlanAll();
                         // (What is only shown isn't there to be moved: the folder itself is)
                         return checkedPlan with { Items = [.. checkedPlan.Items.Select(item => item with { Source = archives.OuterOf(item.Source) })] };
                     });
@@ -202,7 +206,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 {
                     Task<TransferResult> RunWith(IReadOnlyList<string> archived)
                         => Task.Run(() => Run(user, kind, physicalTarget,
-                            plan with { Items = [.. plan.Items.Select(item => AsZipped(item, archived))] }, work));
+                            plan with { Items = [.. plan.Items.Select(item => AsZipped(item, archived))] }, work, redirects, virtualPaths));
                     List<string> folders = [.. plan.Items.Select(item => item.Source)];
                     TransferResult result;
                     if (kind == TransferKind.Delete || await Task.Run(() => GoAlong(plan.Items, physicalTarget)))
@@ -241,6 +245,15 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                 => await Task.Run(() => problems.WhyNotChanged(user, change, sources), work.Token) is { } refused ? NeedsAttention(refused) : null;
         }
 
+        // (The redirects are checked again once they are written: their configurations aren't locked yet)
+        TransferPlan PlanAll()
+        {
+            TransferPlan plan = planner.Plan(user, kind, physicalTarget, virtualPaths, work.Token,
+                withOthers: kind == TransferKind.Move && redirectTransfer.AnyFromElsewhere(physicalTarget, redirects));
+            _ = redirectTransfer.Check(user, kind, physicalTarget, redirects, virtualPaths);
+            return plan;
+        }
+
         static TransferResult NeedsAttention(string message)
             => new(StatusCodes.Status409Conflict, message) { FailedAs = Operations.OperationReason.NeedsAttention };
 
@@ -270,13 +283,17 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
 
     /// <summary>
     /// What a transfer locks from beginning to end: what it takes, and the names that gets, each with all that is in it. Not the directories
-    /// they are in, where anything else can go on.
+    /// they are in, where anything else can go on. If redirects are taken out of configurations, also all settings that change: those of the
+    /// directories of the redirects can't be taken at the end like the others, as another transfer that waits for this one may hold such a directory.
     /// </summary>
-    private List<string> LockedPaths(TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths)
+    private List<string> LockedPaths(TransferKind kind, string physicalTarget, IReadOnlyList<string> virtualPaths, RedirectsToTransfer redirects)
     {
         List<string> sources = [.. virtualPaths.Select(paths.ToPhysicalPath).OfType<string>()];
-        return kind == TransferKind.Delete ? sources
+        List<string> locked = kind == TransferKind.Delete ? sources
             : [.. sources, .. sources.Select(source => Path.Combine(physicalTarget, locations.NameOf(source)))];
+        List<string> ofRedirects = [.. redirectTransfer.ChangedConfigurations(kind, redirects)];
+        return ofRedirects.Count == 0 ? locked
+            : [.. locked, .. ofRedirects, .. DirectoriesOf(kind, physicalTarget, virtualPaths).Select(configs.ConfigPathOf)];
     }
 
     /// <summary>The directories (physical) whose entries come or go with it: those of what a move or delete takes, and the target.</summary>
@@ -341,7 +358,8 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
         return item with { Contents = contents, StaysBehind = staysBehind };
     }
 
-    private TransferResult Run(ClaimsPrincipal user, TransferKind kind, string physicalTarget, TransferPlan plan, WorkProgress work)
+    private TransferResult Run(ClaimsPrincipal user, TransferKind kind, string physicalTarget, TransferPlan plan, WorkProgress work,
+        RedirectsToTransfer redirects, IReadOnlyList<string> virtualPaths)
     {
         TransferLeftovers? leftovers = null;
         // The settings of the directories entries come into and go from, once that happens: until all of it is told to the settings and the history
@@ -384,6 +402,7 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
             List<CarriedPassword> passwords = kind == TransferKind.Delete ? [] : PasswordsOf(physicalTarget, plan.Items);
             Keywords.TransferredKeywords.Before keywordsBefore = keywords.Find(kind, physicalTarget, plan.Items);
             TransferException? notUndone = null;
+            Action? undoRedirects = null;
             try
             {
                 leftovers = executor.Execute(kind, physicalTarget, plan.Items, work, beforeCommit: () =>
@@ -394,12 +413,21 @@ public sealed class TransferService(TransferTexts texts, TransferPlanner planner
                     commit = entryLocks.EnterAheadAsync(DirectoriesOf(kind, physicalTarget, plan.Items).Select(configs.ConfigPathOf), work)
                         .GetAwaiter().GetResult();
                     history.BeforeChange(user, settings);
+                    // (Before the entries, as it is easier to undo)
+                    if (redirects.Selected.Count > 0)
+                        undoRedirects = redirectTransfer.Write(user, kind, physicalTarget, redirects, virtualPaths);
                 });
             }
             // (It failed and something stayed where it went: that must have its password there too, before this is told)
             catch (TransferException e) when (e.StatusCode >= StatusCodes.Status500InternalServerError)
             {
                 notUndone = e;
+                undoRedirects?.Invoke();
+            }
+            catch
+            {
+                undoRedirects?.Invoke();
+                throw;
             }
             finally
             {

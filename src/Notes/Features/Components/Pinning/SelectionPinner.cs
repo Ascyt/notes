@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
 using Notes.Features.Bridges;
+using Notes.Features.Components.SelectedRedirects;
 using Notes.Features.Components.Selection;
 using Notes.Features.Components.Transfer;
 using Notes.Features.Configuration;
@@ -21,13 +22,10 @@ public sealed record PinRequest([property: JsonRequired] long Version);
 /// nothing. The selection stays as it is.
 /// </summary>
 public sealed class SelectionPinner(ISelectionService selection, IPathService path, EntryLocations locations, AccessTree tree, EntryOptions options,
-    PinOffers offers, PinWriter writer, EntryLocks entryLocks, FolderConfigStore configs, PasswordLocks passwordLocks, PasswordGate passwordGate,
+    PinOffers offers, PinWriter writer, SelectedRedirectFinder redirectFinder, SelectedRedirectTexts redirectTexts, EntryLocks entryLocks, FolderConfigStore configs, PasswordLocks passwordLocks, PasswordGate passwordGate,
     PinTexts texts, TransferTexts transferTexts, SelectionTexts selectionTexts, EntryTexts entryTexts, ConfigTexts configTexts,
     ILogger<SelectionPinner> logger)
 {
-    /// <summary>A selected entry with its path from the root, by which the preferences know it, and its pin.</summary>
-    private sealed record Selected(string VirtualPath, PinnableEntry Entry, EntryPin Pin);
-
     public async Task<IActionResult> RunAsync(EntryRequest request, bool pins)
     {
         if (request.Value is not ("everyone" or "me"))
@@ -42,31 +40,35 @@ public sealed class SelectionPinner(ISelectionService selection, IPathService pa
 
         SelectionSnapshot selected = selection.Get(userId);
         // As for a transfer: the password is asked for first, and the request sent again
-        foreach (string virtualPath in selected.Paths)
+        foreach (string virtualPath in selected.Paths.Concat(selected.Redirects.Select(redirect => redirect.Directory).Distinct()))
             if (path.ToPhysicalPath(virtualPath) is { } physical && passwordLocks.FirstLocked(physical) is { } locked)
                 return passwordGate.Refusal(request.Context, locked, physical);
         if (selected.Busy)
             return Failed(StatusCodes.Status409Conflict, selectionTexts.TransferInProgress);
         if (selected.Version != sent.Version)
             return Failed(StatusCodes.Status409Conflict, transferTexts.SelectionChanged);
-        if (selected.Paths.Count == 0)
+        if (selected.IsEmpty)
             return Failed(StatusCodes.Status400BadRequest, transferTexts.NothingSelected);
         string directory = locations.ToVirtualPath(request.PhysicalPath);
-        if (selected.Paths.Any(virtualPath => !string.Equals(ParentOf(virtualPath), directory, StringComparison.OrdinalIgnoreCase)))
+        if (selected.Paths.Select(ParentOf).Concat(selected.Redirects.Select(redirect => redirect.Directory))
+            .Any(parent => !string.Equals(parent, directory, StringComparison.OrdinalIgnoreCase)))
             return Failed(StatusCodes.Status400BadRequest, texts.NotInThisDirectory);
 
-        if (!forEveryone)
-            return Pin(request.User, userId, selected.Paths, pins, forEveryone);
-
         // The configurations that change: nothing else writes them meanwhile (as when they are saved, and when files come and go)
-        using (await entryLocks.EnterOrRefuseAsync([.. selected.Paths.Select(path.ToPhysicalPath).OfType<string>().Select(PathOfConfiguration).Distinct()]))
-            return Pin(request.User, userId, selected.Paths, pins, forEveryone);
+        List<string> changedConfigurations = forEveryone
+            ? [.. selected.Paths.Select(path.ToPhysicalPath).OfType<string>().Select(PathOfConfiguration).Distinct()] : [];
+        if (selected.Redirects.Any(redirect => redirect.Source == OptionSource.Options))
+            changedConfigurations.Add(configs.ConfigPathOf(request.PhysicalPath));
+        using (await entryLocks.EnterOrRefuseAsync([.. changedConfigurations]))
+            return Pin(request.User, selected, pins, forEveryone);
     }
 
-    private IActionResult Pin(ClaimsPrincipal user, string userId, IReadOnlyList<string> virtualPaths, bool pins, bool forEveryone)
+    private IActionResult Pin(ClaimsPrincipal user, SelectionSnapshot selected, bool pins, bool forEveryone)
     {
+        IReadOnlyList<string> virtualPaths = selected.Paths;
         // (Mostly in the same folder: its configuration is read once. What is written ends the scope's use of it)
-        List<Selected> changed;
+        List<SelectedPin> changed;
+        List<FoundRedirect> redirects;
         using (ConfigReadScope.Begin())
         {
             IReadOnlyList<FileSystemInfo?> found = path.FindEntries(virtualPaths);
@@ -74,11 +76,22 @@ public sealed class SelectionPinner(ISelectionService selection, IPathService pa
                 return Failed(StatusCodes.Status404NotFound, texts.EntryGone);
             if (found.Any(entry => !tree.CanOpen(user, entry!)))
                 return Failed(StatusCodes.Status403Forbidden, texts.NoReadAccess);
-            List<Selected> all = [.. found.Select((entry, i) =>
+            List<SelectedPin> all = [.. found.Select((entry, i) =>
             {
                 PinnableEntry pinnable = new(entry!.FullName, entry is DirectoryInfo);
-                return new Selected(virtualPaths[i], pinnable, options.PinOf(user, pinnable.PhysicalPath, pinnable.IsDirectory));
+                return new SelectedPin(virtualPaths[i], pinnable, options.PinOf(user, pinnable.PhysicalPath, pinnable.IsDirectory));
             })];
+
+            IReadOnlyList<FoundRedirect?> foundRedirects = redirectFinder.Find(user, selected.Redirects);
+            for (int i = 0; i < foundRedirects.Count; i++)
+                if (foundRedirects[i] is null)
+                    return Failed(StatusCodes.Status409Conflict, redirectTexts.Gone(selected.Redirects[i].ShortName));
+            redirects = [.. foundRedirects.OfType<FoundRedirect>()];
+            if (redirectFinder.WhyNotChanged(user, redirects) is { } refusal)
+                return Failed(refusal.StatusCode, refusal.Reason);
+            // Those that are so already stay as they are
+            redirects.RemoveAll(redirect => redirect.Redirect.Pinned == pins);
+
             if (forEveryone && !offers.MayChangeForEveryone(user, [.. all.Select(one => one.Entry)]))
                 return Failed(StatusCodes.Status403Forbidden, texts.CantChangeConfiguration);
 
@@ -89,14 +102,12 @@ public sealed class SelectionPinner(ISelectionService selection, IPathService pa
 
         try
         {
-            string? problem = forEveryone
-                ? writer.ForEveryone(user, userId, pins, [.. changed.Select(one => (one.VirtualPath, one.Entry, one.Pin))])
-                : writer.ForMe(userId, pins, [.. changed.Select(one => (one.VirtualPath, one.Pin))]);
-            return problem is null ? new NoContentResult() : Failed(StatusCodes.Status409Conflict, problem);
+            return writer.Write(user, pins, forEveryone, changed, redirects) is { } problem
+                ? Failed(StatusCodes.Status409Conflict, problem) : new NoContentResult();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            logger.LogError(e, "Could not save the pins of {count} selected entries", changed.Count);
+            logger.LogError(e, "Could not save the pins of {count} selected entries and redirects", changed.Count + redirects.Count);
             return Failed(StatusCodes.Status500InternalServerError, configTexts.CantBeWritten);
         }
     }

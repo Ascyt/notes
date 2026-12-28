@@ -1,6 +1,7 @@
 @using Notes.Features.Redirects
 @model _RedirectRow
 @inject RedirectTexts Texts
+@inject ListingTexts ListingTexts
 
 @* A link leads to the target itself, another site in a new tab. One with a title is shown by it, and by its short name while Right Ctrl is
    held (key-held-text), as entries are. *@
@@ -9,9 +10,9 @@
     string? heldText = redirect.Title is null ? null : redirect.ShortName;
     string tooltip = redirect.Title is null ? Texts.LeadsTo(redirect.Target) : Texts.ShortNameLeadsTo(redirect.ShortName, redirect.Target);
 }
-<tr class="redirect-row">
-    <td>@if (Model.KeepsSpaceOfCheckbox)
-        {<span class="form-check-input entry-select-space d-inline-block invisible" aria-hidden="true"></span>}<span class="entry-index"></span><i
+<tr class="redirect-row @(Model.IsSelected ? "table-active" : "")" data-group="@_RedirectRow.SelectionGroup" data-path="@Model.Path">
+    <td>@if (Model.Listing.CanSelect)
+        {<input type="checkbox" class="form-check-input entry-select" aria-label="@ListingTexts.Select(redirect.ShownName)" checked="@Model.IsSelected"/>}<span class="entry-index"></span><i
             class="@redirect.Icon"></i>
         @if (redirect.LeadsToOtherSite)
         {

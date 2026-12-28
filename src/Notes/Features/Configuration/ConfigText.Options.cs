@@ -26,6 +26,40 @@ public static partial class ConfigText
     }
 
     /// <summary>
+    /// The text without the redirect in the <c>options</c> of the folder, and without <c>redirects</c> if it was the last one. Null if the text
+    /// can't be edited or has no such redirect.
+    /// </summary>
+    /// <param name="shortName">As the options have it.</param>
+    public static string? RemoveRedirect(string text, string shortName)
+    {
+        if (GetProperty(text, ConfigParser.OptionsKey) is not { } options || GetProperty(options, OptionSettings.Redirects) is not { } redirects
+            || GetProperty(redirects, shortName) is null || RemoveProperties(redirects, [shortName]) is not { } rest)
+            return null;
+        string? changed = IsEmptyObject(rest)
+            ? RemoveProperties(options, [OptionSettings.Redirects])
+            : SetProperty(options, OptionSettings.Redirects, Indented(options, OptionSettings.Redirects, rest));
+        return changed is null ? null
+            : SetProperty(text, ConfigParser.OptionsKey, IsEmptyObject(changed) ? "{}" : Indented(text, ConfigParser.OptionsKey, changed));
+    }
+
+    /// <summary>
+    /// The text with the redirect in the <c>options</c> of the folder pinned, or not. Nothing else of it changes, comments included. Null if the text
+    /// can't be edited or has no such redirect.
+    /// </summary>
+    /// <param name="shortName">As the options have it.</param>
+    public static string? SetRedirectPinned(string text, string shortName, bool pinned)
+    {
+        if (GetProperty(text, ConfigParser.OptionsKey) is not { } options || GetProperty(options, OptionSettings.Redirects) is not { } redirects
+            || GetProperty(redirects, shortName) is not { } redirect)
+            return null;
+        // One that is written as its target alone has to say more now
+        if (!redirect.StartsWith('{'))
+            redirect = $"{{ \"to\": {redirect} }}";
+        string? changed = pinned ? SetProperty(redirect, OptionSettings.Pinned, "true") : RemoveProperties(redirect, [OptionSettings.Pinned]);
+        return changed is null ? null : SetRedirect(text, shortName, changed);
+    }
+
+    /// <summary>
     /// The text with the option in the <c>options</c> of the folder, or of the entry of a file, set to the value (as JSON), or without it for null.
     /// Nothing else changes, comments included, but for the <c>options</c> of a file that have nothing in them any more, which go. Null if the text
     /// can't be edited.

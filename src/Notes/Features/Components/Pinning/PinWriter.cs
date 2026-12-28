@@ -1,65 +1,49 @@
 using System.Security.Claims;
-using System.Text.Json.Nodes;
-using Notes.Features.Configuration;
-using Notes.Features.Preferences.Options;
+using Notes.Features.Components.OptionChanges;
+using Notes.Features.Components.SelectedRedirects;
 using Notes.Features.Preferences.Resolution;
-using Notes.Features.Preferences.Users;
 
 namespace Notes.Features.Components.Pinning;
 
+/// <summary>An entry that is pinned or unpinned.</summary>
+/// <param name="VirtualPath">Its path from the root, by which the preferences know it.</param>
+/// <param name="Pin">Its pin before that.</param>
+public sealed record SelectedPin(string VirtualPath, PinnableEntry Entry, EntryPin Pin);
+
 /// <summary>
 /// Writes pins into the user's preferences or into the configurations of the entries, no more than is needed (docs/preferences/listing.md,
-/// Pinned). Who may do it is checked by <see cref="SelectionPinner"/>, which also holds the locks of the configurations.
+/// Pinned), and into the redirects themselves: all of them, or none. Who may do it is checked by <see cref="SelectionPinner"/>, which also
+/// holds the locks of the configurations.
 /// </summary>
-public sealed class PinWriter(UserPreferencesStore preferences, FolderConfigStore configs, FolderConfigChanges configChanges, PinTexts texts)
+public sealed class PinWriter(OptionWriter writer, PinTexts texts)
 {
     /// <summary>Returns why nothing was saved, or null once it is.</summary>
-    public string? ForMe(string userId, bool pins, IReadOnlyList<(string VirtualPath, EntryPin Pin)> entries)
-        // What is so for everyone needs nothing of the user's own
-        => SetOwn(userId, entries.Select(entry => (entry.VirtualPath, entry.Pin.IsPinnedForEveryone == pins ? null : (bool?)pins)));
-
-    /// <inheritdoc cref="ForMe"/>
-    public string? ForEveryone(ClaimsPrincipal user, string userId, bool pins,
-        IReadOnlyList<(string VirtualPath, PinnableEntry Entry, EntryPin Pin)> entries)
+    /// <param name="forEveryone">For the entries. A redirect's pin is for whoever has the redirect.</param>
+    public string? Write(ClaimsPrincipal user, bool pins, bool forEveryone, IReadOnlyList<SelectedPin> entries, IReadOnlyList<FoundRedirect> redirects)
     {
-        // The new text of each configuration, checked before the first is written
-        Dictionary<string, string> newTexts = new(StringComparer.OrdinalIgnoreCase);
-        foreach ((_, PinnableEntry entry, EntryPin pin) in entries.Where(entry => entry.Pin.IsPinnedForEveryone != pins))
-        {
-            string folder = entry.IsDirectory ? entry.PhysicalPath : Path.GetDirectoryName(entry.PhysicalPath)!;
-            if (configs.Get(folder).IsInvalid
-                || ConfigText.SetOption(newTexts.GetValueOrDefault(folder) ?? configChanges.TextOf(folder),
-                    entry.IsDirectory ? null : Path.GetFileName(entry.PhysicalPath), OptionSettings.Pinned, pins ? "true" : null) is not { } changed)
+        OptionEdit edit = writer.NewEdit();
+        foreach (SelectedPin entry in entries)
+            if (!forEveryone)
+                // What is so for everyone needs nothing of the user's own
+                edit.SetOwnPin(entry.VirtualPath, entry.Pin.IsPinnedForEveryone == pins ? null : pins);
+            else if (!SetForEveryone(edit, pins, entry))
                 return texts.ConfigurationInvalid;
-            newTexts[folder] = changed;
-        }
-        if (newTexts.Values.Any(text => !ConfigParser.ParseFolder(text, existingFiles: null).IsValid))
-            return texts.ConfigurationInvalid;
-
-        // The user's own that says otherwise goes, so that they see what they did
-        IEnumerable<(string, bool?)> otherwise = entries.Where(entry => entry.Pin.IsPinnedByUser == !pins).Select(entry => (entry.VirtualPath, (bool?)null));
-        if (SetOwn(userId, otherwise) is { } problem)
-            return problem;
-        foreach ((string folder, string text) in newTexts)
-            configChanges.Write(user, folder, text);
-        return null;
+        foreach (FoundRedirect redirect in redirects)
+            if (redirect.IsOwn)
+                edit.SetOwnRedirect(redirect.Name.Directory, redirect.Name.ShortName, redirect.Redirect with { Pinned = pins });
+            else if (!edit.SetRedirectPinned(redirect.PhysicalDirectory, redirect.Name.ShortName, pins))
+                return texts.ConfigurationInvalid;
+        return writer.Write(user, edit, texts.ConfigurationInvalid).Problem;
     }
 
-    /// <summary>Sets the user's own pin of each path, or takes it away for null.</summary>
-    private string? SetOwn(string userId, IEnumerable<(string VirtualPath, bool? Pinned)> pins)
+    private static bool SetForEveryone(OptionEdit edit, bool pins, SelectedPin entry)
     {
-        List<(string VirtualPath, bool? Pinned)> all = [.. pins];
-        if (all.Count == 0)
-            return null;
-        IReadOnlyList<string> problems = preferences.Change(userId, own => all.Aggregate(own, (changed, pin) =>
-        {
-            OptionsBlock block = changed.OptionsOf(pin.VirtualPath) ?? OptionsBlock.Empty;
-            Dictionary<string, JsonNode?> settings = new(block.Settings, StringComparer.Ordinal);
-            _ = settings.Remove(OptionSettings.Pinned);
-            if (pin.Pinned is { } pinned)
-                settings[OptionSettings.Pinned] = pinned;
-            return UserPreferencesText.WithEntry(changed, pin.VirtualPath, block with { Settings = settings });
-        }));
-        return problems.Count > 0 ? string.Join("\n", problems) : null;
+        // The user's own that says otherwise goes, so that they see what they did
+        if (entry.Pin.IsPinnedByUser == !pins)
+            edit.SetOwnPin(entry.VirtualPath, null);
+        string physicalPath = entry.Entry.PhysicalPath;
+        return entry.Pin.IsPinnedForEveryone == pins
+            || (entry.Entry.IsDirectory ? edit.SetPinned(physicalPath, null, pins)
+                : edit.SetPinned(Path.GetDirectoryName(physicalPath)!, Path.GetFileName(physicalPath), pins));
     }
 }

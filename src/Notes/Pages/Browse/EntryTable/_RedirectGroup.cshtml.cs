@@ -8,8 +8,8 @@ namespace Notes.Pages.Browse.EntryTable;
 /// </summary>
 public sealed class _RedirectGroup
 {
-    public IReadOnlyList<RedirectLink> Redirects { get; init; } = [];
+    /// <summary>The listing the group is part of.</summary>
+    public required DirectoryView Listing { get; init; }
 
-    /// <summary>Whether the entries of the listing can be selected, so have a box, which the rows stay in line with.</summary>
-    public bool CanSelect { get; init; }
+    public IReadOnlyList<RedirectLink> Redirects => Listing.UnpinnedRedirects;
 }

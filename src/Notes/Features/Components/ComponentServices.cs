@@ -38,6 +38,8 @@ public static class ComponentServices
         _ = services.AddSingleton<IUploadService, UploadService>();
         _ = services.AddSingleton<UploadedArchiveUnzipper>();
         _ = services.AddSingleton<SelectionStatusReader>();
+        _ = services.AddSingleton<OptionChanges.OptionWriter>();
+        _ = services.AddSingleton<SelectedRedirects.SelectedRedirectFinder>().AddSingleton<SelectedRedirects.RedirectTransfer>();
         _ = services.AddSingleton<PinOffers>().AddSingleton<PinWriter>().AddSingleton<SelectionPinner>();
         _ = services.AddSingleton<Operations.StorageOperations>();
         _ = services.AddSingleton<Operations.OngoingWork>();
@@ -68,6 +70,7 @@ public static class ComponentServices
         services.TryAddSingleton<ToastTexts>();
         services.TryAddSingleton<SelectionTexts>();
         services.TryAddSingleton<PinTexts>();
+        services.TryAddSingleton<SelectedRedirects.SelectedRedirectTexts>();
         services.TryAddSingleton<UploadTexts>();
         services.TryAddSingleton<TransferTexts>();
         services.TryAddSingleton<ArchiveTexts>();

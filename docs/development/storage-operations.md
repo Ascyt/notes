@@ -103,6 +103,7 @@ Only what it works on (`EntryLocks`):
 | Changing the items of a list | The directory | |
 
 - **Everything else goes on**, also in the same directories: creating, uploading and saving, other copies into the same directory. What is locked can be opened and read, but not changed. (A zipped directory whose archiving is turned off can only be opened once that is done: until then its page shows how far it got.)
+- **With [redirects](../usage/organizing.md#selecting-redirects)** for everyone among what is moved or deleted, all settings that change are locked from beginning to end, those of the directories of the redirects too. Taking those at the end could wait for an operation that waits for this one. Redirects alone are no storage operation: it locks the settings, writes them and is done.
 - **A new entry** locks its name and the settings of its directory, not the directory. (Below `onLowestLevel` it locks the directory, as that may become archived with its first file.) A name that something is being copied to counts as taken: an entry the app names itself gets the next number.
 - **The settings of a directory** decide for all that is in it, so they can't be changed while something is copied into it.
 - **What is asked for and needs something locked waits 5 s**, and is then refused (409), naming the operation that has to end first. That is so for creating, saving a file and saving settings. An operation (a rename, another transfer) waits as long as it takes, as it can be cancelled.

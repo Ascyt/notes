@@ -2,13 +2,13 @@ using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
+using Notes.Features.Components.OptionChanges;
 using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.Preferences;
 using Notes.Features.Preferences.Options;
 using Notes.Features.Preferences.Resolution;
-using Notes.Features.Preferences.Users;
 using Notes.Features.Redirects;
 using Notes.Features.ZippedFolders;
 
@@ -23,13 +23,13 @@ public sealed record NewRedirectRequest([property: JsonRequired] string? ShortNa
 /// everyone, or to the user's own preferences.
 /// </summary>
 public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewEntryLocks newEntryLocks, ArchivedFolders archives,
-    FolderConfigStore configs, FolderConfigChanges configChanges, UserPreferencesStore preferences, EntryOptions entryOptions,
+    FolderConfigStore configs, OptionWriter writer, EntryOptions entryOptions,
     RedirectChecks checks, LimitsConfig limits, CreateOtherTexts texts, PreferencesTexts optionTexts, NameTexts nameTexts, EntryTexts entryTexts)
 {
     public async Task<IActionResult> CreateAsync(EntryRequest request)
     {
         ClaimsPrincipal user = request.User;
-        if (UserClaims.IdOf(user) is not { } userId)
+        if (UserClaims.IdOf(user) is null)
             return Failed(StatusCodes.Status403Forbidden, texts.LoginRequired);
         if (await request.ReadJsonAsync<NewRedirectRequest>() is not { ShortName: { } sentName, To: { } to } sent)
             return Failed(StatusCodes.Status400BadRequest, entryTexts.InvalidRequest);
@@ -52,9 +52,17 @@ public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewE
                 return Failed(StatusCodes.Status400BadRequest, string.Join("\n", problems));
 
             Redirect redirect = new(to, Listed: true);
-            ObjectResult? refusal = sent.OnlyForMe ? AddToPreferences(userId, request.VirtualPath, shortName, redirect)
-                : AddToConfiguration(user, directory, shortName, redirect);
-            return refusal is null ? new NoContentResult() : refusal;
+            if (OptionEdit.HasNoRoomFor(sent.OnlyForMe ? entryOptions.PreferencesOf(user)?.OptionsOf(request.VirtualPath)
+                    : configs.Get(directory).Config?.Options, [shortName]))
+                return Failed(StatusCodes.Status400BadRequest, optionTexts.TooManyRedirects(OptionSettings.Redirects, RedirectTargets.MaxPerBlock));
+
+            OptionEdit edit = writer.NewEdit();
+            if (sent.OnlyForMe)
+                edit.SetOwnRedirect(request.VirtualPath, shortName, redirect);
+            else if (!edit.AddRedirect(directory, shortName, redirect))
+                return Failed(StatusCodes.Status409Conflict, texts.ConfigurationInvalid);
+            return writer.Write(user, edit, texts.ConfigurationInvalid).Problem is { } notSaved
+                ? Failed(StatusCodes.Status409Conflict, notSaved) : new NoContentResult();
         }
     }
 
@@ -73,47 +81,6 @@ public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewE
         => NewNames.Check(sent, out shortName) is { } problem ? nameTexts.Problem(problem)
             : entryOptions.IsShortNameIn(user, directory, shortName) ? texts.ShortNameTaken(shortName)
             : checks.ProblemOfShortName(shortName, virtualDirectory, texts.ShortName);
-
-    /// <summary>Null once it is saved, otherwise why not.</summary>
-    private ObjectResult? AddToConfiguration(ClaimsPrincipal user, string directory, string shortName, Redirect redirect)
-    {
-        // (One that isn't valid closes the directory for most, and nothing can be added to what can't be read)
-        if (configs.Get(directory).IsInvalid)
-            return Failed(StatusCodes.Status409Conflict, texts.ConfigurationInvalid);
-        IReadOnlyDictionary<string, Redirect?> known = configs.Get(directory).Config?.Options.Redirects ?? OptionsBlock.Empty.Redirects;
-        if (IsFull(known, shortName))
-            return Failed(StatusCodes.Status400BadRequest, TooMany);
-
-        string? text = ConfigText.SetRedirect(configChanges.TextOf(directory), shortName, OptionsJson.TextOf(redirect),
-            replaced: known.Keys.FirstOrDefault(name => string.Equals(name, shortName, StringComparison.OrdinalIgnoreCase)));
-        // It must hold up as a whole, as nobody but admins would get into the directory otherwise
-        if (text is null || !ConfigParser.ParseFolder(text, existingFiles: null).IsValid)
-            return Failed(StatusCodes.Status409Conflict, texts.ConfigurationInvalid);
-        configChanges.Write(user, directory, text);
-        return null;
-    }
-
-    /// <summary>Null once it is saved, otherwise why not.</summary>
-    private ObjectResult? AddToPreferences(string userId, string virtualDirectory, string shortName, Redirect redirect)
-    {
-        bool isFull = false;
-        IReadOnlyList<string> notSaved = preferences.ChangeEntry(userId, virtualDirectory, block =>
-        {
-            isFull = IsFull(block.Redirects, shortName);
-            // (A null of the same name, which took away one of the configuration, makes room for it)
-            return isFull ? block : block with
-            {
-                Redirects = new Dictionary<string, Redirect?>(block.Redirects, StringComparer.OrdinalIgnoreCase) { [shortName] = redirect }
-            };
-        });
-        return notSaved.Count > 0 ? Failed(StatusCodes.Status409Conflict, string.Join("\n", notSaved))
-            : isFull ? Failed(StatusCodes.Status400BadRequest, TooMany) : null;
-    }
-
-    private static bool IsFull(IReadOnlyDictionary<string, Redirect?> redirects, string shortName)
-        => redirects.Count >= RedirectTargets.MaxPerBlock && !redirects.ContainsKey(shortName);
-
-    private string TooMany => optionTexts.TooManyRedirects(OptionSettings.Redirects, RedirectTargets.MaxPerBlock);
 
     private static ObjectResult Failed(int statusCode, string message) => new(message) { StatusCode = statusCode };
 }

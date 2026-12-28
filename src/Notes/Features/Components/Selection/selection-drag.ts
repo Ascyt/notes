@@ -10,6 +10,7 @@
 // The rows from the start to where the pointer is get what the start row didn't have; rows it leaves again go back to how they were. The
 // change is sent once the button or finger is released.
 (function () {
+    const ROWS = '.entry-row, .redirect-row';
     const HOLD_MS = 450;          // how long a finger rests on a media tile before it drags
     const HOLD_TOLERANCE = 10;    // px a resting finger may move (more is scrolling)
     const EDGE = 64;              // px from the top or bottom of the window in which the page scrolls by itself
@@ -55,7 +56,7 @@
                     return;
                 pointer = { x, y };
                 const element = document.elementFromPoint(x, y);
-                const hovered = element ? element.closest<HTMLElement>('.entry-row') : null;
+                const hovered = element ? element.closest<HTMLElement>(ROWS) : null;
                 const index = hovered ? rows.indexOf(hovered) : -1;
                 if (index >= 0 && index !== drag.current) {
                     drag.current = index;
@@ -91,7 +92,7 @@
                 if (drag === null)
                     return;
                 const { select, initial } = drag;
-                const changed = rows.filter((row, i) => options.isChecked(row) !== initial[i]).map(row => row.dataset.path!);
+                const changed = rows.filter((row, i) => options.isChecked(row) !== initial[i]);
                 drag = null;
                 pointer = null;
                 if (scrollFrame !== null)
@@ -106,7 +107,7 @@
                 if (e.button !== 0 || options.isBusy())
                     return;
                 const target = e.target instanceof Element ? e.target : null;
-                const row = target ? target.closest<HTMLElement>('.entry-row') : null;
+                const row = target ? target.closest<HTMLElement>(ROWS) : null;
                 // Links, boxes and the like do their own thing
                 if (!row || !rows.includes(row) || target!.closest('a, input, button, label'))
                     return;

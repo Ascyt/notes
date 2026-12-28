@@ -22,4 +22,7 @@ public class _SelectionBar : PageModel
 
     /// <summary>Why nothing can be copied or moved into the directory, or null if it can.</summary>
     public string? CreateDeniedReason { get; init; }
+
+    /// <summary>Whether redirects can be copied or moved into the directory for everyone, and not only for the user.</summary>
+    public bool CanAddRedirectsForEveryone { get; init; }
 }

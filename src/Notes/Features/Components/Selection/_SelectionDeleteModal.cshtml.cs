@@ -10,15 +10,21 @@ public class _SelectionDeleteModal : PageModel
     public required long Version { get; init; }
     public required int Directories { get; init; }
     public required int Files { get; init; }
+    public required int Redirects { get; init; }
 
-    /// <summary>What is selected: "2 directories and 1 file".</summary>
+    /// <summary>What is selected: "2 redirects, 2 directories and 1 file".</summary>
     public string What(SelectionTexts texts)
     {
         string directories = Directories == 1 ? texts.OneDirectory : texts.ManyDirectories.Replace("{count}", Directories.ToString());
         string files = Files == 1 ? texts.OneFile : texts.ManyFiles.Replace("{count}", Files.ToString());
-        return Files == 0 ? directories
-            : Directories == 0 ? files
-            : texts.DirectoriesAndFiles.Replace("{directories}", directories).Replace("{files}", files);
+        string redirects = Redirects == 1 ? texts.OneRedirect : texts.ManyRedirects.Replace("{count}", Redirects.ToString());
+        if (Directories > 0 && Files > 0)
+            return (Redirects == 0 ? texts.DirectoriesAndFiles : texts.RedirectsDirectoriesAndFiles.Replace("{redirects}", redirects))
+                .Replace("{directories}", directories).Replace("{files}", files);
+        string entries = Files == 0 ? directories : files;
+        return Redirects == 0 ? entries
+            : Directories + Files == 0 ? redirects
+            : texts.RedirectsAndEntries.Replace("{redirects}", redirects).Replace("{entries}", entries);
     }
 
     /// <summary>That what is inside the directories is deleted too; nothing where none is selected.</summary>
@@ -33,13 +39,14 @@ public sealed class SelectionDeleteDialog(ISelectionService selections) : IEntry
 
     public FragmentView? ViewFor(EntryRequest request)
     {
-        if (SelectionHandler.UserIdOf(request.User) is not { } userId || selections.Get(userId) is not { Paths.Count: > 0 } selection)
+        if (SelectionHandler.UserIdOf(request.User) is not { } userId || selections.Get(userId) is not { IsEmpty: false } selection)
             return null;
         return new FragmentView("/Features/Components/Selection/_SelectionDeleteModal.cshtml", new _SelectionDeleteModal
         {
             Version = selection.Version,
             Directories = selection.DirectoryCount,
-            Files = selection.Paths.Count - selection.DirectoryCount
+            Files = selection.Paths.Count - selection.DirectoryCount,
+            Redirects = selection.Redirects.Count
         });
     }
 }

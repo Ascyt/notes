@@ -520,4 +520,37 @@ public sealed class ConfigTextTests
 
     private static string JsonOf(string text)
         => System.Text.Json.Nodes.JsonNode.Parse(text, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.ToJsonString();
+
+    private const string TwoRedirects = "{\n    // mine\n    \"options\": {\n        \"redirects\": {\n            // first\n            \"a\": { \"to\": \"/a\", \"listed\": true },\n"
+                                        + "            \"b\": \"/b\"\n        }\n    },\n    \"files\": []\n}\n";
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("b")]
+    public void A_redirect_is_taken_away_and_the_other_stays(string shortName)
+    {
+        string changed = ConfigText.RemoveRedirect(TwoRedirects, shortName)!;
+
+        Assert.Equal(shortName == "a" ? """{"options":{"redirects":{"b":"/b"}},"files":[]}""" : """{"options":{"redirects":{"a":{"to":"/a","listed":true}}},"files":[]}""",
+            JsonOf(changed));
+        Assert.Contains("// mine", changed);
+        Assert.Null(ConfigText.RemoveRedirect(changed, shortName));
+    }
+
+    [Fact]
+    public void Without_its_last_redirect_a_folder_has_no_redirects_any_more()
+        => Assert.Equal("""{"options":{"zoom":120}}""",
+            JsonOf(ConfigText.RemoveRedirect("""{ "options": { "zoom": 120, "redirects": { "a": "/a" } } }""", "a")!));
+
+    [Fact]
+    public void Pinning_a_redirect_and_unpinning_it_leaves_the_text_and_its_comments_as_they_were()
+    {
+        string pinned = ConfigText.SetRedirectPinned(TwoRedirects, "a", pinned: true)!;
+
+        Assert.Contains("\"pinned\": true", pinned);
+        Assert.Equal(TwoRedirects, ConfigText.SetRedirectPinned(pinned, "a", pinned: false));
+        // One that is only its target says more now
+        Assert.Contains("""{"pinned":true,"to":"/b"}""", JsonOf(ConfigText.SetRedirectPinned(TwoRedirects, "b", pinned: true)!));
+        Assert.Null(ConfigText.SetRedirectPinned(TwoRedirects, "c", pinned: true));
+    }
 }

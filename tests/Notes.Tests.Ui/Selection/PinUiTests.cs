@@ -33,7 +33,7 @@ public sealed partial class PinUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await Expect(Direct).ToBeHiddenAsync();
 
         await Page.Keyboard.PressAsync("Shift+P");
-        await Expect(Page.Locator("[data-pin-for=me].dropdown-item")).ToBeFocusedAsync();
+        await Expect(Page.Locator("#selection-pin-group [data-choice=me]")).ToBeFocusedAsync();
         await Page.Keyboard.PressAsync("ArrowDown");
         await Page.Keyboard.PressAsync("Enter");
 
@@ -46,7 +46,7 @@ public sealed partial class PinUiTests(UiFixture fixture) : UiTest(fixture), ICl
         await Expect(Page.Locator("#selection-clear")).ToHaveAttributeAsync("key", Something());
 
         await Page.Keyboard.PressAsync("Shift+P");
-        await Expect(Page.Locator("[data-pin-for=me].dropdown-item")).ToBeFocusedAsync();
+        await Expect(Page.Locator("#selection-pin-group [data-choice=me]")).ToBeFocusedAsync();
         await Page.Keyboard.PressAsync("Enter");
         await Expect(PinnedRow("docs/a.md")).ToHaveCountAsync(0);
         Assert.Contains("\"pinned\": true", Tree.ReadConfig("docs"));

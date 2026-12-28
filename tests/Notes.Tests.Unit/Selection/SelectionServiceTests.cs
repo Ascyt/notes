@@ -1,3 +1,4 @@
+using Notes.Features.Preferences.Resolution;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Time.Testing;
 using Notes.Features.Components.Selection;
@@ -199,5 +200,34 @@ public sealed class SelectionServiceTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(31));
 
         Assert.True(_selections.Get("u").Version > old.Version);
+    }
+
+    // ---- Redirects
+
+    private static SelectedRedirect Redirect(string directory, string shortName, OptionSource source = OptionSource.Options) => new(directory, shortName, source);
+
+    [Fact]
+    public void Redirects_are_selected_beside_entries_of_the_same_name()
+    {
+        _ = _selections.Add("u", [File("docs/cats")], [Redirect("docs", "cats"), Redirect("", "top"), Redirect("Docs", "CATS")]);
+
+        SelectionSnapshot removed = _selections.Remove("u", ["docs/cats"])!;
+        Assert.Empty(removed.Paths);
+        Assert.Equal(["docs/cats", "top"], removed.Redirects.Select(redirect => redirect.Path));
+
+        Assert.Equal(["top"], _selections.Remove("u", [], [new RedirectName("docs", "Cats")])!.Redirects.Select(redirect => redirect.Path));
+        Assert.True(_selections.Clear("u")!.IsEmpty);
+    }
+
+    [Fact]
+    public void A_selection_of_redirects_alone_is_transferred_let_go_of_and_put_back_like_any_other()
+    {
+        SelectionSnapshot selection = _selections.Add("u", [], [Redirect("docs", "cats", OptionSource.User)])!;
+
+        Assert.Equal([Redirect("docs", "cats", OptionSource.User)], _selections.TryBeginTransfer("u", selection.Version).Redirects);
+        SelectedItems items = _selections.LetGo("u");
+        Assert.True(_selections.Get("u").IsEmpty);
+        _selections.PutBack("u", items);
+        Assert.Equal([Redirect("docs", "cats", OptionSource.User)], _selections.Get("u").Redirects);
     }
 }

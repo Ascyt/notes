@@ -13,12 +13,21 @@
         unlocked: string[];
         /** What can be done with their pins, if they are all in the same directory. */
         pin?: PinOffer | null;
+        /** Why some of the selected redirects can't be pinned, moved or deleted. */
+        redirectsDeniedReason?: string | null;
+    }
+
+    interface RedirectName {
+        /** The path of the directory it is in. */
+        directory: string;
+        shortName: string;
     }
 
     // The selection as the server last said it
     interface SelectionSnapshot {
         version: number;
         paths: string[];
+        redirects?: RedirectName[];
         busy: boolean;
         canDelete: boolean;
         directoryCount: number;
@@ -33,8 +42,8 @@
     document.getElementById('floating-cards')!.append(bar); // last, so the messages that come in are above it
     const countText = document.getElementById('selection-count')!;
     const actions = document.getElementById('selection-actions')!;
-    const copyButton = document.getElementById('selection-copy')!;
-    const moveButton = document.getElementById('selection-move')!;
+    const copyButton = choiceButton('selection-copy');
+    const moveButton = choiceButton('selection-move');
     const deleteButton = document.getElementById('selection-delete')!;
     const downloadButton = document.getElementById('selection-download')!;
     const unlockButton = document.getElementById('selection-unlock')!;
@@ -48,12 +57,15 @@
     const clearButton = document.getElementById('selection-clear')!;
     const directory = bar.dataset.directory!;
     const createDeniedReason = bar.dataset.createDenied || null; // nothing may be copied or moved into this directory
-    const rows = [...document.querySelectorAll<HTMLElement>('.entry-row')];
+    const canAddRedirectsForEveryone = bar.dataset.redirectsForEveryone === 'true';
+    const rows = [...document.querySelectorAll<HTMLElement>('.entry-row, .redirect-row')];
     const headers = [...document.querySelectorAll<HTMLInputElement>('.entry-select-all')];
 
     // What the server last said the selection is. Version and paths are only ever replaced as a whole by an answer of the server.
     let state: SelectionSnapshot = JSON.parse(document.getElementById('selection-state')!.textContent!);
-    let selected = new Set<string>(state.paths);
+    // What is selected: the paths of the entries, and for redirects the path an entry of their name would have, with a slash before it (which no
+    // path of an entry has)
+    let selected = selectedIn(state);
     let pending = 0;          // requests to change the selection that are on their way
     let queue: Promise<void> = Promise.resolve();
     let isTransferring = false; // a copy or move started by this tab is running
@@ -63,6 +75,14 @@
     const checkboxOf = (row: HTMLElement) => row.querySelector<HTMLInputElement>('.entry-select')!;
     const isChecked = (row: HTMLElement) => checkboxOf(row).checked;
     const parentOf = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+
+    function selectedIn(snapshot: SelectionSnapshot): Set<string> {
+        return new Set([...snapshot.paths, ...(snapshot.redirects ?? []).map(({ directory, shortName }) => '/' + (directory === '' ? '' : directory + '/') + shortName)]);
+    }
+    const isRedirect = (key: string) => key.startsWith('/');
+    const pathOf = (key: string) => isRedirect(key) ? key.slice(1) : key;
+    const isRedirectRow = (row: HTMLElement) => row.classList.contains('redirect-row');
+    const keyOf = (row: HTMLElement) => (isRedirectRow(row) ? '/' : '') + row.dataset.path!;
 
     // ---- Showing the selection ----
 
@@ -75,7 +95,7 @@
 
     function findDirectoriesWithSelectedInside(): Set<string> {
         const directories = new Set<string>();
-        for (const path of selected) {
+        for (const path of [...selected].map(pathOf)) {
             // From the directory the entry is in up to the top; once one is known, so are all above it
             for (let end = path.lastIndexOf('/'); end > 0; end = path.lastIndexOf('/', end - 1)) {
                 const above = path.slice(0, end).toLowerCase();
@@ -87,18 +107,21 @@
         return directories;
     }
 
+    // (A redirect has nothing inside it, whatever else has its name)
+    const hasSelectedInside = (row: HTMLElement) => !isRedirectRow(row) && directoriesWithSelectedInside.has(row.dataset.path!.toLowerCase());
+
     // A row's box: ticked if it is selected, a dash if it isn't but something inside it is
     function setRowChecked(row: HTMLElement, checked: boolean): void {
         const box = checkboxOf(row);
         box.checked = checked;
-        box.indeterminate = !checked && directoriesWithSelectedInside.has(row.dataset.path!.toLowerCase());
+        box.indeterminate = !checked && hasSelectedInside(row);
         row.classList.toggle('table-active', checked);
     }
 
     function render(): void {
         directoriesWithSelectedInside = findDirectoriesWithSelectedInside();
         for (const row of rows) {
-            setRowChecked(row, selected.has(row.dataset.path!));
+            setRowChecked(row, selected.has(keyOf(row)));
             checkboxOf(row).disabled = isBusy();
             row.title = isBusy() ? BUSY_REASON : '';
         }
@@ -108,11 +131,10 @@
         const count = selected.size;
 
         // Selected in this very directory: there is nothing to copy or move here, so the card offers Delete instead. Otherwise it is Copy and Move.
-        const allHere = count > 0 && [...selected].every(path => parentOf(path) === directory);
-        setAvailable(copyButton, !allHere);
-        setAvailable(moveButton, !allHere);
+        const allHere = count > 0 && [...selected].every(key => parentOf(pathOf(key)) === directory);
+        const redirectCount = [...selected].filter(isRedirect).length;
         setAvailable(deleteButton, allHere);
-        setAvailable(downloadButton, count > 0); // everything selected may be read, which is all a download needs
+        setAvailable(downloadButton, count > 0 && redirectCount === 0); // everything selected may be read, which is all a download needs
 
         // What the selected entries need first, as they are for this browser: what a password locks can only be unlocked (nothing else can be
         // done with it, the server refuses it); otherwise what is zipped can be unzipped, and what is unzipped or unlocked zipped or locked
@@ -131,13 +153,25 @@
         // a directory is checked only when it is copied, moved or deleted (and the answer says what is wrong). Moving takes the entries
         // away from where they are, so it needs what deleting needs.
         const lockedReason = locked ? texts.unlockFirst : null;
-        const removeDeniedReason = state.canDelete ? null : texts.cantDeleteOrMove;
-        setButtonDisabled(copyButton, lockedReason || createDeniedReason);
-        setButtonDisabled(moveButton, lockedReason || createDeniedReason || removeDeniedReason);
+        const redirectsDeniedReason = status.redirectsDeniedReason || null;
+        const removeDeniedReason = state.canDelete ? redirectsDeniedReason : texts.cantDeleteOrMove;
+        // (A redirect is no entry, which nothing is created for)
+        const putDeniedReason = lockedReason || (count > redirectCount ? createDeniedReason : null);
+        const asksForWhom = redirectCount > 0 && canAddRedirectsForEveryone;
+        copyButton.show(allHere ? null : {
+            hasMenu: asksForWhom,
+            label: redirectCount === 0 ? texts.copyHere : asksForWhom ? texts.copyHereForWhom : texts.copyHereForMe,
+            disabledReason: putDeniedReason
+        });
+        moveButton.show(allHere ? null : {
+            hasMenu: asksForWhom,
+            label: redirectCount === 0 ? texts.moveHere : asksForWhom ? texts.moveHereForWhom : texts.moveHereForMe,
+            disabledReason: putDeniedReason || removeDeniedReason
+        });
         setButtonDisabled(deleteButton, lockedReason || removeDeniedReason);
         setButtonDisabled(downloadButton, lockedReason);
         // (Only here, where what it does is seen)
-        selectionPin.render(allHere ? status.pin ?? null : null, lockedReason);
+        selectionPin.render(allHere ? status.pin ?? null : null, lockedReason || redirectsDeniedReason);
     }
 
     // (A page made before there was a status, or an answer without one, has nothing special selected)
@@ -159,13 +193,17 @@
         bar.hidden = count === 0 && !isWaiting && !isBusy();
         countText.classList.toggle('d-none', isWaiting); // only the spinner until the answer is there
         if (!isWaiting) {
-            // Those a password locks are said first, as they are all that can be done anything with now
+            // Redirects are said first, as other things can be done with them. Otherwise those a password locks, as nothing else can be done now.
+            const redirects = [...selected].filter(isRedirect).length;
             const locked = statusOf().locked.length;
-            const others = count - locked;
-            countText.textContent = locked === 0 ? (count === 1 ? texts.oneSelected : fillIn(texts.manySelected, { count }))
-                : (locked === 1 ? texts.oneLockedSelected : fillIn(texts.manyLockedSelected, { count: locked }))
+            const others = count - (redirects || locked);
+            countText.textContent = redirects + locked === 0 ? (count === 1 ? texts.oneSelected : fillIn(texts.manySelected, { count }))
+                : (redirects === 1 ? texts.oneRedirectSelected
+                    : redirects > 1 ? fillIn(texts.manyRedirectsSelected, { count: redirects })
+                    : locked === 1 ? texts.oneLockedSelected : fillIn(texts.manyLockedSelected, { count: locked }))
                   + (others === 0 ? '' : others === 1 ? texts.andOneOther : fillIn(texts.andManyOthers, { count: others }));
             countText.dataset.count = String(count);
+            countText.dataset.redirects = String(redirects);
             countText.dataset.locked = String(locked);
         }
         // What the buttons would act on is not known until the answer is there
@@ -211,7 +249,7 @@
         if (snapshot.version < state.version)
             return;
         state = snapshot;
-        selected = new Set(snapshot.paths);
+        selected = selectedIn(snapshot);
         if (pending === 0)
             render();
     }
@@ -227,7 +265,9 @@
     }
 
     // Changes are sent one after the other, so they arrive in the order they were made
-    function send(action: string, paths: string[]): Promise<void> {
+    function send(action: string, keys: string[]): Promise<void> {
+        const paths = keys.filter(key => !isRedirect(key));
+        const redirects = keys.filter(isRedirect).map(pathOf).map(path => ({ directory: parentOf(path), shortName: path.slice(path.lastIndexOf('/') + 1) }));
         pending++;
         renderStatus();
         queue = queue.then(async () => {
@@ -235,7 +275,7 @@
                 const response = await fetch(window.location.pathname + '?selection=' + action, {
                     method: 'POST',
                     headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ paths })
+                    body: JSON.stringify({ paths, redirects })
                 });
                 pending--;
                 if (response.ok)
@@ -252,7 +292,7 @@
         return queue;
     }
 
-    const change = (paths: string[], select: boolean): Promise<void> => paths.length === 0 ? Promise.resolve() : send(select ? 'add' : 'remove', paths);
+    const change = (keys: string[], select: boolean): Promise<void> => keys.length === 0 ? Promise.resolve() : send(select ? 'add' : 'remove', keys);
 
     // What the server tells: the selection as it is now. A transfer started elsewhere (another tab, or this page before it was reloaded) that
     // ended shows its result: a success cleared the selection and changed the listing. After a failure the selection is still there, and a
@@ -264,12 +304,14 @@
             window.location.reload();
     });
 
-    // (version: that of the selection the user was asked about, where they were)
-    async function transfer(kind: TransferKind, version = state.version): Promise<void> {
+    // (version: that of the selection the user was asked about, where they were. redirectsFor: who has the redirects where they go; null if none
+    // are selected, or none of the choice)
+    async function transfer(kind: TransferKind, version = state.version, redirectsFor: string | null = null): Promise<void> {
         if (isBusy() || selected.size === 0)
             return;
 
         const transferred = [...selected];
+        const forWhom = kind !== 'delete' && transferred.some(isRedirect) ? '&redirects=' + (redirectsFor ?? 'me') : '';
         isTransferring = true;
         render();
         // The answer comes once it is done, or once it is checked and takes longer (it then goes on without this page). Until then the page is
@@ -278,7 +320,7 @@
         const { leftOutUnreadable, message, goesOn } = await whileBusy(async function (cover): Promise<{ message: string | null; leftOutUnreadable?: boolean; goesOn?: boolean }> {
             cover.follow(operation);
             try {
-                const response = await fetch(window.location.pathname + '?transfer=' + kind, {
+                const response = await fetch(window.location.pathname + '?transfer=' + kind + forWhom, {
                     method: 'POST',
                     headers: { 'RequestVerificationToken': token(), 'Content-Type': 'application/json', 'Prefer': 'respond-async', ...live.operationHeaders(operation) },
                     body: JSON.stringify({ version })
@@ -335,13 +377,13 @@
     // ---- Using the boxes ----
 
     // Whether the row's box shows a dash: it isn't selected, but something inside it is
-    const isDashed = (row: HTMLElement) => !selected.has(row.dataset.path!) && directoriesWithSelectedInside.has(row.dataset.path!.toLowerCase());
+    const isDashed = (row: HTMLElement) => !selected.has(keyOf(row)) && hasSelectedInside(row);
 
     // A dash means some of it is selected, so (like the box above a group) using it unselects all of it: everything selected inside the
     // directory, at any depth. Using it again then selects the directory itself.
     function unselectInside(row: HTMLElement): void {
         const prefix = row.dataset.path!.toLowerCase() + '/';
-        const inside = [...selected].filter(path => path.toLowerCase().startsWith(prefix));
+        const inside = [...selected].filter(key => pathOf(key).toLowerCase().startsWith(prefix));
         const box = checkboxOf(row);
         box.checked = false;
         box.indeterminate = false; // until the server's answer is there, which makes the boxes as it says
@@ -359,7 +401,7 @@
             const checked = checkboxOf(row).checked;
             setRowChecked(row, checked); // unticked again, it gets its dash back
             renderHeaders();
-            void change([row.dataset.path!], checked);
+            void change([keyOf(row)], checked);
         });
 
     // The box above a group selects all of it, or, if any of it is selected already (a tick or a dash), none of it
@@ -371,7 +413,7 @@
             for (const row of affected)
                 setRowChecked(row, select);
             renderHeaders();
-            void change(affected.map(row => row.dataset.path!), select);
+            void change(affected.map(keyOf), select);
         });
 
         // ...and so does a click beside it
@@ -391,15 +433,15 @@
         unselectInside,
         setRowChecked,
         renderHeaders,
-        change: (paths, select) => void change(paths, select)
+        change: (changed, select) => void change(changed.map(keyOf), select)
     });
 
     clearButton.addEventListener('click', function () {
         if (!isBusy())
             void send('clear', []);
     });
-    copyButton.addEventListener('click', () => void transfer('copy'));
-    moveButton.addEventListener('click', () => void transfer('move'));
+    copyButton.onChosen(forWhom => void transfer('copy', state.version, forWhom));
+    moveButton.onChosen(forWhom => void transfer('move', state.version, forWhom));
     deleteButton.addEventListener('click', async function () {
         await queue; // the counts come from the server, so wait for the changes still on their way
         if (isBusy() || selected.size === 0)

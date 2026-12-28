@@ -733,7 +733,7 @@ interface SelectionDragOptions {
     setRowChecked(row: HTMLElement, checked: boolean): void;
     renderHeaders(): void;
     /** Sends the change of the selection. */
-    change(paths: string[], select: boolean): void;
+    change(rows: HTMLElement[], select: boolean): void;
 }
 
 interface SelectionDrag {
@@ -749,7 +749,22 @@ interface PinOffer {
     forEveryone: boolean;
     /** Whether the configuration forces one of them, so that it can't be done. */
     forced: boolean;
+    /** Whether only pins of redirects would change, which are for nobody in particular. */
+    onlyRedirects: boolean;
 }
+
+/** A button with a menu, or without it where there is nothing to choose (_ChoiceButton.ts). */
+interface ChoiceButton {
+    /** Null hides it, with its shortcut. */
+    show(state: { label: string; hasMenu: boolean; disabledReason: string | null } | null): void;
+    /** The one of its two buttons that is there. */
+    shown(): HTMLElement;
+    icons(): HTMLElement[];
+    /** Called with the value that was chosen in the menu, or null without the menu. */
+    onChosen(listener: (choice: string | null) => void): void;
+}
+
+declare var choiceButton: (id: string) => ChoiceButton;
 
 /** Pinning the selection (_PinButton.ts), for the card of the selection (_SelectionBar.ts). */
 interface SelectionPin {

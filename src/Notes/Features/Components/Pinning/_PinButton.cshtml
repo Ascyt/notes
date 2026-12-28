@@ -1,21 +1,14 @@
+@using Notes.Features.Components.ChoiceButton
 @model _PinButton
 @inject PinTexts Texts
 
 @* Pins or unpins what is selected, on the card of the selection (_SelectionBar), if all of it is in the directory that is shown. Whether it
-   pins or unpins, and which of the two buttons is there, is the script's (_PinButton.ts): the menu that asks for whom, or the button for the
-   user only where there is nothing to choose. Only the one that is there has the shortcut. *@
-<div id="selection-pin-group" class="dropdown d-none">
-    <button type="button" id="selection-pin-menu" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-key="+p" data-label="@Texts.Pin"
-        data-bs-toggle="dropdown" aria-expanded="false">
-        <button-icon icon="fa-solid fa-thumbtack" small/>
-        <span class="selection-label">@Texts.Pin</span>
-    </button>
-    <div class="dropdown-menu" aria-labelledby="selection-pin-menu">
-        <button type="button" class="dropdown-item" data-pin-for="me"><i class="fa-solid fa-user fa-fw me-2"></i>@Texts.ForMe</button>
-        <button type="button" class="dropdown-item" data-pin-for="everyone"><i class="fa-solid fa-users fa-fw me-2"></i>@Texts.ForEveryone</button>
-    </div>
-    <button type="button" id="selection-pin" class="btn btn-sm btn-outline-secondary" data-key="+p" data-label="@Texts.PinForMe" data-pin-for="me">
-        <button-icon icon="fa-solid fa-thumbtack" small/>
-        <span class="selection-label">@Texts.PinForMe</span>
-    </button>
-</div>
+   pins or unpins is the script's (_PinButton.ts), and whether it asks for whom: not where there is nothing to choose. *@
+<partial name="/Features/Components/ChoiceButton/_ChoiceButton.cshtml" model='new _ChoiceButton
+{
+    Id = "selection-pin",
+    Label = Texts.Pin,
+    Icon = "fa-solid fa-thumbtack",
+    Key = "+p",
+    Choices = [new Choice("me", Texts.ForMe, "fa-solid fa-user"), new Choice("everyone", Texts.ForEveryone, "fa-solid fa-users")]
+}'/>

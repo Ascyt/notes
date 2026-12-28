@@ -97,6 +97,7 @@ The [redirects](../preferences/redirects.md) of a listing have boxes too, and ar
 - **Copying and moving** ask who is to have the redirects in the new directory. **Copy here...** and **Move here...** open a menu with **Redirects for everyone** and **Redirects only for me**. Whoever may not change the configuration of the new directory has no menu: the button is **Copy here (redirects only for me)**. Entries that are selected too are copied or moved as always.
 - **They lead to the same place afterwards.** A target that is a path from the directory of the redirect (`../manual`) is written anew where that is needed.
 - **If the name is taken** in the new directory, by an entry or another redirect, nothing is copied or moved, as for entries.
+- **With its directory:** if the directory of a redirect is selected too, deleting it deletes the redirect, and an admin moves both together. Anyone else moves a directory without its configuration, so the redirect then goes into the new directory like any other.
 
 A redirect that is for everyone can only be changed by who may change the configuration of its directory. If one that can't be changed is selected, Pin, Move and Delete are grayed out and say why. Copying still works.
 
