@@ -16,6 +16,7 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
     public const string RequiredKey = "required";
     public const string ManyKey = "many";
     public const string DefaultKey = "default";
+    public const string RenamedFromKey = "renamedFrom";
     public const string ColumnKey = "column";
     public const string FixedWidthPercentKey = "fixedWidthPercent";
     public const string MinKey = "min";
@@ -32,8 +33,8 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
 
     private static readonly string[] Keys =
     [
-        TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, ColumnKey, FixedWidthPercentKey, MinKey, MaxKey, ValuesKey, ToKey,
-        ReferenceTypeKey
+        TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, RenamedFromKey, ColumnKey, FixedWidthPercentKey, MinKey, MaxKey, ValuesKey,
+        ToKey, ReferenceTypeKey
     ];
 
     /// <summary>Of a keyword, what a reference in a field can have too: the rest would do nothing there.</summary>
@@ -68,6 +69,7 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
             Description = ReadText(properties, DescriptionKey, where, MaxDescriptionLength),
             IsRequired = ReadBoolean(properties, RequiredKey, where) ?? false,
             IsMany = ReadBoolean(properties, ManyKey, where) ?? false,
+            RenamedFrom = ReadName(properties, RenamedFromKey, where),
             IsColumn = ReadBoolean(properties, ColumnKey, where) ?? type.IsColumnByDefault,
             FixedWidthPercent = ReadPercent(properties, FixedWidthPercentKey, where),
             Min = ReadLimit(properties, MinKey, type, where),
@@ -110,6 +112,16 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
         if (element.ValueKind == JsonValueKind.String && element.GetString() is { } text && OptionsParser.IsTitle(text, maxLength))
             return text;
         errors.Add(texts.NotATitle(StrictJson.Join(where, key), maxLength));
+        return null;
+    }
+
+    private string? ReadName(Dictionary<string, JsonElement> properties, string key, string where)
+    {
+        if (!properties.TryGetValue(key, out JsonElement element))
+            return null;
+        if (element.ValueKind == JsonValueKind.String && element.GetString() is { } name && WrittenFields.IsName(name))
+            return name;
+        errors.Add(texts.NotAFieldName(StrictJson.Join(where, key), WrittenFields.MostInName));
         return null;
     }
 

@@ -36,6 +36,7 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
             (ListFieldReader.RequiredKey, false, texts.SchemaRequired),
             (ListFieldReader.ManyKey, false, texts.SchemaMany),
             (ListFieldReader.DefaultKey, "", texts.SchemaDefault),
+            (ListFieldReader.RenamedFromKey, texts.DefaultFormerName, texts.SchemaRenamedFrom),
             (ListFieldReader.ColumnKey, true, texts.SchemaColumn),
             (ListFieldReader.FixedWidthPercentKey, 15, texts.SchemaFixedWidthPercent),
             (ListFieldReader.MinKey, "1900-01-01", texts.SchemaMin),
@@ -87,6 +88,7 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
                     ["items"] = new Dictionary<string, object> { ["type"] = written },
                     ["description"] = texts.SchemaDefault
                 },
+                [ListFieldReader.RenamedFromKey] = Text(texts.SchemaRenamedFrom, WrittenFields.MostInName),
                 [ListFieldReader.ColumnKey] = Switch(texts.SchemaColumn),
                 [ListFieldReader.FixedWidthPercentKey] = new Dictionary<string, object>
                 {

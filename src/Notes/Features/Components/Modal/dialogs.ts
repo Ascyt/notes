@@ -10,6 +10,15 @@
 (function () {
     const opened = new Map<string, Promise<HTMLElement | null>>();
 
+    function parseDialog(html: string): HTMLElement {
+        const template = document.createElement('template');
+        template.innerHTML = html;
+        const dialog = template.content.querySelector<HTMLElement>('.modal');
+        if (!dialog)
+            throw new Error('No dialog in the answer');
+        return document.adoptNode(dialog);
+    }
+
     async function fetchDialog(name: string, query: Record<string, string>): Promise<HTMLElement> {
         // (A page that opens it at once has it with it, instead of fetching it: the password dialog of a locked entry's page)
         const inPage = document.querySelector<HTMLTemplateElement>(`template[data-dialog="${name}"]`)?.content.querySelector<HTMLElement>('.modal');
@@ -19,12 +28,7 @@
         const response = await fetch(window.location.pathname + '?' + new URLSearchParams({ fragment: name, ...query }));
         if (!response.ok)
             throw new Error(String(response.status));
-        const template = document.createElement('template');
-        template.innerHTML = await response.text();
-        const dialog = template.content.querySelector<HTMLElement>('.modal');
-        if (!dialog)
-            throw new Error('No dialog in the answer');
-        return document.adoptNode(dialog);
+        return parseDialog(await response.text());
     }
 
     // Where no button shows that it is being fetched (a file dropped into an editor): a card at the bottom
@@ -42,13 +46,13 @@
         return () => card.remove();
     }
 
-    async function open(name: string, { button, query = {}, prepare }: OpenDialogOptions): Promise<HTMLElement | null> {
+    async function open(name: string, { button, query = {}, html, prepare }: OpenDialogOptions): Promise<HTMLElement | null> {
         let dialog: HTMLElement;
-        const hideLoading = button ? null : showLoading();
+        const hideLoading = button || html !== undefined ? null : showLoading();
         if (button)
             setButtonBusy(button, true);
         try {
-            dialog = await fetchDialog(name, query);
+            dialog = html === undefined ? await fetchDialog(name, query) : parseDialog(html);
         } catch {
             opened.delete(name);
             notify(textsOf('dialog-texts').loadFailed, 'danger');

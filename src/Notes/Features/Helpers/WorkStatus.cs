@@ -143,6 +143,8 @@ public static class WorkSteps
     public static readonly IReadOnlyList<string> Renaming =
         [WorkPhases.CheckingEntries, WorkPhases.RenamingEntry];
 
+    public static readonly IReadOnlyList<string> ChangingItems = [WorkPhases.CheckingEntries, WorkPhases.PlacingEntries];
+
     public static readonly IReadOnlyList<string> TurningOff =
         [WorkPhases.ZippingInside, WorkPhases.Unzipping, WorkPhases.Placing, WorkPhases.MovingBack];
 }

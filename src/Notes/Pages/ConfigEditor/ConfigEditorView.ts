@@ -1,8 +1,9 @@
 // The editor of the configuration or permissions of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
 // about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The account
 // page (Account.cshtml) edits a user's preferences with it too, and the page of a list its definition (ListDefinitionView.cshtml), saving them
-// to addresses of their own. The page is told once something is saved ('config-editor-saved'), and may tell that what isn't saved is given up
-// ('config-editor-discard').
+// to addresses of their own. The page is told once the editor is there ('config-editor-ready') and once something is saved
+// ('config-editor-saved'), may tell that what isn't saved is given up ('config-editor-discard'), and may have a say in how it is saved
+// (configEditor.beforeSaving).
 (function () {
     interface ConfigEditorOptions {
         monacoPath: string;
@@ -16,6 +17,7 @@
     }
 
     const options: ConfigEditorOptions = JSON.parse(document.getElementById('config-editor-options')!.textContent!);
+    window.configEditor = {};
     const texts = textsOf('config-editor-texts');
     const errorBox = document.getElementById('config-errors')!;
     const saveButton = document.getElementById('save-button');
@@ -76,12 +78,24 @@
         errorBox.classList.add('d-none');
         try {
             const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
+            let how: HowToSave | null = {};
+            if (configEditor.beforeSaving) {
+                try {
+                    how = await configEditor.beforeSaving();
+                } catch {
+                    how = { refusal: undefined }; // the server wasn't reached
+                }
+            }
+            if (!how)
+                return;
+            const { query = {}, headers: ownHeaders = {}, isOperation = options.saveUrl === '?config' } = how;
+            const url = [options.saveUrl, ...Object.entries(query).map(([name, value]) => `${name}=${encodeURIComponent(value)}`)].join('&');
             const body = window.editor.getValue();
             const send = async function (headers: Record<string, string> = {}): Promise<Response | undefined> {
                 try {
-                    return await fetch(options.saveUrl, {
+                    return await fetch(url, {
                         method: 'POST',
-                        headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', ...headers },
+                        headers: { 'RequestVerificationToken': token, 'Content-Type': 'text/plain; charset=utf-8', ...ownHeaders, ...headers },
                         body
                     });
                 } catch {
@@ -90,9 +104,9 @@
             };
             // The configuration of an entry: turning archiving off unzips its archive, which may take long. The page is covered meanwhile,
             // showing that operation (by the id sent along) with Cancel. If it takes longer than a moment, the answer says it is saved, and
-            // the operation goes on; should it fail, the configuration is put back, which a toast tells
-            const response = options.saveUrl !== '?config'
-                ? await send()
+            // the operation goes on; should it fail, the configuration is put back, which a toast tells. So it is for a definition with items
+            const response = 'refusal' in how ? how.refusal
+                : !isOperation ? await send()
                 : await whileBusy(async function (cover) {
                     const operation = live.newId();
                     cover.follow(operation);
@@ -158,5 +172,6 @@
         savedVersionId = editor.getModel()!.getAlternativeVersionId();
         editor.onDidChangeModelContent(updateDirty);
         editor.focus();
+        document.dispatchEvent(new Event('config-editor-ready'));
     });
 })();

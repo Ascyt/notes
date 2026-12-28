@@ -48,9 +48,31 @@ public class ListTexts
     public virtual string DefaultCantBeWritten(string where)
         => $"{where}: has a line in it that ends the field (another field, or code that isn't closed), so it can't be written into an item.";
 
+    public virtual string RenamedFromAField(string where, string name)
+        => $"{where}: \"{name}\" is a field of its own here, so it can't be told which of the two the items mean. Leave one of them out.";
+
+    public virtual string RenamedFromTheSame(string where, string name) => $"{where}: another field was \"{name}\" before, too.";
+
     // Saving and deleting a definition
 
     public virtual string CantChange => "You can't change the definition of this list.";
+
+    /// <summary>What was asked for depends on the definition that was there, which someone else saved meanwhile.</summary>
+    public virtual string ChangedMeanwhile => "The definition was changed by someone else meanwhile, so nothing was saved. Copy your text, load the page again and put it in there.";
+
+    public virtual string CanBeSavedWithoutItems => "The definition can still be saved without changing the items.";
+    public virtual string ItemsCancelled => "Changing the items was cancelled. Nothing was changed, and the definition wasn't saved.";
+
+    public virtual string ItemsNotChanged
+        => "The items could not be changed, as one of them is in use on the server or can't be written. Nothing was changed, and the definition wasn't saved.";
+
+    /// <summary>For who was told already that it is saved, wherever they are now.</summary>
+    /// <param name="why">Such as <see cref="ItemsCancelled"/>.</param>
+    public virtual string PutBack(string address, string why) => $"The definition of {address} is as it was before. {why}";
+
+    /// <summary>A request that no page sends.</summary>
+    public virtual string NoRemovedField(string name) => $"'{name}' is not a field that the new definition removes. Nothing was saved.";
+
     public virtual string NoDefinition => "This directory has no definition.";
     public virtual string CantBeRead => "The definition can't be read.";
 
@@ -62,6 +84,7 @@ public class ListTexts
     public virtual string DefaultFieldName => "born";
     public virtual string DefaultFieldTitle => "Birthday";
     public virtual string DefaultFieldDescription => "When the person was born";
+    public virtual string DefaultFormerName => "birthday";
     public virtual string DefaultChoiceName => "status";
     public virtual IReadOnlyList<string> DefaultChoiceValues => ["family", "friend", "work"];
     public virtual string DefaultReferenceName => "employer";
@@ -92,6 +115,10 @@ public class ListTexts
     public virtual string SchemaRequired => "true: an item without a value doesn't follow the definition. It is saved all the same.";
     public virtual string SchemaMany => "true: the field may have several values.";
     public virtual string SchemaDefault => "What a new item has, written as in a file. With \"many\", it may be a list of values.";
+
+    public virtual string SchemaRenamedFrom
+        => "The name the field had before. Saving the definition then renames it in the items too, if you want that. Not needed any more afterwards.";
+
     public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, for a \"text\" false.";
     public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the table, at most 100 for all columns together. Without it: as wide as its values need.";
     public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";

@@ -42,7 +42,7 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The definition of a list](../administration/lists.md) and [The keywords button](../administration/keywords.md#the-keywords-button), with who may do what in the [security specification](security-specification.md#the-definition-of-a-list). Built so far:
 
 - **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
-- **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties. Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
+- **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, and items that follow a change of it. Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
 - **The permissions** of the keywords (`keywordsAllow`, `keywordsReadonly`, `keywordsDeny`), with the version 1.1.0 of `.perms.json` that copies them from the `config` lists.
 - **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog (`?fragment=keywords`, `?keywords`).
 - **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
@@ -54,7 +54,6 @@ Not specified yet, only kept in mind:
 - **More types:** links, e-mail addresses, coordinates, users, text that matches a pattern.
 - **One definition for several directories.**
 - **Addons**, compiled C# that adds to the app, which could work with the values of items by their C# types.
-- **Items that follow a change of the definition:** a field that is new, renamed or removed in it is so in the items that followed it before. Until this is specified, a change of the definition never changes an item.
 
 ### Writing Markdown, and information about entries
 

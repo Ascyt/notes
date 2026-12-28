@@ -151,8 +151,10 @@ interface MonacoCodeEditor {
     getModel(): MonacoModel | null;
     trigger(source: string, handlerId: string, payload: unknown): void;
     pushUndoStop(): boolean;
-    executeEdits(source: string, edits: MonacoEdit[], endCursorState?: MonacoSelection[]): boolean;
+    executeEdits(source: string, edits: MonacoEdit[], endCursorState?: MonacoSelection[] | (() => MonacoSelection[])): boolean;
     onDidChangeModelContent(listener: (e: MonacoContentChange) => void): unknown;
+    /** The text of the editor no longer has the focus. */
+    onDidBlurEditorText(listener: () => void): unknown;
     getScrollTop(): number;
     setScrollTop(top: number): void;
     /** How far down the line starts, in the scrolled content (px). */

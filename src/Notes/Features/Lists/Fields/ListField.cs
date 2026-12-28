@@ -21,6 +21,11 @@ public sealed record ListField(string Name, ListFieldType Type)
     /// <summary>The values of a new item, as they are written in a file; none for an empty field.</summary>
     public IReadOnlyList<string> Defaults { get; init; } = [];
 
+    /// <summary>
+    /// The name it had before, for the items that still have that (<see cref="Changes.ListDefinitionChange"/>), or null. No other field has it.
+    /// </summary>
+    public string? RenamedFrom { get; init; }
+
     /// <summary>Whether it is a column of the table.</summary>
     public bool IsColumn { get; init; } = Type.IsColumnByDefault;
 

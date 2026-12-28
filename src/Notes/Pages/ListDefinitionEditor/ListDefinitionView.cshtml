@@ -10,7 +10,7 @@
 @inject ToolbarTexts ToolbarTexts
 
 @* The definition of a list, edited as the JSON it is saved as, with the script of the configuration page. ListDefinitionView.ts adds deleting
-   it. *@
+   it, and asking whether the items should follow what is saved. *@
 
 @{
     List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(isFile: false, VirtualPaths.ToAddress(Model.VirtualPath))];
@@ -62,5 +62,6 @@
 <script component-asset="@ConfigEditorView.Script"></script>
 @if (!Model.IsReadOnly)
 {
+    <script component-asset="@ListDefinitionView.FieldNamesScript"></script>
     <script component-asset="@ListDefinitionView.Script"></script>
 }

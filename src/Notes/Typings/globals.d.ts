@@ -548,12 +548,40 @@ declare var entriesInWork: EntriesInWork | undefined;
 /** Loads the listing again with the selection as it is (_SelectionBar.ts), after showing the message on the page it loads. */
 declare var reloadKeepingSelection: ((message?: string, kind?: string) => void) | undefined;
 
+/** How the text of a configuration editor is saved, as the page it is on has it (configEditor.beforeSaving). */
+interface HowToSave {
+    /** Not at all: what is shown as the answer to saving it (undefined: the server wasn't reached). */
+    refusal?: Response;
+    /** What is added to the address it is sent to. */
+    query?: Record<string, string>;
+    headers?: Record<string, string>;
+    /** Whether a storage operation comes with it, which the page is covered with. */
+    isOperation?: boolean;
+}
+
+/** ConfigEditorView.ts, for the page it is on. */
+declare var configEditor: {
+    /** Asked before the text of the editor is saved; null: it isn't to be saved. */
+    beforeSaving?: () => Promise<HowToSave | null>;
+};
+
+/** field-names.ts: writes the former names of renamed fields into the definition of a list. */
+interface FormerNames {
+    /** Does it now, wherever the cursor is. */
+    apply(): void;
+    /** From now on, the names in the editor are those that count as the former ones: it was saved. */
+    track(): void;
+}
+declare var keepFormerNames: (editor: MonacoCodeEditor) => FormerNames;
+
 /** How a dialog is opened (dialogs.ts). */
 interface OpenDialogOptions {
     /** What opens it: shows a spinner until the dialog is there. */
     button?: HTMLElement;
     /** What else the server is asked with, next to ?fragment=. */
     query?: Record<string, string>;
+    /** The dialog itself, where the server sent it already as the answer to something else. */
+    html?: string;
     /** Looks up what is in the dialog and attaches to it, before it is shown. */
     prepare?: (dialog: HTMLElement) => void;
 }

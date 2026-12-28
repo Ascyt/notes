@@ -1,0 +1,95 @@
+@using Notes.Features.Lists
+@using Notes.Features.Lists.Changes
+@using Notes.Features.Lists.Fields
+@model _DefinitionChangesModal
+@inject DefinitionChangesTexts Texts
+
+@* What the new definition of a list changes in its items, asked before it is saved (ListDefinitionView.ts) *@
+
+@functions {
+    /// <summary>A text whose parts in backticks are code.</summary>
+    private async Task WriteWithCodeAsync(string text)
+    {
+        foreach ((string part, bool isCode) in _ItemProblems.PartsOf(text))
+        {
+            if (isCode)
+            {
+                <code>@part</code>
+            }
+            else
+            {
+                @part
+            }
+        }
+        await Task.CompletedTask;
+    }
+}
+
+<modal id="definition-changes-modal" title="@Texts.Title" title-icon="fa-solid fa-clipboard-list" close-label="@Texts.Close" large scrollable>
+    <div class="modal-body" data-version="@Model.Version">
+        @if (Model.WhyNotNow is not null)
+        {
+            <div class="alert alert-warning small" role="alert">@Model.WhyNotNow</div>
+        }
+        <p>@Texts.About</p>
+        <ul class="list-group mb-3">
+            @foreach ((RenamedField field, int items) in Model.Survey.Renamed.Where(renamed => renamed.Items > 0))
+            {
+                <li class="list-group-item d-flex gap-2" data-renamed="@field.To.Name" data-items="@items">
+                    <i class="fa-solid fa-pen fa-fw mt-1 text-secondary"></i>
+                    <span>@{ await WriteWithCodeAsync(Texts.Renamed(field.From, field.To.Name, items)); }</span>
+                </li>
+            }
+            @foreach ((ListField field, int items) in Model.Survey.Added.Where(added => added.Items > 0))
+            {
+                <li class="list-group-item d-flex gap-2" data-added="@field.Name" data-items="@items">
+                    <i class="fa-solid fa-plus fa-fw mt-1 text-secondary"></i>
+                    <span>@{ await WriteWithCodeAsync(Texts.Added(field, items)); }</span>
+                </li>
+            }
+            @foreach ((int index, (ListField field, int withValue, int empty)) in Model.Survey.Removed.Where(removed => removed.WithValue + removed.Empty > 0).Index())
+            {
+                string switchId = "delete-values-" + index;
+                <li class="list-group-item d-flex gap-2" data-removed="@field.Name" data-items="@withValue" data-empty="@empty">
+                    <i class="fa-regular fa-trash-can fa-fw mt-1 text-secondary"></i>
+                    <div>
+                        <span>@{ await WriteWithCodeAsync(Texts.Removed(field.Name, withValue, empty)); }</span>
+                        @if (withValue > 0)
+                        {
+                            <div class="form-check form-switch mt-1">
+                                <input type="checkbox" role="switch" class="form-check-input" id="@switchId" data-delete-values="@field.Name"
+                                    autocomplete="off" disabled="@(Model.WhyNotNow is not null)"/>
+                                <label class="form-check-label" for="@switchId">@Texts.DeleteValues(withValue)</label>
+                            </div>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (Model.MayLackFormerName)
+        {
+            <p class="small" id="former-name-hint">@{ await WriteWithCodeAsync(Texts.FormerNameHint); }</p>
+        }
+        <div class="small text-secondary">
+            @if (Model.Survey.LeftAlone > 0)
+            {
+                <p class="mb-1" data-left-alone="@Model.Survey.LeftAlone">@Texts.LeftAlone(Model.Survey.LeftAlone)</p>
+            }
+            @if (Model.Survey.Others > 0)
+            {
+                <p class="mb-1" data-others="@Model.Survey.Others">@Texts.Others(Model.Survey.Others)</p>
+            }
+            @if (Model.Survey.NotFollowing > 0)
+            {
+                <p class="mb-1" data-not-following="@Model.Survey.NotFollowing">@Texts.NotFollowing(Model.Survey.NotFollowing)</p>
+            }
+            <p class="mb-0">@Texts.OnlyNow</p>
+        </div>
+    </div>
+    <modal-footer cancel-label="@Texts.Cancel">
+        <button type="button" id="save-without-items" class="btn btn-secondary" key="s">@Texts.SaveOnly</button>
+        <button type="button" id="save-with-items" class="btn btn-primary" key="Enter" disabled="@(Model.WhyNotNow is not null)">
+            <i class="fa-regular fa-floppy-disk"></i> @Texts.SaveAndChange
+        </button>
+    </modal-footer>
+</modal>

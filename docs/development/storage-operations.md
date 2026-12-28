@@ -50,6 +50,7 @@ There is no bar for the whole operation: how long one step takes compared to ano
 | Downloading as it is kept | Zipping (if it is unzipped), copying the archive |
 | Unzipping an upload | Counting, unzipping, putting in place |
 | Deleting leftovers | Counting, overwriting and deleting |
+| Changing the items of a list | Checking the items (and writing the changed ones), putting them in place |
 | Turning archiving off | Zipping the archived directories unzipped in it (if any), unzipping (if it is zipped), putting in place, moving the entries back |
 
 - **The number of steps never changes while it runs.** It is that of the kind of operation: a step that has nothing to do ("if any") is passed at once.
@@ -76,9 +77,9 @@ In the code, `WorkProgress` is also what stops the work: waits (`EntryLocks.Ente
 
 ## Going on without the page
 
-A big copy, a move to another location, deleting many files and [turning archiving off](#turning-archiving-off) take long. The page that asks for one isn't held up by that:
+A big copy, a move to another location, deleting many files, [turning archiving off](#turning-archiving-off) and [changing the items of a list](#changing-the-items-of-a-list) can take long. The page that asks for one isn't held up by that:
 
-- **The answer comes when it is done, or a second after its work began**, whichever is first (202 then, with `{ "operation": <id> }`; for a configuration, its text). What is small so is done when the page has its answer. It also comes after a second if the operation waits for another one.
+- **The answer comes when it is done, or a second after its work began**, whichever is first (202 then, with `{ "operation": <id> }`; for a configuration or a definition, its text). What is small so is done when the page has its answer. It also comes after a second if the operation waits for another one.
 - **What is refused is in the answer**, however long finding out takes: the page stays covered while it is checked, as it may have to ask for a password.
 - **Only who asks for it is answered early** (`Prefer: respond-async`, as for a download). A program that doesn't is answered once it is done.
 - **From then on it doesn't belong to the request.** It goes on if the page is closed, with the user, the permissions and the unlocked passwords of the request.
@@ -99,6 +100,7 @@ Only what it works on (`EntryLocks`):
 | Moving | What is moved, and the names it gets | The settings of the target directory and of those it was in |
 | Deleting | What is deleted | The settings of the directories it was in |
 | Turning archiving off | The directory | |
+| Changing the items of a list | The directory | |
 
 - **Everything else goes on**, also in the same directories: creating, uploading and saving, other copies into the same directory. What is locked can be opened and read, but not changed. (A zipped directory whose archiving is turned off can only be opened once that is done: until then its page shows how far it got.)
 - **A new entry** locks its name and the settings of its directory, not the directory. (Below `onLowestLevel` it locks the directory, as that may become archived with its first file.) A name that something is being copied to counts as taken: an entry the app names itself gets the next number.
@@ -118,7 +120,7 @@ An admin can [switch off](../administration/kill-switch.md#the-switch-for-storag
 
 - **What runs** is cancelled, as by Cancel, with everything that is part of it. What is past the step that can't be undone finishes, with its parts. If it falls back to a way that can be cancelled again (a rename that turns into a copy), it stops there.
 - **What is begun while they are off** is cancelled before it does anything, and isn't announced. That holds for every operation, as it is done where they begin, so a new kind can't be forgotten.
-- **What is asked for** is refused before that, with 409 and the reason, and nothing is taken or changed: the selection stays, the configuration isn't saved. That is so for a copy, a move, a delete, a rename, a download, the zip buttons, solving a problem, and saving a configuration that changes whether or how a directory is archived.
+- **What is asked for** is refused before that, with 409 and the reason, and nothing is taken or changed: the selection stays, the configuration isn't saved. That is so for a copy, a move, a delete, a rename, a download, the zip buttons, solving a problem, changing the items of a list (its definition alone can be saved), and saving a configuration that changes whether or how a directory is archived.
 - **Stopped by the switch isn't cancelled by a user.** Who cancels something doesn't want it; the switch only puts off what the app does by itself. An uploaded archive so stays marked as to be unzipped, and turning archiving off is tried again as if it had not been cancelled. The toast says "stopped, as storage operations were switched off".
 - **What is on the disk isn't brought in line with the configurations** while they are off: no directory becomes archived or an ordinary one, which would be moving it. Only what a crash left half done is put right at the start, as always, as nothing could be read otherwise.
 - **Switched on,** uploaded archives that waited are unzipped. If any directory was left as it was, all of them are looked at again, under the locks of all locations, as by the soft restart.
@@ -171,6 +173,19 @@ In the code, `UnzippedCopyMover.WhileCarriedAsync` does this around the rename o
 - **The step that can't be undone** is putting its contents in place: once they are next to the marker that names the directory, they count, and what is left is finished, also after a crash. If an entry can't be moved back then, all of them are put back into its unzipped copy, and it stays archived (unzipped).
 
 In the code, `ArchivingSwitch.TurnOffAsync` does it, with the operation's `WorkProgress`; `ArchivingReconciler.ReconcileAsync` begins the operations (and their batch) for what it turns off.
+
+## Changing the items of a list
+
+The items of a list [follow a change of its definition](../administration/lists.md#changing-the-items-too) in one operation ("Changing the items of /people"), with the steps above. Saving a definition without that is none.
+
+1. **The definition that is saved now is compared with the new one** (`ListDefinitionChange`): which fields were renamed, are new or were removed. The dialog and the operation work this out in the same way, each from what is there at that time. If the definition was changed by someone else since the dialog was opened, nothing is saved (412).
+2. **Every item is checked** under the lock of the directory: whether the user may open and change it, whether it follows the definition, and what its text becomes (`ItemMigration`). The new text is read again: if its fields aren't exactly those that were meant (a lone `::` further down in it that would end a field that is new, say), the item stays as it is.
+3. **What it becomes is written** into the app's data (`_/temp/items`), each item right after it was checked. Until all are, it can be cancelled, and nothing has changed.
+4. **They are put in place**, then the definition. If one can't be (it is open on the server, or was changed there since it was checked), those that were are put back, and nothing has changed. A crash in between leaves items that are changed and a definition that isn't. The items as they were are in `_/temp/items` then, and in the history if there is one.
+
+- **An item that is edited live** is changed in the editors that have it open, as by one more editor, after everything else is in place. If someone types in it just then, it is worked out again.
+- **Everything else in the files** stays as it is, byte by byte: the line breaks, a byte order mark, the spaces.
+- **It goes on without the page** like turning archiving off: the definition counts as saved with the early answer, and isn't if the operation then fails or is cancelled, which a toast says.
 
 ## On which disk
 

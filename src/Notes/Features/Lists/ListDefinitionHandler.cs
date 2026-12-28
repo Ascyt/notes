@@ -2,8 +2,13 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Auth;
 using Notes.Features.Configuration;
+using Notes.Features.Editor;
 using Notes.Features.EntryActions;
+using Notes.Features.Helpers;
+using Notes.Features.Lists.Changes;
+using Notes.Features.Operations;
 using Notes.Features.OwnFiles;
+using Notes.Features.Passwords;
 using Notes.Pages.ListDefinitionEditor;
 using static Notes.Features.Configuration.SettingsSaving;
 
@@ -12,17 +17,25 @@ namespace Notes.Features.Lists;
 /// <summary>
 /// Answers <c>?listdef</c>: the definition that makes a directory a list. A GET is made into a page (another view of the directory, see
 /// <see cref="CreateView"/>), a POST saves the text as it was sent, once it is checked completely, and a DELETE makes the directory an
-/// ordinary one. No item is ever changed.
+/// ordinary one. The items only change with it if that is asked for (<see cref="ItemsMigrator"/>).
 /// </summary>
 /// <remarks>
 /// Whoever may open the directory may read it, whoever may change the configuration of the directory may change it
 /// (docs/development/security-specification.md, The definition of a list).
 /// </remarks>
 public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStore definitions, ListDefinitionReader reader,
-    ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts)
+    ListDefinitionSchema schema, SettingsSaving saving, OwnFileChanges changes, AccessTree tree, ListTexts texts, EntryTexts entryTexts,
+    ItemsMigrator migrator, OngoingWork ongoingWork, OperationNotifications notifications, PasswordLocks passwordLocks)
     : IEntryPostAction, IEntryDeleteAction
 {
     public const string DefinitionParameter = "listdef";
+
+    /// <summary>Asks for the items to be changed too, with the value <see cref="ChangeItems"/>.</summary>
+    public const string ItemsParameter = "items";
+    public const string ChangeItems = "change";
+
+    /// <summary>The removed fields whose values are deleted in the items, comma-separated.</summary>
+    public const string DeleteValuesParameter = "deleteValues";
 
     public string Parameter => DefinitionParameter;
 
@@ -59,24 +72,77 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
     }
 
     public async Task<IActionResult> PostAsync(EntryRequest request)
-        => RefusalToChange(request)
-           ?? await saving.SaveAsync(request, text => Task.FromResult(Save(request.User, request.PhysicalPath, text)),
-               _ => new NotFoundObjectResult(entryTexts.PathNotFound));
-
-    private IActionResult Save(ClaimsPrincipal user, string directory, string text)
     {
-        ParseResult<ListDefinition> read = reader.Read(text);
-        if (!read.IsValid)
-            return Failed(StatusCodes.Status400BadRequest, read.ErrorText);
-        changes.Save(user, directory, OwnFile.ListDefinition, text);
+        if (RefusalToChange(request) is { } refusal)
+            return refusal;
+        IQueryCollection query = request.Request.Query;
+        bool changesItems = query[ItemsParameter] == ChangeItems;
+        if (!changesItems && (query.ContainsKey(ItemsParameter) || query.ContainsKey(DeleteValuesParameter)))
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+        if (!changesItems)
+            return await saving.SaveAsync(request, text => Task.FromResult(Save(request, text)), _ => NotFound());
+
+        // (Can take long, and then goes on after the answer, with the lock of the directory)
+        string[] deletedValues = query[DeleteValuesParameter].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries);
+        return await ongoingWork.RunAsync(request.Request, request.User, async going =>
+        {
+            using IDisposable unlocked = passwordLocks.CarryBeyondRequest(() => going.IsAnswered)();
+            return await saving.SaveAsync(request, text => SaveWithItemsAsync(request, text, deletedValues, going), _ => NotFound());
+        });
+    }
+
+    private NotFoundObjectResult NotFound() => new(entryTexts.PathNotFound);
+
+    /// <summary>Why the text can't be saved in place of the definition that is there now, or null.</summary>
+    private ObjectResult? RefusalOf(EntryRequest request, ParseResult<ListDefinition> read)
+        => !read.IsValid ? Failed(StatusCodes.Status400BadRequest, read.ErrorText)
+            : FileVersions.OfRequest(request.Request) is { } version
+              && version != FileVersions.Of(files.ReadText(request.PhysicalPath, OwnFile.ListDefinition) ?? "")
+                ? Failed(StatusCodes.Status412PreconditionFailed, texts.ChangedMeanwhile)
+                : null;
+
+    private IActionResult Save(EntryRequest request, string text)
+    {
+        if (RefusalOf(request, reader.Read(text)) is { } refusal)
+            return refusal;
+        changes.Save(request.User, request.PhysicalPath, OwnFile.ListDefinition, text);
         return Saved(text);
+    }
+
+    private async Task<IActionResult> SaveWithItemsAsync(EntryRequest request, string text, string[] deletedValues, OngoingWork.Work going)
+    {
+        (ClaimsPrincipal user, string directory, string virtualPath) = (request.User, request.PhysicalPath, request.VirtualPath);
+        ParseResult<ListDefinition> read = reader.Read(text);
+        if (RefusalOf(request, read) is { } refusal)
+            return refusal;
+        ListDefinition? before = definitions.Get(directory).Definition;
+        ListDefinitionChange? change = before is null ? null : ListDefinitionChange.Between(before, read.Value!);
+        if (deletedValues.FirstOrDefault(name => change?.Removed.Any(field => field.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) != true)
+            is { } unknown)
+            return Failed(StatusCodes.Status400BadRequest, texts.NoRemovedField(unknown));
+        // (There is nothing the items could follow)
+        if (change is null or { IsEmpty: true })
+            return Save(request, text);
+
+        ItemsChangeResult result = await migrator.RunAsync(user, new ItemsChange(directory, before!, read.Value!, text,
+                new HashSet<string>(deletedValues, StringComparer.OrdinalIgnoreCase)), StorageOperations.IdNamedBy(request.Request),
+            operation => going.MayBeAnswered(operation, () =>
+            {
+                ContentResult saved = Saved(text);
+                saved.StatusCode = StatusCodes.Status202Accepted;
+                return saved;
+            }));
+        // (Its editor shows it as saved then: they are told wherever they are. Why it failed is told by the operation)
+        if (await going.EndAsync() && result.IsCancelled)
+            await notifications.TellFailureAsync(UserClaims.IdOf(user), texts.PutBack(VirtualPaths.ToAddress(virtualPath), result.Refusal!), virtualPath);
+        return result.Refusal is { } why ? Failed(result.StatusCode, why) : Saved(text);
     }
 
     public async Task<IActionResult> DeleteAsync(EntryRequest request)
         => RefusalToChange(request) ?? await changes.DeleteAsync(request, OwnFile.ListDefinition, texts.NoDefinition);
 
     /// <summary>For whoever may not see it either, there is no such thing.</summary>
-    private IActionResult? RefusalToChange(EntryRequest request) => AccessOf(request.User, request.PhysicalPath) switch
+    internal IActionResult? RefusalToChange(EntryRequest request) => AccessOf(request.User, request.PhysicalPath) switch
     {
         ConfigAccess.ReadAndWrite => null,
         ConfigAccess.Read => Failed(StatusCodes.Status403Forbidden, texts.CantChange),

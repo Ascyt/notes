@@ -17,20 +17,9 @@ public sealed class SettingsSaving(FolderConfigStore store, EntryLocks entryLock
     public async Task<IActionResult> SaveAsync(EntryRequest request, Func<string, Task<IActionResult>> saveFolder, Func<string, IActionResult> saveFile)
     {
         string physicalPath = request.PhysicalPath;
-        string? sent;
-        try
-        {
-            sent = await BodyText.ReadAsync(request.Request.Body, ConfigParser.MaxLength);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Failed(StatusCodes.Status400BadRequest, texts.NotUtf8);
-        }
-        if (sent is null)
-            return Failed(StatusCodes.Status413PayloadTooLarge, texts.TooLong);
-
-        // The editor's lines end the way the browser's platform does. The file always has the same, so the entries that are added to it fit in.
-        string text = sent.ReplaceLineEndings("\n");
+        (string? text, IActionResult? refusal) = await ReadAsync(request);
+        if (text is null)
+            return refusal!;
 
         // Entries are added and removed as files come and go, so what is read here and written back must not be changed in between. A folder's
         // decides for all that is below it (and may make it an archived folder): all of it; a file's is its entry in its folder's
@@ -54,6 +43,22 @@ public sealed class SettingsSaving(FolderConfigStore store, EntryLocks entryLock
                 logger.LogError(e, "Could not save the settings for {path}", physicalPath);
                 return Failed(StatusCodes.Status500InternalServerError, texts.CantBeWritten);
             }
+        }
+    }
+
+    /// <summary>The text that was sent, or the answer that refuses it.</summary>
+    public async Task<(string? Text, IActionResult? Refusal)> ReadAsync(EntryRequest request)
+    {
+        try
+        {
+            // The editor's lines end the way the browser's platform does. The file always has the same, so the entries that are added to it fit in.
+            return await BodyText.ReadAsync(request.Request.Body, ConfigParser.MaxLength) is { } sent
+                ? (sent.ReplaceLineEndings("\n"), null)
+                : (null, Failed(StatusCodes.Status413PayloadTooLarge, texts.TooLong));
+        }
+        catch (DecoderFallbackException)
+        {
+            return (null, Failed(StatusCodes.Status400BadRequest, texts.NotUtf8));
         }
     }
 

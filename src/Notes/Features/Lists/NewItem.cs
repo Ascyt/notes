@@ -19,15 +19,16 @@ public static class NewItem
         bool isApart = true;
         foreach (ListField field in definition.Fields)
         {
-            IEnumerable<string> values = field.Defaults.Count > 0 ? field.Defaults : [""];
-            foreach (string value in values)
-            {
-                if (isApart || field.Type.TakesLongerValues)
-                    _ = text.Append('\n');
-                _ = text.Append(FieldValue.Written(field.Name, value, field.Type.TakesLongerValues));
-                isApart = field.Type.TakesLongerValues;
-            }
+            if (isApart || field.Type.TakesLongerValues)
+                _ = text.Append('\n');
+            _ = text.Append(Written(field));
+            isApart = field.Type.TakesLongerValues;
         }
         return text.ToString();
     }
+
+    /// <summary>The field as a new item has it: with its defaults, or empty. Several longer values are set apart by blank lines.</summary>
+    internal static string Written(ListField field)
+        => string.Join(field.Type.TakesLongerValues ? "\n" : "", (field.Defaults.Count > 0 ? field.Defaults : [""])
+            .Select(value => FieldValue.Written(field.Name, value, field.Type.TakesLongerValues)));
 }

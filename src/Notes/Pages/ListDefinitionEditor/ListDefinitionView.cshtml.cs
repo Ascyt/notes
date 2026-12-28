@@ -12,6 +12,9 @@ public class ListDefinitionView : PageModel
     /// <summary>The script of the page, by its path in the library (see <see cref="Features.Components.Assets.ComponentAssets"/>).</summary>
     public const string Script = "Pages/ListDefinitionEditor/ListDefinitionView.js";
 
+    /// <summary>Keeps the names that fields had (field-names.ts).</summary>
+    public const string FieldNamesScript = "Pages/ListDefinitionEditor/field-names.js";
+
     public required string VirtualPath { get; init; }
 
     /// <summary>Whether the user may only see it: nothing can be typed, saved or deleted.</summary>

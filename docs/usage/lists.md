@@ -75,4 +75,19 @@ A [reference](references.md) that leads nowhere is no reason: it is shown in red
 
 ### When the definition changes
 
-A change of the definition never changes an item. If `phone` becomes `mobile`, the items still have their `phone`, are marked, and show it in the rendered file by its name. It isn't in the table, as it is no column any more. Once the field is renamed in the item, or the definition has it again, it counts like any other.
+When a definition is saved with other fields than before, the items can follow it. Whoever saves it is [asked first](../administration/lists.md#changing-the-items-too), and is told what would change in how many items:
+
+| In the definition | In the items |
+|---|---|
+| A field was **renamed** | It has the new name. Its value stays |
+| A field is **new** | Every item gets it, with its default or empty, where the definition has it: after the field before it, wherever the item has that |
+| A field was **removed** | Where it is empty, it is removed. A value is only deleted if that is asked for |
+
+Everything else in an item stays exactly as it is, and so does an item that:
+
+1. didn't follow the definition before: nobody can tell what is meant in it;
+2. whoever saves the definition may not open or change.
+
+The items can also be left as they are. If `phone` becomes `mobile` then, they still have their `phone`, are marked, and show it in the rendered file by its name. It isn't in the table, as it is no column any more. Once the field is renamed in the item, or the definition has it again, it counts like any other. A removed field whose value was kept is the same.
+
+Only the fields are changed, not what mentions them: `./john.md#phone` in another file leads to a [section](fields.md#a-field-on-its-own) that isn't there any more. A value is never converted, so if `int` becomes `DateOnly`, the items have to be changed by hand.

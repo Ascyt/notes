@@ -45,7 +45,10 @@ public enum OperationKind
     DeletingLeftovers,
 
     /// <summary>An archived folder becoming an ordinary one again (its archiving was turned off).</summary>
-    TurningOff
+    TurningOff,
+
+    /// <summary>The items of a list being changed to follow its new definition (<see cref="Lists.Changes.ItemsMigrator"/>).</summary>
+    ChangingItems
 }
 
 /// <summary>How an operation ended.</summary>

@@ -142,6 +142,7 @@ public class OperationTexts
         OperationKind.DeletingArchive => "Deleting the archive in a directory",
         OperationKind.DeletingUnzippedCopy => "Deleting an unzipped copy",
         OperationKind.TurningOff => "Turning off archiving of a directory",
+        OperationKind.ChangingItems => "Changing the items of a list",
         _ => "Deleting selected entries"
     };
 
@@ -171,6 +172,7 @@ public class OperationTexts
         OperationKind.DeletingArchive => $"Deleting the archive in {where}",
         OperationKind.DeletingUnzippedCopy => $"Deleting the unzipped copy of {where}",
         OperationKind.TurningOff => $"Turning off archiving of {where}",
+        OperationKind.ChangingItems => $"Changing the items of {where}",
         _ => $"Deleting in {where}"
     };
 }

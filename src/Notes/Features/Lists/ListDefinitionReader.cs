@@ -68,6 +68,17 @@ public sealed class ListDefinitionReader(ListDefinitionMigrator migrator, Config
             else if (reader.Read(property.Name, property.Value, where) is { } field)
                 fields.Add(field);
         }
+        // (Otherwise it couldn't be told which of the two the items mean)
+        HashSet<string> formerNames = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ListField field in fields)
+            if (field.RenamedFrom is { } former)
+            {
+                string where = StrictJson.Join(StrictJson.Join(FieldsKey, field.Name), ListFieldReader.RenamedFromKey);
+                if (names.Contains(former))
+                    errors.Add(texts.RenamedFromAField(where, former));
+                else if (!formerNames.Add(former))
+                    errors.Add(texts.RenamedFromTheSame(where, former));
+            }
         // (With a little room, as binary fractions don't add up exactly)
         if (fields.Where(field => field.IsColumn).Sum(field => field.FixedWidthPercent ?? 0) > 100.001)
             errors.Add(texts.WidthsAboveAll(FieldsKey, ListFieldReader.FixedWidthPercentKey));

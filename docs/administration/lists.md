@@ -7,10 +7,34 @@ A [list](../usage/lists.md) is a directory with a definition: a file called `.li
 The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`, or `l`) opens its definition at `?listdef`, in an editor like that of the [configuration](configuration.md#editing).
 
 - **Making a list:** in a directory without a definition, the editor has an empty one, with a comment for each part. Saving it makes the directory a list. Its files stay as they are.
-- **Saving** checks the text completely, says what is wrong, and saves it exactly as written.
+- **Saving** checks the text completely, says what is wrong, and saves it exactly as written. If the items could follow what changed, it [asks](#changing-the-items-too) whether they should.
 - **Making it an ordinary directory again:** the bin icon (or `Delete`) deletes the definition, after asking. The items stay as they are, with their fields.
 
 Whoever may open the list may also open its definition, read-only, as most of it is seen in the table anyway. That includes the comments and the directories of `to`, so nothing belongs there that not every reader of the list may know. Changing it is changing how every item is shown and checked, so it needs what saving the [configuration](permissions.md#what-they-mean) of the directory needs (`configAllow`). In a directory that is no list, only who may make it one has the icon.
+
+### Changing the items too
+
+A definition with other fields than before is a reason to change the [items](../usage/lists.md#when-the-definition-changes). Saving it then opens a dialog, with nothing saved yet, that has a line for each change, and how many items it affects:
+
+- **Renamed:** `phone` is `mobile` now, in 12 items.
+- **New:** `email` is added to 14 items, with its default.
+- **Removed:** `fax` has a value in 5 items. **Also delete these values** is off: they are kept, and those items no longer follow the definition. Where the field is empty, it is removed in any case.
+
+Below are the items that stay as they are, and how many won't follow the new definition even so (as a new field is `required` and has no default, say). There are three ways on:
+
+1. **Save and change the items** does all of it. It is one [storage operation](../development/storage-operations.md) and one change in the [history](history.md): either the definition is saved and all of these items are changed, or nothing is.
+2. **Save without changing items** saves only the definition. This can't be made up for by saving it again, as the items don't follow the definition they would be compared with any more. Saving the definition as it was before, and then the new one, can.
+3. **Cancel** goes back to the editor.
+
+There is no dialog if no item would change, such as for a new `title`.
+
+**That a field was renamed has to be said**, as a new name could also be another field: with `renamedFrom`, the name it had. The editor adds it by itself once the cursor leaves a name that was changed. It only counts while the definition is saved, where the one before has a field of that name and not the new one. After that it does nothing, and can stay or be deleted.
+
+```jsonc
+"fields": {
+    "mobile": { "type": "line", "renamedFrom": "phone" }
+}
+```
 
 ## The file
 
@@ -18,7 +42,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "fields": {
         "born": { "type": "DateOnly", "title": "Birthday", "required": true, "fixedWidthPercent": 15 },
         "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
@@ -46,6 +70,7 @@ A property that the type of the field doesn't have, such as `min` of a `line`, i
 | `required` | `true`: an item without a value doesn't follow the definition | `false` |
 | `many` | `true`: it may have several values | `false` |
 | `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
+| `renamedFrom` | The name it had before, for the [items](#changing-the-items-too) that still have that. Not the name of a field that is in the definition, and not the same for two fields | |
 | `column` | Whether it is a column of the table | `true`, for `text` `false` |
 | `fixedWidthPercent` | How wide its column is, in percent of the table: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. On a phone, a column is never too narrow to read | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |

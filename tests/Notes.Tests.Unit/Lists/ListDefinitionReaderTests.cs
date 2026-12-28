@@ -45,6 +45,19 @@ public sealed class ListDefinitionReaderTests
     }
 
     [Fact]
+    public void A_former_name_is_that_of_one_field_only()
+    {
+        Assert.Equal("phone", ListsInTest.Define("\"mobile\": { \"type\": \"line\", \"renamedFrom\": \"phone\" }").Fields[0].RenamedFrom);
+        foreach (string fields in new[]
+                 {
+                     "\"mobile\": { \"type\": \"line\", \"renamedFrom\": \"phone\" }, \"Phone\": \"line\"",
+                     "\"mobile\": { \"type\": \"line\", \"renamedFrom\": \"Mobile\" }",
+                     "\"phone\": { \"type\": \"line\", \"renamedFrom\": \"fax\" }, \"mobile\": { \"type\": \"line\", \"renamedFrom\": \"Fax\" }"
+                 })
+            Assert.StartsWith("fields.mobile.renamedFrom:", Assert.Single(ListsInTest.Reader.Read(ListDefinitions.Of(fields)).Errors));
+    }
+
+    [Fact]
     public void A_definition_may_have_no_fields_yet()
         => Assert.Empty(ListsInTest.Define("").Fields);
 
@@ -101,6 +114,8 @@ public sealed class ListDefinitionReaderTests
     [InlineData("\"type\": \"choice\", \"values\": [\"a\"], \"referenceType\": \"link\"", ".referenceType")]
     [InlineData("\"type\": \"choice\"", "")]
     // What is no width
+    [InlineData("\"type\": \"line\", \"renamedFrom\": \"1st\"", ".renamedFrom")]
+    [InlineData("\"type\": \"line\", \"renamedFrom\": null", ".renamedFrom")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 0", ".fixedWidthPercent")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 100.5", ".fixedWidthPercent")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": \"15%\"", ".fixedWidthPercent")]
