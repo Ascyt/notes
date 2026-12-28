@@ -81,11 +81,17 @@ public sealed class FolderPasswords(EntryLocations locations, FolderConfigStore 
 
     /// <summary>The password that the archive of the folder (as the configurations say now) is opened with, or null if it isn't encrypted.</summary>
     /// <exception cref="ArchivePasswordNeededException">If nobody unlocked it since the app started, or since it was zipped.</exception>
-    /// <exception cref="ArchiveUnreadableException">If no password can help: the archive is damaged, or the folder has none.</exception>
+    /// <exception cref="ArchiveUnreadableException">
+    /// If no password can help: the archive is damaged, or the folder has none. Also if its archiving is turned off and the password isn't known:
+    /// nobody is asked for it then, as it isn't kept for a folder that isn't archived (an admin types it, <see cref="Problems.ProblemSolver"/>).
+    /// </exception>
     internal string? PasswordToOpen(string folder, ArchivedFolder archived)
     {
         if (!ArchiveReading.IsEncrypted(archived.ArchivePath, archived.Format))
             return null;
+        if (!archives.IsArchived(folder))
+            return EncryptionPasswordFolders(Normalize(folder)).Select(passwords.PasswordOf).FirstOrDefault(password => password is not null)
+                   ?? throw new ArchiveUnreadableException($"The archive of {folder}, which isn't to be archived any more, is encrypted, and its password isn't known.");
         string passwordFolder = resolver.Resolve(folder).SettingsFolder ?? Normalize(folder);
         if (passwords.PasswordOf(passwordFolder) is { } known)
             return known;

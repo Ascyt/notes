@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Configuration;
+using Notes.Features.Helpers;
 using Notes.Features.Operations;
 using Notes.Features.ZippedFolders;
 
@@ -45,14 +46,14 @@ public sealed class OngoingTurningOffTests : OngoingWorkTest
 
         await AssertStatus(HttpStatusCode.Accepted, answer);
         Assert.Contains("false", await BodyOf(answer));
+        // (The answer may even come before it begins)
+        await Eventually(() => Operations.Find(id)?.Work.Status.Phase == WorkPhases.Unzipping, "it is unzipped");
         // Who opens it waits for what is in it, rather than finding it empty
         HttpResponseMessage opened = await Client.GetAsync(Users.Admin, "/docs/vault");
         await AssertStatus(HttpStatusCode.Accepted, opened);
         Assert.Contains("id=\"unzipping\"", await BodyOf(opened));
         await AssertStatus(HttpStatusCode.ServiceUnavailable, await Client.GetAsync(Users.Admin, "/docs/vault/note.md?raw"));
         // It belongs to who saved it, and its directory is locked meanwhile
-        // (The answer may even come before it begins)
-        await Eventually(() => Operations.Find(id) is not null, "it began");
         Assert.Equal((Users.Admin.Sub, OperationKind.TurningOff), (Operations.Find(id)!.UserId, Operations.Find(id)!.Kind));
         _ = await RefusedAsync(() => Client.PostAsync(Users.Admin, "/docs/vault?config", Archived));
         await Eventually(() => MarkedOn(parent) is ["docs/vault"], "the listing it is in is told");

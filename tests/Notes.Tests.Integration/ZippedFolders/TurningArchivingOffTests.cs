@@ -1,9 +1,11 @@
 using System.Net;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.Operations;
+using Notes.Features.Passwords;
 using Notes.Features.ZippedFolders;
 
 namespace Notes.Tests.Integration.ZippedFolders;
@@ -287,5 +289,146 @@ public sealed class TurningArchivingOffTests() : IntegrationTest(new NotesAppFac
         Assert.Equal(2, turnedOff.Count);
         Assert.All(turnedOff, announcement => Assert.Null(announcement.UserId));
         Assert.True(turnedOff[1].Operations.Single().End!.IsDone);
+    }
+
+    /// <summary>docs/media/a and docs/media/b, archived by the onLowestLevel of docs/media, and both zipped.</summary>
+    private async Task<(string A, string B)> ZippedMediaAsync()
+    {
+        Tree.File("docs/media/a/x.md", "x");
+        Tree.File("docs/media/b/y.md", "y");
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/media?config", LowestLevel));
+        (string a, string b) = (Tree.Physical("docs/media/a"), Tree.Physical("docs/media/b"));
+        Assert.True(await FolderZipper.ZipAsync(a));
+        Assert.True(await FolderZipper.ZipAsync(b));
+        return (a, b);
+    }
+
+    [Fact]
+    public async Task One_that_waits_for_its_turn_while_another_is_unzipped_is_not_found_empty()
+    {
+        (string a, string b) = await ZippedMediaAsync();
+        (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldAt(ArchiveStep.Unzipping);
+        using (reached)
+        using (release)
+        {
+            Task<HttpResponseMessage> save = Task.Run(() => Client.PostAsync(Users.Admin, "/docs/media?config", TurnedOff), Cancellation);
+            Assert.True(reached.Wait(Timeout, Cancellation));
+
+            // (The configuration says already that it isn't archived any more)
+            HttpResponseMessage opened = await Client.GetAsync(Users.Admin, "/docs/media/b/y.md?download");
+            release.Set();
+
+            await AssertStatus(HttpStatusCode.OK, opened);
+            Assert.Equal("y", await BodyOf(opened));
+            await AssertStatus(HttpStatusCode.OK, await save.WaitAsync(Timeout, Cancellation));
+        }
+
+        // Both are ordinary ones now, also the one that was opened meanwhile
+        Assert.Equal("x", await File.ReadAllTextAsync(Path.Combine(a, "x.md"), Cancellation));
+        Assert.Equal("y", await File.ReadAllTextAsync(Path.Combine(b, "y.md"), Cancellation));
+        Assert.False(File.Exists(Path.Combine(b, "_.7z")));
+        Assert.Null(Archives.MountedAt(b));
+    }
+
+    [Fact]
+    public async Task One_whose_turning_off_was_cancelled_while_it_was_zipped_is_still_opened_with_what_is_in_it()
+    {
+        (string a, _) = await ZippedMediaAsync();
+        (ManualResetEventSlim reached, ManualResetEventSlim release) = HoldAt(ArchiveStep.Unzipping);
+        using (reached)
+        using (release)
+        {
+            Task<HttpResponseMessage> save = Task.Run(() => Client.PostAsync(Users.Admin, "/docs/media?config", TurnedOff), Cancellation);
+            Assert.True(reached.Wait(Timeout, Cancellation));
+            Assert.True(Operations.Running.Single(operation => operation.PhysicalPath == a).Cancel(Users.Admin.ToPrincipal()));
+            release.Set();
+            await AssertStatus(HttpStatusCode.OK, await save.WaitAsync(Timeout, Cancellation));
+        }
+
+        HttpResponseMessage opened = await Client.GetAsync(Users.Admin, "/docs/media/a/x.md?download");
+        await AssertStatus(HttpStatusCode.OK, opened);
+        Assert.Equal("x", await BodyOf(opened));
+
+        // The next start turns it off all the same
+        await SoftRestartAsync();
+        Assert.Null(Archives.MountedAt(a));
+        Assert.Equal("x", await File.ReadAllTextAsync(Path.Combine(a, "x.md"), Cancellation));
+    }
+
+    [Fact]
+    public async Task Turned_off_on_the_server_while_it_is_zipped_it_is_opened_with_what_is_in_it()
+    {
+        await ArchiveVaultAsync();
+        Assert.True(await FolderZipper.ZipAsync(Vault));
+        Tree.Config("docs/vault", TurnedOff);
+
+        HttpResponseMessage opened = await Client.GetAsync(Users.Admin, "/docs/vault/note.md?download");
+
+        await AssertStatus(HttpStatusCode.OK, opened);
+        Assert.Equal("inside", await BodyOf(opened));
+    }
+
+    [Fact]
+    public async Task An_encrypted_one_that_is_turned_off_on_the_server_needs_attention_if_its_password_is_not_known()
+    {
+        const string secret = "geheim";
+        Tree.File("docs/media/a/x.md", "x");
+        JsonObject config = JsonNode.Parse(Cfg.Folder())!.AsObject();
+        config["password"] = secret;
+        config["archive"] = new JsonObject { ["enabled"] = true, ["onLowestLevel"] = true, ["encrypted"] = true };
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/media?config", config.ToJsonString()));
+        string a = Tree.Physical("docs/media/a");
+        Assert.True(await FolderZipper.ZipAsync(a));
+        JsonObject saved = JsonNode.Parse(Tree.ReadConfig("docs/media")!)!.AsObject();
+        saved["archive"] = new JsonObject { ["enabled"] = false };
+        Tree.Config("docs/media", saved.ToJsonString());
+        // (As after a restart: nobody has typed it yet)
+        App.Services.GetRequiredService<ArchivePasswords>().Forget(Tree.Physical("docs/media"));
+
+        HttpResponseMessage opened = await Client.SendAsync(Users.Admin, HttpMethod.Get, "/docs/media/a",
+            headers: new Dictionary<string, string> { [PasswordLocks.HeaderName] = Convert.ToBase64String(Encoding.UTF8.GetBytes(secret)) });
+
+        // Neither found empty without a word, nor asked for a password that isn't kept
+        await AssertStatus(HttpStatusCode.OK, opened);
+        Assert.Contains("data-problem=\"ArchiveNotTurnedOn\"", await BodyOf(opened));
+        Assert.True(File.Exists(Path.Combine(a, "_.7z")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_that_is_still_archived_though_it_is_turned_off_keeps_its_contents_when_it_is_renamed(bool isUnzipped)
+    {
+        await ArchiveVaultAsync();
+        Assert.True(await FolderZipper.ZipAsync(Vault));
+        Tree.Config("docs/vault", TurnedOff);
+        if (isUnzipped)
+            await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Admin, "/docs/vault/note.md?download"));
+
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Admin, "/docs/vault?rename=other", ""));
+
+        HttpResponseMessage opened = await Client.GetAsync(Users.Admin, "/docs/other/note.md?download");
+        await AssertStatus(HttpStatusCode.OK, opened);
+        Assert.Equal("inside", await BodyOf(opened));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_that_is_still_archived_though_it_is_turned_off_is_checked_for_what_may_not_be_deleted(bool isUnzipped)
+    {
+        Tree.Config("docs", Cfg.Folder(Cfg.Perms(rwAllow: ["u:alice"], cdAllow: ["u:alice"])));
+        Tree.File("docs/vault/secret/hidden.md", "hidden");
+        Tree.Config("docs/vault/secret", Cfg.Folder(Cfg.Perms(inherit: false)));
+        await ArchiveVaultAsync();
+        Assert.True(await FolderZipper.ZipAsync(Vault));
+        Tree.Config("docs/vault", TurnedOff);
+        if (isUnzipped)
+            await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Admin, "/docs/vault/note.md?download"));
+
+        HttpResponseMessage deleted = await Client.DeleteAsync(Users.Alice, "/docs/vault");
+
+        Assert.False(deleted.IsSuccessStatusCode, "deleted what they may not");
+        Assert.True(Directory.Exists(Vault));
     }
 }

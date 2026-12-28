@@ -87,7 +87,7 @@ public sealed class FolderUnzipper(FolderArchiver archiver, FolderStates states,
                 catch (ArchiveUnreadableException e)
                 {
                     // (Nobody is asked for a password that can't help)
-                    problemFinder.RememberUnopened(Normalize(folderPath), state, folder, password: null);
+                    RememberUnopened(password: null);
                     logger.LogError(e, "The archive of {folder} can't be opened: {why}", folderPath, state.Unopened?.Kind);
                     operation?.EndAs(new OperationEnd(OperationOutcome.Failed, OperationReason.Damaged));
                     return e.Message;
@@ -101,15 +101,24 @@ public sealed class FolderUnzipper(FolderArchiver archiver, FolderStates states,
                 }
                 catch (ArchiveUnreadableException)
                 {
-                    problemFinder.RememberUnopened(Normalize(folderPath), state, folder, password);
+                    RememberUnopened(password);
                     throw;
                 }
-                state.Unopened = null;
+                (state.Unopened, state.CouldNotBeTurnedOff) = (null, false);
                 operation?.EndAs(new OperationEnd(OperationOutcome.Done) { BytesBefore = archived, BytesAfter = unzipped });
             }
 
             copies.Mount(folderPath, folder.UnzippedDirectory, state);
             return null;
+
+            // One whose archiving is turned off can't be turned off either then: that is what needs attention
+            void RememberUnopened(string? password)
+            {
+                if (archives.IsArchived(folderPath))
+                    problemFinder.RememberUnopened(Normalize(folderPath), state, folder, password);
+                else
+                    state.CouldNotBeTurnedOff = true;
+            }
         }
         catch (OperationCanceledException) when (job.Work.IsCancelled && !lifetime.ApplicationStopping.IsCancellationRequested)
         {

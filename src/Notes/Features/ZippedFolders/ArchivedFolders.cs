@@ -92,14 +92,26 @@ public sealed class ArchivedFolders(EntryLocations locations, ArchiveSettingsRes
     /// <summary>
     /// Whether the folder is archived and zipped now: what is in it has to be unzipped to be seen. Also while it is being written (no longer
     /// mounted), when it may not have an archive yet (the first time): what is in it is then only in its copy, which unzipping it stops the
-    /// zipping for, or waits for.
+    /// zipping for, or waits for. And also if its archiving is turned off, until that is done (<see cref="IsStillZipped"/>).
     /// </summary>
     public bool IsZipped(string folderPath)
-        // (What the configurations say first: for a folder that isn't archived, which most aren't, nothing is looked for on disk)
         // (While its copy is taken along, the same: what needs what is in it waits for the gate, rather than finding it empty)
         => (states.Find(folderPath) is { } state && Volatile.Read(ref state.IsMoving))
-           || IsArchived(folderPath) && MountedAt(folderPath) is null
-           && (ZipStatusOf(folderPath) is not null || ArchiveFileOf(folderPath) is not null);
+           || MountedAt(folderPath) is null
+           && (IsArchived(folderPath)
+               ? ZipStatusOf(folderPath) is not null || ArchiveFileOf(folderPath) is not null
+               : IsStillZipped(folderPath));
+
+    /// <summary>
+    /// Whether what is in the folder is in its archive, though the configurations say that it isn't archived (any more): turning it off waits
+    /// for its turn, was cancelled, or wasn't begun yet (the configuration was changed on the server). Not one that needs attention
+    /// (<see cref="FolderProblemKind.ArchiveNotTurnedOn"/>), which an admin decides about.
+    /// </summary>
+    private bool IsStillZipped(string folderPath)
+        // (The archive first: most directories have none)
+        => ArchiveFileOf(folderPath) is not null && !resolver.IsLocationRoot(folderPath)
+           && resolver.Resolve(folderPath) is { IsCertain: true, Settings: null } && ArchiveSettingsResolver.HoldsOnlyItsOwn(folderPath)
+           && states.Find(folderPath) is not { CouldNotBeTurnedOff: true };
 
     /// <summary>
     /// How the directory (its physical path, or that of its unzipped copy) is kept now, for the mark after its name; null if it isn't an
@@ -173,7 +185,7 @@ public sealed class ArchivedFolders(EntryLocations locations, ArchiveSettingsRes
         foreach (string path in physicalPaths.Where(Directory.Exists))
         {
             string folder = OuterOf(path);
-            if (IsArchived(folder) && (MountedAt(folder) is not null || IsZipped(folder)))
+            if (MountedAt(folder) is not null || IsZipped(folder))
                 Visit(folder);
             else
                 foreach (string inner in ArchivedFoldersIn(path))
@@ -197,7 +209,7 @@ public sealed class ArchivedFolders(EntryLocations locations, ArchiveSettingsRes
                 if ((IsSame(directory, root) && Path.GetFileName(inner) == PathService.ReservedName)
                     || (locations.IsHiddenByBridge(inner) && MountedAt(inner) is null))
                     continue;
-                if (IsArchived(inner))
+                if (IsArchived(inner) || MountedAt(inner) is not null || IsStillZipped(inner))
                     found.Add(inner);
                 else
                     pending.Push(inner);

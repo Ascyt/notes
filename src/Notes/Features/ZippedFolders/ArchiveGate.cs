@@ -39,7 +39,7 @@ public sealed record ArchiveGateAnswer(IActionResult? Result, _Unzipping? Page, 
 public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder problemFinder, FolderUnzipper unzipper, AccessTree tree,
     PasswordLocks passwordLocks, PasswordUnlocks unlocks, Configuration.FolderConfigStore configs, IPathService paths,
     ArchivesConfig settings, UnzipTexts texts, Operations.StorageOperations operations, ProblemPages problemPages,
-    ProblemTexts problemTexts)
+    ProblemTexts problemTexts, ArchivedFolders archives)
 {
     public const string UnzipParameter = "unzip";
     public const string UnzippingHeader = "X-Notes-Unzipping";
@@ -130,6 +130,9 @@ public sealed class ArchiveGate(FolderUses folderUses, FolderProblemFinder probl
                     unlocks.Lock(context, new Protection(passwordFolder, hash));
                     return ArchiveGateAnswer.GoOn;
                 }
+                // (Its archiving is turned off, and its archive can't be opened: an ordinary one that needs attention, which its page shows)
+                if (await job.Finished is not null && !archives.IsZipped(zipped))
+                    continue;
                 if (await job.Finished is not null
                     && problemFinder.ProblemsOf(zipped).FirstOrDefault(problem => problem.KeepsItClosed) is { } found)
                     return Closed(found);

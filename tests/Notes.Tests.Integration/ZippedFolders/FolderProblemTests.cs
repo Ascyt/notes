@@ -372,7 +372,8 @@ public sealed partial class FolderProblemTests() : PasswordTest(new NotesAppFact
         await AssertStatus(HttpStatusCode.OK, await SolveWithPasswordAsync("openWithPassword", found, "the old one"));
 
         await WaitUntil(() => Archives.MountedAt(Vault) is not null);
-        Assert.Empty(Kinds());
+        // (Looked at once it is mounted)
+        await WaitUntil(() => !Kinds().Any());
         Assert.True(await FolderZipper.ZipAsync(Vault));
         Assert.True(FolderPasswords.ArchiveOpensWith(Vault, Secret));
         Assert.False(FolderPasswords.ArchiveOpensWith(Vault, "the old one"));
