@@ -43,4 +43,13 @@ public sealed record ReferenceTarget(string Address, string? ShownFile = null)
 
     /// <summary>Whether it names a section that the file was found not to have (looked for only to put it in place).</summary>
     public bool LacksSection { get; init; }
+
+    /// <summary>What it is to show about the entry (one of <see cref="ReferenceVariables"/>), or null.</summary>
+    public string? Variable { get; init; }
+
+    /// <summary>What that is, or the value of the field that <see cref="Section"/> names. Null for none, and where nothing is said of the entry.</summary>
+    public string? Value { get; init; }
+
+    /// <summary>Whether there is nothing that could be put in place, though the reader may open the entry.</summary>
+    public bool LacksWhatIsPutInPlace => LacksSection || (IsOpen && Variable is not null && Value is null);
 }

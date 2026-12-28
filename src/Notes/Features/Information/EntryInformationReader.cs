@@ -100,16 +100,9 @@ public sealed class EntryInformationReader(Config config, AccessTree tree, Entry
             Name = virtualPath is "" or "." ? null : locations.NameOf(entry.FullName),
             Path = virtualPath is "" or "." ? "/" : "/" + virtualPath,
             LastChange = entry.LastWriteTimeUtc,
-            Created = KnowsWhenMade(entry) ? entry.CreationTimeUtc : null
+            Created = locations.MadeAt(entry)
         };
     }
-
-    /// <summary>
-    /// Whether the disk knows when the entry was made. Saving puts a new file in place of the old one, which only on Windows keeps the time of
-    /// that; and what is in an unzipped archive was made there when it was unzipped.
-    /// </summary>
-    private bool KnowsWhenMade(FileSystemInfo entry)
-        => (OperatingSystem.IsWindows() || entry is DirectoryInfo) && locations.LocationOf(entry.FullName)?.IsArchive != true;
 
     private async Task<ImageDimensions?> DimensionsOfAsync(FileInfo file, CancellationToken cancellation)
     {

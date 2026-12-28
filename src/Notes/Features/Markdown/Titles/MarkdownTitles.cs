@@ -1,8 +1,7 @@
-using System.Text;
 using Markdig;
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 using Notes.Features.Markdown.Fields;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown.Titles;
 
@@ -43,22 +42,7 @@ public static class MarkdownTitles
         if (heading?.Inline is null)
             return null;
 
-        // Its text without the markup (emphasis, links, code), as the preview shows it
-        StringBuilder text = new();
-        foreach (Inline inline in heading.Inline.Descendants<Inline>())
-        {
-            _ = inline switch
-            {
-                LiteralInline literal => text.Append(literal.Content),
-                CodeInline code => text.Append(code.Content),
-                AutolinkInline autolink => text.Append(autolink.Url),
-                HtmlEntityInline entity => text.Append(entity.Transcoded),
-                LineBreakInline => text.Append(' '),
-                _ => text
-            };
-        }
-
-        string title = text.ToString().Trim();
+        string title = PlainText.Of(heading.Inline);
         return title.Length > 0 ? title : null;
     }
 

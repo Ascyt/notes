@@ -34,6 +34,7 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 - [Keywords](../administration/keywords.md) with all of their settings. They are in [`.keywords.json`](../administration/keywords.md), and what an old configuration has of them moves there.
 - What the app does for keywords by itself: keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
+- [The value of a field](../usage/references.md#a-field-of-the-entry) (`@johndoe#phone`) and [something about the entry](../usage/references.md#something-about-the-entry) (`@johndoe$title`).
 - The [card](../usage/references.md#the-card) of a reference.
 - Their colors [in both editors](../usage/references.md#in-the-editors).
 
@@ -52,7 +53,6 @@ Not specified yet, only kept in mind:
 - **An order by hand** (`ordering.by` with `manual`), for the entries of any directory: how an entry is put between two others, and where that is kept.
 - **Dates for a calendar:** the types `TimeOnly`, `DateTimeOffset` and `TimeSpan`, and what repeats, by the rules of iCalendar ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)), which calendar apps understand.
 - **More types:** links, e-mail addresses, coordinates, users, text that matches a pattern.
-- **One definition for several directories.**
 - **Addons**, compiled C# that adds to the app, which could work with the values of items by their C# types.
 
 ### Writing Markdown, and information about entries

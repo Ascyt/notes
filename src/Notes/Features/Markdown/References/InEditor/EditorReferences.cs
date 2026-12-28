@@ -33,7 +33,7 @@ public sealed class EditorReferences(MarkdownPreviews previews, ReferenceResolve
             return null;
         ListField? field = ItemReferences.IfReference(around, found.Field);
         if (target is null || (field is not null && !ItemReferences.LeadsWhereItShould(target, field, directory))
-            || (target.LacksSection && ItemReferences.TypeOf(found.Reference, target, field) == ReferenceType.Inplace))
+            || (target.LacksWhatIsPutInPlace && ItemReferences.TypeOf(found.Reference, target, field) == ReferenceType.Inplace))
             return target is null && ReferenceInline.IsClosingTag(text[found.Start..found.End]) ? null
                 : new ColoredReference(found.Start, found.End, IsFound: false);
 

@@ -2,8 +2,10 @@
 
 A Markdown file can mention another entry, and show what is in it. There are two ways to name the entry:
 
-- **a keyword** that was given to it: `@johndoe` (see [Keywords](../administration/keywords.md)), also with a [section](viewing-and-editing.md#sections), `@johndoe#phone`;
+- **a keyword** that was given to it: `@johndoe` (see [Keywords](../administration/keywords.md));
 - **its path**: `./john.md`, `/people/john.md`.
+
+Both can name only a part of it: a [section or a field](#a-field-of-the-entry), `@johndoe#phone`, or [something about it](#something-about-the-entry), `@johndoe$title`.
 
 ```markdown
 Ask @johndoe about /projects/garden.md before Friday.
@@ -47,6 +49,43 @@ A path is of the type `default`, a keyword of the type its configuration says. `
 
 What can't be shown as its type says is shown as a link: a directory, a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. An audio file has no card either, as there is nothing to see: with `default` it is a link. In the text of a link, a reference is only text.
 
+### A field of the entry
+
+`#` and the name of a [field](fields.md) shows the value of that field. With `phone:: +43 660 1234567` in `john.md`:
+
+| Written as | Shows |
+|---|---|
+| `Call @johndoe#phone` | Call +43 660 1234567, which opens the [card](#the-card) and leads to the field |
+| `Call @johndoe#phone:link` | The same as a blue link |
+| `Call @johndoe#phone:inplace` | The value [in place](#in-place), as if it were written there |
+
+- The value is shown as plain text, without its formatting. Several values of one field are shown with commas between them. In a [list](lists.md), a value that isn't Markdown is shown as it is written.
+- What doesn't fit into a line stays as the reference is written: a value of several lines, or one with more than 255 characters. So do an empty field, and a heading (`./shop.md#prices`), which has no value.
+- The value is that of the file as it is saved.
+
+### Something about the entry
+
+`$` and one of these names shows something about the entry. For `/people/john.md`, which starts with "# John Doe":
+
+| Written as | Shows | |
+|---|---|---|
+| `$title` | John Doe | What the [listing](../preferences/listing.md#titles) shows it as: its title, or its name if it has none |
+| `$name` | john | Its name, without the extension of a file |
+| `$fileName` | john.md | Its name |
+| `$path` | /people/john.md | |
+| `$directory` | /people | The path of the directory it is in |
+| `$modified` | 2026-12-28 | The day it was last changed, by the clock of the server |
+| `$created` | 2026-10-04 | The day it was made, where [that is known](information.md#a-file) |
+| `$size` | 2.4 KiB | How large the file is. Not of a directory |
+
+So "Ask @johndoe$title before Friday" shows "Ask John Doe before Friday". It works for any entry, also a directory or an image: `./photos$name`.
+
+- It is still a reference to the entry, of the same [type](#the-three-types) as without it: the text opens the card, or is a link. With `:inplace` it is only text: `@johndoe$title:inplace`.
+- It wins over the title that a keyword or the field of a list [is given](../administration/keywords.md#giving-an-entry-keywords).
+- Where there is nothing to show (the size of a directory), it stays as it is written, and still leads to the entry; with `:inplace` it is red.
+- The names are written exactly like this, in small letters but for the `N` of `$fileName`. Any other `$` is an ordinary character of the path or the keyword. If a file is really called `notes$title`, its path is written `./notes%24title`; a keyword that is called so as a whole counts as that.
+- It can't follow a section: `./john.md#phone$title` is the section `phone$title`.
+
 ### Angle brackets
 
 A reference may be put into `<` and `>`. The brackets, and whatever space is inside them, aren't shown; what is around them stays exactly as it is written, and may be anything:
@@ -75,7 +114,7 @@ A backslash before it makes a reference ordinary text: `\@johndoe` shows "@johnd
 |---|---|
 | A keyword that isn't one here, or whose entry may not be read | The text as it is written, like any other |
 | A keyword that [two entries have](../administration/keywords.md#the-same-keyword-twice) | The text as it is written, in red |
-| `inplace` of a section that the file doesn't have | The text as it is written, in red. (`default` and `link` lead to the file) |
+| `inplace` of a section that the file doesn't have, or of [something](#something-about-the-entry) the entry doesn't have | The text as it is written, in red. (`default` and `link` lead to the file) |
 | A path that leads nowhere, or to an entry that may not be read | The text as it is written, in red (of `[some text](./x.md:link)`, the "some text") |
 | An entry that needs a [password](../administration/passwords.md) | A link, which asks for the password |
 
@@ -123,7 +162,7 @@ Only where things lead is kept from the file they were written in: the links, im
 
 A text that is put in can have references `inplace` of its own, up to 5 deep (an admin can change that, see [Limits](../administration/limits.md)). One that would put in what it is in itself (a file that puts in itself, or two that put in each other) is shown as a link; a file can put in another section of its own. A link, too, is whatever is more than 100 in one file or makes it larger than may be [rendered](../administration/limits.md). So it always ends.
 
-While a file is open, its own changes show at once, as always. A change of what is put in shows once the page is loaded again, its connection was lost for a moment, or the file itself changes.
+While a file is open, its own changes show at once, as always. A change of what is put in, or of a value that a reference shows, shows once the page is loaded again, its connection was lost for a moment, or the file itself changes.
 
 ## In the editors
 
@@ -136,4 +175,4 @@ A reference is colored in the code editor and in the simple editor: a keyword in
 
 ## Earlier states
 
-In an [earlier state](../administration/history.md) of a file, every reference is a link (also `inplace`), found by the keywords as they are now and leading to the entry as it was then. Whether a path leads anywhere isn't looked up there.
+In an [earlier state](../administration/history.md) of a file, every reference is a link (also `inplace`) as it is written, without values, found by the keywords as they are now and leading to the entry as it was then. Whether a path leads anywhere isn't looked up there.

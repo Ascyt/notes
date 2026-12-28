@@ -112,7 +112,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
             {
                 WrittenReference written = reference.Reference.In(file.Directory);
                 IReadOnlyList<Opened> opened = [.. around, new Opened(physicalPath, reference.Start)];
-                if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile } target
+                if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile, Variable: null } target
                     || !IsInplace(reference, target, file.Directory, out bool isValue)
                     // (A field is only one at the start of a line, where the text it is in may not have been put)
                     || (isValue && !isAtLineStart && text.AsSpan(extent.Start, reference.Start - extent.Start).IndexOfAny('\r', '\n') < 0)

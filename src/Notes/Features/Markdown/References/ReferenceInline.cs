@@ -53,6 +53,20 @@ public sealed partial class ReferenceInline : ContainerInline
     /// <summary>The color of its link or card, or null for the usual one.</summary>
     public KeywordColor? PreviewColor => Target is null ? null : ItemReferences.PreviewColorOf(Target, InField);
 
+    /// <summary>
+    /// What it shows in place of what is written, or null for that: something about the entry, or the value of a field, and otherwise the title.
+    /// (A value that is to be put in place has been, unless that would be too much: then it is a link.)
+    /// </summary>
+    public string? TextOr(string? title) => Target switch
+    {
+        { Variable: not null } => Target.Value,
+        { Value: { } value } when Type != ReferenceType.Inplace => value,
+        _ => title
+    };
+
+    /// <summary>Whether it is only text: something about the entry that is put in place.</summary>
+    public bool IsOnlyValue => Target is { Variable: not null, Value: not null } && Type == ReferenceType.Inplace;
+
     /// <summary>Where it leads for who reads it, or null if nowhere.</summary>
     public ReferenceTarget? Target { get; set; }
 }

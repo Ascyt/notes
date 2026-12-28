@@ -12,7 +12,7 @@ public sealed class EarlierStateReferenceTests(NotesAppFactory app) : HistorySta
         Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/vault\" }]",
             ("a.md", """{ "name": "@a", "type": "inplace" }, { "name": "@titled", "title": "The first" }""")));
         Tree.Keywords("vault", Cfg.Keywords("", ("secret.md", """{ "name": "@secret" }""")));
-        Tree.File("docs/page.md", "./a.md ./a.md:inplace ./missing.md /vault/secret.md\n\n@a @titled @secret");
+        Tree.File("docs/page.md", "./a.md ./a.md:inplace ./missing.md /vault/secret.md\n\n@a @titled @secret\n\n@titled$name ./a.md$title:inplace");
         DateTimeOffset then = CommitNow();
         Tree.File("docs/page.md", "changed");
         _ = CommitNow();
@@ -23,6 +23,7 @@ public sealed class EarlierStateReferenceTests(NotesAppFactory app) : HistorySta
         Assert.Contains("<a href=\"/docs/a.md\">./a.md</a> <a href=\"/docs/a.md\">./a.md</a> <a href=\"/docs/missing.md\">./missing.md</a> "
             + "<a href=\"/vault/secret.md\">/vault/secret.md</a></p>", body);
         Assert.Contains("<a href=\"/docs/a.md\">@a</a> <a href=\"/docs/a.md\">The first</a> @secret</p>", body);
+        Assert.Contains("<a href=\"/docs/a.md\">@titled$name</a> <a href=\"/docs/a.md\">./a.md$title</a></p>", body);
         Assert.DoesNotMatch(new Regex("class=\"reference(-not-found)?\""), body);
 
         // Whoever may read it has the keyword

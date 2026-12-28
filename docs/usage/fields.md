@@ -64,7 +64,7 @@ A field is a [section](viewing-and-editing.md#sections) of the file, by its name
 | Written as | Does |
 |---|---|
 | `[the number](./john.md#phone)` | Opens the file at the field |
-| `@johndoe#phone` | Shows only the value of the field in the [card](references.md#the-card) |
+| `@johndoe#phone` | [Shows the value](references.md#a-field-of-the-entry), and the same in the [card](references.md#the-card) |
 | `<@johndoe#phone:inplace>` | [Puts the value in place](references.md#in-place), without the name |
 
 - A field that has several values is one section, which starts at the first. In place, each of its values is on a line of its own, or a paragraph of its own where one of them has several lines.

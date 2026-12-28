@@ -17,7 +17,7 @@ What means the same in both stays exactly as it was written. Only the rest is ch
 
 | In the file | Translated to |
 |---|---|
-| A keyword or a path (`@johndoe`, `./prices.md`) | A link with the full address: `[@johndoe](https://…/people/john.md)`, with the text the preview shows |
+| A keyword or a path (`@johndoe`, `./prices.md`) | A link with the full address: `[@johndoe](https://…/people/john.md)`, with the text the preview shows. Of `@johndoe$title:inplace`, only the text |
 | A link or image that leads to another entry | The same, with the full address, as a relative one leads nowhere elsewhere |
 | A file put in place (`./prices.md:inplace`) | Its text, translated too |
 | A reference that leads nowhere | Its text |

@@ -372,7 +372,7 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
     private void WriteReference(ReferenceInline reference, bool isInTable)
     {
         int start = reference.Span.Start, end = reference.Span.End + 1;
-        string? address = reference is { Target: { } target, IsInLink: false } ? addresses.OfEntry(target.Address) : null;
+        string? address = reference is { Target: { } target, IsInLink: false, IsOnlyValue: false } ? addresses.OfEntry(target.Address) : null;
 
         if (reference.Written is { } written)
         {
@@ -387,6 +387,12 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
                     end++;
             }
             _edits.Replace(start, end, address is null ? text : $"[{text}]({address})");
+            return;
+        }
+
+        if (reference.IsOnlyValue)
+        {
+            _edits.Replace(start, end, MarkdownEscapes.Text(reference.Target!.Value!, isInTable));
             return;
         }
 

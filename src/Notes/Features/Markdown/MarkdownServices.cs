@@ -14,6 +14,7 @@ public static class MarkdownServices
     public static IServiceCollection AddMarkdown(this IServiceCollection services)
     {
         services.TryAddSingleton<MarkdownTexts>();
+        _ = services.AddSingleton<References.ReferenceValues>();
         _ = services.AddSingleton<References.ReferenceResolver>();
         _ = services.AddSingleton<References.InplaceFiles>();
         _ = services.AddSingleton<MarkdownPreviews>();

@@ -218,12 +218,14 @@ public static class MarkdownRenderer
                 target = null;
             reference.Target = target;
             // (A link leads to the file in any case, but there is nothing to put in place)
-            if (target is { LacksSection: true } && reference.Type == ReferenceType.Inplace)
+            if (target is { LacksWhatIsPutInPlace: true } && reference.Type == ReferenceType.Inplace)
                 reference.Target = null;
             if (reference is { Target: { } shown, InField: { } field })
-                ShowAs(reference, ItemReferences.TitleOf(shown, field));
+                ShowAs(reference, reference.TextOr(ItemReferences.TitleOf(shown, field)));
             else if (reference.Target?.Keyword is { } keyword)
                 ShowKeyword(reference, keyword);
+            else
+                ShowAs(reference, reference.TextOr(null));
         }
         ItemValues.ShowMissing(document, source, lists);
         return document;
@@ -240,7 +242,7 @@ public static class MarkdownRenderer
     /// <summary>Shows the keyword as its configuration says.</summary>
     private static void ShowKeyword(ReferenceInline reference, KeywordDisplay keyword)
     {
-        ShowAs(reference, keyword.Title);
+        ShowAs(reference, reference.TextOr(keyword.Title));
         if (!keyword.IncludeWhitespace)
             SurroundingWhitespace.Remove(reference);
     }
@@ -248,8 +250,13 @@ public static class MarkdownRenderer
     /// <param name="title">Null for what is written.</param>
     private static void ShowAs(ReferenceInline reference, string? title)
     {
+        if (reference.IsOnlyValue)
+        {
+            reference.Clear();
+            _ = reference.AppendChild(new LiteralInline(title!));
+        }
         // (One with a text of its own, as a link has it, keeps that)
-        if (title is not null && reference.Written is not null && reference.FirstChild is LiteralInline shown)
+        else if (title is not null && reference.Written is not null && reference.FirstChild is LiteralInline shown)
             shown.Content = new StringSlice(title);
     }
 

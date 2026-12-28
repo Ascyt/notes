@@ -27,7 +27,7 @@ public sealed class KeywordIndexTests : IDisposable
 
     /// <summary>"keyword=entry" for each that files in the directory can use, sorted.</summary>
     private string UsableIn(string directory, params string[] names)
-        => string.Join(' ', names.SelectMany(name => _index.UsableIn(directory).MeaningsOf(name, true).Where(meaning => meaning.Fragment == "")
+        => string.Join(' ', names.SelectMany(name => _index.UsableIn(directory).MeaningsOf(name, true).Where(meaning => meaning.Part.Fragment == "")
             .SelectMany(meaning => meaning.Keywords)).Select(keyword => $"{keyword.Name}=/{keyword.VirtualPath}").Order(StringComparer.Ordinal));
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class KeywordIndexTests : IDisposable
         Keywords("docs", "", ("a.md", Named("C#")), ("b.md", Named("C")), ("c.md", Named("tag", ", \"requireExplicitTag\": true")));
         KeywordSet set = _index.UsableIn("docs");
 
-        Assert.Equal([("docs/a.md", "#x"), ("docs/b.md", "##x")], set.MeaningsOf("C##x", false).Select(meaning => (meaning.Keywords[0].VirtualPath, meaning.Fragment)));
+        Assert.Equal([("docs/a.md", "#x"), ("docs/b.md", "##x")], set.MeaningsOf("C##x", false).Select(meaning => (meaning.Keywords[0].VirtualPath, meaning.Part.Fragment)));
         Assert.Empty(set.MeaningsOf("c", false)); // (case matters)
         Assert.Empty(set.MeaningsOf("tag", false));
         Assert.Single(set.MeaningsOf("tag", true));

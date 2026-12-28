@@ -21,9 +21,9 @@ public sealed record EntryKeyword(string Name, string VirtualPath, KeywordStyle 
 }
 
 /// <summary>What a text means as a keyword.</summary>
-/// <param name="Fragment">What is after the keyword: a section with its <c>#</c>, or "".</param>
+/// <param name="Part">What is after the keyword.</param>
 /// <param name="Keywords">The entries that have it. Which of them count is for who reads the file.</param>
-public readonly record struct KeywordMeaning(string Fragment, IReadOnlyList<EntryKeyword> Keywords);
+public readonly record struct KeywordMeaning(ReferencedPart Part, IReadOnlyList<EntryKeyword> Keywords);
 
 /// <summary>The keywords that the files of a directory can use, of whoever may read them. Doesn't change.</summary>
 public sealed class KeywordSet
@@ -58,15 +58,21 @@ public sealed class KeywordSet
     public bool MayBeIn(string text) => !IsEmpty && text.AsSpan().ContainsAny(_names);
 
     /// <summary>
-    /// What the text (a keyword, maybe with a section after it) can mean, the longest name first: a <c>#</c> may be a part of the name
-    /// (<c>C#</c>), so which it is may depend on the reader.
+    /// What the text (a keyword, maybe with a section or a variable after it) can mean, the longest name first: a <c>#</c> or <c>$</c> may be a
+    /// part of the name (<c>C#</c>), so which it is may depend on the reader.
     /// </summary>
     /// <param name="isInBrackets">Whether it is written in angle brackets, which some keywords need.</param>
     public IEnumerable<KeywordMeaning> MeaningsOf(string text, bool isInBrackets)
     {
-        for (int end = text.Length; end > 0; end = text.LastIndexOf('#', end - 1))
-            if (_byName.TryGetValue(text[..end], out List<EntryKeyword>? all)
+        List<(string Name, ReferencedPart Part)> readings = [(text, ReferencedPart.Whole)];
+        if (ReferenceVariables.Split(text) is (var before, { } variable))
+            readings.Add((before, new ReferencedPart("", variable)));
+        for (int end = text.LastIndexOf('#'); end > 0; end = text.LastIndexOf('#', end - 1))
+            readings.Add((text[..end], new ReferencedPart(text[end..])));
+
+        foreach ((string name, ReferencedPart part) in readings)
+            if (_byName.TryGetValue(name, out List<EntryKeyword>? all)
                 && (isInBrackets ? all : [.. all.Where(keyword => !keyword.RequireExplicitTag)]) is { Count: > 0 } counting)
-                yield return new KeywordMeaning(text[end..], counting);
+                yield return new KeywordMeaning(part, counting);
     }
 }

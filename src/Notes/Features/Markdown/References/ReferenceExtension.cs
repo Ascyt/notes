@@ -43,6 +43,12 @@ internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IM
                 return;
             }
 
+            if (reference.IsOnlyValue)
+            {
+                renderer.WriteChildren(reference);
+                return;
+            }
+
             _ = renderer.Write("<a href=\"").WriteEscapeUrl(target.Address).Write('"');
             if (target.HasCard && reference.Type == ReferenceType.Default)
                 reference.GetAttributes().AddClass("reference");
