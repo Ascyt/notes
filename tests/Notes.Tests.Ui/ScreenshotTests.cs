@@ -210,6 +210,17 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
         });
 
     [Fact]
+    public Task Account_page_with_disabled_preferences()
+    {
+        Assert.Empty(App.Services.GetRequiredService<Notes.Features.Preferences.Users.UserPreferencesStore>().SetEnabled(Users.Alice.Sub!, enabled: false));
+        return CaptureAsync("account", Users.Alice, "/_/Account");
+    }
+
+    [Fact]
+    public Task Editor_of_all_preferences()
+        => CaptureAsync("all-preferences", Users.Alice, "/_/Account?preferences", WaitForMonacoAsync);
+
+    [Fact]
     public Task Not_logged_in()
         => CaptureAsync("not-logged-in", Users.Anonymous, "/docs");
 

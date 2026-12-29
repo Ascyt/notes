@@ -1,5 +1,6 @@
 @model Notes.Features.Auth._AccountButtons
 @inject AuthTexts Texts
+@inject Notes.Features.Preferences.PreferencesTexts PreferencesTexts
 @inject Notes.Features.Passwords.PasswordTexts PasswordTexts
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
 @inject Notes.Features.Operations.OperationTexts OperationTexts
@@ -8,6 +9,16 @@
 
 @* Always a row, also on a phone, where it stays next to the menu button *@
 <ul class="navbar-nav flex-row align-items-center gap-2">
+    @* Leads to the switch that enables them again *@
+    @if (Model.ArePreferencesDisabled)
+    {
+        <li class="nav-item">
+            <a id="preferences-disabled-link" class="btn btn-sm btn-warning" asp-page="/App/Account" title="@PreferencesTexts.DisabledHint"
+                aria-label="@PreferencesTexts.DisabledHint">
+                <i class="fa-solid fa-sliders"></i><span class="d-none d-md-inline ms-1">@PreferencesTexts.Disabled</span>
+            </a>
+        </li>
+    }
     @* Locks everything the browser has unlocked (_PasswordModal.ts). Shown while anything is, also once the dialog unlocks something. *@
     <li class="nav-item" data-lock-item hidden="@(!Model.HasUnlocked)">
         <button type="button" id="lock-button" class="btn btn-sm btn-warning" title="@PasswordTexts.LockAll"

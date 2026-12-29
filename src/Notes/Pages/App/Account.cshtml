@@ -1,40 +1,39 @@
 @page "/_/Account"
-@using Notes.Features.Components.DocumentedProperties
-@using Notes.Features.Components.Toolbar
 @model Notes.Pages.App.AccountModel
 @inject AccountTexts Texts
 @inject Notes.Pages.Shared.AppLayout.LayoutTexts LayoutTexts
-@inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
-@inject Notes.Features.Editor.EditorTexts EditorTexts
-@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 @inject Config Config
 @{
     Layout = NotesSetup.Layout;
-    ViewData["Title"] = LayoutTexts.PageTitle(Texts.Account, directory: null, Config.Title);
-    const string documentationKey = "!1";
-    List<ToolbarButton> toolbarButtons = [Buttons.Save(), Buttons.ResetAccountPreferences(), Buttons.ZoomOut(), Buttons.ZoomIn()];
+    ViewData["Title"] = LayoutTexts.PageTitle(Model.Preferences is null ? Texts.Account : Texts.Preferences, directory: null, Config.Title);
 }
 
-@* The account page (docs/preferences/editing.md): the user's preferences.json, edited as the configuration is (with the configuration
-   page's script, which saves it here), then resetting the local preferences, and logging out. *@
+@* The account page (docs/preferences/editing.md): whether preferences count, the way to all of them, resetting the local ones, and logging
+   out. For ?preferences, the page with all of them. *@
+
+@if (Model.Preferences is not null)
+{
+    <partial name="/Pages/App/_AccountPreferences.cshtml" model="Model.Preferences"/>
+    return;
+}
 
 <h1 class="h3">@Texts.Account</h1>
 
 <h2 class="h5 mt-3">@Texts.Preferences</h2>
-<p class="small text-secondary mb-2">@Texts.PreferencesHint</p>
-<partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 @if (Model.Warning is not null)
 {
-    <div id="config-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
+    <div id="preferences-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
 }
-<div id="config-errors" class="alert alert-danger small d-none" role="alert"></div>
-
 @Html.AntiForgeryToken()
-<div id="config-editor-page">
-    <div id="editor" key="Enter"></div>
+<div class="form-check form-switch">
+    <input type="checkbox" role="switch" class="form-check-input" id="enable-preferences" checked="@Model.ArePreferencesEnabled"
+        disabled="@(Model.Warning is not null)" autocomplete="off" aria-describedby="enable-preferences-hint" key="+p"/>
+    <label class="form-check-label" for="enable-preferences">@Texts.EnablePreferences</label>
 </div>
-<partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
+<p id="enable-preferences-hint" class="small text-secondary mb-2">@(Model.Warning is null ? Texts.EnablePreferencesHint : Texts.CantSwitchWhileInvalid)</p>
+<a id="edit-preferences-link" class="btn btn-sm btn-outline-secondary" href="?@AccountModel.PreferencesParameter" key="p">
+    <i class="fa-solid fa-sliders"></i> @Texts.EditPreferences
+</a>
 
 <h2 class="h5 mt-4">@Texts.LocalPreferences</h2>
 <p class="small text-secondary mb-2">@Texts.LocalPreferencesHint</p>
@@ -48,10 +47,5 @@
     </button>
 </form>
 
-<script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
-<script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>
-<script type="application/json"
-    id="config-editor-options">@Json.Serialize(Model.EditorOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), Url.Page("/App/Account")!))</script>
-<script-texts id="config-editor-texts" texts="@Texts"/>
-<script component-asset="@Notes.Pages.ConfigEditor.ConfigEditorView.Script"></script>
+<script-texts id="account-texts" texts="@Texts"/>
 <script component-asset="@AccountModel.Script"></script>

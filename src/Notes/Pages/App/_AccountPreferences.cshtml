@@ -1,0 +1,50 @@
+@using Notes.Features.Components.DocumentedProperties
+@using Notes.Features.Components.Toolbar
+@model Notes.Pages.App._AccountPreferences
+@inject AccountTexts Texts
+@inject Notes.Features.Preferences.PreferencesTexts PreferencesTexts
+@inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
+@inject Notes.Features.Editor.EditorTexts EditorTexts
+@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
+
+@* The user's preferences.json, edited as the configuration is: with the configuration page's script, which saves it here *@
+
+@{
+    const string documentationKey = "!1";
+    string accountAddress = Url.Page("/App/Account")!;
+    List<ToolbarButton> toolbarButtons =
+    [
+        Buttons.BackToAccount(accountAddress),
+        Buttons.Save(),
+        Buttons.ResetAccountPreferences(),
+        Buttons.ZoomOut(),
+        Buttons.ZoomIn()
+    ];
+}
+
+<h1 class="h3">@Texts.Preferences</h1>
+<p class="small text-secondary mb-2">@Texts.PreferencesHint</p>
+<partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
+@if (Model.Warning is not null)
+{
+    <div id="config-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
+}
+@if (Model.AreDisabled)
+{
+    <div id="preferences-disabled-note" class="alert alert-warning small" role="note">@PreferencesTexts.DisabledWhileEditing</div>
+}
+<div id="config-errors" class="alert alert-danger small d-none" role="alert"></div>
+
+@Html.AntiForgeryToken()
+<div id="config-editor-page">
+    <div id="editor" key="Enter"></div>
+</div>
+<partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
+    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
+
+<script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
+<script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>
+<script type="application/json"
+    id="config-editor-options">@Json.Serialize(Model.EditorOptions(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), $"{accountAddress}?{AccountModel.PreferencesParameter}"))</script>
+<script-texts id="config-editor-texts" texts="@Texts"/>
+<script component-asset="@Notes.Pages.ConfigEditor.ConfigEditorView.Script"></script>

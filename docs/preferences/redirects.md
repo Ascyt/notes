@@ -121,7 +121,7 @@ Only the whole short name counts, also for one that is listed or the user's own:
 A redirect comes before an entry of the same name, so the two are kept apart where the app can:
 
 - **Saving refuses** a short name that names an entry in the directory (see above).
-- **A new entry can't take a short name's name:** creating, uploading, renaming, copying or moving an entry to a name that is a short name in its directory, in the configuration or in the user's own preferences, is refused (400, with the reason). The short name is no secret to them: opening the address would show it.
+- **A new entry can't take a short name's name:** creating, uploading, renaming, copying or moving an entry to a name that is a short name in its directory, in the configuration or in the user's own preferences, is refused (400, with the reason). The short name is no secret to them: opening the address would show it. This also holds while the user's preferences are [disabled](editing.md#disabling-preferences), so that the two aren't in each other's way once they are enabled again.
 
 Where it still happens (a file put on the server by hand, a configuration edited by hand, or another user giving an entry the name of a user's own short name, which nobody but that user knows of), the entry is still listed, and opening it leads to the target, with the message that says where it was led from. That is the hint to change the redirect or the name.
 

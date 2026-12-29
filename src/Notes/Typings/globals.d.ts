@@ -692,6 +692,7 @@ interface PageOptions {
     readonly entryPath: string;
     value(name: string): unknown;
     disabledReason(name: string): string | null;
+    localCounts(name: string): boolean;
     save(values: Record<string, unknown>): void;
     inferred(name: string): string | undefined;
     onInferredChange(name: string, listener: () => void): void;
@@ -751,12 +752,14 @@ interface PinOffer {
     forced: boolean;
     /** Whether only pins of redirects would change, which are for nobody in particular. */
     onlyRedirects: boolean;
+    /** Why it can't be done for the user alone, or null if it can. */
+    forMeDeniedReason: string | null;
 }
 
 /** A button with a menu, or without it where there is nothing to choose (_ChoiceButton.ts). */
 interface ChoiceButton {
-    /** Null hides it, with its shortcut. */
-    show(state: { label: string; hasMenu: boolean; disabledReason: string | null } | null): void;
+    /** Null hides it, with its shortcut. `disabledChoices` has why a choice of the menu can't be used, by its value (null: it can). */
+    show(state: { label: string; hasMenu: boolean; disabledReason: string | null; disabledChoices?: Record<string, string | null> } | null): void;
     /** The one of its two buttons that is there. */
     shown(): HTMLElement;
     icons(): HTMLElement[];

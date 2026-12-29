@@ -6,12 +6,14 @@
 @inject Notes.Features.Operations.StorageOperations Operations
 @inject Notes.Features.ZippedFolders.Problems.ProblemsForUsers Problems
 @inject Notes.Features.Auth.Locking.LockedUsers LockedUsers
-@* The icon buttons of the account: locking what is unlocked, zipping what is unzipped, the storage operations that run, the open tabs and the
-   kill switch, for a layout that wants them apart from the rest of the account (_AccountUser); _AccountMenu has both. It needs nothing of the
-   page. *@
+@inject Notes.Features.Preferences.Resolution.EntryOptions EntryOptions
+@* The icon buttons of the account: that preferences are disabled, locking what is unlocked, zipping what is unzipped, the storage operations
+   that run, the open tabs and the kill switch, for a layout that wants them apart from the rest of the account (_AccountUser); _AccountMenu has
+   both. It needs nothing of the page. *@
 <partial name="/Features/Auth/_AccountButtons.cshtml" model='new _AccountButtons
 {
     IsAuthenticated = User.Identity?.IsAuthenticated == true,
+    ArePreferencesDisabled = !EntryOptions.ArePreferencesEnabled(User),
     HasOperations = Operations.VisibleTo(User, Tree).Count > 0,
     HasProblems = Problems.VisibleTo(User).Count > 0,
     AreOperationsSwitchedOff = !Operations.AreSwitchedOn,

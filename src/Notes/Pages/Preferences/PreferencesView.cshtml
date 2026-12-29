@@ -5,6 +5,7 @@
 @inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
 @inject Notes.Features.Components.Breadcrumb.BreadcrumbStarts BreadcrumbStarts
 @inject PreferencesViewTexts Texts
+@inject Notes.Features.Preferences.PreferencesTexts PreferencesTexts
 @inject Notes.Features.Editor.EditorTexts EditorTexts
 @inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 
@@ -47,6 +48,10 @@
 @if (Model.Warning is not null)
 {
     <div id="preferences-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
+}
+@if (Model.AreDisabled)
+{
+    <div id="preferences-disabled-note" class="alert alert-warning small" role="note">@PreferencesTexts.DisabledWhileEditing</div>
 }
 <div id="preferences-errors" class="alert alert-danger small d-none" role="alert"></div>
 

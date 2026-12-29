@@ -90,6 +90,15 @@ body {
   border-color: var(--bs-btn-border-color);
 }
 
+// The same for an item of a menu
+.dropdown-item.is-disabled,
+.dropdown-item.is-disabled:hover,
+.dropdown-item.is-disabled:active {
+  cursor: not-allowed;
+  color: var(--bs-dropdown-link-disabled-color);
+  background-color: transparent;
+}
+
 // For a gray button that destroys something (deleting, the kill switch): it looks like the buttons next to it, and only shows
 // that it is dangerous when about to be used
 .btn-danger-on-hover {

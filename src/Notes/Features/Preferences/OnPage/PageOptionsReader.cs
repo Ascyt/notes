@@ -24,14 +24,16 @@ public sealed class PageOptionsReader(EntryOptions options, OptionResolver resol
     {
         ShownEntry entry = context.Items[EntryKey] as ShownEntry ?? new ShownEntry(locations.Root.PhysicalPath, IsDirectory: true);
         ResolvedOptions resolved = options.For(context.User, entry.PhysicalPath, entry.IsDirectory);
+        bool areEnabled = options.ArePreferencesEnabled(context.User);
         return new _PageOptions
         {
             Paths = [.. resolver.PathsOf(entry.PhysicalPath, entry.IsDirectory).Select(path => "/" + path)],
-            Settings = [.. OptionSettings.All.Where(setting => setting.Locally).Select(setting => SettingOf(setting, resolved[setting.Name]))]
+            Settings = [.. OptionSettings.All.Where(setting => setting.Locally)
+                .Select(setting => SettingOf(setting, resolved[setting.Name], localCounts: areEnabled || setting.CountsWhileDisabled))]
         };
     }
 
-    private PageSetting SettingOf(OptionSetting setting, ResolvedSetting applied)
+    private PageSetting SettingOf(OptionSetting setting, ResolvedSetting applied, bool localCounts)
         => new(
             Name: setting.Name,
             Value: applied.Value?.DeepClone(),
@@ -42,6 +44,7 @@ public sealed class PageOptionsReader(EntryOptions options, OptionResolver resol
                 OptionSource.Address => texts.SetByAddress,
                 _ => null
             },
+            LocalCounts: localCounts,
             Default: setting.Default?.DeepClone(),
             Type: setting.TypeName,
             Choices: setting.Choices,

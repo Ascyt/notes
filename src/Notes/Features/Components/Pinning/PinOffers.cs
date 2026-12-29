@@ -10,7 +10,8 @@ namespace Notes.Features.Components.Pinning;
 /// <param name="ForEveryone">Whether that can be done for everyone too, and not only for the user.</param>
 /// <param name="Forced">Whether the configuration forces one of the pins it would change, so that it can't be done at all.</param>
 /// <param name="OnlyRedirects">Whether it would change no pins of entries, so that there is nobody to choose: a redirect's pin is its own.</param>
-public sealed record PinOffer(bool Unpins, bool ForEveryone, bool Forced, bool OnlyRedirects = false);
+/// <param name="ForMeDeniedReason">Why it can't be done for the user alone, or null if it can.</param>
+public sealed record PinOffer(bool Unpins, bool ForEveryone, bool Forced, bool OnlyRedirects = false, string? ForMeDeniedReason = null);
 
 /// <summary>An entry whose pin is asked for.</summary>
 public sealed record PinnableEntry(string PhysicalPath, bool IsDirectory);
@@ -29,7 +30,8 @@ public sealed class PinOffers(EntryOptions options, AccessTree tree)
         return new PinOffer(unpins,
             ForEveryone: changed.Count > 0 && (!unpins || pinned.Any(pin => pin.IsPinnedForEveryone)) && MayChangeForEveryone(user, entries),
             Forced: changed.Any(pin => pin.IsForced),
-            OnlyRedirects: changed.Count == 0);
+            OnlyRedirects: changed.Count == 0,
+            ForMeDeniedReason: options.WhyNotSavedForUser(user));
     }
 
     /// <summary>Whether the user may change the configuration of every one of them, where a pin for everyone is.</summary>

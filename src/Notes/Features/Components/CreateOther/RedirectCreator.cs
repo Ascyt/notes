@@ -45,6 +45,8 @@ public sealed class RedirectCreator(AccessTree tree, EntryLocks entryLocks, NewE
                 return Failed(StatusCodes.Status403Forbidden, entryTexts.NoReadAccessToDirectory);
             if (!sent.OnlyForMe && tree.GetConfigAccess(user, directory) != ConfigAccess.ReadAndWrite)
                 return Failed(StatusCodes.Status403Forbidden, texts.OnlyForMeReason);
+            if (sent.OnlyForMe && entryOptions.WhyNotSavedForUser(user) is { } notForUser)
+                return Failed(StatusCodes.Status409Conflict, notForUser);
 
             List<string> problems = [.. new[] { ProblemOfTarget(to, request.VirtualPath),
                 ProblemOfShortName(user, directory, sentName, request.VirtualPath, out string shortName) }.OfType<string>()];

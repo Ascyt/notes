@@ -15,8 +15,11 @@ public sealed record UserPreferencesState(UserPreferences? Preferences, IReadOnl
 {
     public static UserPreferencesState Missing { get; } = new(UserPreferences.None, []);
 
-    /// <summary>The preferences that count: none of an invalid file (docs/preferences/layers.md, A user's preferences).</summary>
-    public UserPreferences Counting => Preferences ?? UserPreferences.None;
+    /// <summary>
+    /// The preferences that count: none of an invalid file (docs/preferences/layers.md, A user's preferences), and hardly any while they are
+    /// disabled (<see cref="UserPreferences.Counting"/>).
+    /// </summary>
+    public UserPreferences Counting => Preferences?.Counting ?? UserPreferences.None;
 }
 
 /// <summary>
@@ -116,6 +119,28 @@ public sealed class UserPreferencesStore(EntryLocations locations, Config config
         lock (_writing.GetOrAdd(name, _ => new object()))
             Write(name, text, parsed.Value!);
         return [];
+    }
+
+    /// <summary>
+    /// Enables or disables the user's preferences, and changes nothing else of their file, comments included. Returns why nothing was saved,
+    /// which is empty if it was.
+    /// </summary>
+    public IReadOnlyList<string> SetEnabled(string userId, bool enabled)
+    {
+        string name = UserFolders.NameOf(userId);
+        lock (_writing.GetOrAdd(name, _ => new object()))
+        {
+            string text = UserPreferencesMigration.Migrate(ReadText(userId) ?? UserPreferencesText.Of(UserPreferences.None));
+            string? changed = ConfigText.SetProperty(text, UserPreferencesParser.EnabledKey, enabled ? "true" : "false");
+            // (Checked before too: a file that isn't valid is only changed where it can be seen what is wrong with it)
+            if (changed is null || !UserPreferencesParser.Parse(text, texts, config.Limits.MaxPathBytes).IsValid)
+                return [texts.SavedIsInvalid];
+            ParseResult<UserPreferences> parsed = UserPreferencesParser.Parse(changed, texts, config.Limits.MaxPathBytes);
+            if (!parsed.IsValid)
+                return parsed.Errors;
+            Write(name, changed, parsed.Value!);
+            return [];
+        }
     }
 
     /// <summary>

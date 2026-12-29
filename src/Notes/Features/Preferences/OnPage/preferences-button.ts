@@ -8,8 +8,8 @@
 
     function show(): void {
         const block = localPreferences.blockOf(pageOptions.entryPath) ?? {};
-        // (To inherit is what happens anyway)
-        const setsSomething = Object.entries(block).some(([name, value]) => name !== 'inherit' || value === false);
+        // (To inherit is what happens anyway. While the user has disabled their preferences, only what counts even then does here)
+        const setsSomething = Object.entries(block).some(([name, value]) => name === 'inherit' ? value === false : pageOptions.localCounts(name));
         showSettingsInUse(button!, isInUseInAccount || setsSomething);
     }
 

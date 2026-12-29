@@ -58,6 +58,7 @@
     const directory = bar.dataset.directory!;
     const createDeniedReason = bar.dataset.createDenied || null; // nothing may be copied or moved into this directory
     const canAddRedirectsForEveryone = bar.dataset.redirectsForEveryone === 'true';
+    const redirectsForMeDeniedReason = bar.dataset.redirectsForMeDenied || null;
     const rows = [...document.querySelectorAll<HTMLElement>('.entry-row, .redirect-row')];
     const headers = [...document.querySelectorAll<HTMLInputElement>('.entry-select-all')];
 
@@ -156,17 +157,21 @@
         const redirectsDeniedReason = status.redirectsDeniedReason || null;
         const removeDeniedReason = state.canDelete ? redirectsDeniedReason : texts.cantDeleteOrMove;
         // (A redirect is no entry, which nothing is created for)
-        const putDeniedReason = lockedReason || (count > redirectCount ? createDeniedReason : null);
         const asksForWhom = redirectCount > 0 && canAddRedirectsForEveryone;
+        const putDeniedReason = lockedReason || (count > redirectCount ? createDeniedReason : null)
+            || (redirectCount > 0 && !asksForWhom ? redirectsForMeDeniedReason : null);
+        const disabledChoices = { me: redirectsForMeDeniedReason };
         copyButton.show(allHere ? null : {
             hasMenu: asksForWhom,
             label: redirectCount === 0 ? texts.copyHere : asksForWhom ? texts.copyHereForWhom : texts.copyHereForMe,
-            disabledReason: putDeniedReason
+            disabledReason: putDeniedReason,
+            disabledChoices
         });
         moveButton.show(allHere ? null : {
             hasMenu: asksForWhom,
             label: redirectCount === 0 ? texts.moveHere : asksForWhom ? texts.moveHereForWhom : texts.moveHereForMe,
-            disabledReason: putDeniedReason || removeDeniedReason
+            disabledReason: putDeniedReason || removeDeniedReason,
+            disabledChoices
         });
         setButtonDisabled(deleteButton, lockedReason || removeDeniedReason);
         setButtonDisabled(downloadButton, lockedReason);

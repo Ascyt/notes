@@ -243,6 +243,7 @@ A file can [mention other entries](../usage/references.md) by a keyword or a pat
 
 - **They never give access** (see [Two layers](#two-layers)); only `lock` touches access, and only to take it away.
 - **A user's preferences are their own.** As part of `_`, no path of the app leads to them. Only the user reads and changes them, through `?preferences` and `/_/Account`; no request names another user's. Only the profile (display name, color) is shown to others, where they are shown anyway, and always with the user name in its tooltip, so that a display name can't pass for another user.
+- **Disabling them changes only what the user is shown.** Where a user [disabled their preferences](../preferences/editing.md#disabling-preferences), theirs are left out as if they had set none, except for the theme. Nobody else is told, and as preferences never give access, nobody gains any by it. What would save a pin or a redirect for oneself is refused (409) until they are enabled.
 - **What they name never changes by itself.** Renaming, moving or deleting an entry changes no user's preferences: their paths stay as written, so that a user's preferences never tell them of a change they may not know of.
 - **An option in the address is input like any other.** Only the options that may be set there (see [URL parameters](../preferences/layers.md#url-parameters)), with values they take (400 otherwise), never over a forced option (400 where it differs, but for `lock` as above), for the request they are in only.
 - **The browser applies only what the page applies.** Local preferences, which are never sent to the server, may only set options that the page applies itself (the theme, the editor, the zoom, auto-save, the download dialog). Nothing the server decides (a lock, a redirect, a title, an order) can be set in the browser.
@@ -378,7 +379,8 @@ The pages of the app itself are at its own address (`Config:AppPath`, `/_` by de
 | Background jobs (Hangfire dashboard) | `/_/Hangfire`, where the site has it | Admin (`AppAccess.AdminPolicyName`, otherwise 404) |
 | Shut the site down ([kill switch](../administration/kill-switch.md)) | `POST /_/Shutdown` | Admin (otherwise 404) and the antiforgery token. Afterwards every request, by anyone, gets the same page that only says the site is shut down (503). Live connections that are open are closed. |
 | The live connection of a page | `/_/Live` (SignalR: a WebSocket, or its fallbacks server-sent events and long polling) | Logged in (404 otherwise), from a page of the app's own host or from no page (see below) |
-| The account page: the user's own preferences, resetting the local ones, logging out | `GET /_/Account`, `POST /_/Account` (the whole preferences, with the antiforgery token) | Logged in (404 otherwise). Only the user's own preferences, checked completely before they are saved (400 otherwise). |
+| The account page: enabling and disabling the user's preferences, resetting the local ones, logging out | `GET /_/Account`, `POST /_/Account?enablePreferences=true\|false` (with the antiforgery token) | Logged in (404 otherwise). Only the user's own preferences. |
+| All of the user's own preferences | `GET /_/Account?preferences`, `POST /_/Account?preferences` (the whole preferences, with the antiforgery token) | Logged in (404 otherwise). Only the user's own preferences, checked completely before they are saved (400 otherwise). |
 
 ### The live connection
 

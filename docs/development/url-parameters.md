@@ -107,7 +107,9 @@ See the [history specification](history-specification.md#the-address).
 |---|---|---|
 | `/_/Login` | `returnUrl` | Where to go after logging in (an address of this site only). |
 | `/_/Live` | `page`, `path` | The [live connection](live-connection.md) of a page: the page's random id, and the entry it has open. |
-| `/_/Account` | — | The [account page](../preferences/editing.md#the-account-page): the user's preferences (`GET`), saving them (`POST`). |
+| `/_/Account` | — | The [account page](../preferences/editing.md#the-account-page) (`GET`). A `POST` needs one of the parameters below, and only one (400 otherwise). |
+| `/_/Account` | `preferences` | [All of the user's preferences](../preferences/editing.md#all-preferences): the page (`GET`), saving them (`POST`). |
+| `/_/Account` | `enablePreferences=true`, `enablePreferences=false` | Enables or [disables](../preferences/editing.md#disabling-preferences) the user's preferences (`POST`). |
 
 ## Redirects
 

@@ -1,7 +1,7 @@
 // A button with a menu that asks something, or without it where there is nothing to choose (_ChoiceButton.cshtml):
 //
 //   const button = choiceButton('selection-pin');
-//   button.show({ label: 'Pin...', hasMenu: true, disabledReason: null });
+//   button.show({ label: 'Pin...', hasMenu: true, disabledReason: null, disabledChoices: { me: 'Not now.' } });
 //   button.onChosen(choice => ...);
 (function () {
     window.choiceButton = function (id) {
@@ -10,12 +10,14 @@
         const directButton = document.getElementById(id)!;
         const buttons = [menuButton, directButton];
 
-        // The menu opens with the focus in it, from where Bootstrap has the arrow keys, so that Enter takes the first
-        menuButton.addEventListener('shown.bs.dropdown', () => group.querySelector<HTMLElement>('.dropdown-item')!.focus());
+        // The menu opens with the focus in it, from where Bootstrap has the arrow keys, so that Enter takes the first that can be chosen
+        menuButton.addEventListener('shown.bs.dropdown', () => group.querySelector<HTMLElement>('.dropdown-item:not([aria-disabled="true"])')?.focus());
 
         return {
             show(state) {
                 group.classList.toggle('d-none', state === null);
+                for (const item of group.querySelectorAll<HTMLElement>('[data-choice]'))
+                    setButtonDisabled(item, state?.disabledChoices?.[item.dataset.choice!] ?? null);
                 for (const button of buttons) {
                     const isShown = state !== null && state.hasMenu === (button === menuButton);
                     button.classList.toggle('d-none', !isShown);

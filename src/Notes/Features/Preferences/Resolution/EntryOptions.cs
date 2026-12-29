@@ -17,9 +17,21 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     /// <summary>Where the request keeps the options of its address, once they were checked.</summary>
     private static readonly object AddressKey = new();
 
-    /// <summary>The preferences of the user that count (none for someone who isn't logged in, or whose file is invalid).</summary>
-    public UserPreferences? PreferencesOf(ClaimsPrincipal user)
-        => user.FindFirst(UserClaims.UserId)?.Value is { } id ? users.Get(id).Counting : null;
+    /// <summary>
+    /// The preferences of the user that count (none for someone who isn't logged in, or whose file is invalid, and hardly any while the user has
+    /// disabled them).
+    /// </summary>
+    public UserPreferences? PreferencesOf(ClaimsPrincipal user) => SavedPreferencesOf(user)?.Counting;
+
+    /// <summary>Whether the user hasn't disabled their preferences. Those of the browser count for anyone who isn't logged in.</summary>
+    public bool ArePreferencesEnabled(ClaimsPrincipal user) => SavedPreferencesOf(user) is not { Enabled: false };
+
+    /// <summary>Why something can't be saved in the user's own preferences, as it would have no effect, or null if it can.</summary>
+    public string? WhyNotSavedForUser(ClaimsPrincipal user) => ArePreferencesEnabled(user) ? null : texts.PreferencesDisabled;
+
+    /// <summary>What the user has set, whether it counts now or not.</summary>
+    private UserPreferences? SavedPreferencesOf(ClaimsPrincipal user)
+        => user.FindFirst(UserClaims.UserId)?.Value is { } id ? users.Get(id).Preferences : null;
 
     /// <summary>The options of the entry (physical path; need not exist) for the user.</summary>
     public ResolvedOptions For(ClaimsPrincipal user, string physicalPath, bool isDirectory)
@@ -45,9 +57,12 @@ public sealed class EntryOptions(OptionResolver resolver, UserPreferencesStore u
     public IReadOnlyDictionary<string, ResolvedRedirect> RedirectsOf(ClaimsPrincipal user, string physicalDirectory)
         => resolver.RedirectsOf(physicalDirectory, PreferencesOf(user));
 
-    /// <summary>Whether the name is a short name of a redirect in the directory (physical path), for the user or for anyone.</summary>
+    /// <summary>
+    /// Whether the name is a short name of a redirect in the directory (physical path), for the user or for anyone. The user's own count also
+    /// while preferences are disabled: an entry of the name would be in the way once they are enabled again.
+    /// </summary>
     public bool IsShortNameIn(ClaimsPrincipal user, string physicalDirectory, string name)
-        => resolver.ShortNamesOf(physicalDirectory, PreferencesOf(user)).Contains(name);
+        => resolver.ShortNamesOf(physicalDirectory, SavedPreferencesOf(user)).Contains(name);
 
     /// <summary>
     /// Reads the options of the address of the page of the entry (a GET; a request of another method never has any) and keeps them for the

@@ -4,6 +4,8 @@
 @{
     // (Whoever may not define fields can still make a list with those of the list that this is)
     bool onlyFromAbove = Model.IsInList && !Model.CanChangeConfiguration;
+    // Why the box is as it is, where only one of the two can be done; where neither can, there is no redirect to make
+    string? onlyForMeReason = !Model.CanChangeConfiguration ? Texts.OnlyForMeReason : Model.OnlyForMeDeniedReason;
 }
 
 @* What to create, and the fields of each choice, of which _CreateOtherModal.ts shows one at a time *@
@@ -11,7 +13,8 @@
     <div class="modal-body">
         <div data-choice>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-outline-secondary col py-3" key="r" data-choose="redirect">
+                <button type="button" class="btn btn-outline-secondary col py-3" key="r" data-choose="redirect"
+                    action-label="@Texts.RedirectTo" disabled-reason="@(Model.CanChangeConfiguration ? null : Model.OnlyForMeDeniedReason)">
                     <i class="fa-solid fa-share"></i> @Texts.RedirectTo
                 </button>
                 <button type="button" class="btn btn-outline-secondary col py-3" key="l" data-choose="list"
@@ -34,11 +37,11 @@
             </div>
             <div class="form-check">
                 <input type="checkbox" class="form-check-input" id="create-redirect-only-for-me" name="onlyForMe" checked="@(!Model.CanChangeConfiguration)"
-                    disabled="@(!Model.CanChangeConfiguration)" aria-describedby="@(Model.CanChangeConfiguration ? null : "create-redirect-only-for-me-reason")"/>
+                    disabled="@(onlyForMeReason is not null)" aria-describedby="@(onlyForMeReason is null ? null : "create-redirect-only-for-me-reason")"/>
                 <label class="form-check-label" for="create-redirect-only-for-me">@Texts.OnlyForMe</label>
-                @if (!Model.CanChangeConfiguration)
+                @if (onlyForMeReason is not null)
                 {
-                    <div id="create-redirect-only-for-me-reason" class="form-text mt-0">@Texts.OnlyForMeReason</div>
+                    <div id="create-redirect-only-for-me-reason" class="form-text mt-0">@onlyForMeReason</div>
                 }
             </div>
         </form>

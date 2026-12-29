@@ -98,4 +98,5 @@ public class ToolbarTexts
 
     public virtual string BackToEntry(bool isFile)
         => isFile ? "Back to this file" : "Back to this directory";
+    public virtual string BackToAccount => "Back to the account page";
 }

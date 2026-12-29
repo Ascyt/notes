@@ -122,6 +122,8 @@ public sealed class RedirectTransfer(SelectedRedirectFinder finder, OptionWriter
             return coming;
         if (forEveryone && !finder.MayChangeForEveryone(user, physicalTarget))
             throw new TransferException(StatusCodes.Status403Forbidden, texts.CantAddForEveryone);
+        if (!forEveryone && options.WhyNotSavedForUser(user) is { } notForUser)
+            throw new TransferException(StatusCodes.Status409Conflict, notForUser);
 
         // Each name must be free: of what comes with them, of entries (also one on its way there), and of other redirects
         HashSet<string> names = new(entries.Select(entry => entry[(entry.LastIndexOf('/') + 1)..]), StringComparer.OrdinalIgnoreCase);

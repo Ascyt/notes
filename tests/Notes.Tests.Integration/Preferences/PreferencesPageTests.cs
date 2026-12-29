@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Notes.Tests.Integration.Preferences;
 
 /// <summary>
-/// The preferences of an entry (<c>?preferences</c>) and the account page (<c>/_/Account</c>), docs/preferences/editing.md: who may see and
+/// The preferences of an entry (<c>?preferences</c>) and all of a user's (<c>/_/Account?preferences</c>), docs/preferences/editing.md: who may see and
 /// save them, and that what is saved is checked completely first.
 /// </summary>
 public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(app)
@@ -138,7 +138,8 @@ public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(
     public async Task The_account_page_is_for_logged_in_users_only()
     {
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/_/Account"));
-        await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(Users.Anonymous, "/_/Account", """{ "version": "1.0.0" }"""));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.PostAsync(Users.Anonymous, "/_/Account?preferences", """{ "version": "1.0.0" }"""));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Anonymous, "/_/Account?preferences"));
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/_/Account"));
     }
 
@@ -153,15 +154,15 @@ public sealed class PreferencesPageTests(NotesAppFactory app) : IntegrationTest(
                 "entries": [ { "path": "/docs", "options": { "theme": "light" } } ]
             }
             """;
-        HttpResponseMessage saved = await Client.PostAsync(Users.Alice, "/_/Account", text);
+        HttpResponseMessage saved = await Client.PostAsync(Users.Alice, "/_/Account?preferences", text);
         await AssertStatus(HttpStatusCode.OK, saved);
         Assert.Contains("// shown to others", await BodyOf(saved));
 
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/_/Account",
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/_/Account?preferences",
             """{ "version": "1.0.0", "entries": [ { "path": "/docs", "options": { "theme": "blue" } } ] }"""));
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/_/Account", """{ "version": "9.0.0" }"""));
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/_/Account?preferences", """{ "version": "9.0.0" }"""));
 
-        Assert.Contains("// shown to others", await BodyOf(await Client.GetAsync(Users.Alice, "/_/Account")));
+        Assert.Contains("// shown to others", await BodyOf(await Client.GetAsync(Users.Alice, "/_/Account?preferences")));
         JsonElement docs = await PageOptionsAsync(await Client.GetAsync(Users.Alice, "/docs?preferences"));
         Assert.Equal("light", SettingOf(docs, "theme").GetProperty("value").GetString());
     }

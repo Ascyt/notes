@@ -98,6 +98,8 @@ public sealed class SelectionPinner(ISelectionService selection, IPathService pa
             changed = pins ? all : [.. all.Where(one => one.Pin.IsPinned)];
             if (changed.Any(one => one.Pin.IsForced))
                 return Failed(StatusCodes.Status409Conflict, texts.Forced);
+            if (!forEveryone && changed.Count > 0 && options.WhyNotSavedForUser(user) is { } notForUser)
+                return Failed(StatusCodes.Status409Conflict, notForUser);
         }
 
         try

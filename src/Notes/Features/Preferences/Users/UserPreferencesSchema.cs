@@ -4,7 +4,7 @@ using Notes.Features.Preferences.Options;
 namespace Notes.Features.Preferences.Users;
 
 /// <summary>
-/// The JSON Schema of a user's <c>preferences.json</c>, which the account page's editor completes, explains and checks what is typed with.
+/// The JSON Schema of a user's <c>preferences.json</c>, which the editor of all preferences completes, explains and checks what is typed with.
 /// <see cref="UserPreferencesParser"/> is what decides.
 /// </summary>
 public static class UserPreferencesSchema
@@ -29,6 +29,10 @@ public static class UserPreferencesSchema
                 [UserPreferencesParser.VersionKey] = new Dictionary<string, object>
                 {
                     ["type"] = "string", ["pattern"] = @"^\d+\.\d+\.\d+$", ["description"] = texts.SchemaVersion
+                },
+                [UserPreferencesParser.EnabledKey] = new Dictionary<string, object>
+                {
+                    ["type"] = "boolean", ["description"] = texts.SchemaEnabled
                 },
                 [UserPreferencesParser.ProfileKey] = new Dictionary<string, object>
                 {

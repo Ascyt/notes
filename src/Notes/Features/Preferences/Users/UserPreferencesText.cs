@@ -16,8 +16,8 @@ public static class UserPreferencesText
     };
 
     /// <summary>
-    /// The text of the preferences: every setting of the profile, even where it is null (so that the file says what can be set), and each entry
-    /// with the options it sets.
+    /// The text of the preferences: whether they are enabled and every setting of the profile, even where that is the default (so that the file
+    /// says what can be set), and each entry with the options it sets.
     /// </summary>
     public static string Of(UserPreferences preferences)
     {
@@ -34,6 +34,7 @@ public static class UserPreferencesText
         JsonObject root = new()
         {
             [UserPreferencesParser.VersionKey] = UserPreferencesParser.CurrentVersion.ToString(),
+            [UserPreferencesParser.EnabledKey] = preferences.Enabled,
             [UserPreferencesParser.ProfileKey] = new JsonObject
             {
                 [UserPreferencesParser.DisplayNameKey] = preferences.Profile.DisplayName,
@@ -58,6 +59,6 @@ public static class UserPreferencesText
             entries[index] = entries[index] with { Options = options };
         else
             entries.Add(new PreferencesEntry(path, options));
-        return new UserPreferences(preferences.Profile, entries);
+        return new UserPreferences(preferences.Profile, entries, preferences.Enabled);
     }
 }

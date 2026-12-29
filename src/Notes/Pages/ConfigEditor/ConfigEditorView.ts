@@ -1,9 +1,9 @@
 // The editor of the configuration or permissions of a directory or file (ConfigEditorView.cshtml, which says what it does). What the page knows
-// about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The account
-// page (Account.cshtml) edits a user's preferences with it too, and the page of a list its definition (ListDefinitionView.cshtml), saving them
-// to addresses of their own. The page is told once the editor is there ('config-editor-ready') and once something is saved
-// ('config-editor-saved'), may tell that what isn't saved is given up ('config-editor-discard'), and may have a say in how it is saved
-// (configEditor.beforeSaving).
+// about it comes from #config-editor-options: the text, the default (for Reset), the schema and where Monaco is served from. The page
+// of all preferences (_AccountPreferences.cshtml) edits those of a user with it too, and the page of a list its definition
+// (ListDefinitionView.cshtml), saving them to addresses of their own. The page is told once the editor is there
+// ('config-editor-ready') and once something is saved ('config-editor-saved'), may tell that what isn't saved is given up
+// ('config-editor-discard'), and may have a say in how it is saved (configEditor.beforeSaving).
 (function () {
     interface ConfigEditorOptions {
         monacoPath: string;

@@ -15,7 +15,7 @@ At the bottom of the listing, above what was recently opened, is **Create other.
 1. **Redirect to...** (`r`) makes a [redirect](../preferences/redirects.md) in this directory, which is listed:
     - **Path or address**: where it leads, as in [Short names and targets](../preferences/redirects.md#short-names-and-targets).
     - **Name**: its short name, which is also its address in the directory.
-    - **Only for me**: ticked, it goes into the user's own preferences, and only they have it. Otherwise it goes into the configuration of the directory, for everyone. Whoever may not change that configuration finds the box ticked, and it can't be unticked; the reason is next to it.
+    - **Only for me**: ticked, it goes into the user's own preferences, and only they have it. Otherwise it goes into the configuration of the directory, for everyone. Whoever may not change that configuration finds the box ticked, and it can't be unticked; the reason is next to it. While the user's preferences are [disabled](../preferences/editing.md#disabling-preferences), it is the other way around: the box can't be ticked, and who may not change the configuration can't make a redirect.
 2. **List...** (`l`) makes a directory that is a [list](lists.md), named as any new directory:
     - **Take the fields from**: the path of another list. In a list it is `..` at first, which is that list, so that Enter makes a list with the same fields and goes to it. Whoever may not change the configuration there can't name another one. Elsewhere it is empty at first.
     - Left empty, the new directory has no definition yet, and its [definition](../administration/lists.md#editing) opens (`?listdef`), to write its fields. Saving that makes it a list.
@@ -86,7 +86,7 @@ Both open a menu that asks for whom (Enter takes the first, the arrow keys lead 
 - **For me** saves it in the user's own preferences. Unpinning something that is pinned for everyone this way only takes it away from the top of one's own listing.
 - **For everyone** saves it in the configuration of the entries. Whoever unpinned one of them only for themselves before still doesn't see it at the top.
 
-Where only one of the two can be done, there is no menu: the button is **Pin for me** or **Unpin for me**. That is so if the configuration of any of the entries may not be changed (a file's is in its directory's, a directory has its own), and for unpinning also if none of them is pinned for everyone. An entry whose pin the configuration [forces](../preferences/layers.md#the-layers) can't be changed here, and the button says so.
+Where only one of the two can be done, there is no menu: the button is **Pin for me** or **Unpin for me**. That is so if the configuration of any of the entries may not be changed (a file's is in its directory's, a directory has its own), and for unpinning also if none of them is pinned for everyone. An entry whose pin the configuration [forces](../preferences/layers.md#the-layers) can't be changed here, and the button says so. While the user's preferences are [disabled](../preferences/editing.md#disabling-preferences), nothing can be pinned or unpinned **For me**.
 
 ### Selecting redirects
 
@@ -94,7 +94,7 @@ The [redirects](../preferences/redirects.md) of a listing have boxes too, and ar
 
 - **Deleting** takes the redirect away, not what it leads to.
 - **Pinning** changes the redirect itself, so it counts for whoever has the redirect. The menu is only about the entries that are selected with it; without any, the button is just **Pin** or **Unpin**.
-- **Copying and moving** ask who is to have the redirects in the new directory. **Copy here...** and **Move here...** open a menu with **Redirects for everyone** and **Redirects only for me**. Whoever may not change the configuration of the new directory has no menu: the button is **Copy here (redirects only for me)**. Entries that are selected too are copied or moved as always.
+- **Copying and moving** ask who is to have the redirects in the new directory. **Copy here...** and **Move here...** open a menu with **Redirects for everyone** and **Redirects only for me**. Whoever may not change the configuration of the new directory has no menu: the button is **Copy here (redirects only for me)**. **Only for me** can't be used while the user's preferences are [disabled](../preferences/editing.md#disabling-preferences). Entries that are selected too are copied or moved as always.
 - **They lead to the same place afterwards.** A target that is a path from the directory of the redirect (`../manual`) is written anew where that is needed.
 - **If the name is taken** in the new directory, by an entry or another redirect, nothing is copied or moved, as for entries.
 - **With its directory:** if the directory of a redirect is selected too, deleting it deletes the redirect, and an admin moves both together. Anyone else moves a directory without its configuration, so the redirect then goes into the new directory like any other.
@@ -116,7 +116,7 @@ The next sections are about the buttons in the toolbar that lead to what is set 
 
 1. Only what is set for the entry itself counts, not what it has from a directory above, nor what a directory's files have set. Those have buttons of their own.
 2. What the app writes into these files by itself sets nothing: a `.config.json` or `.perms.json` as it is made for a new directory leaves the buttons as they are. `gitignore` counts where it is something else than what the directories above say.
-3. Preferences count if the user set them for this entry, in their account or in the browser.
+3. Preferences count if the user set them for this entry, in their account or in the browser. While they are [disabled](../preferences/editing.md#disabling-preferences), only a theme does, and `"inherit": false`, which the theme follows too.
 4. A file with settings that isn't valid counts as something that is set, as there is something to look at.
 
 ## Permissions

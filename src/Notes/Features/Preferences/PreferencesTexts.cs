@@ -39,10 +39,23 @@ public class PreferencesTexts : OptionTexts
     /// <summary><c>inherit</c> inside an entry's options, where it is the entry's own.</summary>
     public virtual string InheritOfEntry(string where, string entryWhere) => $"{where}: is written next to options ({entryWhere}), not in them.";
 
-    // What the schema of the account page says about each part of the preferences
+    // While the user has disabled their preferences (docs/preferences/editing.md, Disabling preferences)
+
+    /// <summary>In the navbar of every page, with <see cref="DisabledHint"/> as its tooltip.</summary>
+    public virtual string Disabled => "Preferences disabled";
+    public virtual string DisabledHint
+        => "Preferences are disabled: apart from the theme, none of them count. They can be enabled on the account page.";
+
+    /// <summary>Above an editor of preferences.</summary>
+    public virtual string DisabledWhileEditing
+        => "Preferences are disabled: apart from the theme, nothing set here has an effect until they are enabled on the account page.";
+
+    // What the schema of all preferences says about each part of the preferences
 
     public virtual string SchemaPreferences => "Your preferences: your profile, and options for paths of the app.";
     public virtual string SchemaVersion => "The version of this format. It is kept up to date automatically.";
+    public virtual string SchemaEnabled
+        => "Whether your preferences count, also those saved in the browser. false: none of them but the theme. Without it: true.";
     public virtual string SchemaProfile => "About you, shown to others.";
     public virtual string SchemaDisplayName => "Shown to others in place of your user name, which stays in its tooltip. null: your user name.";
     public virtual string SchemaColor => "Marks your cursor and your name where others see you, like \"#3b82f6\". null: picked from your id.";

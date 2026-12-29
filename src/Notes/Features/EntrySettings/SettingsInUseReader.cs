@@ -29,7 +29,7 @@ public sealed class SettingsInUseReader(FolderConfigStore configs, UserPreferenc
     {
         if (user.FindFirst(Auth.UserClaims.UserId)?.Value is not { } userId)
             return false;
-        // (Without valid ones, nothing can be said of the entry, but its page says what is wrong)
-        return preferences.Get(userId).Preferences is not { } own || own.OptionsOf(locations.ToVirtualPath(physicalPath)) is { IsEmpty: false };
+        // (Without valid ones, nothing can be said of the entry, but its page says what is wrong. Those that are disabled are as if they weren't set)
+        return preferences.Get(userId).Preferences is not { } own || own.Counting.OptionsOf(locations.ToVirtualPath(physicalPath)) is { IsEmpty: false };
     }
 }

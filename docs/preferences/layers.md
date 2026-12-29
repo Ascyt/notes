@@ -113,7 +113,9 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 
 ```jsonc
 {
-    "version": "3.3.0",
+    "version": "3.4.0",
+    // Whether any of this counts, and the preferences saved in the browser (the theme always does).
+    "enabled": true,
     // About the user themselves, shown to others.
     "profile": {
         "displayName": "Alice",
@@ -130,12 +132,13 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 }
 ```
 
+- **`enabled`** (optional, default `true`): `false` leaves out the layers 3 and 4, except for `theme`, wherever options are decided for this user (see [Disabling preferences](editing.md#disabling-preferences)). It is what the switch on the account page sets.
 - **`profile`** (both optional): `displayName`, shown to others in place of the user name (which stays in its tooltip), and `color`, which marks the user's cursor and selections in a file edited live, and their name where others see who is there (`#rrggbb`; `null` or missing: a color picked from their id).
 - **`entries`**: one per path, which need not exist. `inherit` is optional (default `true`). A path is written from the root, compared ignoring case like names, and may be in the list only once.
 
-The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. `version` is the version of the format, with a history of its own: an older file is brought up to date (and written again, with its comments) when it is read, as a [configuration](../administration/configuration.md#versions-and-migrations) is. 2.0.0 renamed `displayName` to `title`, in `options` and in redirects; it did so in `profile` too, which 3.0.0 took back. 3.1.0 brought the option `recentlyOpened`, 3.2.0 the theme `midnight`; files only get the new version. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
+The app keeps every user's preferences in memory, read when it starts. What the app writes counts at once; a file changed on the server by hand counts once the [background job](../administration/jobs.md) that looks for configurations changed by hand has found it, and a soft restart reads all of them again. `version` is the version of the format, with a history of its own: an older file is brought up to date (and written again, with its comments) when it is read, as a [configuration](../administration/configuration.md#versions-and-migrations) is. 2.0.0 renamed `displayName` to `title`, in `options` and in redirects; it did so in `profile` too, which 3.0.0 took back. 3.1.0 brought the option `recentlyOpened`, 3.2.0 the theme `midnight`, 3.4.0 `enabled`; files only get the new version. A file that is invalid (edited by hand) is not used at all until it is fixed, and the preferences page says so.
 
-**When entries move.** Preferences are for a path, not for an entry: renaming, moving, copying or deleting an entry changes no user's preferences. Alice pinned `/work/plan.md`; once it is renamed to `/work/roadmap.md`, it isn't pinned for her any more, and her entry for `/work/plan.md` applies again to whatever is put there next. Following the entry would need to know, for every user, whether they may know of the rename (their preferences mustn't tell them of one they may not), which can't be checked for users who aren't logged in at that moment. Paths that no longer exist are tidied up on the account page (see [Editing preferences](editing.md#the-account-page)).
+**When entries move.** Preferences are for a path, not for an entry: renaming, moving, copying or deleting an entry changes no user's preferences. Alice pinned `/work/plan.md`; once it is renamed to `/work/roadmap.md`, it isn't pinned for her any more, and her entry for `/work/plan.md` applies again to whatever is put there next. Following the entry would need to know, for every user, whether they may know of the rename (their preferences mustn't tell them of one they may not), which can't be checked for users who aren't logged in at that moment. Paths that no longer exist are tidied up where all preferences are edited (see [Editing preferences](editing.md#all-preferences)).
 
 ### Local preferences
 
@@ -147,7 +150,7 @@ The choices that pages kept under names of their own before options existed (the
 
 ## Where options are applied
 
-The server works out every option for the page it makes, from the layers that are on the server: the configurations it reads on the way to the entry anyway (no file is read for the options alone), the address, and the user's preferences, from memory. It hands the page the value of each option the page applies itself, with the layer it came from. The page then applies its local preferences where that layer comes after them (a user preference, an option, an inferred value or the default), never over a forced option or the address, and works out what can only be inferred in the browser (a phone).
+The server works out every option for the page it makes, from the layers that are on the server: the configurations it reads on the way to the entry anyway (no file is read for the options alone), the address, and the user's preferences, from memory. It hands the page the value of each option the page applies itself, with the layer it came from. The page then applies its local preferences where that layer comes after them (a user preference, an option, an inferred value or the default), never over a forced option or the address, and works out what can only be inferred in the browser (a phone). Where the user [disabled their preferences](editing.md#disabling-preferences), the server leaves theirs out and tells the page which local ones still count.
 
 A page that is about no entry (About, the account page, the login, an error) has the options of the root `/`. So has the answer for an entry that isn't shown (it isn't there, may not be opened, asks for its password, is being unzipped): the options of its path would tell of it. An earlier state of an entry (`?before=`, `?commit=`) has the options of the entry as it is now, and those of its address; where nothing is at the path any more, or the user may not read what is there, it has those of the root, and the options of the address are left out.
 

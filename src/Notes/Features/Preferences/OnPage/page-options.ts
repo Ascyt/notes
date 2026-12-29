@@ -4,7 +4,9 @@
 //   pageOptions.entryPath                    the path of the page's entry, as in the local preferences
 //   pageOptions.value('zoom')                what applies now
 //   pageOptions.disabledReason('zoom')       why the page can't set it otherwise (forced, or set in the address), or null
-//   pageOptions.save({ zoom: 120 })          what the user chose on the page, as a local preference for everywhere
+//   pageOptions.localCounts('zoom')          whether a local preference for it counts (not while the user has disabled their preferences)
+//   pageOptions.save({ zoom: 120 })          what the user chose on the page, as a local preference for everywhere, or where that doesn't
+//                                            count, for this page only
 //   pageOptions.inferred('theme')            what the browser can tell the option is where it is left to the app, or undefined
 //   pageOptions.onInferredChange('theme', f) calls f when that changes (the system's theme)
 //
@@ -14,9 +16,13 @@
         value: unknown;
         automatic: boolean;
         disabledReason: string | null;
+        localCounts: boolean;
     }
 
     const options: { paths: string[]; settings: PageSetting[] } = JSON.parse(document.getElementById('page-options')!.textContent!);
+
+    // What was chosen on this page where a local preference wouldn't count: gone with the page
+    const chosenHere = new Map<string, unknown>();
 
     // What the browser can tell by itself (docs/preferences/editing.md): the system's theme, and a phone (a touch screen narrower than 768 pixels)
     const inferences: Record<string, { query: MediaQueryList; matching: string; otherwise: string }> = {
@@ -37,8 +43,10 @@
     }
 
     function value(name: string): unknown {
+        if (chosenHere.has(name))
+            return chosenHere.get(name);
         const setting = settingOf(name);
-        const local = setting.disabledReason === null ? localPreferences.valueOf(setting, options.paths) : undefined;
+        const local = setting.disabledReason === null && setting.localCounts ? localPreferences.valueOf(setting, options.paths) : undefined;
         if (local && local.value !== null)
             return local.value;
         // (Set to automatic by a local preference, it is no longer what the server decided)
@@ -50,10 +58,14 @@
     // Only what isn't so already: what applies from elsewhere (the configuration, say) isn't made a local preference
     function save(values: Record<string, unknown>): void {
         const changed = Object.entries(values).filter(([name, chosen]) => settingOf(name).disabledReason === null && chosen !== value(name));
-        if (changed.length === 0)
+        for (const [name, chosen] of changed)
+            if (!settingOf(name).localCounts)
+                chosenHere.set(name, chosen);
+        const kept = changed.filter(([name]) => settingOf(name).localCounts);
+        if (kept.length === 0)
             return;
         try {
-            localPreferences.saveForAll(Object.fromEntries(changed));
+            localPreferences.saveForAll(Object.fromEntries(kept));
         } catch {
             // Blocked storage, private mode: then the choice just isn't kept
         }
@@ -63,6 +75,8 @@
         entryPath: options.paths[0],
         value,
         disabledReason: name => settingOf(name).disabledReason,
+        // (Also asked of an option that is an object, by its name alone)
+        localCounts: name => options.settings.some(setting => setting.localCounts && (setting.name === name || setting.name.startsWith(name + '.'))),
         save,
         inferred,
         onInferredChange: (name, listener) => inferences[name].query.addEventListener('change', listener)

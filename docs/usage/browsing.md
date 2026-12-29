@@ -104,7 +104,7 @@ Without logging in, only what is open to everyone can be seen, and nothing can b
 
 ![A directory without logging in](../screenshots/not-logged-in-desktop.png)
 
-Once logged in, the user name in the navbar (Alt+U) opens the account page, with the user's [preferences](../preferences/editing.md#the-account-page) and logging out.
+Once logged in, the user name in the navbar (Alt+U) opens the account page, with the user's [preferences](../preferences/editing.md#the-account-page), which can be disabled there, and logging out. While they are disabled, the navbar says so.
 
 Logging in happens on the login page of the site (Keycloak). With "Remember me" ticked there, the session lasts for days and survives closing the browser; without it, it ends with the browser or after half an hour without use (see [Sessions](../administration/sessions.md)). When a session ends while the app is open, the next page says so.
 

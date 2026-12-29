@@ -8,48 +8,80 @@ using Notes.Features.Preferences.Users;
 
 namespace Notes.Pages.App;
 
-/// <summary>What the editor's script (ConfigEditorView.ts, which the account page shares) is told about the user's preferences.</summary>
-public sealed record AccountEditorOptions(string MonacoPath, string Contents, string DefaultContents, string Schema, string SaveUrl);
-
 /// <summary>
-/// The account page (<c>/_/Account</c>, docs/preferences/editing.md): the user's whole <c>preferences.json</c> in an editor, resetting the
-/// preferences of the browser, logging out. For logged-in users only: for anyone else there is no such page.
+/// The account page (<c>/_/Account</c>, docs/preferences/editing.md): whether the user's preferences count, resetting those of the browser,
+/// logging out, and for <c>?preferences</c> all of the user's preferences in an editor. For logged-in users only: for anyone else there is no
+/// such page.
 /// </summary>
-public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts texts, Features.Redirects.RedirectChecks redirectChecks) : PageModel
+public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts texts, AccountTexts accountTexts,
+    Features.Redirects.RedirectChecks redirectChecks) : PageModel
 {
-    /// <summary>The script of the page (resetting the local preferences).</summary>
+    /// <summary>The script of the page (the switch, resetting the local preferences).</summary>
     public const string Script = "Pages/App/Account.js";
 
-    /// <summary>What the editor starts with: the preferences as they are saved, or empty ones.</summary>
-    public string Contents { get; private set; } = "";
+    /// <summary>Asks for the editor of all preferences, and saves them (POST).</summary>
+    public const string PreferencesParameter = "preferences";
 
-    /// <summary>What Reset puts into the editor: preferences that set nothing.</summary>
-    public static string DefaultContents => UserPreferencesText.Of(UserPreferences.None);
+    /// <summary>Enables (<c>true</c>) or disables (<c>false</c>) the preferences (POST).</summary>
+    public const string EnableParameter = "enablePreferences";
+
+    /// <summary>The editor of all preferences, if the page is asked for it.</summary>
+    public _AccountPreferences? Preferences { get; private set; }
+
+    public bool ArePreferencesEnabled { get; private set; }
 
     /// <summary>What is wrong with the saved preferences (which count for nothing until they are fixed), or null.</summary>
     public string? Warning { get; private set; }
-
-    public string Schema => UserPreferencesSchema.Of(texts);
-
-    public AccountEditorOptions EditorOptions(string monacoPath, string saveUrl) => new(monacoPath, Contents, DefaultContents, Schema, saveUrl);
 
     public IActionResult OnGet()
     {
         if (UserIdOf(User) is not { } userId)
             return NotFound();
 
-        Contents = store.ReadText(userId) ?? DefaultContents;
-        if (store.Get(userId) is { Preferences: null } invalid)
-            Warning = texts.SavedIsInvalid + "\n" + string.Join("\n", invalid.Errors);
+        UserPreferencesState state = store.Get(userId);
+        ArePreferencesEnabled = state.Preferences is not { Enabled: false };
+        if (state.Preferences is null)
+            Warning = texts.SavedIsInvalid + "\n" + string.Join("\n", state.Errors);
+        if (Request.Query.ContainsKey(PreferencesParameter))
+        {
+            string empty = UserPreferencesText.Of(UserPreferences.None);
+            Preferences = new _AccountPreferences
+            {
+                Contents = store.ReadText(userId) ?? empty,
+                DefaultContents = empty,
+                Schema = UserPreferencesSchema.Of(texts),
+                Warning = Warning,
+                AreDisabled = !ArePreferencesEnabled
+            };
+        }
         return Page();
     }
 
-    /// <summary>Saves the text in the body as the user's preferences, with its comments, once all of it is checked. Answers with it as saved.</summary>
+    /// <summary>Saves all preferences, or enables or disables them, whichever of the two the address says.</summary>
     public async Task<IActionResult> OnPostAsync()
     {
         if (UserIdOf(User) is not { } userId)
             return NotFound();
 
+        bool savesAll = Request.Query.ContainsKey(PreferencesParameter);
+        bool switches = Request.Query.ContainsKey(EnableParameter);
+        if (savesAll == switches)
+            return BadRequest();
+        return savesAll ? await SaveAllAsync(userId) : Switch(userId, Request.Query[EnableParameter].ToString());
+    }
+
+    private IActionResult Switch(string userId, string value)
+    {
+        if (value is not ("true" or "false"))
+            return BadRequest();
+        return store.SetEnabled(userId, value == "true") is { Count: > 0 }
+            ? Failed(StatusCodes.Status409Conflict, accountTexts.CantSwitchWhileInvalid)
+            : new NoContentResult();
+    }
+
+    /// <summary>Saves the text in the body as the user's preferences, with its comments, once all of it is checked. Answers with it as saved.</summary>
+    private async Task<IActionResult> SaveAllAsync(string userId)
+    {
         string? sent;
         try
         {
@@ -76,5 +108,4 @@ public sealed class AccountModel(UserPreferencesStore store, PreferencesTexts te
     private static string? UserIdOf(System.Security.Claims.ClaimsPrincipal user) => user.FindFirst(UserClaims.UserId)?.Value;
 
     private static ObjectResult Failed(int statusCode, string message) => new(message) { StatusCode = statusCode };
-
 }

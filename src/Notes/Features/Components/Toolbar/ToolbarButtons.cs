@@ -212,7 +212,7 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton ResetPreferences()
         => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetPreferences, Key: "^!r");
 
-    /// <summary>Puts preferences that set nothing into the editor of the account page (it is only saved by Save).</summary>
+    /// <summary>Puts preferences that set nothing into the editor of all preferences (it is only saved by Save).</summary>
     public ToolbarButton ResetAccountPreferences()
         => new(Id: "reset-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-rotate-left", Label: texts.ResetAccountPreferences, Key: "^!r");
 
@@ -307,4 +307,9 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton BackToEntry(bool isFile, string href)
         => new(Id: "back-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-left",
             Label: texts.BackToEntry(isFile), Key: "Backspace", Href: href);
+
+    /// <summary>From the editor of all preferences back to the account page, like <see cref="BackToEntry"/>.</summary>
+    public ToolbarButton BackToAccount(string href)
+        => new(Id: "back-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-left",
+            Label: texts.BackToAccount, Key: "Backspace", Href: href);
 }

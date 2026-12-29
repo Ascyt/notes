@@ -87,6 +87,9 @@ public class OptionTexts
     public virtual string SetByConfiguration => "Set for everyone in the configuration.";
     public virtual string SetByAddress => "Set in the address of this page.";
 
+    /// <summary>Why no preference can be saved where it would have no effect. Also the server's answer.</summary>
+    public virtual string PreferencesDisabled => "Preferences are disabled. They can be enabled on the account page.";
+
     // What each option means (the comment above it, and the values next to it)
 
     /// <summary>What the option (<c>lock</c>, <c>ordering.by</c>, …, also <c>inherit</c>, <c>ordering</c> and <c>redirects</c>) does.</summary>

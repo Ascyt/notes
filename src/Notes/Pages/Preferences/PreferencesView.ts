@@ -184,7 +184,7 @@
         let shown: Shown = {
             value: setting.value, source: setting.source, automatic: setting.automatic, configDirectory: setting.configDirectory, automaticBy: null
         };
-        if (setting.locally && BELOW_LOCAL.includes(setting.source)) {
+        if (setting.locally && pageOptions.localCounts(setting.name) && BELOW_LOCAL.includes(setting.source)) {
             const local = localPreferences.valueOf(setting, setting.entryOnly ? options.paths.slice(0, 1) : options.paths);
             if (local)
                 shown = local.value === null
@@ -367,7 +367,7 @@
         setButtonDisabled(saveButton, isDirty ? null : texts.nothingToSave);
     }
 
-    // The user's own can't be changed while their file isn't valid (the account page fixes it)
+    // The user's own can't be changed while their file isn't valid (the editor of all preferences fixes it)
     function loadLayer(): void {
         const editor = ownEditor!;
         useSchema(monaco);

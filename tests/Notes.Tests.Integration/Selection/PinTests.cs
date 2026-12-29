@@ -46,7 +46,7 @@ public sealed class PinTests : IntegrationTest
     /// <summary>What the user's own preferences say about the pin of the path: "true", "false", or null for nothing.</summary>
     private async Task<string?> OwnPinOf(TestUser user, string path)
     {
-        string page = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(user, "/_/Account")));
+        string page = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(user, "/_/Account?preferences")));
         System.Text.RegularExpressions.Match entry = System.Text.RegularExpressions.Regex.Match(page.Replace("\\n", "\n").Replace("\\u0022", "\""),
             $"\"path\": \"/{path}\",\\s*\"options\": {{\\s*\"pinned\": (true|false)");
         return entry.Success ? entry.Groups[1].Value : null;

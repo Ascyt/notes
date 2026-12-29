@@ -17,7 +17,8 @@ public sealed class RequestProtectionTests(NotesAppFactory app) : IntegrationTes
         { "POST", "/docs?config", """{ "gitignore": true, "files": [] }""" },
         { "POST", "/docs?perms", """{ "perms": { "inherit": false, "rwAllow": ["u:mallory"] }, "files": [] }""" },
         { "POST", "/docs?preferences", """{ "theme": "dark" }""" },
-        { "POST", "/_/Account", """{ "version": "1.0.0", "profile": { "displayName": "Mallory" } }""" },
+        { "POST", "/_/Account?preferences", """{ "version": "1.0.0", "profile": { "displayName": "Mallory" } }""" },
+        { "POST", "/_/Account?enablePreferences=false", null },
         { "POST", "/_/Logout", null }
     };
 

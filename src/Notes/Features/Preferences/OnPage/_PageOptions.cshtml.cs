@@ -10,9 +10,13 @@ namespace Notes.Features.Preferences.OnPage;
 /// Why the page can't set it otherwise (a forced option or the address sets it), for the controls that would; null where the local preference
 /// preferences come first.
 /// </param>
+/// <param name="LocalCounts">
+/// Whether a local preference for it counts: not while the user has disabled their preferences, except for the theme. What is chosen on the
+/// page then holds for that page only.
+/// </param>
 /// <param name="Type">How its value is checked: boolean, choice or number.</param>
-public sealed record PageSetting(string Name, JsonNode? Value, bool Automatic, string? DisabledReason, JsonNode? Default, string Type,
-    IReadOnlyList<string> Choices, int Min, int Max, int Step);
+public sealed record PageSetting(string Name, JsonNode? Value, bool Automatic, string? DisabledReason, bool LocalCounts, JsonNode? Default,
+    string Type, IReadOnlyList<string> Choices, int Min, int Max, int Step);
 
 /// <summary>
 /// The options the page applies itself (the theme, the editor, the zoom, auto-save, the download dialog), handed to its scripts in the head of

@@ -16,7 +16,8 @@
 @* The card is one of the floating cards (see _Toasts): the script moves it into their stack, below the messages. *@
 
 <div id="selection-bar" class="floating-card card shadow" data-directory="@Model.DirectoryPath" data-create-denied="@Model.CreateDeniedReason"
-    data-redirects-for-everyone="@(Model.CanAddRedirectsForEveryone ? "true" : "false")" hidden>
+    data-redirects-for-everyone="@(Model.CanAddRedirectsForEveryone ? "true" : "false")"
+    data-redirects-for-me-denied="@Model.RedirectsForMeDeniedReason" hidden>
     <div class="card-body d-flex align-items-center flex-wrap gap-3 py-2 px-3">
         <span id="selection-count"></span>
         <div id="selection-actions" class="d-flex flex-wrap gap-2">

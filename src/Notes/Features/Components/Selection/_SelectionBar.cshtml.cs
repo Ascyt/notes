@@ -25,4 +25,7 @@ public class _SelectionBar : PageModel
 
     /// <summary>Whether redirects can be copied or moved into the directory for everyone, and not only for the user.</summary>
     public bool CanAddRedirectsForEveryone { get; init; }
+
+    /// <summary>Why redirects can't be copied or moved into the directory for the user alone, or null if they can.</summary>
+    public string? RedirectsForMeDeniedReason { get; init; }
 }

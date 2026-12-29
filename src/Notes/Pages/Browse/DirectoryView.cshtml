@@ -22,6 +22,7 @@
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 @inject Notes.Features.Components.Archive.ArchiveTexts ArchiveTexts
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
+@inject Notes.Features.Preferences.Resolution.EntryOptions EntryOptions
 
 @* The page of a directory: its breadcrumb and toolbar, then what is in it, in a group for each kind (pinned, directories, files, media, …), and
    what is done with them (upload, the selection). *@
@@ -229,7 +230,8 @@
         Selection = Model.Selection,
         Status = Model.SelectionStatus,
         CreateDeniedReason = Model.CreateDeniedReason,
-        CanAddRedirectsForEveryone = Model.ConfigAccess == ConfigAccess.ReadAndWrite
+        CanAddRedirectsForEveryone = Model.ConfigAccess == ConfigAccess.ReadAndWrite,
+        RedirectsForMeDeniedReason = EntryOptions.WhyNotSavedForUser(User)
     }"/>
 }
 

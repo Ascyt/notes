@@ -9,13 +9,13 @@ using Semver;
 namespace Notes.Features.Preferences.Users;
 
 /// <summary>
-/// Reads and checks a user's <c>preferences.json</c> (docs/development/user-input.md, Bodies), as strictly as a configuration: the profile, and
-/// the options of each path with the rules of <see cref="OptionsParser"/>. Nothing in it is guessed at.
+/// Reads and checks a user's <c>preferences.json</c> (docs/development/user-input.md, Bodies), as strictly as a configuration: whether they are
+/// enabled, the profile, and the options of each path with the rules of <see cref="OptionsParser"/>. Nothing in it is guessed at.
 /// </summary>
 public static class UserPreferencesParser
 {
     /// <summary>The version of the format this app writes and reads (an older text goes through <see cref="UserPreferencesMigration"/> first).</summary>
-    public static SemVersion CurrentVersion { get; } = new(3, 3, 0);
+    public static SemVersion CurrentVersion { get; } = new(3, 4, 0);
 
     /// <summary>The longest text that is read, in characters.</summary>
     public const int MaxLength = 1024 * 1024;
@@ -27,6 +27,7 @@ public static class UserPreferencesParser
     public const int MaxProfileNameLength = 64;
 
     public const string VersionKey = "version";
+    public const string EnabledKey = "enabled";
     public const string ProfileKey = "profile";
     public const string EntriesKey = "entries";
     public const string DisplayNameKey = "displayName";
@@ -43,12 +44,20 @@ public static class UserPreferencesParser
         if (document is null)
             return ParseResult<UserPreferences>.Failed(errors);
 
-        Dictionary<string, JsonElement>? root = StrictJson.ReadObject(document.RootElement, "", [VersionKey, ProfileKey, EntriesKey],
+        Dictionary<string, JsonElement>? root = StrictJson.ReadObject(document.RootElement, "", [VersionKey, EnabledKey, ProfileKey, EntriesKey],
             [VersionKey], texts, errors);
         if (root is null)
             return ParseResult<UserPreferences>.Failed(errors);
 
         CheckVersion(root[VersionKey], texts, errors);
+        bool enabled = true;
+        if (root.TryGetValue(EnabledKey, out JsonElement enabledElement))
+        {
+            if (enabledElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                enabled = enabledElement.GetBoolean();
+            else
+                errors.Add(texts.NotABoolean(EnabledKey));
+        }
         UserProfile? profile = root.TryGetValue(ProfileKey, out JsonElement profileElement)
             ? ParseProfile(profileElement, texts, errors)
             : UserProfile.None;
@@ -58,7 +67,7 @@ public static class UserPreferencesParser
 
         return errors.Count > 0 || profile is null
             ? ParseResult<UserPreferences>.Failed(errors)
-            : ParseResult<UserPreferences>.Ok(new UserPreferences(profile, entries));
+            : ParseResult<UserPreferences>.Ok(new UserPreferences(profile, entries, enabled));
     }
 
     /// <summary>

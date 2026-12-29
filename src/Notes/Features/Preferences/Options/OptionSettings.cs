@@ -65,6 +65,12 @@ public sealed record OptionSetting(string Name, OptionKind Kind, OptionValueType
     /// </summary>
     public bool IsImplemented { get; init; }
 
+    /// <summary>
+    /// Whether the preferences that set it still count while the user has disabled their preferences (docs/preferences/editing.md, Disabling
+    /// preferences).
+    /// </summary>
+    public bool CountsWhileDisabled { get; init; }
+
     /// <summary>Whether the text is one of the choices.</summary>
     public bool IsChoice(string text)
         => Choices.Contains(text) || (TakesFields && text.StartsWith(FieldPrefix, StringComparison.Ordinal) && WrittenFields.IsName(text[FieldPrefix.Length..]));
@@ -139,7 +145,7 @@ public static class OptionSettings
         new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true)
             { Min = 50, Max = 200, Step = 10, IsImplemented = true },
         new(Theme, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true)
-            { Choices = ["light", "dark", "midnight"], IsImplemented = true }
+            { Choices = ["light", "dark", "midnight"], IsImplemented = true, CountsWhileDisabled = true }
     ];
 
     private static readonly Dictionary<string, OptionSetting> ByName = All.ToDictionary(setting => setting.Name, StringComparer.Ordinal);

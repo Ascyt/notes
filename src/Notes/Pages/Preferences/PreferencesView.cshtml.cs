@@ -57,6 +57,9 @@ public class PreferencesView : PageModel
     /// <summary>What is wrong with the user's saved preferences (which then count for nothing, and can't be changed here), or null.</summary>
     public string? Warning { get; init; }
 
+    /// <summary>Whether the user has disabled their preferences, so that what is saved here has no effect for now.</summary>
+    public bool AreDisabled { get; init; }
+
     public required PreferencesPageOptions Options { get; init; }
 
     /// <summary>The schemas of the two layers, as JSON, for the lists of what can be set.</summary>

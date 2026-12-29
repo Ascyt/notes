@@ -17,6 +17,8 @@
                     : offer.onlyRedirects ? (isUnpinning ? texts.unpinRedirects : texts.pinRedirects)
                     : isUnpinning ? texts.unpinForMe : texts.pinForMe,
                 disabledReason: disabledReason || (offer.forced ? texts.forced : null)
+                    || (offer.forEveryone || offer.onlyRedirects ? null : offer.forMeDeniedReason),
+                disabledChoices: { me: offer.forMeDeniedReason }
             });
         },
 

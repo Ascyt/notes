@@ -132,7 +132,7 @@ By default the pages of entries are shown in the app's own layout: a menu with t
 | `/Pages/Shared/AppLayout/_Scripts.cshtml` | at the end of `<body>`, needed | Bootstrap's script and the keyboard shortcuts. |
 | `/Pages/Shared/AppLayout/_MenuItems.cshtml` | in a `<ul class="navbar-nav">`, optional | About, and for admins Hangfire's dashboard. |
 | `/Pages/Shared/AppLayout/_AccountMenu.cshtml` | optional | Everything of the account: the two parts below, one after the other. |
-| `/Pages/Shared/AppLayout/_AccountButtons.cshtml` | optional, in place of `_AccountMenu` | The icon buttons of the account: locking again what passwords protect, zipping what is unzipped, the storage operations that run, the open tabs, the kill switch for admins. Small enough to stay outside a collapsed menu on a phone. |
+| `/Pages/Shared/AppLayout/_AccountButtons.cshtml` | optional, in place of `_AccountMenu` | The icon buttons of the account: that the user's preferences are disabled, locking again what passwords protect, zipping what is unzipped, the storage operations that run, the open tabs, the kill switch for admins. Small enough to stay outside a collapsed menu on a phone. |
 | `/Pages/Shared/AppLayout/_AccountUser.cshtml` | optional, in place of `_AccountMenu` | Who is logged in, as the way to their account page (where logging out is), or logging in. |
 | `/Pages/Shared/AppLayout/_ThemeToggle.cshtml` | optional | The button with the menu of the [themes](usage/browsing.md#themes); without it the theme is the one the option `theme` sets, else the system's. |
 

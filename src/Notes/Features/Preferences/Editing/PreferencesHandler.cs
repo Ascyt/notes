@@ -43,7 +43,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         bool isDirectory = Directory.Exists(physicalPath);
         string? userId = UserIdOf(context.User);
 
-        // A file that isn't valid counts for nothing, and isn't changed here: what is in it would be lost (the account page fixes it)
+        // A file that isn't valid counts for nothing, and isn't changed here: what is in it would be lost (the editor of all preferences fixes it)
         string? warning = null;
         string own = "";
         if (userId is not null)
@@ -62,6 +62,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
             IsFile = !isDirectory,
             IsLoggedIn = userId is not null,
             Warning = warning,
+            AreDisabled = !entryOptions.ArePreferencesEnabled(context.User),
             Options = new PreferencesPageOptions(
                 MonacoPath: "",
                 IsLoggedIn: userId is not null,
