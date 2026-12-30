@@ -22,7 +22,8 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
     RedirectFollower redirects, KeywordIndex keywords, ListingArranger listing, ReferenceValues values)
 {
     /// <summary>
-    /// The keywords that may be meant in the text, whoever reads it, and what tells them apart from others (for a cache); null if there are none.
+    /// The keywords and parts of the file itself that may be meant in the text, whoever reads it, and what tells them apart from others (for a
+    /// cache); null if there are none.
     /// </summary>
     public (KeywordsInText Keywords, string Version)? KeywordsIn(MarkdownSource source)
     {
@@ -30,46 +31,71 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         foreach (string directory in source.Parts.Select(part => part.File.Directory).Distinct(StringComparer.OrdinalIgnoreCase))
             if (keywords.UsableIn(directory) is var usable && usable.MayBeIn(source.Text))
                 sets[directory] = usable;
-        if (sets.Count == 0)
+        bool mayHaveOwnParts = EntryReference.MayOwnPartsBeIn(source.Text);
+        if (sets.Count == 0 && !mayHaveOwnParts)
             return null;
-        return (new KeywordsInText([.. sets.Values.SelectMany(set => set.FirstCharacters).Distinct()], (position, text, isInBrackets)
-                => sets.TryGetValue(source.PartAt(position).File.Directory, out KeywordSet? set) && set.MeaningsOf(text, isInBrackets).Any()),
+        IEnumerable<char> firstCharacters = sets.Values.SelectMany(set => set.FirstCharacters).Concat(mayHaveOwnParts ? EntryReference.OwnPartStarts : []);
+        return (new KeywordsInText([.. firstCharacters.Distinct()], (position, text, isInBrackets) => EntryReference.IsOwnPart(text)
+                || (sets.TryGetValue(source.PartAt(position).File.Directory, out KeywordSet? set) && set.MeaningOf(text, isInBrackets) is not null)),
             string.Join(',', sets.Select(set => $"{set.Key}:{set.Value.Version}")));
     }
 
     /// <summary>Whether the reference may be one that a file is put in the place of, as far as can be told without knowing who reads it.</summary>
     public bool MayBeInplace(string directory, EntryReference reference)
         => reference.Type is { } type ? type == ReferenceType.Inplace
-            : reference.IsKeyword && keywords.UsableIn(directory).MeaningsOf(reference.Text, reference.IsInBrackets)
-                .Any(meaning => meaning.Keywords.Any(keyword => keyword.Type == ReferenceType.Inplace));
+            : reference.IsKeyword && keywords.UsableIn(directory).MeaningOf(reference.Text, reference.IsInBrackets)
+                ?.Keywords.Any(keyword => keyword.Type == ReferenceType.Inplace) == true;
 
     /// <summary>
     /// Where each of the references leads, null for nowhere (or for a keyword that several entries have). A keyword that isn't one for the reader
-    /// is left out: it is ordinary text.
+    /// is left out: it is ordinary text. So are one of the file it is written in, and a part of that file that it doesn't have.
     /// </summary>
-    public IReadOnlyDictionary<WrittenReference, ReferenceTarget?> Resolve(IReadOnlyList<WrittenReference> references, MarkdownPage page)
+    /// <param name="parts">What the files have in them that the references are written in, by their virtual paths.</param>
+    public IReadOnlyDictionary<WrittenReference, ReferenceTarget?> Resolve(IReadOnlyList<WrittenReference> references, MarkdownPage page,
+        IReadOnlyDictionary<string, FileParts> parts)
     {
         Dictionary<WrittenReference, ReferenceTarget?> targets = ResolvePaths([.. references.Where(written => !written.IsKeyword)], page);
-        foreach (WrittenReference written in references.Where(written => written.IsKeyword))
-            foreach (KeywordMeaning meaning in keywords.UsableIn(written.Directory).MeaningsOf(written.Text, written.IsInBrackets))
-            {
-                List<ReferenceTarget> readable = [.. TargetsOf(meaning, page).Take(2)];
-                if (readable.Count == 0)
-                    continue;
+        foreach (WrittenReference written in references.Where(written => written is { IsKeyword: true, IsOwnPart: false }))
+            if (keywords.UsableIn(written.Directory).MeaningOf(written.Text, written.IsInBrackets) is { } meaning
+                && TargetsOf(meaning, written.File, page).Take(2).ToList() is { Count: > 0 } readable)
                 targets[written] = readable.Count == 1 ? readable[0] : null;
-                break;
-            }
+        AddOwnParts([.. references.Where(written => written.IsOwnPart && !FileParts.AreMissing(written, parts))], page, parts, targets);
         return targets;
+    }
+
+    /// <summary>What <c>$title</c> and the like are: only text, as they would lead to the page they are on.</summary>
+    private static readonly KeywordDisplay OwnVariable = new(ReferenceType.Inplace, Title: null, IncludeWhitespace: true);
+
+    /// <summary>Adds where the references to parts of their own files lead. What isn't known of a file is left out.</summary>
+    private void AddOwnParts(IReadOnlyList<WrittenReference> own, MarkdownPage page, IReadOnlyDictionary<string, FileParts> parts,
+        Dictionary<WrittenReference, ReferenceTarget?> targets)
+    {
+        string[] files = [.. own.Select(written => written.File).OfType<string>().Distinct()];
+        Dictionary<string, FileSystemInfo?> entries = page.IsEarlierState ? [] : files.Zip(paths.FindEntries(files)).ToDictionary(file => file.First, file => file.Second);
+        foreach (WrittenReference written in own)
+        {
+            ReferencedPart part = ReferencedPart.OfOwn(written.Text);
+            if (page.IsEarlierState)
+            {
+                if (part.Variable is null)
+                    targets[written] = LinkTo(written.File!, part);
+            }
+            else if (written.File is { } file && entries[file] is { } entry && tree.CanOpen(page.Reader, entry)
+                && TargetOf(page.Reader, entry, file, part, parts.GetValueOrDefault(file)) is { } target && (part.Variable is null || target.Value is not null))
+                targets[written] = part.Variable is null ? target : target with { Keyword = OwnVariable };
+        }
     }
 
     /// <summary>
     /// What the keyword leads to, of the entries with it that the reader may open. One that only a password locks is a link that says nothing
     /// else of it.
     /// </summary>
-    private IEnumerable<ReferenceTarget> TargetsOf(KeywordMeaning meaning, MarkdownPage page)
+    /// <param name="writtenIn">The virtual path of the file it is written in, which it never leads to.</param>
+    private IEnumerable<ReferenceTarget> TargetsOf(KeywordMeaning meaning, string? writtenIn, MarkdownPage page)
     {
-        IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. meaning.Keywords.Select(keyword => keyword.VirtualPath)]);
-        foreach ((EntryKeyword keyword, FileSystemInfo? entry) in meaning.Keywords.Zip(found))
+        EntryKeyword[] others = [.. meaning.Keywords.Where(keyword => !string.Equals(keyword.VirtualPath, writtenIn, StringComparison.OrdinalIgnoreCase))];
+        IReadOnlyList<FileSystemInfo?> found = paths.FindEntries([.. others.Select(keyword => keyword.VirtualPath)]);
+        foreach ((EntryKeyword keyword, FileSystemInfo? entry) in others.Zip(found))
         {
             KeywordDisplay display = new(keyword.Style.Type, keyword.Title, keyword.IncludeWhitespace)
             {
@@ -146,7 +172,10 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
 
     /// <summary>What a part of a text says of the file it is from, when that isn't the page's own.</summary>
     public SourceFile SourceFileOf(string physicalPath)
-        => new(DirectoryOf(physicalPath), VirtualPaths.ToAddress(locations.ToVirtualPath(physicalPath)));
+        => new(DirectoryOf(physicalPath), VirtualPaths.ToAddress(locations.ToVirtualPath(physicalPath)), locations.ToVirtualPath(physicalPath));
+
+    /// <summary>The same for the page's own.</summary>
+    public SourceFile PageFileOf(string physicalPath) => SourceFileOf(physicalPath) with { Address = null };
 
     /// <summary>A link that says nothing of what is there: its address is the path as it is written.</summary>
     private static ReferenceTarget LinkTo(string virtualPath, ReferencedPart part)
@@ -164,7 +193,8 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         return target with { EntryTitle = title ?? (virtualPath == "" ? null : Path.GetFileName(virtualPath)) };
     }
 
-    private ReferenceTarget? TargetOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, ReferencedPart part)
+    /// <param name="own">What the file has in it, for a reference to itself.</param>
+    private ReferenceTarget? TargetOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, ReferencedPart part, FileParts? own = null)
     {
         if (!tree.CanOpen(reader, entry))
             return OnlyPasswordLocks(reader, entry.FullName) ? LinkTo(virtualPath, part) : null;
@@ -174,7 +204,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + part.Fragment, canBeShown ? entry.FullName : null)
         {
             EntryPath = entryPath, IsOpen = true, Section = EntryReference.SectionOf(part.Fragment), Variable = part.Variable,
-            Value = values.ValueOf(reader, entry, entryPath, part)
+            Value = values.ValueOf(reader, entry, entryPath, part, own)
         };
     }
 

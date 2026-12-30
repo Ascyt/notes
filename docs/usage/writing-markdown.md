@@ -120,4 +120,10 @@ Other text files fold as the code editor does it for their language.
 
 ## The help of the editor
 
-The question mark in the editor toolbar opens a dialog that says what the editor that is open can do: the shortcuts, sorted by what they are for (writing, moving, selecting, searching, several cursors, folding, the size of the text), such as Ctrl+G to go to a line. The markup of Markdown isn't in it: the buttons of the [editor toolbar](#the-editor-toolbar) write it, and holding the right Ctrl key shows their shortcuts. In the simple editor it leaves out what only the code editor can do.
+The question mark in the editor toolbar opens a dialog with up to three sections, which open and close with a click on their title:
+
+1. **Keyboard shortcuts**, which is open at first: what the editor that is open can do, sorted by what it is for (writing, moving, selecting, searching, several cursors, folding, the size of the text), such as Ctrl+G to go to a line. In the simple editor it leaves out what only the code editor can do.
+2. **Keywords and paths** (only for a Markdown file): how another entry, or a part of this file, is [mentioned](references.md): `@johndoe`, `./john.md`, `@johndoe:inplace`, `#phone`, every name after `$`, and `<@johndoe>`.
+3. **Other syntax** (only for a Markdown file): what this app has besides ordinary Markdown, such as `. ` for a [numbered list](#numbers-that-count-themselves), [fields](fields.md), boxes, alerts, math and diagrams.
+
+Ordinary Markdown (`**bold**`, `# Heading`) isn't in it: the buttons of the [editor toolbar](#the-editor-toolbar) write it, and holding the right Ctrl key shows their shortcuts.

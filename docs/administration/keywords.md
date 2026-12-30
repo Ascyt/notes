@@ -1,6 +1,6 @@
 # Keywords
 
-A keyword is a name for a directory or file that a Markdown file can mention it by: with the keyword `@johndoe` on `people/john.md`, every "@johndoe" in another file shows what is in `john.md`, links to it, or is replaced by it. How files are written with them is in [References in files](../usage/references.md); this page is about setting them up, which is done with [the keywords button](#the-keywords-button).
+A keyword is a name for a directory or file that a Markdown file can mention it by: with the keyword `@johndoe` on `people/john.md`, every "@johndoe" in another file shows what is in `john.md`, links to it, or is replaced by it. (In `john.md` itself it is [ordinary text](../usage/references.md#of-the-file-itself).) How files are written with them is in [References in files](../usage/references.md); this page is about setting them up, which is done with [the keywords button](#the-keywords-button).
 
 What is set is kept in a file called `.keywords.json` in each directory, next to its [configuration](configuration.md) and its [permissions](permissions.md). A directory without one sets nothing. Three things can be set, all of them optional:
 
@@ -35,9 +35,21 @@ The hash in the toolbar of every directory and file (`fa-solid fa-hashtag`, `k`)
 3. The default values of a file are put together from all the directories above it, in the same format, as if a single one had set them. Which directories they are from isn't said.
 4. The dialog of a directory doesn't show the keywords of its files. Those are in the dialog of each file.
 5. Saving checks the parts that were changed, says what is wrong at the part it is in, and changes nothing else in the `.keywords.json`: its comments and layout stay. If there is no file yet, one is made. The dialog closes once everything is saved. If two people save the same part, the later one counts.
-6. If the `.keywords.json` isn't valid, nothing in it counts. The dialog says so, and what is wrong in a part that it shows can be put right there. If it isn't JSON at all, or of a later version, it has to be put right on the server.
+6. If the `.keywords.json` isn't valid, nothing in it counts. The dialog says so, and what is wrong in a part that it shows can be put right there. If it isn't JSON at all, or of a later version, only an admin can put it right, [as text](#the-file-as-text).
+7. **Edit as text** (or **View as text**) at the bottom opens [the file as text](#the-file-as-text). If something in the dialog isn't saved, it asks first.
 
-Who has the button is up to the [permissions](permissions.md#what-they-mean): with `keywordsAllow` everything can be changed, with `keywordsReadonly` the dialog opens without Save and its text can't be changed, and for everyone else there is no button. An earlier state has none either. This is only about the dialog. Whoever can read an entry can use and see its keywords in files, whatever these lists say.
+Who has the button is up to the [permissions](permissions.md#what-they-mean): with `keywordsAllow` everything can be changed, with `keywordsReadonly` the dialog opens without Save and its text can't be changed, and for everyone else there is no button. An earlier state has none either. This is only about the dialog and the page below. Whoever can read an entry can use and see its keywords in files, whatever these lists say.
+
+### The file as text
+
+`?keywords` after the address of a directory or file is a page with what is written about its keywords, in one editor, like that of the [configuration](configuration.md): with Save, Reset, and the JSON description below.
+
+1. **Of a directory**, it is the whole `.keywords.json`, with the keywords of its files in `files`. **Of a file**, it is its entry in that of its directory, without the name: `{ "keywords": [{ "name": "johndoe" }] }`.
+2. **Files that a user can't see**, or whose keywords they can't open, aren't in it, and stay as they are when it is saved. Whoever may only see the keywords of the directory sees those of its files that they may see too.
+3. Saving checks all of it, as the dialog does with its parts, and saves it as it is written, comments included. An entry in `files` has to be of a file that is there, unless it was in it before. One without keywords may stay, but for that of a file on its own page, which goes with its last keyword.
+4. **If the saved file isn't valid**, that of a directory is only shown to admins, who are told what is wrong and can put it right: what in it others may see can't be told for sure. Everyone else is told so, and can still put right their own parts in the dialog. On the page of a file, its entry is shown to whoever may see it, as long as the rest can be read.
+
+Who may open and save it is as for the dialog. It isn't there in an earlier state.
 
 ## Giving an entry keywords
 
@@ -87,8 +99,9 @@ Colors are made lighter or darker where a [theme](../usage/browsing.md#themes) n
 A keyword, its prefix included:
 
 1. is at most 255 characters long, without whitespace, control or invisible characters;
-2. has none of `/` `\` `*` `:` `|` `[` `]` `(` `)` `<` `>` and no backtick;
-3. doesn't start with `$`.
+2. has none of `/` `\` `*` `:` `|` `[` `]` `(` `)` `<` `>` `#` `$` and no backtick.
+
+`#` and `$` start [what is meant of the entry](../usage/references.md#a-field-of-the-entry) (`@johndoe#phone`, `@johndoe$title`), so there is no keyword `C#`: `Csharp`, or `csharp` with the title "C#", does the same. Until December 2026 they were allowed. A `.keywords.json` that still has such a name isn't valid, so [nothing in it counts](#the-keywords-button) until it is changed; the dialog says so.
 
 A prefix and a name are checked on their own when they are saved, and together where they are used: one that breaks a rule only together with its prefix doesn't count. Case matters: `Go` isn't `go`, so that a keyword can be told from an ordinary word. One that ends with punctuation (`Yahoo!`) only counts in [angle brackets](../usage/references.md#angle-brackets), as [punctuation at the end](../usage/references.md#how-a-reference-is-written) isn't a part of a reference otherwise. There is no `/` in a keyword, so it is never mistaken for a path, which always has one.
 

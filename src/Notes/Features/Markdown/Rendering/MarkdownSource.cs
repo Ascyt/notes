@@ -5,7 +5,8 @@ namespace Notes.Features.Markdown.Rendering;
 /// <summary>A file that a text (or a part of it) is from.</summary>
 /// <param name="Directory">The virtual path of its directory ("" for the root), which the paths in it lead from.</param>
 /// <param name="Address">Its address, or null for the file the page is of.</param>
-public sealed record SourceFile(string Directory, string? Address);
+/// <param name="Path">Its virtual path, or null where it isn't known.</param>
+public sealed record SourceFile(string Directory, string? Address, string? Path = null);
 
 /// <summary>A part of a text that is from one file, up to where the next part starts.</summary>
 /// <param name="Start">Where it starts in the whole text.</param>
@@ -31,7 +32,12 @@ public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts,
     private readonly Lazy<List<int>> _lineStarts = new(() => LineStarts(text));
 
     /// <summary>A text that is all from the file of the page.</summary>
-    public MarkdownSource(string text, string directory = "") : this(text, [new SourcePart(0, new SourceFile(directory, null), 1, 1)])
+    public MarkdownSource(string text, string directory = "") : this(text, new SourceFile(directory, null))
+    {
+    }
+
+    /// <summary>A text that is all from the file.</summary>
+    public MarkdownSource(string text, SourceFile file) : this(text, [new SourcePart(0, file, 1, 1)])
     {
     }
 

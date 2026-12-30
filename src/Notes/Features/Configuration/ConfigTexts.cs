@@ -104,8 +104,7 @@ public class ConfigTexts : OptionTexts
     // What is wrong with keywords
 
     public virtual string NotAKeyword(string where, int maxLength)
-        => $"{where}: must be a text of at most {maxLength} characters without spaces, control or invisible characters and / \\ * : | [ ] ( ) < > `, "
-           + "and must not start with $.";
+        => $"{where}: must be a text of at most {maxLength} characters without spaces, control or invisible characters and / \\ * : | [ ] ( ) < > ` # $.";
 
     public virtual string NotAKeywordPrefix(string where, int maxLength)
         => NotAKeyword(where, maxLength) + " \"\" for no prefix.";
@@ -314,6 +313,9 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaPermsFiles
         => "The files of this folder, kept up to date automatically. A file without an entry has the permissions of the folder.";
     public virtual string SchemaFileName => "The name of the file.";
+
+    /// <summary>The list of the files in the keywords.</summary>
+    public virtual string SchemaKeywordsOfFiles => "The files of this directory that have keywords.";
 
     public virtual string SchemaPassword(bool isFile)
         => (isFile ? "Password that protects this file" : "Password that protects this folder and everything in it")

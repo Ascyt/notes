@@ -73,10 +73,46 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
     }
 
     [Fact]
+    public async Task It_leads_to_the_file_as_text_which_is_saved_there()
+    {
+        Permit();
+        await OpenAsync("/docs");
+        await OpenDialogAsync(3);
+        await SetAsync("keywords", "[{ \"name\": \"lost\" }]");
+        await Expect(Save).ToBeEnabledAsync();
+        bool leaves = false;
+        int asked = 0;
+        Page.Dialog += async (_, dialog) =>
+        {
+            asked++;
+            await (leaves ? dialog.AcceptAsync() : dialog.DismissAsync());
+        };
+
+        // What isn't saved is asked about
+        await Dialog.Locator("[data-as-text]").ClickAsync();
+        await Page.WaitForTimeoutAsync(300);
+        await Expect(Dialog).ToBeVisibleAsync();
+        Assert.Equal(1, asked);
+        leaves = true;
+        await Dialog.Locator("[data-as-text]").ClickAsync();
+
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/docs\\?keywords$"));
+        await WaitForEditorAsync();
+        await Page.EvaluateAsync("() => window.editor.setValue(window.editor.getValue().replace('\"keywords\": []', '\"keywords\": [{ \"name\": \"C#\" }]'))");
+        await Page.Locator("#save-button").ClickAsync();
+        await Expect(Page.Locator("#config-errors")).ToContainTextAsync("keywords[0].name");
+        await Page.EvaluateAsync("() => window.editor.setValue(window.editor.getValue().replace('C#', 'csharp'))");
+        await Page.Locator("#save-button").ClickAsync();
+        await ExpectDisabledWithReason(Page.Locator("#save-button"));
+        Assert.Contains("{ \"name\": \"csharp\" }", Tree.ReadKeywords("docs"));
+        Assert.DoesNotContain("lost", Tree.ReadKeywords("docs"));
+    }
+
+    [Fact]
     public async Task Over_the_editor_of_a_file_it_leaves_that_as_it_is()
     {
         Permit();
-        Tree.Keywords("docs", Cfg.Keywords("\"default\": { \"namePrefix\": \"#\" }"));
+        Tree.Keywords("docs", Cfg.Keywords("\"default\": { \"namePrefix\": \"@\" }"));
         await OpenAsync("/docs/a.md?edit");
         await WaitForEditorAsync();
         await Page.Locator("#keywords-button").ClickAsync();

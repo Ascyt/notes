@@ -66,6 +66,16 @@ public static class KeywordsParser
             : ParseResult<DirectoryKeywords>.Ok(new DirectoryKeywords(includeFrom, common, own, ofFiles));
     }
 
+    /// <summary>Reads the entry of a file as its page has it: without the name.</summary>
+    public static ParseResult<IReadOnlyList<Keyword>> ParseFileBody(string text, ConfigTexts? texts = null)
+    {
+        ConfigProblems errors = new(texts);
+        using JsonDocument? document = errors.Open(text);
+        IReadOnlyList<Keyword> keywords = document is not null && errors.ReadObject(document.RootElement, "", [KeywordsKey], required: []) is { } root
+            ? ParseKeywords(root, "", errors) : [];
+        return errors.Count > 0 ? ParseResult<IReadOnlyList<Keyword>>.Failed(errors) : ParseResult<IReadOnlyList<Keyword>>.Ok(keywords);
+    }
+
     /// <summary>The <c>keywords</c> of an object (the root, a file's entry); none where it has none.</summary>
     private static IReadOnlyList<Keyword> ParseKeywords(Dictionary<string, JsonElement> properties, string path, ConfigProblems errors)
     {

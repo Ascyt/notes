@@ -22,10 +22,11 @@ public sealed class ListingArranger(EntryOptions options, MarkdownFileIndex file
     /// The title and pin of the entry (physical path). One the user may not read is shown by its name, whatever its title: like a
     /// Markdown title, a title is more than the name and kind.
     /// </summary>
-    public ListedLook LookOf(ClaimsPrincipal user, string physicalPath, bool isDirectory, bool canRead)
+    /// <param name="text">The text a Markdown file has now, or null for its title as it was saved.</param>
+    public ListedLook LookOf(ClaimsPrincipal user, string physicalPath, bool isDirectory, bool canRead, string? text = null)
     {
         EntryOnlyOptions own = options.EntryOnlyFor(user, physicalPath, isDirectory);
-        string? title = !canRead ? null : own.Title ?? (isDirectory ? null : files.TitleOf(physicalPath));
+        string? title = !canRead ? null : own.Title ?? (isDirectory ? null : text is null ? files.TitleOf(physicalPath) : MarkdownTitles.Of(text));
         return new ListedLook(title, own.Pinned, canRead && isDirectory && lists.Get(physicalPath).Definition is not null);
     }
 

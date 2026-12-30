@@ -24,21 +24,22 @@ public sealed class ReferenceValues(ListingArranger listing, MarkdownFileIndex f
 
     /// <summary>The value, or null if there is none that fits into a line.</summary>
     /// <param name="virtualPath">The path of the entry ("" for the root).</param>
-    public string? ValueOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, ReferencedPart part)
+    /// <param name="own">What the file has in it now, for a reference in itself; null for what it was saved with.</param>
+    public string? ValueOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, ReferencedPart part, FileParts? own = null)
     {
-        string? value = part.Variable is { } variable ? ValueOf(reader, entry, virtualPath, variable)
+        string? value = part.Variable is { } variable ? ValueOf(reader, entry, virtualPath, variable, own?.Text)
             : EntryReference.SectionOf(part.Fragment) is { } section && entry is FileInfo && MarkdownTitles.IsMarkdown(entry.Name)
-                ? FieldValueOf(entry.FullName, section) : null;
+                ? FieldValueOf(own?.Fields ?? files.FieldsOf(entry.FullName) ?? [], entry.FullName, section) : null;
         return value is null or "" || value.Length > MostCharacters ? null : value;
     }
 
-    private string? ValueOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, string variable)
+    private string? ValueOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, string variable, string? text)
     {
         int nameStart = virtualPath.LastIndexOf('/') + 1;
         string name = virtualPath[nameStart..];
         return variable switch
         {
-            ReferenceVariables.Title => listing.LookOf(reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title ?? name,
+            ReferenceVariables.Title => listing.LookOf(reader, entry.FullName, entry is DirectoryInfo, canRead: true, text).Title ?? name,
             ReferenceVariables.Name => entry is FileInfo && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } withoutExtension ? withoutExtension : name,
             ReferenceVariables.FileName => name,
             ReferenceVariables.Path => "/" + virtualPath,
@@ -55,10 +56,10 @@ public sealed class ReferenceValues(ListingArranger listing, MarkdownFileIndex f
 
     /// <summary>The values of the field, with commas between them; null if one doesn't fit into a line, or the file has no such field.</summary>
     /// <param name="section">The name of the section that the field is.</param>
-    private string? FieldValueOf(string physicalPath, string section)
+    private string? FieldValueOf(IReadOnlyList<FieldValue> fields, string physicalPath, string section)
     {
         List<string> values = [];
-        foreach (FieldValue value in files.FieldsOf(physicalPath) ?? [])
+        foreach (FieldValue value in fields)
         {
             if (value.IsEmpty || value.Name.ToLowerInvariant() != section)
                 continue;

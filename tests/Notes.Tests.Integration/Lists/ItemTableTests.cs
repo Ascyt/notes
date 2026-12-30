@@ -55,6 +55,15 @@ public sealed partial class ItemTableTests : IntegrationTest
     }
 
     [Fact]
+    public async Task A_value_can_mention_the_other_fields_of_its_item_but_not_a_heading()
+    {
+        _ = Tree.File("docs/list/" + ListDefinitions.FileName, ListDefinitions.Of("\"said\": \"line\", \"boss\": \"reference\", \"hidden\": { \"type\": \"line\", \"column\": false }"));
+        _ = Tree.File("docs/list/a.md", "# Anna\n\nsaid:: #hidden and #home of $title\nboss:: $title\nhidden:: 12\n\n## Home\n");
+
+        Assert.Equal([("docs/list/a.md", "12|and #home of Anna, $title")], RowsOf(await PageAsync(Users.Alice, "/docs/list")));
+    }
+
+    [Fact]
     public async Task A_field_of_several_types_shows_and_orders_each_value_as_what_it_is()
     {
         _ = Tree.File("docs/list/" + ListDefinitions.FileName, ListDefinitions.Of("""

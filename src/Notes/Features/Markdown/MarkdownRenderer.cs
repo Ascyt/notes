@@ -213,10 +213,10 @@ public static class MarkdownRenderer
         foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
         {
             ReferenceTarget? target = null;
-            string directory = source.PartAt(reference.TextPosition).File.Directory;
-            reference.IsLookedUp = references?.TryGetValue(reference.Reference.In(directory), out target) == true;
+            SourceFile file = source.PartAt(reference.TextPosition).File;
+            reference.IsLookedUp = references?.TryGetValue(reference.Reference.In(file), out target) == true;
             reference.InField = ItemValues.FieldOf(reference);
-            if (target is not null && reference.InField is { } inField && !ItemReferences.LeadsWhereItShould(target, inField, directory))
+            if (target is not null && reference.InField is { } inField && !ItemReferences.LeadsWhereItShould(target, inField, file.Directory))
                 target = null;
             reference.Target = target;
             // (A link leads to the file in any case, but there is nothing to put in place)

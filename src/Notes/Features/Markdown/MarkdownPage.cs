@@ -17,6 +17,9 @@ public sealed record MarkdownPage(string PhysicalPath, ClaimsPrincipal Reader, s
     /// </summary>
     public bool OnlyPutsLinesInPlace { get; init; }
 
+    /// <summary>The fields of the file, where the text is only made of some of them; null where it is all of the file.</summary>
+    public IReadOnlyList<Fields.FieldValue>? Fields { get; init; }
+
     /// <summary>Whether fields are shown as the lists of their files say.</summary>
     public bool ShowsFieldsByLists { get; init; } = true;
 

@@ -48,6 +48,7 @@ public class LayoutTexts
     public virtual string CommonMarkState => "For other apps";
     public virtual string ConfigurationState => "Configuration";
     public virtual string PermissionsState => "Permissions";
+    public virtual string KeywordsState => "Keywords";
     public virtual string PasswordState => "Locked";
     public virtual string UnzippingState => "Unzipping";
     public virtual string ZippedState => "Zipped";

@@ -26,6 +26,13 @@ public sealed class EarlierStateReferenceTests(NotesAppFactory app) : HistorySta
         Assert.Contains("<a href=\"/docs/a.md\">@titled$name</a> <a href=\"/docs/a.md\">./a.md$title</a></p>", body);
         Assert.DoesNotMatch(new Regex("class=\"reference(-not-found)?\""), body);
 
+        // Of the file itself, a section is a link too, and anything else ordinary text
+        Tree.File("docs/page.md", "# Then\n\nphone:: 1\n\n#phone #todo $title");
+        then = CommitNow();
+        Assert.Contains("<a href=\"/docs/page.md#phone\">#phone</a> #todo $title</p>", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/page.md?" + At(then))));
+        Tree.File("docs/page.md", "@secret");
+        then = CommitNow();
+
         // Whoever may read it has the keyword
         Assert.Contains("<a href=\"/vault/secret.md\">@secret</a></p>", await BodyOf(await Client.GetAsync(Users.Admin, "/docs/page.md?" + At(then))));
     }

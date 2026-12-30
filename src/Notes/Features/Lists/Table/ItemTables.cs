@@ -38,7 +38,7 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
             IReadOnlyList<ItemProblem> problems = checker.ProblemsOf(fields, definition);
             if (problems.Count > 0 && !tree.GetAccess(user, path, isDirectory: false).CanWrite)
                 problems = [];
-            MarkdownPage page = new(path, user, siteHost) { OnlyPutsLinesInPlace = true, Definition = asColumns };
+            MarkdownPage page = new(path, user, siteHost) { OnlyPutsLinesInPlace = true, Definition = asColumns, Fields = fields };
             rows[path] = new ItemRow(await CellsOfAsync(fields, columns, page), problems);
         }
         return new ItemTable(columns, rows);

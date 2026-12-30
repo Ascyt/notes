@@ -63,22 +63,13 @@ public sealed class KeywordSet
     /// <summary>Whether the text may mention one of them: false only if it doesn't. Quick, so that most texts needn't be parsed to find out.</summary>
     public bool MayBeIn(string text) => !IsEmpty && text.AsSpan().ContainsAny(_names);
 
-    /// <summary>
-    /// What the text (a keyword, maybe with a section or a variable after it) can mean, the longest name first: a <c>#</c> or <c>$</c> may be a
-    /// part of the name (<c>C#</c>), so which it is may depend on the reader.
-    /// </summary>
+    /// <summary>What the text (a keyword, maybe with a section or a variable after it) means, or null if it is none.</summary>
     /// <param name="isInBrackets">Whether it is written in angle brackets, which some keywords need.</param>
-    public IEnumerable<KeywordMeaning> MeaningsOf(string text, bool isInBrackets)
+    public KeywordMeaning? MeaningOf(string text, bool isInBrackets)
     {
-        List<(string Name, ReferencedPart Part)> readings = [(text, ReferencedPart.Whole)];
-        if (ReferenceVariables.Split(text) is (var before, { } variable))
-            readings.Add((before, new ReferencedPart("", variable)));
-        for (int end = text.LastIndexOf('#'); end > 0; end = text.LastIndexOf('#', end - 1))
-            readings.Add((text[..end], new ReferencedPart(text[end..])));
-
-        foreach ((string name, ReferencedPart part) in readings)
-            if (_byName.TryGetValue(name, out List<EntryKeyword>? all)
-                && (isInBrackets ? all : [.. all.Where(keyword => !keyword.RequireExplicitTag)]) is { Count: > 0 } counting)
-                yield return new KeywordMeaning(part, counting);
+        (string name, ReferencedPart part) = ReferencedPart.Split(text);
+        return _byName.TryGetValue(name, out List<EntryKeyword>? all)
+            && (isInBrackets ? all : [.. all.Where(keyword => !keyword.RequireExplicitTag)]) is { Count: > 0 } counting
+                ? new KeywordMeaning(part, counting) : null;
     }
 }

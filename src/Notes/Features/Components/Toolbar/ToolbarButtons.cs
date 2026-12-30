@@ -301,6 +301,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     public ToolbarButton ResetPermissions()
         => ResetConfig() with { Label = texts.ResetPermissions };
 
+    /// <summary>The same on the page of the keywords.</summary>
+    public ToolbarButton ResetKeywords()
+        => ResetConfig() with { Label = texts.ResetKeywords };
+
     /// <summary>The same on the page of a list's definition.</summary>
     public ToolbarButton ResetListDefinition()
         => ResetConfig() with { Label = texts.ResetListDefinition };

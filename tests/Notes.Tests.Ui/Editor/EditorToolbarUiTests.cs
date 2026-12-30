@@ -147,6 +147,12 @@ public sealed partial class EditorToolbarUiTests(UiFixture fixture) : UiTest(fix
         await Expect(help.GetByText("Ctrl+Z", new LocatorGetByTextOptions { Exact = true })).ToBeVisibleAsync();
         await Expect(help.GetByText("Ctrl+G", new LocatorGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
 
+        // What can be written is there to be opened
+        ILocator syntax = help.GetByText("@johndoe$title", new LocatorGetByTextOptions { Exact = true });
+        await Expect(syntax).ToBeHiddenAsync();
+        await help.Locator("summary").Nth(1).ClickAsync();
+        await Expect(syntax).ToBeVisibleAsync();
+
         await Page.Keyboard.PressAsync("Escape");
         await Expect(help).ToHaveCountAsync(0);
         await Expect(SimpleEditor).ToBeFocusedAsync();

@@ -78,7 +78,14 @@ public class KeywordsDialogTexts
 
     [NotForScripts]
     public virtual string CantBeEdited
-        => "The file with the keywords in this directory (.keywords.json) can't be read, so they don't count and can't be changed here. It has to be put right on the server.";
+        => "The file with the keywords in this directory (.keywords.json) can't be read, so they don't count and can't be changed here. An admin can put it right as text, on the page of the directory's keywords.";
+
+    /// <summary>On the page of the file as text, for who isn't shown one that isn't valid.</summary>
+    [NotForScripts]
+    public virtual string OnlyAdminsRepairIt => "Until it is valid again, only admins see it as text. What you may change can be put right in the dialog of the keywords.";
+
+    /// <summary>The link to the page with the file as text.</summary>
+    public virtual string AsText(bool canChange) => canChange ? "Edit as text" : "View as text";
 
     // The script's
 

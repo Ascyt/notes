@@ -10,7 +10,7 @@
         contents: string;
         defaultContents: string;
         schema: string;
-        /** Where Save sends the text: "?config" or "?perms" for those of the page's entry. */
+        /** Where Save sends the text: "?config", "?perms" or "?keywords" for those of the page's entry. */
         saveUrl: string;
         /** Said to who types, if the editor is read-only (there is no Save and no Reset then). */
         readOnlyMessage?: string | null;

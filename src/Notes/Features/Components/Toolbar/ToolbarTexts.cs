@@ -74,6 +74,7 @@ public class ToolbarTexts
     public virtual string ShowStateOfCommit => "Show the state of this commit";
     public virtual string ResetConfiguration => "Reset to the default configuration (only saved with Save)";
     public virtual string ResetPermissions => "Reset to the default permissions (only saved with Save)";
+    public virtual string ResetKeywords => "Remove all keywords and what is set about them (only saved with Save)";
     public virtual string MakeList => "Make this directory a list";
     public virtual string EditListDefinition => "Edit the definition of this list";
 

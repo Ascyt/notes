@@ -31,7 +31,7 @@ public sealed class KeywordsParserTests
             "default": { "recursive": true, "namePrefix": "@", "type": "link", "previewColor": null },
             "keywords": [{ "name": "team", "inherit": false, "type": "inplace", "title": "The team", "includeWhitespace": false,
                 "requireExplicitTag": true, "editorColor": "#1a7F37", "previewColor": "#000001" }]
-            """, ", \"keywords\": [{ \"name\": \"C#\" }, { \"name\": \"x\", \"title\": null }]").Value!;
+            """, ", \"keywords\": [{ \"name\": \"C+\" }, { \"name\": \"x\", \"title\": null }]").Value!;
 
         Assert.Equal([new KeywordSource(".", false), new KeywordSource("/people", true)], said.IncludeFrom);
         Assert.Equal(new KeywordDefault(true, "@", new KeywordStyle { Type = ReferenceType.Link, PreviewColor = new Written<KeywordColor?>(null) }), said.Default);
@@ -40,7 +40,7 @@ public sealed class KeywordsParserTests
             Type = ReferenceType.Inplace, Title = new Written<string?>("The team"), IncludeWhitespace = false, RequireExplicitTag = true,
             EditorColor = new KeywordColor(0x1a7f37), PreviewColor = new Written<KeywordColor?>(new KeywordColor(1))
         }), Assert.Single(said.Own));
-        Assert.Equal([new Keyword("C#", true, new KeywordStyle()), new Keyword("x", true, new KeywordStyle { Title = new Written<string?>(null) })],
+        Assert.Equal([new Keyword("C+", true, new KeywordStyle()), new Keyword("x", true, new KeywordStyle { Title = new Written<string?>(null) })],
             said.Of("a.md"));
     }
 
@@ -93,7 +93,9 @@ public sealed class KeywordsParserTests
 
     [Theory]
     [InlineData("@johndoe", true)]
-    [InlineData("C#", true)]
+    [InlineData("C#", false)]
+    [InlineData("#x", false)]
+    [InlineData("a$b", false)]
     [InlineData("john.doe", true)]
     [InlineData("_x~!&", true)]
     [InlineData("ü😀", true)]

@@ -1,6 +1,6 @@
 // The dialog of the keywords of an entry (_KeywordsModal.cshtml), from its button in the toolbar. Each of its parts has a small code editor,
 // whatever the option `editor` says: it completes and checks what is typed. (Only where the site left its script out, it is a text field.) Below
-// the keywords is how they are written in a file. Save sends the parts that were changed (POST ?keywords), and the server says what is wrong by
+// the keywords is how they are written in a file. Save sends the parts that were changed (POST ?keyword-parts), and the server says what is wrong by
 // the part it is in.
 (function () {
     interface KeywordsPart {
@@ -132,7 +132,7 @@
             let response: Response | undefined; // undefined: the server wasn't reached
             setButtonBusy(saveButton!, true);
             try {
-                response = await fetch(window.location.pathname + '?keywords', {
+                response = await fetch(window.location.pathname + '?keyword-parts', {
                     method: 'POST',
                     headers: {
                         'RequestVerificationToken': dialog.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value,

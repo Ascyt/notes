@@ -30,6 +30,9 @@ public sealed record _KeywordsModal
     public const string Styles = "Features/Keywords/Editing/_KeywordsModal.css";
     public const string Script = "Features/Keywords/Editing/_KeywordsModal.js";
 
+    /// <summary>The address of the entry.</summary>
+    public required string Address { get; init; }
+
     public required bool IsFile { get; init; }
 
     /// <summary>Whether nothing can be typed and saved.</summary>

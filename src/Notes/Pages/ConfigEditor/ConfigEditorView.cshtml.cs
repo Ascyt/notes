@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Configuration;
+using Notes.Features.Keywords.Editing;
 using Notes.Features.Permissions;
 
 namespace Notes.Pages.ConfigEditor;
@@ -12,9 +13,17 @@ namespace Notes.Pages.ConfigEditor;
 public sealed record ConfigEditorOptions(string MonacoPath, string Contents, string DefaultContents, string Schema, string SaveUrl,
     string? ReadOnlyMessage);
 
+/// <summary>What of an entry the page shows.</summary>
+public enum SettingsKind
+{
+    Configuration,
+    Permissions,
+    Keywords
+}
+
 /// <summary>
-/// The page that shows the configuration of a folder or a file (<c>?config</c>) to those who may open it, and edits it for those who may change
-/// it; and the one that edits its permissions (<c>?perms</c>) for admins.
+/// The page that shows the configuration of a folder or a file (<c>?config</c>) or its keywords (<c>?keywords</c>) to those who may open them,
+/// and edits them for those who may change them; and the one that edits its permissions (<c>?perms</c>) for admins.
 /// </summary>
 public class ConfigEditorView : PageModel
 {
@@ -22,8 +31,7 @@ public class ConfigEditorView : PageModel
     public const string Styles = "Pages/ConfigEditor/ConfigEditorView.css";
     public const string Script = "Pages/ConfigEditor/ConfigEditorView.js";
 
-    /// <summary>Whether it is about the permissions (otherwise the configuration).</summary>
-    public bool IsPermissions { get; init; }
+    public SettingsKind Kind { get; init; }
 
     public string VirtualPath { get; init; } = "";
 
@@ -55,5 +63,10 @@ public class ConfigEditorView : PageModel
 
     public ConfigEditorOptions EditorOptions(string monacoPath, string readOnlyMessage)
         => new(monacoPath, Contents, DefaultContents, Schema,
-            "?" + (IsPermissions ? PermsHandler.PermsParameter : ConfigHandler.ConfigParameter), IsReadOnly ? readOnlyMessage : null);
+            "?" + Kind switch
+            {
+                SettingsKind.Permissions => PermsHandler.PermsParameter,
+                SettingsKind.Keywords => KeywordsHandler.KeywordsParameter,
+                _ => ConfigHandler.ConfigParameter
+            }, IsReadOnly ? readOnlyMessage : null);
 }

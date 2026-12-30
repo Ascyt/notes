@@ -1,29 +1,55 @@
 @model Notes.Features.Editor.EditorHelp._EditorHelpModal
 @inject Notes.Features.Editor.EditorHelp.EditorHelpTexts Texts
 
-@* What the editor that is open can do, with its shortcuts. (The markup of Markdown is left to the buttons of the editor toolbar, which show it.) *@
+@* What the editor that is open can do, with its shortcuts, and what can be written into a Markdown file besides ordinary Markdown, which is
+   left to the buttons of the editor toolbar *@
 <modal id="editor-help-modal" title="@(Model.IsSimple ? Texts.SimpleEditorTitle : Texts.CodeEditorTitle)" title-icon="fa-regular fa-circle-question"
     close-label="@Texts.Close" large scrollable>
     <div class="modal-body">
-        @foreach (EditorHelpSection part in Model.SectionsOf(Texts))
+        <details class="editor-help-section" open>
+            <summary><h2 class="h5">@Texts.ShortcutsTitle</h2></summary>
+            @foreach (EditorHelpSection part in Model.SectionsOf(Texts))
+            {
+                <h3 class="h6">@part.Title</h3>
+                <table class="table table-sm editor-help-table">
+                    <tbody>
+                        @foreach (EditorHelpEntry entry in part.Entries)
+                        {
+                            <tr>
+                                <td>@entry.Does</td>
+                                <td>
+                                    @foreach (string keys in entry.Keys)
+                                    {
+                                        <kbd>@keys</kbd>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </details>
+        @foreach (SyntaxSection group in Model.SyntaxOf(Texts))
         {
-            <h2 class="h6">@part.Title</h2>
-            <table class="table table-sm editor-help-table">
-                <tbody>
-                    @foreach (EditorHelpEntry entry in part.Entries)
-                    {
-                        <tr>
-                            <td>@entry.Does</td>
-                            <td>
-                                @foreach (string keys in entry.Keys)
-                                {
-                                    <kbd>@keys</kbd>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <details class="editor-help-section">
+                <summary><h2 class="h5">@group.Title</h2></summary>
+                <table class="table table-sm editor-syntax-table">
+                    <tbody>
+                        @foreach (WrittenSyntax syntax in group.Entries)
+                        {
+                            <tr>
+                                <td>
+                                    @foreach (string written in syntax.Written)
+                                    {
+                                        <code>@written</code>
+                                    }
+                                </td>
+                                <td>@syntax.Does</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
         }
     </div>
     <modal-footer cancel-label="@Texts.Close"></modal-footer>

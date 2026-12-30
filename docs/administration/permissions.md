@@ -87,9 +87,9 @@ The two files don't need each other: a directory may have either, both or neithe
 - **In the configuration of a directory, entries of files are left out** that aren't listed for the user, that they may not read (also as a password locks them), or whose own configuration they may not open (for `configAllow`: edit). Saving leaves those entries as they are. If an entry that is shown has a password, and what is saved has no such entry at all, its password stays too: it is removed in the entry. So a list in a file's entry of `.perms.json` decides about its entry in the configuration, too.
 - The physical path below the editor is shown to admins only.
 
-`keywords` is about the [keywords](keywords.md) of the entry (the hash button), which nobody but admins may open unless it is given. It is independent of `config`: neither gives anything of the other. *Readonly* lets a user open the dialog and read everything in it, *allow* also change it. It needs `read` on the entry too. It is not about using keywords: those of an entry a user can read work in files, whatever these lists say.
+`keywords` is about the [keywords](keywords.md) of the entry (the hash button), which nobody but admins may open unless it is given. It is independent of `config`: neither gives anything of the other. *Readonly* lets a user open the dialog and [the file as text](keywords.md#the-file-as-text) and read everything in them, *allow* also change it. It needs `read` on the entry too. It is not about using keywords: those of an entry a user can read work in files, whatever these lists say.
 
-- **`keywordsAllow` on a directory** gives its own keywords, its `default` and its `includeFrom`. As with every list, it also counts for what is in the directory, unless something closer says otherwise.
+- **`keywordsAllow` on a directory** gives its own keywords, its `default` and its `includeFrom`. The keywords of a file in it need it on that file too: without, they are left out of [the file as text](keywords.md#the-file-as-text). As with every list, it also counts for what is in the directory, unless something closer says otherwise.
 - **`default` reaches further than the directory:** a new prefix renames the keywords of everything it applies to, also of entries whose keywords the user may not change.
 
 For a user, each of the six kinds is decided on its own:

@@ -8,7 +8,7 @@
 @inject Notes.Features.Editor.EditorTexts EditorTexts
 @inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 
-@* The configuration of a directory or file (?config) or its permissions (?perms), edited as the JSON they are saved as. It is an editor like
+@* The configuration of a directory or file (?config), its permissions (?perms) or its keywords (?keywords), edited as the JSON they are saved as. It is an editor like
    the one of a file, with Save, and a Reset that puts the default into it (neither for who may only see it). What is wrong with the text is
    told by the server when saving, and by the schema while typing. *@
 
@@ -18,7 +18,12 @@
     if (!Model.IsReadOnly)
     {
         toolbarButtons.Add(Buttons.Save());
-        toolbarButtons.Add(Model.IsPermissions ? Buttons.ResetPermissions() : Buttons.ResetConfig());
+        toolbarButtons.Add(Model.Kind switch
+        {
+            SettingsKind.Permissions => Buttons.ResetPermissions(),
+            SettingsKind.Keywords => Buttons.ResetKeywords(),
+            _ => Buttons.ResetConfig()
+        });
     }
     toolbarButtons.Add(Buttons.ZoomOut());
     toolbarButtons.Add(Buttons.ZoomIn());
@@ -36,10 +41,10 @@
 
 <p class="small text-secondary mb-2">
     @* Only what it is: what each setting means is below the editor, and in the schema's tooltips *@
-    <i class="fa-solid @(Model.IsPermissions ? "fa-user-shield" : "fa-gear")"></i>
-    @(Model.IsPermissions ? Texts.PermissionsOf(Model.IsFile) : Texts.ConfigurationOf(Model.IsFile))
-    @(Model.IsFile ? Texts.OfAFile(Model.IsPermissions) : Texts.OfADirectory)
-    @if (Model.IsPermissions)
+    <i class="fa-solid @(Model.Kind switch { SettingsKind.Permissions => "fa-user-shield", SettingsKind.Keywords => "fa-hashtag", _ => "fa-gear" })"></i>
+    @Texts.WhatItIs(Model.Kind, Model.IsFile)
+    @(Model.IsFile ? Texts.OfAFile(Model.Kind) : Texts.OfADirectory(Model.Kind))
+    @if (Model.Kind == SettingsKind.Permissions)
     {
         <text>@Texts.AdminsMayDoEverything</text>
     }
@@ -49,7 +54,7 @@
     }
     @if (Model.MayLeaveOutEntries)
     {
-        <text>@Texts.MayLeaveOutEntries</text>
+        <text>@Texts.MayLeaveOutEntries(Model.Kind)</text>
     }
 </p>
 

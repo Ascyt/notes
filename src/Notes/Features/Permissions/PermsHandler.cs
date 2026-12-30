@@ -36,7 +36,7 @@ public sealed class PermsHandler(FolderConfigStore store, PermsMigrator migrator
         string? shown = isFile && saved is not null ? ConfigText.GetFileBody(saved, Path.GetFileName(physicalPath)) : saved;
         return new ConfigEditorView
         {
-            IsPermissions = true,
+            Kind = SettingsKind.Permissions,
             VirtualPath = virtualPath,
             PhysicalPath = physicalPath,
             IsFile = isFile,

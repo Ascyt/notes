@@ -12,7 +12,7 @@ public sealed class KeywordsHistoryTests(NotesAppFactory app) : HistoryStateTest
         SetRoot(historyAllow: ["g:team"]);
         Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"])));
         DateTimeOffset before = CommitNow();
-        await AssertStatus(HttpStatusCode.OK, await Client.PostJsonAsync(Users.Alice, "/docs/a.md?keywords", new { keywords = "[{ \"name\": \"first\" }]" }));
+        await AssertStatus(HttpStatusCode.OK, await Client.PostJsonAsync(Users.Alice, "/docs/a.md?keyword-parts", new { keywords = "[{ \"name\": \"first\" }]" }));
         _ = CommitNow();
 
         using (Repository repository = new(History.GitDirectory))
@@ -28,7 +28,7 @@ public sealed class KeywordsHistoryTests(NotesAppFactory app) : HistoryStateTest
                 await AssertStatus(HttpStatusCode.OK, earlier);
                 Assert.DoesNotContain("keywords-button", await BodyOf(earlier));
                 Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(user, address + "?fragment=keywords&" + At(before))).StatusCode);
-                await AssertStatus(HttpStatusCode.BadRequest, await Client.PostJsonAsync(user, address + "?keywords&" + At(before), new { keywords = "" }));
+                await AssertStatus(HttpStatusCode.BadRequest, await Client.PostJsonAsync(user, address + "?keyword-parts&" + At(before), new { keywords = "" }));
             }
     }
 }

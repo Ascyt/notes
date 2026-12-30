@@ -43,6 +43,15 @@ public static partial class ConfigText
         return Hash().Replace(Encoding.UTF8.GetString(bytes), HiddenHash);
     }
 
+    /// <summary>The text without the entries of the files that are hidden (<see cref="TakeFile"/>).</summary>
+    public static string WithoutFiles(string text, Func<string, bool> isHidden)
+    {
+        foreach (string name in FileNames(text) ?? [])
+            if (isHidden(name) && TakeFile(text, name) is var (without, _))
+                text = without;
+        return text;
+    }
+
     /// <summary>
     /// The text without the entry of the file, and the entry itself, for <see cref="PutBackFile"/>. What belongs to it goes with it: the comment
     /// lines right above it, and one behind it on its line. Null if it has no entry.

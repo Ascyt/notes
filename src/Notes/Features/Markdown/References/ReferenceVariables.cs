@@ -21,10 +21,12 @@ public static class ReferenceVariables
 /// <param name="Variable">One of <see cref="ReferenceVariables.All"/>, or null.</param>
 public readonly record struct ReferencedPart(string Fragment, string? Variable = null)
 {
-    public static ReferencedPart Whole { get; } = new("");
+    /// <summary>What a reference to the file it is in names (<see cref="EntryReference.IsOwnPart(string)"/>).</summary>
+    public static ReferencedPart OfOwn(string written)
+        => written[0] == ReferenceVariables.Start ? new ReferencedPart("", written[1..]) : new ReferencedPart(written);
 
-    /// <summary>What a written path names, and the path without it.</summary>
-    public static (string Path, ReferencedPart Part) Split(string written)
+    /// <summary>What a written path or keyword names, and that without it.</summary>
+    public static (string Name, ReferencedPart Part) Split(string written)
     {
         (string path, string fragment) = EntryReference.SplitFragment(written);
         if (fragment != "")

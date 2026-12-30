@@ -158,6 +158,8 @@ internal sealed class ReferenceParser : InlineParser
         if (EntryReference.ParsePath(link.Url) is { } path)
             return path.Type is null ? null : path; // (a link as any other)
         (string keyword, ReferenceType? type) = EntryReference.SplitType(link.Url);
+        if (type is null && EntryReference.IsOwnPart(keyword))
+            return null; // (a link within the page)
         return keyword != "" && keywords?.Counts(link.Reference?.Span.Start ?? link.Span.Start, keyword, false) == true
             ? new EntryReference(keyword, type, IsKeyword: true) : null;
     }

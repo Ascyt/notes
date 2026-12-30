@@ -42,6 +42,17 @@ public static partial class ConfigText
     /// <summary>The text of a <c>.keywords.json</c> that was never written: it sets nothing.</summary>
     public static string DefaultKeywords(SemVersion version) => KeywordsText(version, _ => null, _ => [], []);
 
+    /// <summary>What the page of a single file starts with, where it has no keywords.</summary>
+    public static string DefaultKeywordsFileBody() => $"{{\n    \"{KeywordsParser.KeywordsKey}\": {EmptyList}\n}}\n";
+
+    /// <summary>
+    /// The text of a <c>.keywords.json</c> with the entry of the file replaced by the body (<see cref="GetFileBody"/>, as edited); without
+    /// keywords in it, the entry goes. Null if the text can't be edited.
+    /// </summary>
+    public static string? SetKeywordsFileBody(string text, string file, string body)
+        => GetProperty(body, KeywordsParser.KeywordsKey) is { } keywords && !IsEmptyList(keywords) ? SetFileBody(WithFiles(text), file, body)
+            : FileNames(text) is null ? text : RemoveFile(text, file);
+
     /// <param name="valueOf">The value of a part, its lines after the first indented for where it goes; null for one that isn't set.</param>
     /// <param name="ownComments">Lines (with their slashes) that go above a part.</param>
     /// <param name="files">The entries of <c>files</c>.</param>
@@ -76,7 +87,7 @@ public static partial class ConfigText
     }
 
     /// <summary>The text with an empty list of <c>files</c> if it has none (which it needn't), so that an entry can be put into it.</summary>
-    private static string WithFiles(string text)
+    internal static string WithFiles(string text)
         => GetProperty(text, ConfigParser.FilesKey) is null ? SetProperty(text, ConfigParser.FilesKey, EmptyList) ?? text : text;
 
     /// <summary>

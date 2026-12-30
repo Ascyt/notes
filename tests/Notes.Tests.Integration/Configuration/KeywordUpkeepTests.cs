@@ -16,7 +16,7 @@ public sealed class KeywordUpkeepTests(NotesAppFactory app) : PasswordTest(app)
     private string? EntryOfKeyword(string name)
     {
         KeywordIndex index = App.Services.GetRequiredService<KeywordIndex>();
-        return string.Join(' ', index.UsableIn("all").MeaningsOf(name, true).SelectMany(meaning => meaning.Keywords).Select(keyword => keyword.VirtualPath));
+        return string.Join(' ', (index.UsableIn("all").MeaningOf(name, true)?.Keywords ?? []).Select(keyword => keyword.VirtualPath));
     }
 
     private void TakeAllKeywords() => Tree.Keywords("all", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"/\", \"recursive\": true }]"));

@@ -5,7 +5,7 @@ A Markdown file can mention another entry, and show what is in it. There are two
 - **a keyword** that was given to it: `@johndoe` (see [Keywords](../administration/keywords.md));
 - **its path**: `./john.md`, `/people/john.md`.
 
-Both can name only a part of it: a [section or a field](#a-field-of-the-entry), `@johndoe#phone`, or [something about it](#something-about-the-entry), `@johndoe$title`.
+Both can name only a part of it: a [section or a field](#a-field-of-the-entry), `@johndoe#phone`, or [something about it](#something-about-the-entry), `@johndoe$title`. With nothing before it, `#phone` or `$title`, it is a part of [the file itself](#of-the-file-itself).
 
 ```markdown
 Ask @johndoe about /projects/garden.md before Friday.
@@ -83,8 +83,28 @@ So "Ask @johndoe$title before Friday" shows "Ask John Doe before Friday". It wor
 - It is still a reference to the entry, of the same [type](#the-three-types) as without it: the text opens the card, or is a link. With `:inplace` it is only text: `@johndoe$title:inplace`.
 - It wins over the title that a keyword or the field of a list [is given](../administration/keywords.md#giving-an-entry-keywords).
 - Where there is nothing to show (the size of a directory), it stays as it is written, and still leads to the entry; with `:inplace` it is red.
-- The names are written exactly like this, in small letters but for the `N` of `$fileName`. Any other `$` is an ordinary character of the path or the keyword. If a file is really called `notes$title`, its path is written `./notes%24title`; a keyword that is called so as a whole counts as that.
+- The names are written exactly like this, in small letters but for the `N` of `$fileName`. Any other `$` is an ordinary character of the path. If a file is really called `notes$title`, its path is written `./notes%24title`.
 - It can't follow a section: `./john.md#phone$title` is the section `phone$title`.
+
+### Of the file itself
+
+Without a keyword or a path before it, `#` and `$` are about the file they are written in. With the title "John Doe" and `phone:: +43 660 1234567` in it:
+
+| Written as | Shows |
+|---|---|
+| `Call me: #phone` | Call me: +43 660 1234567, as `./john.md#phone` does in `john.md`: with the card, and leading to the field |
+| `See #prices` | See #prices, which leads to that [section](viewing-and-editing.md#sections) of the file |
+| `$title was here` | John Doe was here. It is only text, as it would only lead to where the reader is. `$title:link` is a link |
+
+- **What the file doesn't have is ordinary text**, never red: `#todo` without a section of that name, `$5`, or `$created` where that isn't known. So a word like `#todo` becomes a reference once the file gets a heading "Todo".
+- **A heading needs a space after its `#`**, as in any Markdown: `# phone` is a heading, `#phone` a reference. `##phone` is neither.
+- The types work as for any other: `#phone:inplace`, `$modified:link`, `<#phone>`. In a link, they need one: `[call me](#phone:default)`, as `[call me](#phone)` is the ordinary link it always was.
+- A value and the title are those of the text as it is shown, also while it is being edited and not saved yet.
+- In a file that is put [in place](#in-place) in another, they stay about the file they are written in.
+- Three things are different elsewhere: in the [table of a list](lists.md#the-page-of-a-list), `#` only finds fields, no headings; in an [earlier state](#earlier-states), `$title` is ordinary text; and a field of the type [`reference`](../administration/lists.md#types) can't have either, as it is about another entry.
+- `$` also starts math. One of the names above that stands on its own counts as the name: `$size = 3$` isn't math, `${size} = 3$` is.
+
+**A file's own keyword does nothing in it.** In `john.md`, which has the keyword `@johndoe`, the text "@johndoe was here" stays as it is written, without a card or a link, and so do `@johndoe#phone`, `@johndoe$title` and `@johndoe:inplace`. If another entry has the same keyword, that one is meant there. The keyword of a directory works in the files in it, and a path to the file itself (`./john.md`) works as any other.
 
 ### Angle brackets
 
@@ -112,7 +132,8 @@ A backslash before it makes a reference ordinary text: `\@johndoe` shows "@johnd
 
 | Reference | Shown as |
 |---|---|
-| A keyword that isn't one here, or whose entry may not be read | The text as it is written, like any other |
+| A keyword that isn't one here, whose entry may not be read, or that is of the file itself | The text as it is written, like any other |
+| `#` or `$` of [the file itself](#of-the-file-itself) with something it doesn't have | The text as it is written, like any other |
 | A keyword that [two entries have](../administration/keywords.md#the-same-keyword-twice) | The text as it is written, in red |
 | `inplace` of a section that the file doesn't have, or of [something](#something-about-the-entry) the entry doesn't have | The text as it is written, in red. (`default` and `link` lead to the file) |
 | A path that leads nowhere, or to an entry that may not be read | The text as it is written, in red (of `[some text](./x.md:link)`, the "some text") |
@@ -179,11 +200,12 @@ While a reference is typed in the code editor, a list suggests how it can go on:
 
 | Typed | Suggested |
 |---|---|
-| `@` | The [keywords](../administration/keywords.md) that count in this file, with the title of their entry |
+| `@` | The [keywords](../administration/keywords.md) that count in this file, with the title of their entry. Not its own |
 | `./`, `../people/`, `/` | What is in that directory, with its title. After a directory is taken, what is in it follows |
 | `@johndoe#`, `./shop.md#` | The [fields](#a-field-of-the-entry) of the file with their values, and its [sections](viewing-and-editing.md#sections) |
 | `@johndoe$`, `./shop.md$` | What there is to show [about the entry](#something-about-the-entry), with what it is |
-| `@johndoe:`, `./shop.md:` | The [types](#the-three-types) |
+| `#`, `$` | The same of [the file itself](#of-the-file-itself). Not after a `#` at the start of a line, which mostly becomes a heading: there, Ctrl+Space opens the list |
+| `@johndoe:`, `./shop.md:`, `#phone:` | The [types](#the-three-types) |
 
 - Typing on narrows the list, also by the title: `@doe` finds `@johndoe`, whose entry is called "John Doe". Enter or Tab takes what is selected, Escape closes the list.
 - Right after one of these characters nothing is selected yet, so that Enter still starts a new line after "Ask @johndoe:". So it does where what is selected is written out already. The arrow keys select, and so does typing on.

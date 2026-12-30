@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Notes.Tests.Integration.Keywords;
 
 /// <summary>
-/// The dialog of the keywords of an entry (<c>?fragment=keywords</c>) and saving them (<c>POST ?keywords</c>): docs/administration/keywords.md,
+/// The dialog of the keywords of an entry (<c>?fragment=keywords</c>) and saving them (<c>POST ?keyword-parts</c>): docs/administration/keywords.md,
 /// The keywords button; security specification, Keywords.
 /// </summary>
 public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(app)
@@ -29,7 +29,7 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         => options.GetProperty("parts").EnumerateArray().Single(shown => shown.GetProperty("key").GetString() == part).GetProperty("text").GetString()!;
 
     private Task<HttpResponseMessage> SaveAsync(TestUser user, string address, params (string Part, string Text)[] parts)
-        => Client.PostJsonAsync(user, address + "?keywords", parts.ToDictionary(part => part.Part, part => part.Text));
+        => Client.PostJsonAsync(user, address + "?keyword-parts", parts.ToDictionary(part => part.Part, part => part.Text));
 
     private async Task<JsonElement> ProblemsAsync(TestUser user, string address, params (string Part, string Text)[] parts)
     {
@@ -126,7 +126,7 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         Assert.Contains("default.type", problems.GetProperty("default").GetString());
         Assert.Null(Tree.ReadKeywords("docs"));
         foreach (string body in new[] { "", "[]", "{ \"keywords\": null }", "{ \"keywords\": [] }", "{ \"files\": \"[]\" }" })
-            await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/docs?keywords", body));
+            await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Alice, "/docs?keyword-parts", body));
         Assert.Null(Tree.ReadKeywords("docs"));
     }
 

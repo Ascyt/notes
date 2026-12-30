@@ -1,15 +1,21 @@
 using System.Text.RegularExpressions;
 using Notes.Features.Keywords;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown.References;
 
 /// <summary>What a reference shows (docs/usage/references.md, The three types).</summary>
 public enum ReferenceType { Default, Link, Inplace }
 
-/// <summary>A reference to an entry, by its path or by a keyword it has, as it is written in a markdown file.</summary>
-/// <param name="Text">The path or the keyword, with its <c>#section</c> if it has one, without the type.</param>
+/// <summary>
+/// A reference to an entry, by its path or by a keyword it has, as it is written in a markdown file; or to a part of that file itself.
+/// </summary>
+/// <param name="Text">The path or the keyword, with its <c>#section</c> if it has one, without the type. Without either, only that.</param>
 /// <param name="Type">The type that is written after it, or null.</param>
-/// <param name="IsKeyword">Whether it is a keyword rather than a path.</param>
+/// <param name="IsKeyword">
+/// Whether it is a keyword rather than a path, or a part of the file itself (<see cref="IsOwnPart(string)"/>): what doesn't lead anywhere for the
+/// reader is ordinary text then.
+/// </param>
 /// <param name="IsInBrackets">Whether a keyword is written in angle brackets, which some need. (For a path it makes no difference, and isn't said.)</param>
 public sealed partial record EntryReference(string Text, ReferenceType? Type, bool IsKeyword = false, bool IsInBrackets = false)
 {
@@ -27,8 +33,24 @@ public sealed partial record EntryReference(string Text, ReferenceType? Type, bo
 
     public static bool MayContain(char c) => !char.IsWhiteSpace(c) && c != '\0' && !NeverInPath.Contains(c);
 
-    /// <summary>What the reference is written as in a file of the directory.</summary>
-    public WrittenReference In(string directory) => new(directory, Text, IsKeyword, IsInBrackets);
+    /// <summary>What the reference is written as in the file.</summary>
+    public WrittenReference In(SourceFile file) => new(file.Directory, Text, IsKeyword, IsInBrackets) { File = IsKeyword ? file.Path : null };
+
+    /// <summary>What a part of the file itself starts with.</summary>
+    public static IReadOnlyList<char> OwnPartStarts { get; } = ['#', ReferenceVariables.Start];
+
+    /// <summary>
+    /// Whether the text names a part of the file it is in: a section or a field (<c>#phone</c>), or something about it (<c>$title</c>). Whether
+    /// the file has it is another question. No keyword has one of these characters.
+    /// </summary>
+    public static bool IsOwnPart(string text)
+        => text is ['#', not '#', ..] ? text.All(MayContain) : text is [ReferenceVariables.Start, ..] && ReferenceVariables.All.Contains(text[1..]);
+
+    /// <summary>Whether the text may name parts of itself: false only if it doesn't. As <see cref="MayPathsBeIn"/> for paths.</summary>
+    public static bool MayOwnPartsBeIn(string markdown) => OwnPartCandidate().IsMatch(markdown);
+
+    [GeneratedRegex(@"(?<![\w/.#$])(?:#[^\s#]|\$[a-zA-Z])")]
+    private static partial Regex OwnPartCandidate();
 
     /// <summary>The type written after a path or a keyword (null for none), and what is before it.</summary>
     public static (string Text, ReferenceType? Type) SplitType(string text)
@@ -59,9 +81,7 @@ public sealed partial record EntryReference(string Text, ReferenceType? Type, bo
         if (ParsePath(text) is { } path)
             return text.All(MayContain) ? path : null;
         (string keyword, ReferenceType? type) = SplitType(text);
-        // (A section may follow. What a keyword starts with may be a # as well.)
-        int section = keyword.IndexOf('#', Math.Min(1, keyword.Length));
-        return KeywordNames.IsValid(section < 0 ? keyword : keyword[..section]) ? new EntryReference(keyword, type, IsKeyword: true, isInBrackets) : null;
+        return KeywordNames.IsValid(ReferencedPart.Split(keyword).Name) ? new EntryReference(keyword, type, IsKeyword: true, isInBrackets) : null;
     }
 
     /// <summary>

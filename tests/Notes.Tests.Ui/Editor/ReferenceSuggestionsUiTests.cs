@@ -52,6 +52,31 @@ public sealed class ReferenceSuggestionsUiTests(UiFixture fixture) : UiTest(fixt
     }
 
     [Fact]
+    public async Task What_the_file_itself_has_is_suggested_but_not_where_a_heading_starts()
+    {
+        await OpenEditorAsync("# Me\n\nphone:: 12\n\n");
+        await Page.Keyboard.TypeAsync("Call #");
+        await Expect(Suggested.First).ToBeVisibleAsync();
+        await Page.Keyboard.TypeAsync("ph");
+        await Expect(Selected).ToContainTextAsync("#phone");
+        await Page.Keyboard.PressAsync("Tab");
+        await Page.Keyboard.TypeAsync(" of $");
+        await Expect(Suggested.First).ToBeVisibleAsync();
+        await Page.Keyboard.TypeAsync("ti");
+        await Expect(Selected).ToContainTextAsync("$title");
+        await Page.Keyboard.PressAsync("Tab");
+        Assert.EndsWith("Call #phone of $title", await TextAsync());
+
+        // Asked for, they are there too
+        await Page.Keyboard.PressAsync("Enter");
+        await Page.Keyboard.TypeAsync("#");
+        await Page.WaitForTimeoutAsync(700);
+        await Expect(Suggested).ToHaveCountAsync(0);
+        await Page.Keyboard.PressAsync("Control+Space");
+        await Expect(Suggested.First).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task A_path_goes_on_after_a_directory_was_taken()
     {
         await OpenEditorAsync();

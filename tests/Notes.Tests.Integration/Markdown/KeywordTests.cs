@@ -48,25 +48,27 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     {
         Tree.File("docs/price.md", "12 €\n");
         Tree.File("docs/unit.md", "kg");
+        Tree.File("docs/b.md", "b");
         Keywords("docs", "", ("price.md", Keyword("PRICE", ", \"type\": \"inplace\"")), ("unit.md", Keyword("unit", ", \"type\": \"inplace\", \"includeWhitespace\": false")),
-            ("a.md", Keyword("first", ", \"type\": \"link\", \"title\": \"The first\"")), ("page.md", Keyword("tagged", ", \"requireExplicitTag\": true")));
+            ("a.md", Keyword("first", ", \"type\": \"link\", \"title\": \"The first\"")), ("b.md", Keyword("tagged", ", \"requireExplicitTag\": true")));
 
         Assert.Equal("<p>It costs 12 €, not 12 €.</p>", await ShownAsync("It costs PRICE, not <PRICE>."));
         Assert.Equal($"<p>5kgand{Card("/docs/unit.md", "unit")}more</p>", await ShownAsync("5 unit and unit:default more"));
         Assert.Equal($"<p>{Link("/docs/a.md", "The first")}, {Link("/docs/a.md", "text")}</p>", await ShownAsync("first, [text](first)"));
-        Assert.Equal($"<p>tagged {Card("/docs/page.md", "tagged")}</p>", await ShownAsync("tagged <tagged>"));
+        Assert.Equal($"<p>tagged {Card("/docs/b.md", "tagged")}</p>", await ShownAsync("tagged <tagged>"));
     }
 
     [Fact]
     public async Task A_color_is_that_of_the_link_or_card_but_not_of_what_is_put_in_place()
     {
         Tree.File("docs/price.md", "12 €\n");
+        Tree.File("docs/b.md", "b");
         Keywords("docs", "\"default\": { \"previewColor\": \"#c2185b\" }", ("price.md", Keyword("PRICE", ", \"type\": \"inplace\"")),
-            ("a.md", Keyword("first")), ("page.md", Keyword("plain", ", \"previewColor\": null")));
+            ("a.md", Keyword("first")), ("b.md", Keyword("plain", ", \"previewColor\": null")));
 
         string style = Regex.Match(await ShownAsync("PRICE:link"), " style=\"[^\"]*\"").Value;
         Assert.Contains("#c2185b", style);
-        Assert.Equal($"<p>12 €, <a href=\"/docs/a.md\"{style} class=\"reference reference-colored\">first</a>, {Card("/docs/page.md", "plain")}</p>",
+        Assert.Equal($"<p>12 €, <a href=\"/docs/a.md\"{style} class=\"reference reference-colored\">first</a>, {Card("/docs/b.md", "plain")}</p>",
             await ShownAsync("PRICE, first, plain"));
     }
 

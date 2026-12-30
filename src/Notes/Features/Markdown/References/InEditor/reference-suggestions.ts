@@ -17,7 +17,6 @@
         switch (typed) {
             case '/': return /^\.{0,2}\/(?!\/)/.test(text);
             case '#': return !text.startsWith('##');
-            case '$': return text.length > 1;
             case ':': return text.length > 1 && !text.endsWith('::');
             default: return true;
         }
@@ -66,6 +65,10 @@
                 async provideCompletionItems(model, position, context, cancelled) {
                     const written = writtenBefore(model.getLineContent(position.lineNumber).slice(0, position.column - 1));
                     if (model !== editor.getModel() || (context.triggerCharacter && !mayGoOn(written, context.triggerCharacter)) || isInBlock(model, position))
+                        return null;
+
+                    // (A # at the start of a line is mostly that of a heading: nothing opens by itself there)
+                    if (context.triggerCharacter === '#' && written === '#' && position.column === 2)
                         return null;
 
                     const asking = new AbortController();

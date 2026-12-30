@@ -12,6 +12,7 @@ using Notes.Features.HistoryViewing;
 using Notes.Features.HistoryViewing.Changes;
 using Notes.Features.HistoryViewing.Requests;
 using Notes.Features.HistoryViewing.Views;
+using Notes.Features.Keywords.Editing;
 using Notes.Features.Lists;
 using Notes.Features.Lists.Table;
 using Notes.Features.Markdown.CommonMark;
@@ -49,6 +50,7 @@ public sealed class IndexModel(Config config,
     EntryActions actions,
     ConfigHandler configHandler,
     PermsHandler permsHandler,
+    KeywordsHandler keywordsHandler,
     ConfigTexts configTexts,
     HistoryRequests historyRequests,
     HistoryButtons historyButtons,
@@ -207,6 +209,7 @@ public sealed class IndexModel(Config config,
         ActionChoice<IEntryGetAction> choice = actions.Choose<IEntryGetAction>(Request.Query);
         bool asksForConfig = Request.Query.ContainsKey(ConfigHandler.ConfigParameter);
         bool asksForPerms = Request.Query.ContainsKey(PermsHandler.PermsParameter);
+        bool asksForKeywords = Request.Query.ContainsKey(KeywordsHandler.KeywordsParameter);
         bool asksForPreferences = Request.Query.ContainsKey(Features.Preferences.Editing.PreferencesHandler.PreferencesParameter);
         bool asksForListDefinition = Request.Query.ContainsKey(ListDefinitionHandler.DefinitionParameter);
         int views = EntryViews.CountIn(Request.Query);
@@ -231,14 +234,16 @@ public sealed class IndexModel(Config config,
         if (TakeAddressOptions(PhysicalPath) is { } refusedOptions)
             return refusedOptions;
 
-        if (asksForConfig || asksForPerms)
+        if (asksForConfig || asksForPerms || asksForKeywords)
         {
-            if (Refusal(asksForConfig ? AccessNeeded.SeesConfiguration : AccessNeeded.ManagesPermissions, forChange: false) is { } refused)
+            AccessNeeded needed = asksForConfig ? AccessNeeded.SeesConfiguration : asksForPerms ? AccessNeeded.ManagesPermissions : AccessNeeded.SeesKeywords;
+            if (Refusal(needed, forChange: false) is { } refused)
                 return refused;
             SetPageOptions(PhysicalPath);
             ConfigEditor = asksForConfig
                 ? configHandler.CreateView(User, VirtualPath, PhysicalPath)
-                : permsHandler.CreateView(VirtualPath, PhysicalPath);
+                : asksForPerms ? permsHandler.CreateView(VirtualPath, PhysicalPath)
+                : keywordsHandler.CreateView(User, VirtualPath, PhysicalPath);
             return Page();
         }
 
@@ -509,6 +514,7 @@ public sealed class IndexModel(Config config,
             ConfigAccess.Read => StatusCode(StatusCodes.Status403Forbidden, configTexts.ReadOnly),
             _ => Missing(forChange)
         },
+        AccessNeeded.SeesKeywords => tree.GetKeywordsAccess(User, PhysicalPath) >= KeywordsAccess.Read ? null : Missing(forChange),
         AccessNeeded.ChangesKeywords => tree.GetKeywordsAccess(User, PhysicalPath) switch
         {
             KeywordsAccess.ReadAndWrite => null,

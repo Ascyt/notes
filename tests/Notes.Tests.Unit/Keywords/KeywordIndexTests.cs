@@ -27,8 +27,7 @@ public sealed class KeywordIndexTests : IDisposable
 
     /// <summary>"keyword=entry" for each that files in the directory can use, sorted.</summary>
     private string UsableIn(string directory, params string[] names)
-        => string.Join(' ', names.SelectMany(name => _index.UsableIn(directory).MeaningsOf(name, true).Where(meaning => meaning.Part.Fragment == "")
-            .SelectMany(meaning => meaning.Keywords)).Select(keyword => $"{keyword.Name}=/{keyword.VirtualPath}").Order(StringComparer.Ordinal));
+        => string.Join(' ', names.SelectMany(name => _index.UsableIn(directory).MeaningOf(name, true)?.Keywords ?? []).Select(keyword => $"{keyword.Name}=/{keyword.VirtualPath}").Order(StringComparer.Ordinal));
 
     [Fact]
     public void Without_a_list_it_is_those_of_the_own_directory()
@@ -78,7 +77,7 @@ public sealed class KeywordIndexTests : IDisposable
         Assert.Equal("alone=/family/relatives/pets john.cat=/family/relatives/pets/cat.md john.doe.something=/family/relatives/pets own=/family",
             UsableIn("", "john.doe.something", "john.cat", "own", "alone", "something", "john.doe.cat", "john.own"));
 
-        EntryKeyword Only(string name) => Assert.Single(Assert.Single(_index.UsableIn("").MeaningsOf(name, false)).Keywords);
+        EntryKeyword Only(string name) => Assert.Single(_index.UsableIn("").MeaningOf(name, false)!.Value.Keywords);
         Assert.Equal((ReferenceType.Inplace, "T"), (Only("john.doe.something").Type, Only("john.doe.something").Title));
         Assert.Equal((ReferenceType.Link, null), (Only("john.cat").Type, Only("john.cat").Title));
         Assert.Equal((ReferenceType.Default, null), (Only("alone").Type, Only("alone").Title));
@@ -97,8 +96,8 @@ public sealed class KeywordIndexTests : IDisposable
     {
         Keywords("docs", $"\"default\": {{ \"namePrefix\": \"{new string('p', 200)}\" }}", ("a.md", Named(new string('n', 55)) + "," + Named(new string('n', 56))));
 
-        Assert.Single(_index.UsableIn("docs").MeaningsOf(new string('p', 200) + new string('n', 55), false));
-        Assert.Empty(_index.UsableIn("docs").MeaningsOf(new string('p', 200) + new string('n', 56), false));
+        Assert.NotNull(_index.UsableIn("docs").MeaningOf(new string('p', 200) + new string('n', 55), false));
+        Assert.Null(_index.UsableIn("docs").MeaningOf(new string('p', 200) + new string('n', 56), false));
     }
 
     [Fact]
@@ -122,15 +121,17 @@ public sealed class KeywordIndexTests : IDisposable
     }
 
     [Fact]
-    public void A_text_means_the_longest_name_first()
+    public void A_text_means_a_name_and_maybe_a_part_of_its_entry()
     {
-        Keywords("docs", "", ("a.md", Named("C#")), ("b.md", Named("C")), ("c.md", Named("tag", ", \"requireExplicitTag\": true")));
+        Keywords("docs", "", ("b.md", Named("C")), ("c.md", Named("tag", ", \"requireExplicitTag\": true")));
         KeywordSet set = _index.UsableIn("docs");
 
-        Assert.Equal([("docs/a.md", "#x"), ("docs/b.md", "##x")], set.MeaningsOf("C##x", false).Select(meaning => (meaning.Keywords[0].VirtualPath, meaning.Part.Fragment)));
-        Assert.Empty(set.MeaningsOf("c", false)); // (case matters)
-        Assert.Empty(set.MeaningsOf("tag", false));
-        Assert.Single(set.MeaningsOf("tag", true));
+        Assert.Equal(new ReferencedPart("#x"), set.MeaningOf("C#x", false)!.Value.Part);
+        Assert.Equal(new ReferencedPart("", "title"), set.MeaningOf("C$title", false)!.Value.Part);
+        Assert.Null(set.MeaningOf("C$other", false));
+        Assert.Null(set.MeaningOf("c", false)); // (case matters)
+        Assert.Null(set.MeaningOf("tag", false));
+        Assert.NotNull(set.MeaningOf("tag", true));
         Assert.True(set.MayBeIn("some C text"));
         Assert.False(set.MayBeIn("some c text"));
     }

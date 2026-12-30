@@ -66,11 +66,11 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
         string readOnly = await BodyOf(await Client.GetAsync(Users.Bob, "/docs?fragment=create-other"));
         Assert.Contains("id=\"create-other-modal\"", readOnly);
         Assert.Contains("id=\"create-redirect-only-for-me-reason\"", readOnly);
-        Assert.Contains("data-disabled-reason", readOnly);
+        Assert.Matches("data-disabled-reason=\"[^\"]", readOnly);
 
         string admin = await BodyOf(await Client.GetAsync(Users.Admin, "/docs?fragment=create-other"));
         Assert.DoesNotContain("id=\"create-redirect-only-for-me-reason\"", admin);
-        Assert.DoesNotContain("data-disabled-reason", admin);
+        Assert.DoesNotMatch("data-disabled-reason=\"[^\"]", admin); // (an empty one is none)
 
         await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=create-other"));
         Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Alice, "/vault?fragment=create-other")).StatusCode);
@@ -87,6 +87,13 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
         string simple = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md?fragment=editor-help&editor=simple")));
         Assert.Contains("Ctrl+Z<", simple);
         Assert.DoesNotContain("Ctrl+G<", simple);
+
+        // What can be written into a Markdown file is in both, with every name after a $
+        foreach (string help in new[] { code, simple })
+            foreach (string variable in Notes.Features.Markdown.References.ReferenceVariables.All)
+                Assert.Contains("@johndoe$" + variable + "<", help);
+        _ = Tree.File("docs/data.json", "{}");
+        Assert.DoesNotContain("@johndoe", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/data.json?fragment=editor-help&editor=code")));
 
         // Bob may only read it
         string readOnly = WebUtility.HtmlDecode(await BodyOf(await Client.GetAsync(Users.Bob, "/docs/a.md?fragment=editor-help&editor=code")));

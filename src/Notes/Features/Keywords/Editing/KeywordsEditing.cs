@@ -4,6 +4,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Configuration;
+using Notes.Features.Helpers;
 using Notes.Features.History;
 
 namespace Notes.Features.Keywords.Editing;
@@ -49,6 +50,7 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
             parts.Add(new KeywordsPart(KeywordsParser.DefaultKey, AppliedDefaultText.Of(applies), Schema: null, Problem: null, Skeleton: null));
         return new _KeywordsModal
         {
+            Address = VirtualPaths.ToAddress(locations.ToVirtualPath(physicalPath)),
             IsFile = file is not null,
             IsReadOnly = !canBeEdited || tree.GetKeywordsAccess(user, physicalPath) != KeywordsAccess.ReadAndWrite,
             Warning = WarningOf(user, directory, canBeEdited),
@@ -81,7 +83,9 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
         return WarningOf(user, directory, canBeEdited: true);
     }
 
-    private string? WarningOf(ClaimsPrincipal user, string directory, bool canBeEdited)
+    /// <summary>The same for a directory.</summary>
+    /// <param name="canBeEdited">Whether its file is one whose parts can be read and changed (<see cref="ConfigText.HasKeywordsParts"/>).</param>
+    public string? WarningOf(ClaimsPrincipal user, string directory, bool canBeEdited)
     {
         IReadOnlyList<string> errors = store.Get(directory).KeywordsErrors;
         if (errors.Count == 0 && canBeEdited)

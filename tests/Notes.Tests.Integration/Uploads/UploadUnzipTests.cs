@@ -119,6 +119,21 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
     }
 
     [Fact]
+    public async Task Keywords_never_come_in_not_even_for_who_may_change_them()
+    {
+        Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"])));
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, (".keywords.json", Cfg.Keywords("\"keywords\": [{ \"name\": \"@in\" }]")), ("a.md", "A"),
+            ("sub/.keywords.json", Cfg.Keywords("\"keywords\": [{ \"name\": \"@in\" }]")), ("sub/b.md", "B"));
+
+        JsonNode ended = await UploadAndUnzipAsync("with-keywords.zip", archive);
+
+        Assert.Equal(2, (int)ended["leftOut"]!);
+        Assert.Equal("B", Tree.Read("docs/with-keywords/sub/b.md"));
+        Assert.Null(Tree.ReadKeywords("docs/with-keywords"));
+        Assert.Null(Tree.ReadKeywords("docs/with-keywords/sub"));
+    }
+
+    [Fact]
     public async Task One_folder_around_all_of_it_is_left_out()
     {
         byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("photos/a.md", "A"), ("photos/deeper/b.md", "B"));

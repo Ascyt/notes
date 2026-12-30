@@ -133,4 +133,4 @@ The clipboard of a directory opens the [definition](../administration/lists.md) 
 
 ## Keywords
 
-The hash next to it (or `k`) opens the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory: the names that other files can mention it by. For a directory, it also has what its keywords have in common, and whose keywords its files can use. It is there for whoever the permissions let see the keywords.
+The hash next to it (or `k`) opens the [keywords](../administration/keywords.md#the-keywords-button) of the file or directory: the names that other files can mention it by. For a directory, it also has what its keywords have in common, and whose keywords its files can use. The dialog leads on to [the file they are written in](../administration/keywords.md#the-file-as-text), as text. It is there for whoever the permissions let see the keywords.

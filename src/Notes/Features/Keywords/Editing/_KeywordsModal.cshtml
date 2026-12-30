@@ -64,6 +64,9 @@
         <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
     </div>
     <modal-footer cancel-label="@Texts.Close">
+        @* (What isn't saved in the dialog is asked about on leaving the page) *@
+        <a class="btn btn-outline-secondary me-auto order-first" data-as-text href="@(Model.Address)?@Notes.Features.Keywords.Editing.KeywordsHandler.KeywordsParameter"><i
+            class="fa-solid fa-code"></i> @Texts.AsText(!Model.IsReadOnly)</a>
         @if (!Model.IsReadOnly)
         {
             <button type="button" class="btn btn-primary" data-save key="^s">@Texts.Save</button>

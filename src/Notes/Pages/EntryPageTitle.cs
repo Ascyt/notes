@@ -1,4 +1,5 @@
 using Notes.Features.HistoryViewing.Requests;
+using Notes.Pages.ConfigEditor;
 using Notes.Pages.Shared.AppLayout;
 
 namespace Notes.Pages;
@@ -33,7 +34,12 @@ public static class EntryPageTitle
         if (page.PasswordPrompt is not null)
             return texts.PasswordState;
         if (page.ConfigEditor is not null)
-            return page.ConfigEditor.IsPermissions ? texts.PermissionsState : texts.ConfigurationState;
+            return page.ConfigEditor.Kind switch
+            {
+                SettingsKind.Permissions => texts.PermissionsState,
+                SettingsKind.Keywords => texts.KeywordsState,
+                _ => texts.ConfigurationState
+            };
         // (In UTC as the address has it; the card of the earlier state puts it into the browser's time zone, _EarlierStateCard.ts)
         if (page.EarlierStateCard is { } earlier)
             return texts.EarlierState(EarlierStateTime.Format(earlier.Time), earlier.ShowsChanges);

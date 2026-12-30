@@ -21,10 +21,7 @@ public sealed class ConfigForUsers(AccessTree tree, IPathService paths, ConfigTe
         if (tree.CanManageConfiguration(user))
             return text;
         ConfigAccess access = tree.GetConfigAccess(user, folder);
-        foreach (string name in ConfigText.FileNames(text) ?? [])
-            if (!MaySee(user, folder, name, access) && ConfigText.TakeFile(text, name) is var (without, _))
-                text = without;
-        return WithoutHashes(access, text);
+        return WithoutHashes(access, ConfigText.WithoutFiles(text, name => !MaySee(user, folder, name, access)));
     }
 
     /// <summary>The text of the configuration of a single file (its entry without the name) as the user, who may open it, is shown it.</summary>

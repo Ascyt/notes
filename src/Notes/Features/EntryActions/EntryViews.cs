@@ -1,4 +1,5 @@
 using Notes.Features.Configuration;
+using Notes.Features.Keywords.Editing;
 using Notes.Features.Lists;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Permissions;
@@ -13,7 +14,7 @@ namespace Notes.Features.EntryActions;
 public static class EntryViews
 {
     /// <summary>The views about the entry as it is now, which an earlier state doesn't have.</summary>
-    private static readonly string[] OnlyOfNow = [ConfigHandler.ConfigParameter, PermsHandler.PermsParameter,
+    private static readonly string[] OnlyOfNow = [ConfigHandler.ConfigParameter, PermsHandler.PermsParameter, KeywordsHandler.KeywordsParameter,
         PreferencesHandler.PreferencesParameter, ListDefinitionHandler.DefinitionParameter];
 
     private static readonly string[] All = [.. OnlyOfNow, MarkdownTranslation.Parameter];

@@ -2,13 +2,14 @@ using System.Diagnostics;
 using Notes.Features.Keywords;
 using Notes.Features.Markdown;
 using Notes.Features.Markdown.References;
+using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Tests.Unit.Markdown;
 
 /// <summary>How keywords are written in a markdown file, and how they are shown (docs/usage/references.md).</summary>
 public sealed class KeywordReferenceTests
 {
-    private static readonly string[] Known = ["@john", "word", "_under_", "C#", "&co", "👍", "twice", "john.md", "www.x.com", "red"];
+    private static readonly string[] Known = ["@john", "word", "_under_", "C+", "&co", "👍", "twice", "john.md", "www.x.com", "red"];
 
     private static readonly KeywordsInText Keywords = new([.. Known.Select(name => name[0]).Distinct()], (_, text, _) => Known.Any(name => text == name || text.StartsWith(name + "#")));
 
@@ -16,7 +17,7 @@ public sealed class KeywordReferenceTests
         => [.. MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), keywords ?? Keywords).References.Select(found => found.Reference)];
 
     private static string Render(string markdown, KeywordDisplay? display = null)
-        => MarkdownRenderer.Render(markdown, "notes.example", references: In(markdown).Distinct().ToDictionary(reference => reference.In(""),
+        => MarkdownRenderer.Render(markdown, "notes.example", references: In(markdown).Distinct().ToDictionary(reference => reference.In(new SourceFile("", null)),
             reference => reference.Text == "red" ? null
                 : new ReferenceTarget("/to", "shown.md") { Keyword = reference.IsKeyword ? display ?? new KeywordDisplay(ReferenceType.Default, null, true) : null })).Html.Trim();
 
@@ -32,7 +33,7 @@ public sealed class KeywordReferenceTests
     [InlineData("< @john >s", "{@john}s")]
     [InlineData("a word in it", "a {word} in it")]
     [InlineData("_under_ too", "{_under_} too")]
-    [InlineData("in C# and C##part", "in {C#} and {C##part}")]
+    [InlineData("in C+ and C+#part", "in {C+} and {C+#part}")]
     [InlineData("&co 👍", "{&amp;co} {👍}")]
     [InlineData("www.x.com", "{www.x.com}")]
     [InlineData("\\\\@john", "\\{@john}")]
@@ -97,6 +98,29 @@ public sealed class KeywordReferenceTests
             { [new WrittenReference("", "other", true)] = null }).Html);
         Assert.Contains("<em>under</em>", MarkdownRenderer.Render(Markdown, "h").Html);
     }
+
+    [Theory]
+    [InlineData("#phone", true)]
+    [InlineData("#way-there", true)]
+    [InlineData("$title", true)]
+    [InlineData("$fileName", true)]
+    [InlineData("#", false)]
+    [InlineData("##phone", false)]
+    [InlineData("$", false)]
+    [InlineData("$filename", false)]
+    [InlineData("$5", false)]
+    [InlineData("title", false)]
+    public void A_part_of_the_file_itself_starts_with_its_sign(string text, bool isOwnPart)
+    {
+        Assert.Equal(isOwnPart, EntryReference.IsOwnPart(text));
+        // (The quick look before never misses one)
+        Assert.True(!isOwnPart || EntryReference.MayOwnPartsBeIn($"a <{text}> b"));
+        Assert.True(!isOwnPart || EntryReference.MayOwnPartsBeIn(text));
+    }
+
+    [Theory]
+    [InlineData("# phone\n\n## Way there\n\n[x](./a.md#phone) @john#phone @john$title costs 5$ and $5")]
+    public void An_ordinary_text_has_none(string markdown) => Assert.False(EntryReference.MayOwnPartsBeIn(markdown));
 
     [Fact]
     public void One_that_several_entries_have_is_red()

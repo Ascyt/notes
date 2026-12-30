@@ -44,6 +44,24 @@ public sealed class ReferenceSuggestionTests(NotesAppFactory app) : PasswordTest
     }
 
     [Fact]
+    public async Task What_the_file_itself_has_is_found_without_a_name_before_it()
+    {
+        AddPeople();
+        _ = Tree.File("docs/me.md", "# Me\n\nphone:: 12\n\n## Way there\n");
+        Tree.Keywords("docs", Cfg.Keywords("", ("me.md", """{ "name": "@me" }"""), ("a.md", """{ "name": "@a" }""")));
+        async Task<string[]> Of(string written) => [.. (await AskAsync(written, page: "docs/me.md")).Suggestions.Select(found => written[..found.Start] + found.Text)];
+
+        Assert.Contains("#phone", await Of("#"));
+        Assert.Contains("<#way-there", await Of("<#wa"));
+        Assert.Contains("$title", await Of("$"));
+        Assert.Contains("<$modified", await Of("<$mod"));
+        Assert.Equal(["#phone:default", "#phone:link", "#phone:inplace"], (await Of("#phone:")).OrderBy(text => text.Length == 14 ? text == "#phone:default" ? 0 : 2 : text == "#phone:link" ? 1 : 2));
+
+        // Its own keyword isn't one there
+        Assert.Equal(["@a"], await Of("@"));
+    }
+
+    [Fact]
     public async Task A_path_goes_on_with_what_is_in_the_directory()
     {
         AddPeople();

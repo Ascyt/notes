@@ -12,7 +12,8 @@ namespace Notes.Features.Markdown.References;
 
 /// <summary>A text with the files in it that its references put there.</summary>
 /// <param name="WithoutSection">The references to a section that the file they lead to doesn't have.</param>
-public sealed record StitchedText(MarkdownSource Source, IReadOnlySet<WrittenReference> WithoutSection);
+/// <param name="Parts">What each of the files has in it that it may mention itself, by their virtual paths.</param>
+public sealed record StitchedText(MarkdownSource Source, IReadOnlySet<WrittenReference> WithoutSection, IReadOnlyDictionary<string, FileParts> Parts);
 
 /// <summary>
 /// Puts the files that a text has references of the type <c>inplace</c> to into it, before it is rendered (docs/usage/references.md, In
@@ -31,7 +32,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         Stitching stitching = new(this, resolver, items, limits, ReadAsync, page, find, Encoding.UTF8.GetByteCount(source.Text));
         if (!await stitching.AddPageAsync(source))
             return null;
-        return new StitchedText(stitching.HasFiles ? stitching.ToSource(source.Parts[0].File) : source, stitching.WithoutSection);
+        return new StitchedText(stitching.HasFiles ? stitching.ToSource(source.Parts[0].File) : source, stitching.WithoutSection, stitching.Parts);
     }
 
     /// <summary>Whether the reference may be one that a file is put in the place of, as far as can be told without knowing where it leads.</summary>
@@ -88,7 +89,10 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         private int _filesIn, _tried;
         private TimeSpan _took = TimeSpan.Zero;
 
+        private readonly Dictionary<string, FileParts> _fileParts = new(StringComparer.OrdinalIgnoreCase);
+
         public bool HasFiles => _filesIn > 0;
+        public IReadOnlyDictionary<string, FileParts> Parts => _fileParts;
         public IReadOnlySet<WrittenReference> WithoutSection => _withoutSection;
 
         public MarkdownSource ToSource(SourceFile file)
@@ -97,8 +101,13 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         /// <summary>Adds the text of the page's file, with what is put in place in it. False if finding that takes too long.</summary>
         public Task<bool> AddPageAsync(MarkdownSource source)
         {
-            _texts[page.PhysicalPath] = source.Text;
-            return AddAsync(page.PhysicalPath, source.Text, source.Parts[0].File, new SectionExtent(0, source.Text.Length), []);
+            SourceFile file = source.Parts[0].File;
+            // (A text of only some fields isn't the file, which may still be put in: it is known by no path)
+            string path = page.Fields is null ? page.PhysicalPath : "";
+            _texts[path] = source.Text;
+            if (page.Fields is { } fields && file.Path is not null)
+                _fileParts[file.Path] = FileParts.OfFields(fields);
+            return AddAsync(path, source.Text, source.Parts[0].File, new SectionExtent(0, source.Text.Length), []);
         }
 
         /// <summary>Adds a part of the text of a file, with what is put in place in it. False if finding that takes too long.</summary>
@@ -118,7 +127,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
             adder.Skip(extent.Start);
             foreach (FoundReference reference in wanted)
             {
-                WrittenReference written = reference.Reference.In(file.Directory);
+                WrittenReference written = reference.Reference.In(file);
                 IReadOnlyList<Opened> opened = [.. around, new Opened(physicalPath, reference.Start)];
                 if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile, Variable: null } target
                     || !IsInplace(reference, target, file.Directory, out bool isValue, out KeywordColor? color)
@@ -249,8 +258,10 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         {
             if (_found.TryGetValue(physicalPath, out ReferencesFound? known))
                 return known;
-            ReferencesFound found = _found[physicalPath] = await find(new MarkdownSource(text, file.Directory));
+            ReferencesFound found = _found[physicalPath] = await find(new MarkdownSource(text, file with { Address = null }));
             _took += found.Took;
+            if (file.Path is not null)
+                _ = _fileParts.TryAdd(file.Path, FileParts.Of(text, found));
             return found.TookTooLong || _took > MarkdownPreviews.MostTime ? null : found;
         }
 
@@ -268,11 +279,11 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         /// <summary>Finds where the references lead, as many as are looked up of one text (<see cref="MarkdownPreviews.MostPaths"/>).</summary>
         private void LookUp(IReadOnlyList<FoundReference> references, SourceFile file)
         {
-            List<WrittenReference> paths = [.. references.Select(reference => reference.Reference.In(file.Directory)).Distinct()
-                .Where(path => !_targets.ContainsKey(path)).Take(MarkdownPreviews.MostPaths - _targets.Count)];
+            List<WrittenReference> paths = [.. references.Select(reference => reference.Reference.In(file)).Distinct()
+                .Where(path => !_targets.ContainsKey(path) && !FileParts.AreMissing(path, _fileParts)).Take(MarkdownPreviews.MostPaths - _targets.Count)];
             if (paths.Count == 0)
                 return;
-            foreach ((WrittenReference path, ReferenceTarget? target) in resolver.Resolve(paths, page))
+            foreach ((WrittenReference path, ReferenceTarget? target) in resolver.Resolve(paths, page, _fileParts))
                 _targets[path] = target;
         }
 

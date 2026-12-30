@@ -18,6 +18,9 @@ public class _EditorHelpModal : PageModel
         => texts.Sections.Select(section => section with { Entries = [.. section.Entries.Where(entry => IsFor(entry.For))] })
             .Where(section => section.Entries.Count > 0);
 
+    /// <summary>What can be written into the file besides ordinary Markdown.</summary>
+    public IReadOnlyList<SyntaxSection> SyntaxOf(EditorHelpTexts texts) => IsMarkdown ? texts.Syntax : [];
+
     private bool IsFor(HelpFor target)
         => target.HasFlag(IsSimple ? HelpFor.SimpleEditor : HelpFor.CodeEditor)
             && (CanWrite || !target.HasFlag(HelpFor.Writing))

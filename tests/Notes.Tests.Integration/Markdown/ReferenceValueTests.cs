@@ -72,10 +72,10 @@ public sealed class ReferenceValueTests : PasswordTest
     {
         Tree.File("docs/US$prices.md", "x");
         Tree.File("docs/odd$title", "x");
-        Tree.Keywords("docs", Cfg.Keywords("", ("a.md", """{ "name": "@a" }, { "name": "@cash$size" }""")));
+        Tree.Keywords("docs", Cfg.Keywords("", ("a.md", """{ "name": "@a" }""")));
 
         Assert.Equal($"{Card("/docs/US$prices.md", "./US$prices.md")} {Card("/docs/US$prices.md", "US$prices")} {Link("/docs/odd$title", "./odd%24title")} "
-            + $"{Card("/docs/a.md", "@cash$size")} {Red("./a.md$nothing")} @a$nothing", (await ShownAsync(
+            + $"@cash$size {Red("./a.md$nothing")} @a$nothing", (await ShownAsync(
             "./US$prices.md ./US$prices.md$name ./odd%24title @cash$size ./a.md$nothing @a$nothing")).Replace("%24", "$").Replace("./odd$title<", "./odd%24title<"));
         // Nor do two of them make math
         Assert.DoesNotContain("class=\"math\"", await ShownAsync("./a.md$name and ./a.md$name, @other$title and @other$title"));

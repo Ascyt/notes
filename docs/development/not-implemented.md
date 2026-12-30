@@ -34,7 +34,7 @@ Specified in [References in files](../usage/references.md), [Keywords](../admini
 - [Keywords](../administration/keywords.md) with all of their settings. They are in [`.keywords.json`](../administration/keywords.md), and what an old configuration has of them moves there.
 - What the app does for keywords by itself: keywords of what is [moved or copied](../administration/keywords.md#copying-moving-archiving).
 - Files put in place (`./a.md:inplace`), and sections of them (`./a.md#prices:inplace`).
-- [The value of a field](../usage/references.md#a-field-of-the-entry) (`@johndoe#phone`) and [something about the entry](../usage/references.md#something-about-the-entry) (`@johndoe$title`).
+- [The value of a field](../usage/references.md#a-field-of-the-entry) (`@johndoe#phone`) and [something about the entry](../usage/references.md#something-about-the-entry) (`@johndoe$title`), also [of the file itself](../usage/references.md#of-the-file-itself) (`#phone`, `$title`).
 - The [card](../usage/references.md#the-card) of a reference.
 - Their colors [in both editors](../usage/references.md#in-the-editors), and [suggestions](../usage/references.md#suggestions) in the code editor.
 
@@ -45,7 +45,7 @@ Specified in [Fields](../usage/fields.md), [Lists](../usage/lists.md), [The defi
 - **Fields** in every Markdown file (how they are written and shown, as sections, in Markdown for elsewhere, and in the editors).
 - **The definition** of a list (`.listdef.json`, `?listdef`) with all of its types and properties, fields that are taken from another list, and items that follow a change of it. Titles, descriptions and values by their types in the rendered items, items in place inside of others, new items, and the notice of an item that doesn't follow the definition.
 - **The permissions** of the keywords (`keywordsAllow`, `keywordsReadonly`, `keywordsDeny`), with the version 1.1.0 of `.perms.json` that copies them from the `config` lists.
-- **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog (`?fragment=keywords`, `?keywords`).
+- **[The keywords button](../administration/keywords.md#the-keywords-button)** and its dialog (`?fragment=keywords`, `?keyword-parts`), and [the file as text](../administration/keywords.md#the-file-as-text) (`?keywords`).
 - **The table** of the items, with their values kept in memory, the order by a field (`ordering.by` with `field:`), and the part **Lists** in the listing.
 
 Not specified yet, only kept in mind:

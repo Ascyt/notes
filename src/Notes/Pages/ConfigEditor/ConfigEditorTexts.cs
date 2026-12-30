@@ -8,16 +8,21 @@ public class ConfigEditorTexts
 {
     public virtual string RenameDisabled => "Leave this page to rename it.";
 
-    public virtual string ConfigurationOf(bool isFile)
-        => isFile ? "Configuration of this file: its password and options." : "Configuration of this directory: its password, options, archive and history.";
+    public virtual string WhatItIs(SettingsKind kind, bool isFile) => (kind, isFile) switch
+    {
+        (SettingsKind.Permissions, true) => "Permissions of this file: who may do what with it.",
+        (SettingsKind.Permissions, false) => "Permissions of this directory: who may do what with it.",
+        (SettingsKind.Keywords, true) => "Keywords of this file: names that Markdown files can mention it by.",
+        (SettingsKind.Keywords, false) => "Keywords of this directory and of the files in it: names that Markdown files can mention them by.",
+        (_, true) => "Configuration of this file: its password and options.",
+        (_, false) => "Configuration of this directory: its password, options, archive and history."
+    };
 
-    public virtual string PermissionsOf(bool isFile)
-        => isFile ? "Permissions of this file: who may do what with it." : "Permissions of this directory: who may do what with it.";
+    public virtual string OfAFile(SettingsKind kind)
+        => $"This file's entry in the {NameOf(kind)} of its folder, without the name.";
 
-    public virtual string OfAFile(bool isPermissions)
-        => $"This file's entry in the {(isPermissions ? "permissions" : "configuration")} of its folder, without the name.";
-
-    public virtual string OfADirectory => "Also applies to everything in this directory, unless set otherwise there.";
+    public virtual string OfADirectory(SettingsKind kind)
+        => kind == SettingsKind.Keywords ? "" : "Also applies to everything in this directory, unless set otherwise there.";
     public virtual string AdminsMayDoEverything => "Admins may always do everything.";
     public virtual string OnDisk => "On disk:";
 
@@ -25,8 +30,15 @@ public class ConfigEditorTexts
     public virtual string IsReadOnly => "You may see it, but not change it.";
 
     /// <summary>For everyone but admins, whether something is left out or not.</summary>
-    public virtual string MayLeaveOutEntries
-        => "Files that you can't see, or whose configuration you can't open, aren't in it, and stay as they are when it is saved.";
+    public virtual string MayLeaveOutEntries(SettingsKind kind)
+        => $"Files that you can't see, or whose {NameOf(kind)} you can't open, aren't in it, and stay as they are when it is saved.";
+
+    protected virtual string NameOf(SettingsKind kind) => kind switch
+    {
+        SettingsKind.Permissions => "permissions",
+        SettingsKind.Keywords => "keywords",
+        _ => "configuration"
+    };
 
     // The script's
 

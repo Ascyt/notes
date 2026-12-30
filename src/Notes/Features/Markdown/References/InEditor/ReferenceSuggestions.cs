@@ -5,6 +5,7 @@ using Notes.Features.Editor.Live;
 using Notes.Features.Helpers;
 using Notes.Features.Keywords;
 using Notes.Features.Listing;
+using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Runner;
 
@@ -39,10 +40,11 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
 
     private const string LinkStart = "](";
     private static readonly SuggestedReferences None = new([]);
+    private static readonly IReadOnlyDictionary<string, FileParts> NoParts = new Dictionary<string, FileParts>();
 
     /// <summary>What is written of a reference, and where.</summary>
     /// <param name="TextStart">Where it starts in what was sent: after the bracket it is in, if any.</param>
-    private sealed record Typed(string Text, int TextStart, bool IsInBrackets, bool IsInLink, string Directory, MarkdownPage Page);
+    private sealed record Typed(string Text, int TextStart, bool IsInBrackets, bool IsInLink, SourceFile File, MarkdownPage Page);
 
     /// <param name="written">What is before the cursor, from the last whitespace on, starting with the <c>&lt;</c> or <c>](</c> it is in, if any.</param>
     public async Task<SuggestedReferences> ForAsync(string written, MarkdownPage page)
@@ -51,12 +53,14 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
             return None;
         bool isInBrackets = written.StartsWith('<'), isInLink = written.StartsWith(LinkStart, StringComparison.Ordinal);
         int start = isInBrackets ? 1 : isInLink ? LinkStart.Length : 0;
-        Typed typed = new(written[start..], start, isInBrackets, isInLink, resolver.DirectoryOf(page.PhysicalPath), page);
+        Typed typed = new(written[start..], start, isInBrackets, isInLink, resolver.PageFileOf(page.PhysicalPath), page);
+        if (typed.Text is ['#' or ReferenceVariables.Start, ..])
+            return new SuggestedReferences(await OwnPartsOfAsync(typed));
 
         // From the end: the type, then what of the entry is meant, then which entry
         int nameStart = typed.Text.LastIndexOf('/') + 1;
         int colon = typed.Text.LastIndexOf(':'), dollar = typed.Text.LastIndexOf('$');
-        int hash = typed.Text.LastIndexOf('#'); // (the name of a keyword may have one as well)
+        int hash = typed.Text.IndexOf('#');
         if (colon > nameStart && TargetOf(typed, typed.Text[..colon]) is { } typedTarget)
             return new SuggestedReferences(TypesOf(typedTarget, start + colon));
         if (hash > 0 && TargetOf(typed, typed.Text[..hash]) is { } sectioned)
@@ -67,6 +71,16 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
             ? entries with { Suggestions = [.. VariablesOf(typed, described, start + dollar), .. entries.Suggestions] } : entries;
     }
 
+    /// <summary>What there is of the file itself, after nothing but a <c>#</c> or <c>$</c> and maybe more of it.</summary>
+    private async Task<IReadOnlyList<ReferenceSuggestion>> OwnPartsOfAsync(Typed typed)
+    {
+        ReferenceTarget file = new("", typed.Page.PhysicalPath) { EntryPath = typed.File.Path, IsOpen = true };
+        int colon = typed.Text.LastIndexOf(':');
+        return colon > 0 ? EntryReference.IsOwnPart(typed.Text[..colon]) ? TypesOf(file, typed.TextStart + colon) : []
+            : typed.Text[0] == '#' ? await SectionsOfAsync(typed, file, typed.TextStart)
+            : typed.IsInLink ? [] : [.. VariablesOf(typed, file, typed.TextStart)];
+    }
+
     private static bool IsPath(string text)
         => text.StartsWith("./", StringComparison.Ordinal) || text.StartsWith("../", StringComparison.Ordinal)
             || (text.StartsWith('/') && !text.StartsWith("//", StringComparison.Ordinal));
@@ -75,8 +89,8 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
     private ReferenceTarget? TargetOf(Typed typed, string text)
     {
         bool isPath = IsPath(text);
-        WrittenReference written = new(typed.Directory, text, IsKeyword: !isPath, IsInBrackets: !isPath && typed.IsInBrackets);
-        return resolver.Resolve([written], typed.Page).GetValueOrDefault(written) is { IsOpen: true, EntryPath: not null } target ? target : null;
+        WrittenReference written = new EntryReference(text, null, IsKeyword: !isPath, IsInBrackets: !isPath && typed.IsInBrackets).In(typed.File);
+        return resolver.Resolve([written], typed.Page, NoParts).GetValueOrDefault(written) is { IsOpen: true, EntryPath: not null } target ? target : null;
     }
 
     private static List<ReferenceSuggestion> TypesOf(ReferenceTarget target, int start)
@@ -95,7 +109,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         if (paths.FindEntries([target.EntryPath!])[0] is not FileInfo file || !MarkdownTitles.IsMarkdown(file.Name)
             || await documents.CurrentTextOfAsync(file.FullName) is not { } text)
             return [];
-        IEnumerable<string> names = (await previews.SectionsInAsync(text, resolver.DirectoryOf(file.FullName))).Where(CanBeWritten);
+        IEnumerable<string> names = (await previews.SectionsInAsync(text, resolver.PageFileOf(file.FullName))).Where(CanBeWritten);
         // (The fields come first: they have a value to show)
         return [.. names.Select(name => new ReferenceSuggestion(start, "#" + name, SuggestionKind.Section,
             values.ValueOf(typed.Page.Reader, file, target.EntryPath!, new ReferencedPart("#" + name))))
@@ -110,7 +124,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
     /// <summary>What is in the directory that is written.</summary>
     private SuggestedReferences EntriesFor(Typed typed, int nameStart)
     {
-        if (EntryReference.NamesOf(typed.Text[..nameStart], typed.Directory) is not { } names)
+        if (EntryReference.NamesOf(typed.Text[..nameStart], typed.File.Directory) is not { } names)
             return None;
         string name = typed.Text[nameStart..], decoded = Uri.UnescapeDataString(name);
         List<ReferenceSuggestion> found = [.. runner.OpenableIn(typed.Page.Reader, string.Join('/', names))
@@ -126,7 +140,8 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         List<ReferenceSuggestion> found = [];
         int lookedUp = 0;
         // (Those with it in their names first, so that they are found also where there are too many to look up all of them)
-        IEnumerable<IReadOnlyList<EntryKeyword>> usable = keywords.UsableIn(typed.Directory).ByName
+        IEnumerable<IReadOnlyList<EntryKeyword>> usable = keywords.UsableIn(typed.File.Directory).ByName
+            .Where(same => same.Any(keyword => !string.Equals(keyword.VirtualPath, typed.File.Path, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(same => !Has(same[0].Name, typed.Text)).ThenBy(same => same[0].Name, StringComparer.OrdinalIgnoreCase);
         foreach (IReadOnlyList<EntryKeyword>[] some in usable.Chunk(MostSuggestions))
         {
@@ -154,8 +169,8 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         if (same.Count > 1)
         {
             // (Which of them it means, if it is only one for the user)
-            WrittenReference written = new(typed.Directory, same[0].Name, IsKeyword: true, IsInBrackets: typed.IsInBrackets || needsBrackets);
-            entry = resolver.Resolve([written], typed.Page).GetValueOrDefault(written) is { IsOpen: true, EntryPath: { } path } ? paths.FindEntries([path])[0] : null;
+            WrittenReference written = new EntryReference(same[0].Name, null, IsKeyword: true, IsInBrackets: typed.IsInBrackets || needsBrackets).In(typed.File);
+            entry = resolver.Resolve([written], typed.Page, NoParts).GetValueOrDefault(written) is { IsOpen: true, EntryPath: { } path } ? paths.FindEntries([path])[0] : null;
         }
         if (entry is null || !tree.CanOpen(typed.Page.Reader, entry) || !tree.IsReachedFrom(typed.Page.Reader, entry.FullName, locations.Root.PhysicalPath))
             return null;
