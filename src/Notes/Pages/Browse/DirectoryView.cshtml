@@ -163,7 +163,13 @@
             @if (!Model.IsReadOnly)
             {
                 <partial name="/Features/Components/Create/_CreateButton.cshtml"
-                    model="new _CreateButton { IsFile = true, IsItem = true, DisabledReason = Model.CreateDeniedReason }"/>
+                    model="new _CreateButton
+                    {
+                        IsFile = true,
+                        IsItem = true,
+                        IsBelowOthers = kind != groups[0] || Model.HasPinned,
+                        DisabledReason = Model.CreateDeniedReason
+                    }"/>
             }
             @* It can be wider than the page, so it scrolls by itself. What is in the values is completed by the scripts of a rendered file. *@
             @if (Model.Items.Length > 0)

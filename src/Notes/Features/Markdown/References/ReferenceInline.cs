@@ -5,6 +5,13 @@ using Notes.Features.Lists.Fields;
 
 namespace Notes.Features.Markdown.References;
 
+/// <summary>The start of a keyword that a backslash makes ordinary text: the backslash, which isn't shown, and the character after it.</summary>
+internal sealed class EscapedKeywordInline : LiteralInline
+{
+    /// <summary>The reference it would be without the backslash.</summary>
+    public required EntryReference Reference { get; init; }
+}
+
 /// <summary>
 /// A reference in the text of a markdown file. What it shows is inside it, so that whatever only looks for the text (the id of a heading, the
 /// description of an image) finds it.

@@ -10,8 +10,8 @@
 @* Disabled like the toolbar buttons (site.ts): it says why on hover and when it is clicked, and does nothing else *@
 @if (Model.IsItem)
 {
-    @* Above the table of a list, whose main action it is *@
-    <form method="post" class="mb-2">
+    @* Above the table of a list, whose main action it is. As far from what is above it as the head of another table is (its margin and padding) *@
+    <form method="post" class="@(Model.IsBelowOthers ? "mt-4" : "") mb-2">
         <button type="submit" formaction="@action" class="btn btn-sm btn-primary" key="@key" action-label="" disabled-reason="@Model.DisabledReason">
             <i class="fa-solid fa-plus"></i> @Texts.NewItem
         </button>

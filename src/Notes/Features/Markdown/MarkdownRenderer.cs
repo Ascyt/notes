@@ -210,7 +210,7 @@ public static class MarkdownRenderer
         MarkdownSections.MakeNamesUnique(document);
         FieldsBlock.Group(document);
         ItemValues.ShowByType(document, source, lists);
-        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, keywords))
+        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, markdown, keywords).References)
         {
             ReferenceTarget? target = null;
             SourceFile file = source.PartAt(reference.TextPosition).File;
@@ -263,26 +263,27 @@ public static class MarkdownRenderer
     }
 
     /// <inheritdoc cref="ReferencesIn(MarkdownSource, TimeSpan, KeywordsInText?)"/>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyList<EscapedKeyword> Escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
         ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null) => ReferencesIn(new MarkdownSource(markdown), mostTime, keywords);
 
-    /// <summary>The references and the sections of the text.</summary>
+    /// <summary>The references and the sections of the text, and the keywords in it that a backslash makes ordinary text.</summary>
     /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyList<EscapedKeyword> Escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
         ReferencesIn(MarkdownSource source, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
         string markdown = source.Text;
         MarkdownDocument document = Parse(source, PipelineFor(keywords), keywords, time);
         MarkdownSections.MakeNamesUnique(document);
-        return ([.. ReferenceParser.ReferencesOf(document, keywords).Select(reference =>
+        (List<ReferenceInline> references, List<EscapedKeyword> escaped) = ReferenceParser.ReferencesOf(document, markdown, keywords);
+        return ([.. references.Select(reference =>
         {
             (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
             return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
                 !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference, markdown));
-        })], MarkdownSections.Of(document, markdown));
+        })], escaped, MarkdownSections.Of(document, markdown));
     }
 
     private static FieldAround? FieldAround(ReferenceInline reference, string markdown)

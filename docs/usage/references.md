@@ -126,7 +126,17 @@ A link to a path, `[some text](./john.md)`, is the ordinary link it always was, 
 
 ### Writing it as text
 
-A backslash before it makes a reference ordinary text: `\@johndoe` shows "@johndoe". Two show a backslash and then the reference: `\\@johndoe`.
+A backslash before it makes a reference ordinary text, whatever it starts with:
+
+| Written as | Shows |
+|---|---|
+| `\@johndoe` | @johndoe |
+| `\garden`, with the keyword `garden` | garden |
+| `\<@johndoe>`, `<\@johndoe>` | <@johndoe> |
+| `[some text](\john.md)`, with the keyword `john.md` | An ordinary link, to the `john.md` in the same directory |
+| `\\@johndoe` | A backslash, and then the reference |
+
+Before a letter, a digit or an emoji, a backslash is ordinary text in Markdown. It is only left out before a keyword that counts there for who reads the file: `\garden` stays as it is written where `garden` is no keyword, or only one of the file itself.
 
 ## What isn't found
 

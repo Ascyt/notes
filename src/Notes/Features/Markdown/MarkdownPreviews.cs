@@ -107,7 +107,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             }
             if (found.TookTooLong)
                 return null;
-            if (found.References.Count > 0)
+            if (found.References.Count > 0 || found.Escaped.Count > 0)
             {
                 Dictionary<WrittenReference, ReferenceTarget?> targets = TargetsOf(found, source, withoutSection, parts, page);
                 // The fields of lists show a reference by the title of the entry
@@ -140,8 +140,9 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     /// <param name="withoutSection">Those to a section that the file they lead to doesn't have.</param>
     private Dictionary<WrittenReference, ReferenceTarget?> TargetsOf(ReferencesFound found, MarkdownSource source,
         IReadOnlySet<WrittenReference> withoutSection, IReadOnlyDictionary<string, FileParts> parts, MarkdownPage page)
-        => resolver!.Resolve([.. found.References
-            .Select(reference => reference.Reference.In(source.PartAt(reference.TextPosition).File))
+        => resolver!.Resolve([.. found.References.Select(reference => (reference.Reference, reference.TextPosition))
+            .Concat(found.Escaped.Select(escaped => (escaped.Reference, escaped.TextPosition)))
+            .Select(written => written.Reference.In(source.PartAt(written.TextPosition).File))
             .Distinct().Where(written => !FileParts.AreMissing(written, parts)).Take(MostPaths)], page, parts)
             .ToDictionary(target => target.Key, target => withoutSection.Contains(target.Key) && target.Value is not null
                 ? target.Value with { LacksSection = true } : target.Value);
@@ -196,10 +197,13 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
         long started = Stopwatch.GetTimestamp();
         try
         {
-            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
+            (IReadOnlyList<FoundReference> references, IReadOnlyList<EscapedKeyword> escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
                 = MarkdownRenderer.ReferencesIn(source, MostTime, keywords);
             bool mentionsItself = references.Any(found => found.Reference is { IsKeyword: true, Text: ['#', ..] });
-            return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started)) { Fields = mentionsItself ? FieldValue.AllIn(source.Text) : [] };
+            return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started))
+            {
+                Escaped = escaped, Fields = mentionsItself ? FieldValue.AllIn(source.Text) : []
+            };
         }
         catch (RenderingTookTooLongException)
         {

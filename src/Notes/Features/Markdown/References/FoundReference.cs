@@ -47,6 +47,13 @@ public sealed record FileParts(Func<string, bool> HasSection, IReadOnlyList<Fiel
 public sealed record FoundReference(EntryReference Reference, int TextPosition, int Start, int End, int SpaceBefore, int SpaceAfter, bool CanBeReplaced,
     FieldAround? Field = null);
 
+/// <summary>
+/// A keyword that a backslash makes ordinary text, where Markdown itself wouldn't leave out the backslash. Whether the reader sees it depends on
+/// whether the keyword counts for them, so it is looked up as a reference is.
+/// </summary>
+/// <param name="TextPosition">Where it is written in the text.</param>
+public sealed record EscapedKeyword(EntryReference Reference, int TextPosition);
+
 /// <summary>The field that a reference is in.</summary>
 /// <param name="Value">What is in the field, or the start of it, which is enough to tell its type.</param>
 /// <param name="IsWhole">Whether the reference is all of the value.</param>
@@ -59,6 +66,9 @@ public sealed record FieldAround(FieldValue Value, bool IsWhole);
 public sealed record ReferencesFound(IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections,
     TimeSpan Took, bool TookTooLong = false)
 {
+    /// <summary>The keywords in it that are ordinary text, but have to be looked up.</summary>
+    public IReadOnlyList<EscapedKeyword> Escaped { get; init; } = [];
+
     /// <summary>The fields of the text, only looked for if it mentions a section of its own.</summary>
     public IReadOnlyList<FieldValue> Fields { get; init; } = [];
 

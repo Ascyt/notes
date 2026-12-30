@@ -42,6 +42,17 @@ public sealed class CommonMarkTests
     [InlineData("<javascript:alert(1)>", "\\<javascript:alert(1)>")]
     public void Text_and_marks(string markdown, string expected) => Assert.Equal(expected, Translate(markdown));
 
+    [Fact]
+    public void A_backslash_that_makes_a_keyword_ordinary_text_goes_where_it_would_be_shown()
+    {
+        Dictionary<WrittenReference, ReferenceTarget?> references = new()
+        {
+            [new WrittenReference("docs", "word", IsKeyword: true)] = null, [new WrittenReference("docs", "@john", IsKeyword: true)] = null
+        };
+
+        Assert.Equal("a word \\@john \\other [x](https://notes.example/docs/word)", Translate("a \\word \\@john \\other [x](\\word)", references));
+    }
+
     [Theory]
     [InlineData(". a\n. b\n. c", "1. a\n2. b\n3. c")]
     [InlineData("5. a\n. b", "5. a\n6. b")]

@@ -10,6 +10,9 @@ public class _CreateButton : PageModel
     /// <summary>Whether the file is an item of a list, and called so: a button that stands out, above the table.</summary>
     public bool IsItem { get; init; }
 
+    /// <summary>Whether other entries are above the button of an item, which it is kept apart from.</summary>
+    public bool IsBelowOthers { get; init; }
+
     /// <summary>Why nothing can be created here, or null if it can.</summary>
     public string? DisabledReason { get; init; }
 

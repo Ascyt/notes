@@ -288,7 +288,7 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
             case EmojiInline emoji: // (which is a literal, too)
                 _edits.Replace(start, end, emoji.Content.ToString());
                 break;
-            case FieldAsTextInline: // (its backslash means nothing there)
+            case FieldAsTextInline or EscapedKeywordInline: // (its backslash means nothing there)
                 _edits.Delete(start, start + 1);
                 KeepHtmlAsText(start + 1, end);
                 break;

@@ -59,6 +59,21 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task A_backslash_makes_it_text_and_is_only_left_out_where_the_keyword_counts()
+    {
+        Tree.File("docs/b.md", "b");
+        Keywords("docs", "\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/vault\" }]", ("b.md", Keyword("garden")), ("page.md", Keyword("own")));
+        Keywords("vault", "", ("secret.md", Keyword("hidden")));
+
+        // (Alone, and with others)
+        Assert.Equal("<p>garden</p>", await ShownAsync("\\garden"));
+        Assert.Equal($"<p>garden, {Card("/docs/b.md", "garden")}, <a href=\"garden\">x</a></p>", await ShownAsync("\\garden, garden, [x](\\garden)"));
+        // Of one that leads nowhere for the reader, nothing is told
+        Assert.Equal("<p>\\own \\hidden \\nothing</p>", await ShownAsync("\\own \\hidden \\nothing"));
+        Assert.Equal("<p>hidden</p>", await ShownAsync("\\hidden", Users.Admin));
+    }
+
+    [Fact]
     public async Task A_color_is_that_of_the_link_or_card_but_not_of_what_is_put_in_place()
     {
         Tree.File("docs/price.md", "12 €\n");
