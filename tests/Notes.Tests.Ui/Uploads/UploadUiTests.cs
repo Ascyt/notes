@@ -51,6 +51,46 @@ public sealed class UploadUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
         Assert.True(Tree.IsFile("docs/secret-ui.zip"));
     }
 
+    private const string OwnFiles = "#upload-own-files";
+
+    private static ILocator BoxOf(IPage page, string part, string file) => page.Locator($"{part} [data-own-file='{file}'] input");
+
+    [Fact]
+    public async Task What_an_archive_says_about_its_directories_has_boxes_only_while_one_that_has_any_is_unzipped()
+    {
+        Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"])));
+        await OpenAsync("/docs");
+
+        await Input.SetInputFilesAsync([File("no-settings-ui.zip", await ZipOf("a.md", "A", null))]);
+        await Expect(Page.Locator("#upload-confirm")).ToBeEnabledAsync();
+        await Expect(Page.Locator(OwnFiles)).ToBeHiddenAsync();
+
+        await Input.SetInputFilesAsync([File("keywords-ui.zip", await ZipOf(".keywords.json", Cfg.Keywords("\"keywords\": [{ \"name\": \"@in\" }]"), null))]);
+        await Expect(BoxOf(Page, OwnFiles, ".keywords.json")).ToBeCheckedAsync();
+        await Expect(BoxOf(Page, OwnFiles, ".perms.json")).ToBeHiddenAsync();
+        await Page.Locator("#upload-unzip-all").UncheckAsync();
+        await Expect(Page.Locator(OwnFiles)).ToBeHiddenAsync();
+        await Page.Locator("#upload-unzip-all").CheckAsync();
+        await Page.Locator("#upload-confirm").ClickAsync();
+
+        await Eventually(() => Tree.ReadKeywords("docs/keywords-ui")?.Contains("@in") == true, "the keywords came in");
+    }
+
+    [Fact]
+    public async Task What_the_user_may_not_bring_in_says_why_and_is_left_out()
+    {
+        await OpenAsync("/docs");
+
+        await Input.SetInputFilesAsync([File("closed-ui.zip", await ZipOf(".perms.json", Cfg.PermsText(Cfg.Perms(inherit: false)), null))]);
+        await Expect(BoxOf(Page, OwnFiles, ".perms.json")).ToBeDisabledAsync();
+        await Expect(BoxOf(Page, OwnFiles, ".perms.json")).Not.ToBeCheckedAsync();
+        await Expect(Page.Locator($"{OwnFiles} [data-own-file='.perms.json'] .form-text")).ToBeVisibleAsync();
+        await Page.Locator("#upload-confirm").ClickAsync();
+
+        await Eventually(() => Tree.IsDirectory("docs/closed-ui"), "it is unzipped");
+        Assert.Null(Tree.ReadPerms("docs/closed-ui"));
+    }
+
     [Fact]
     public async Task An_unticked_archive_is_uploaded_as_a_file_and_the_box_above_shows_a_dash()
     {

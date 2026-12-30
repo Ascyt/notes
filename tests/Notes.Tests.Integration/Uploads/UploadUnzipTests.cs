@@ -2,9 +2,11 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Notes.Features.Components.Archive;
 using Notes.Features.Components.Download;
 using Notes.Features.Components.Upload;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Tests.Integration.Uploads;
 
@@ -53,13 +55,16 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
         => await BodyOf(await Client.PostAsync(Users.Alice, "/docs?upload=start"));
 
     /// <summary>The whole archive as the one (last) chunk, to be unzipped.</summary>
-    private Task<HttpResponseMessage> UploadToUnzipAsync(string id, string name, byte[] bytes)
-        => Client.PostBytesAsync(Users.Alice, $"/docs?upload={id}&name={Uri.EscapeDataString(name)}&offset=0&last&unzip", bytes);
+    /// <param name="settings">Which of the app's own files are to come in, if anything is said about it.</param>
+    private async Task<HttpResponseMessage> UploadToUnzipAsync(string id, string name, byte[] bytes, string? settings = null, TestUser? user = null)
+        => await Client.PostBytesAsync(user ?? Users.Alice, $"/docs?upload={id}&name={Uri.EscapeDataString(name)}&offset=0&last&unzip"
+            + (settings is null ? "" : "&settings=" + settings), bytes);
 
     /// <summary>Uploads it to be unzipped, and waits until that ended: how it ended, as a page of Alice is told.</summary>
-    private async Task<JsonNode> UploadAndUnzipAsync(string name, byte[] bytes)
+    private async Task<JsonNode> UploadAndUnzipAsync(string name, byte[] bytes, string? settings = null, TestUser? user = null)
     {
-        HttpResponseMessage uploaded = await UploadToUnzipAsync(await StartAsync(), name, bytes);
+        string id = await BodyOf(await Client.PostAsync(user ?? Users.Alice, "/docs?upload=start"));
+        HttpResponseMessage uploaded = await UploadToUnzipAsync(id, name, bytes, settings, user);
         await AssertStatus(HttpStatusCode.OK, uploaded);
         Assert.Equal("docs/" + name, await BodyOf(uploaded));
         return await UnzippingEndedAsync(name);
@@ -119,7 +124,7 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
     }
 
     [Fact]
-    public async Task Keywords_never_come_in_not_even_for_who_may_change_them()
+    public async Task Keywords_do_not_come_in_where_nothing_was_said_about_them()
     {
         Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: ["u:alice"])));
         byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, (".keywords.json", Cfg.Keywords("\"keywords\": [{ \"name\": \"@in\" }]")), ("a.md", "A"),
@@ -132,6 +137,235 @@ public sealed class UploadUnzipTests() : IntegrationTest(new NotesAppFactory()),
         Assert.Null(Tree.ReadKeywords("docs/with-keywords"));
         Assert.Null(Tree.ReadKeywords("docs/with-keywords/sub"));
     }
+
+    private const string SomeKeywords = "\"keywords\": [{ \"name\": \"@in\" }]";
+
+    private void LetAliceChange(bool keywords = false, bool config = false)
+        => Tree.Perms("docs", Cfg.PermsText(Cfg.Perms(keywordsAllow: keywords ? ["u:alice"] : null, configAllow: config ? ["u:alice"] : null)));
+
+    [Fact]
+    public async Task Chosen_keywords_come_in_for_who_may_change_them()
+    {
+        LetAliceChange(keywords: true);
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, (".keywords.json", Cfg.Keywords(SomeKeywords)), ("a.md", "A"),
+            ("sub/.keywords.json", Cfg.Keywords(SomeKeywords)), ("sub/b.md", "B"));
+
+        JsonNode ended = await UploadAndUnzipAsync("with-keywords.zip", archive, ".keywords.json");
+
+        Assert.Equal("unzipped", (string)ended["state"]!);
+        Assert.Equal(0, (int)ended["leftOut"]!);
+        Assert.Empty(ended["ownFilesLeftOut"]!.AsArray());
+        Assert.Contains("@in", Tree.ReadKeywords("docs/with-keywords"));
+        Assert.Contains("@in", Tree.ReadKeywords("docs/with-keywords/sub"));
+        // (Known at once, not only after a rescan)
+        Assert.Contains("@in", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/with-keywords?keywords")));
+    }
+
+    [Theory]
+    [InlineData(".keywords.json")]
+    [InlineData(".config.json")]
+    [InlineData(".perms.json")]
+    [InlineData(".listdef.json,.perms.json")]
+    public async Task Choosing_what_the_user_may_not_change_is_refused_before_anything_is_stored(string settings)
+    {
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"));
+
+        HttpResponseMessage refused = await UploadToUnzipAsync(await StartAsync(), "x.zip", archive, settings);
+
+        await AssertStatus(HttpStatusCode.Forbidden, refused);
+        Assert.False(Tree.Exists("docs/x.zip"));
+        Assert.False(Tree.Exists("docs/x"));
+    }
+
+    [Fact]
+    public async Task Permissions_are_for_admins_also_where_the_configuration_may_be_changed()
+    {
+        LetAliceChange(keywords: true, config: true);
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"));
+
+        await AssertStatus(HttpStatusCode.Forbidden, await UploadToUnzipAsync(await StartAsync(), "x.zip", archive, ".perms.json"));
+    }
+
+    [Theory]
+    [InlineData("a.md")]
+    [InlineData(".config.json,nothing.json")]
+    public async Task A_name_that_is_none_of_the_apps_files_is_refused(string settings)
+        => await AssertStatus(HttpStatusCode.BadRequest, await UploadToUnzipAsync(await StartAsync(), "x.zip",
+            await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A")), settings));
+
+    [Fact]
+    public async Task What_was_not_chosen_is_left_out_without_a_word()
+    {
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"), (".keywords.json", Cfg.Keywords(SomeKeywords)),
+            (ListDefinitions.FileName, ListDefinitions.Of("\"born\": \"line\"")));
+
+        JsonNode ended = await UploadAndUnzipAsync("none.zip", archive, "");
+
+        Assert.Equal(0, (int)ended["leftOut"]!);
+        Assert.Null(Tree.ReadKeywords("docs/none"));
+        Assert.False(Tree.Exists("docs/none/" + ListDefinitions.FileName));
+    }
+
+    [Fact]
+    public async Task A_configuration_comes_in_without_archiving_with_hashed_passwords_and_entries_of_the_files_that_are_there()
+    {
+        LetAliceChange(config: true);
+        string config = $$"""
+            {
+                "version": "{{Cfg.Version}}", "gitignore": false, "password": null, "archive": { "enabled": true },
+                "files": [{ "name": "a.md", "password": "plain secret" }, { "name": "gone.md" }]
+            }
+            """;
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, (".config.json", config), ("a.md", "A"), ("b.md", "B"));
+
+        JsonNode ended = await UploadAndUnzipAsync("set.zip", archive, ".config.json");
+
+        Assert.True((string)ended["state"]! == "unzipped", (string?)ended["error"]);
+        string saved = Tree.ReadConfig("docs/set")!;
+        Assert.DoesNotContain("plain secret", saved);
+        Assert.DoesNotContain("gone.md", saved);
+        Assert.Contains("b.md", saved);
+        Assert.True(File.Exists(Tree.Physical("docs/set/a.md")), "the folder is not archived");
+        // The password locks the file, and nothing else is closed
+        await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs/set/b.md"));
+        Assert.DoesNotContain(">A<", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/set/a.md")));
+    }
+
+    [Fact]
+    public async Task Permissions_an_admin_brings_in_apply()
+    {
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("closed/a.md", "A"), ("b.md", "B"),
+            ("closed/.perms.json", Cfg.PermsText(Cfg.Perms(inherit: false))));
+
+        JsonNode ended = await UploadAndUnzipAsync("perms.zip", archive, ".perms.json", Users.Admin);
+
+        Assert.Equal(("unzipped", null), ((string)ended["state"]!, (string?)ended["error"]));
+        await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs/perms/b.md"));
+        Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Alice, "/docs/perms/closed/a.md")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(".config.json")]
+    [InlineData(".perms.json")]
+    public async Task One_that_decides_who_may_do_what_and_is_not_valid_stops_all_of_it(string file)
+    {
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"), ("sub/" + file, "{ \"nonsense\": 1 }"));
+
+        JsonNode ended = await UploadAndUnzipAsync("bad.zip", archive, file, Users.Admin);
+
+        Assert.Equal("failed", (string)ended["state"]!);
+        Assert.Contains("sub/" + file, (string)ended["error"]!);
+        Assert.True(Tree.Exists("docs/bad.zip"));
+        Assert.False(Tree.Exists("docs/bad"));
+    }
+
+    [Fact]
+    public async Task Keywords_that_are_not_valid_are_left_out_by_name()
+    {
+        LetAliceChange(keywords: true);
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"), (".keywords.json", "not json"));
+
+        JsonNode ended = await UploadAndUnzipAsync("bad.zip", archive, ".keywords.json");
+
+        Assert.Equal("unzipped", (string)ended["state"]!);
+        Assert.Contains(".keywords.json", (string)Assert.Single(ended["ownFilesLeftOut"]!.AsArray())!);
+        Assert.Null(Tree.ReadKeywords("docs/bad"));
+    }
+
+    [Theory]
+    [InlineData("/vault", false)]
+    [InlineData("../../vault", false)]
+    [InlineData("/docs/known", true)]
+    [InlineData("../other", true)]
+    public async Task The_fields_of_a_list_come_only_from_one_the_user_may_open_or_that_comes_in_too(string from, bool comesIn)
+    {
+        Tree.File("vault/" + ListDefinitions.FileName, ListDefinitions.Of("\"secretField\": \"line\""));
+        Tree.File("docs/known/" + ListDefinitions.FileName, ListDefinitions.Of("\"born\": \"line\""));
+        byte[] archive = await ArchiveOf(ArchiveFormat.Zip, null, ("people/john.md", "A"), ("people/" + ListDefinitions.FileName, ListDefinitions.From(from)),
+            ("other/" + ListDefinitions.FileName, ListDefinitions.Of("\"born\": \"line\"")), ("other/b.md", "B"));
+
+        JsonNode ended = await UploadAndUnzipAsync("lists.zip", archive);
+
+        Assert.Equal("unzipped", (string)ended["state"]!);
+        Assert.Equal(comesIn, Tree.Exists("docs/lists/people/" + ListDefinitions.FileName));
+        Assert.Equal(comesIn ? 0 : 1, ended["ownFilesLeftOut"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void What_was_chosen_outlasts_a_restart_but_not_another_file_of_that_name()
+    {
+        string archive = Tree.Physical("docs/kept.zip");
+        File.WriteAllText(archive, "one");
+        UnzipChoices AsAfterARestart() => ActivatorUtilities.CreateInstance<UnzipChoices>(App.Services);
+        AsAfterARestart().Keep(archive, new UnzipChoice([OwnFile.Keywords], User: null, Unlocks: null));
+
+        Assert.Equal([OwnFile.Keywords], AsAfterARestart().Of(archive)!.OwnFiles!);
+        File.WriteAllText(archive, "another");
+        Assert.Null(AsAfterARestart().Of(archive));
+        AsAfterARestart().Forget(archive);
+        File.WriteAllText(archive, "one");
+        Assert.Null(AsAfterARestart().Of(archive));
+    }
+
+    [Fact]
+    public async Task What_was_chosen_can_not_be_said_by_the_configuration_of_the_folder()
+    {
+        // (An archive that waits to be unzipped, without anything known about it, as after its record was lost)
+        File.WriteAllBytes(Tree.Physical("docs/later.zip"),
+            await ArchiveOf(ArchiveFormat.Zip, null, ("a.md", "A"), (".perms.json", Cfg.PermsText(Cfg.Perms()))));
+        Tree.Config("docs", Notes.Features.Configuration.ConfigText.SetFileProperty(Cfg.Folder(), "later.zip",
+            Notes.Features.Configuration.ConfigParser.UnzipPendingKey, "true")!);
+
+        _ = await Client.GetAsync(Users.Alice, "/docs");
+
+        Assert.Equal(1, (int)(await UnzippingEndedAsync("later.zip"))["leftOut"]!);
+        Assert.False(Tree.Exists("docs/later/.perms.json"));
+    }
+
+    [Theory]
+    [InlineData(ArchiveFormat.Zip)]
+    [InlineData(ArchiveFormat.SevenZip)]
+    public async Task What_is_in_an_archive_is_told_from_its_two_ends(ArchiveFormat format)
+    {
+        // (Contents that can't be compressed, so that its index is far from its start)
+        string noise = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(200_000));
+        byte[] archive = await ArchiveOf(format, null, ("a.md", noise), ("sub/.keywords.json", Cfg.Keywords(SomeKeywords)), ("sub/.perms.json", "{}"));
+        string name = format == ArchiveFormat.Zip ? "x.zip" : "x.7z";
+
+        // Too little of it is answered with what it takes, and that is enough
+        JsonNode first = await LookAsync(name, archive, archive.Length - 10);
+        long from = (long)first["from"]!;
+        Assert.InRange(from, 1, archive.Length - 11);
+        for (int i = 0; i < 5 && first["from"] is { } needed; i++)
+            first = await LookAsync(name, archive, (int)(from = (long)needed));
+
+        Assert.Equal([".keywords.json", ".perms.json"], first["ownFiles"]!.AsArray().Select(file => (string)file!).Order());
+        Assert.True(from > archive.Length / 2, $"needed all from {from} of {archive.Length}");
+    }
+
+    [Fact]
+    public async Task Nothing_is_in_what_is_no_archive_or_encrypted()
+    {
+        byte[] noArchive = [.. Enumerable.Repeat((byte)'x', 500)];
+        Assert.Empty((await LookAsync("x.zip", noArchive, 32))["ownFiles"]!.AsArray());
+        byte[] encrypted = await ArchiveOf(ArchiveFormat.SevenZip, Secret, (".keywords.json", "{}"));
+        Assert.Empty((await LookAsync("x.7z", encrypted, 32))["ownFiles"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Parts_that_do_not_fit_the_size_are_refused()
+    {
+        await AssertStatus(HttpStatusCode.BadRequest,
+            await Client.PostBytesAsync(Users.Alice, "/docs?upload=settings&name=x.zip&size=1000&from=900", new byte[50]));
+        await AssertStatus(HttpStatusCode.BadRequest,
+            await Client.PostBytesAsync(Users.Alice, "/docs?upload=settings&name=x.zip&size=100&from=900", new byte[50]));
+        await AssertStatus(HttpStatusCode.RequestEntityTooLarge,
+            await Client.PostBytesAsync(Users.Alice, "/docs?upload=settings&name=x.zip&size=100000000&from=32", new byte[50]));
+    }
+
+    private async Task<JsonNode> LookAsync(string name, byte[] archive, int from)
+        => await JsonOf(await Client.PostBytesAsync(Users.Alice, $"/docs?upload=settings&name={name}&size={archive.Length}&from={from}",
+            [.. archive[..32], .. archive[from..]]));
 
     [Fact]
     public async Task One_folder_around_all_of_it_is_left_out()

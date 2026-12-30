@@ -5,7 +5,7 @@
    toolbar (#upload-button, see ToolbarButtons.Upload). It opens the dialog that asks for either and lists the files (_UploadModal). *@
 
 <input type="file" id="upload-input" multiple hidden data-chunk-size="@Model.ChunkSize" data-upload-denied="@Model.DisabledReason"
-       data-left-out="@_Upload.LeftOutNames"/>
+       data-left-out="@_Upload.LeftOutNames" data-own-files="@_Upload.OwnFileNames"/>
 <input type="file" id="upload-directory-input" webkitdirectory multiple hidden/>
 
 <div id="upload-drop-overlay" class="upload-drop-overlay" hidden>

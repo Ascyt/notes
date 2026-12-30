@@ -101,8 +101,12 @@ internal sealed class UploadPlacer(EntryLocations locations, IPathService path, 
 
                 configs.FileAdded(physicalDirectory, finalName);
                 // (A crash right before this leaves a file that is only a file: nothing is lost)
-                if (target.UnzipAfterwards && UploadedArchives.FormatOf(finalName) is not null && !configs.UnzipPending(physicalDirectory, finalName))
-                    logger.LogWarning("{path} was uploaded to be unzipped, but its entry can't say so: it stays a file", finalPath);
+                if (target.UnzipAfterwards && UploadedArchives.FormatOf(finalName) is not null)
+                {
+                    target.BeforeUnzipping?.Invoke(finalPath);
+                    if (!configs.UnzipPending(physicalDirectory, finalName))
+                        logger.LogWarning("{path} was uploaded to be unzipped, but its entry can't say so: it stays a file", finalPath);
+                }
                 string virtualPath = path.ToVirtualPath(finalPath);
                 // Below an onLowestLevel folder, a directory that holds a file now is archived right away (which moves it into its copy)
                 if (reconciler is not null)

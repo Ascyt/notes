@@ -35,6 +35,7 @@
     let cancelButton: HTMLElement;
     let confirmButton: HTMLButtonElement;
     let unzipField: HTMLElement;
+    let ownFilesPart: HTMLElement;
     let unzipAll: HTMLInputElement | null = null;
     let resumeNote: HTMLElement;
 
@@ -59,6 +60,7 @@
         confirmButton = part('confirm');
         unzipField = part('unzip-field');
         unzipAll = part<HTMLInputElement>('unzip-all');
+        ownFilesPart = part('own-files');
         resumeNote = part('resume-note');
 
         unzipAll.addEventListener('change', function () {
@@ -112,13 +114,37 @@
         return { file, name: file.name, folder, size: file.size, lastModified: file.lastModified, unzip, state: 'todo', id: null, offset: 0 };
     }
 
+    // ---- What the archives say about their directories: looked for in each before it is uploaded, for its boxes in the dialog
+
+    const allOwnFiles = (input.dataset.ownFiles || '').split('/');
+    const looksInto = new Set<UploadItem>();
+
+    function lookIntoArchives(): void {
+        for (const item of items.filter(item => isUnzippable(item) && item.file && !item.ownFiles && !looksInto.has(item))) {
+            looksInto.add(item);
+            void uploadArchives.ownFilesIn(item.file!, directory, allOwnFiles).then(names => {
+                item.ownFiles = names;
+                looksInto.delete(item);
+                if (unzipAll !== null)
+                    render();
+            });
+        }
+    }
+
+    // Shows the boxes of the kinds that are in those that are unzipped
+    function updateOwnFiles(): void {
+        ownFileChoices.show(ownFilesPart, new Set(archivesToDo().filter(item => item.unzip).flatMap(item => item.ownFiles ?? [])));
+        // (While they are looked into, nothing is uploaded: the boxes would come too late)
+        confirmButton.disabled = isUploading || looksInto.size > 0 || !items.some(item => item.state === 'todo' && item.file);
+    }
+
     function empty(): void {
         items = [];
         leftOut = 0;
     }
 
     // What is kept of it in the storage: all but the files themselves
-    const stored = (): StoredUpload => ({ directory, files: items.map(({ file, error, ...rest }) => rest) });
+    const stored = (): StoredUpload => ({ directory, files: items.map(({ file, error, ownFiles, ...rest }) => rest) });
 
     function persist(): void {
         if (operations)
@@ -130,7 +156,10 @@
             texts,
             isUploading,
             isUnzippable,
-            onUnzipChanged: updateUnzipAll,
+            onUnzipChanged() {
+                updateUnzipAll();
+                updateOwnFiles();
+            },
             onRemove(removed) {
                 const gone = new Set(removed);
                 items = items.filter(item => !gone.has(item));
@@ -156,7 +185,8 @@
         unzipField.hidden = archivesToDo().length === 0;
         unzipAll!.disabled = isUploading;
         updateUnzipAll();
-        confirmButton.disabled = isUploading || !items.some(item => item.state === 'todo' && item.file);
+        ownFilesPart.toggleAttribute('inert', isUploading);
+        updateOwnFiles();
         const missing = items.filter(item => item.state === 'todo' && !item.file);
         resumeNote.hidden = missing.length === 0;
         pickDirectoryAgainButton.hidden = !canPickDirectories || !missing.some(item => item.folder);
@@ -292,11 +322,12 @@
             else if (!same.some(item => item.lastModified === file.lastModified)) // (picked twice)
                 items.push(itemOf(picked));
         }
+        lookIntoArchives();
         void openModal();
     }
 
     async function upload(): Promise<void> {
-        if (isUploading)
+        if (isUploading || looksInto.size > 0)
             return;
         const queue = items.filter(item => item.state === 'todo' && item.file);
         if (queue.length === 0)
@@ -323,6 +354,7 @@
             chunkSize: CHUNK_SIZE,
             texts,
             signal,
+            ownFiles: ownFileChoices.ticked(ownFilesPart),
             onChange(now) {
                 running = now;
                 showing.run();

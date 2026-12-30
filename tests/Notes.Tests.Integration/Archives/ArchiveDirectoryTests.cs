@@ -97,6 +97,51 @@ public sealed class ArchiveDirectoryTests(NotesAppFactory app) : ArchiveTest(app
     }
 
     [Fact]
+    public async Task What_is_not_to_go_in_is_left_out()
+    {
+        Tree.Keywords("mixed", Cfg.Keywords());
+
+        (_, byte[] bytes) = await PrepareAndDownloadAsync(Users.Admin, "/mixed", "directory", leaveOut: [".config.json"]);
+
+        Assert.DoesNotContain(".config.json", SevenZipContents(bytes).Keys);
+        Assert.Contains(".keywords.json", SevenZipContents(bytes).Keys);
+        await AssertStatus(HttpStatusCode.BadRequest, await PrepareAsync(Users.Admin, "/mixed", "directory", leaveOut: ["a.md"]));
+    }
+
+    [Fact]
+    public async Task Keywords_go_in_for_who_may_read_them_without_those_of_files_they_may_not()
+    {
+        Tree.File("shared-keywords/open.md", "open");
+        Tree.File("shared-keywords/closed.md", "closed");
+        Tree.Keywords("shared-keywords", Cfg.Keywords("\"keywords\": [{ \"name\": \"@all\" }]", ("open.md", "{ \"name\": \"@one\" }"),
+            ("closed.md", "{ \"name\": \"@secret\" }")));
+        Tree.Perms("shared-keywords", Cfg.PermsText(Cfg.Perms(inherit: false, rwAllow: ["u:alice", "u:bob"], keywordsAllow: ["u:alice"]),
+            ("closed.md", Cfg.Perms(inherit: false))));
+
+        string forAlice = ZipContents((await PrepareAndDownloadAsync(Users.Alice, "/shared-keywords", "directory", "zip")).Bytes)[".keywords.json"];
+        Assert.Contains("@one", forAlice);
+        Assert.DoesNotContain("@secret", forAlice);
+        Assert.DoesNotContain("closed.md", forAlice);
+
+        Dictionary<string, string> forBob = ZipContents((await PrepareAndDownloadAsync(Users.Bob, "/shared-keywords", "directory", "zip")).Bytes);
+        Assert.Contains("open.md", forBob.Keys);
+        Assert.DoesNotContain(".keywords.json", forBob.Keys);
+    }
+
+    [Fact]
+    public async Task The_dialog_has_a_box_only_for_what_is_there_and_for_the_user()
+    {
+        Tree.Keywords("mixed", Cfg.Keywords());
+
+        string forAdmin = await BodyOf(await Client.GetAsync(Users.Admin, "/mixed?fragment=archive"));
+        string forAlice = await BodyOf(await Client.GetAsync(Users.Alice, "/mixed?fragment=archive"));
+
+        Assert.Contains("data-own-file=\".keywords.json\"", forAdmin);
+        Assert.DoesNotContain("data-own-file=\".listdef.json\"", forAdmin);
+        Assert.DoesNotContain("data-own-file", forAlice);
+    }
+
+    [Fact]
     public async Task A_directory_that_is_known_but_unreadable_is_refused_and_a_hidden_one_answers_like_a_missing_one()
     {
         await AssertStatus(HttpStatusCode.Forbidden, await PrepareAsync(Users.Alice, "/vault", "directory"));

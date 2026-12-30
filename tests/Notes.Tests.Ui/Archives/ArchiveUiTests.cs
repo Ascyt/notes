@@ -62,6 +62,24 @@ public sealed class ArchiveUiTests(UiFixture fixture) : UiTest(fixture), IClassF
     }
 
     [Fact]
+    public async Task What_is_set_for_the_directories_goes_in_unless_its_box_is_unticked()
+    {
+        Tree.File("set-ui/a.md", "A");
+        Tree.File("set-ui/" + ListDefinitions.FileName, ListDefinitions.Of("\"born\": \"line\""));
+        Tree.Perms("set-ui", Cfg.PermsText(Cfg.Perms(rwAllow: ["u:alice"], keywordsAllow: ["u:alice"])));
+        Tree.Keywords("set-ui", Cfg.Keywords());
+        await OpenAsync("/set-ui");
+        await Page.Locator("#download-button").ClickAsync();
+
+        // (The permissions are there, but not for Alice)
+        await Expect(Page.Locator("#archive-own-files .own-file-choice")).ToHaveCountAsync(2);
+        await Page.Locator("[data-own-file='.keywords.json'] input").UncheckAsync();
+        (_, byte[] bytes) = await DownloadArchiveAsync(() => Page.Locator("#archive-confirm").ClickAsync());
+
+        Assert.Equal([ListDefinitions.FileName, "a.md"], SevenZipNames(bytes).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task The_toolbar_asks_how_and_the_lowest_level_is_the_formats()
     {
         await OpenAsync("/docs");

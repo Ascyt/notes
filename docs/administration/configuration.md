@@ -17,7 +17,7 @@ The configuration of an entry that a [lock](../preferences/locks.md) hides still
 
 For admins, below the editor is where the entry is on disk (its physical path), which tells which folder its `.config.json` is in, also for a [bridge](bridges.md).
 
-`.config.json` is never listed, can't be opened or created by any other means, and is left out of downloads and copies by everyone but admins. For admins it is part of a zip download of a directory, and of a copy or move of it. When a non-admin copies or moves a directory, the copy has no configuration of its own and has that of where it went.
+`.config.json` is never listed, can't be opened or created by any other means, and is left out of copies by everyone but admins. It is part of a download of a directory as an archive for whoever may open it here (without the entries they aren't shown), unless they [leave it out](../usage/viewing-and-editing.md#downloading), and whoever may change it can bring one in with [an archive that is unzipped](../usage/organizing.md#what-an-archive-says-about-its-directories). For admins it is part of a copy or move of a directory. When a non-admin copies or moves a directory, the copy has no configuration of its own and has that of where it went.
 
 ## The file
 

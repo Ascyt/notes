@@ -11,6 +11,7 @@
 //       onPhase      optional, called with what it does now: 'sending', 'retrying' (something went wrong, it tries again), 'placing' (all is
 //                    sent, the server puts the file in place)
 //       unzip,       optional: a .zip or .7z is to be unzipped into a new folder once it is uploaded (in the background, on the server)
+//       ownFiles,    optional, with unzip: the names of the app's own files in it that are to come in (only definitions of lists without)
 //       signal,      optional AbortSignal: aborting it stops sending (and discards what was sent)
 //       resume,      optional { id, offset }: goes on with an upload that was started before, from where the server says it is (offset is
 //                    how far it was thought to be)
@@ -98,7 +99,8 @@
     async function uploadFile(file: File, options: UploadFileOptions): Promise<string> {
         const { directory, chunkSize, texts, signal, resume } = options;
         let id = resume ? resume.id : '';
-        const target = '&name=' + encodeURIComponent(options.name || file.name) + folderOf(options) + (options.unzip ? '&unzip' : '');
+        const target = '&name=' + encodeURIComponent(options.name || file.name) + folderOf(options) + (options.unzip ? '&unzip' : '')
+            + (options.unzip && options.ownFiles ? '&settings=' + encodeURIComponent(options.ownFiles.join(',')) : '');
 
         let offset = resume ? resume.offset : 0;
         const arrived = (received: number) => {

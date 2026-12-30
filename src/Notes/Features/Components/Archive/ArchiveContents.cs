@@ -26,16 +26,25 @@ public sealed class ArchiveContents
 
     private int _leftOutUnreadable;
 
+    /// <summary>The app's own files that went in, by the directory they are of.</summary>
+    private readonly ConcurrentBag<(string Directory, OwnFile File)> _ownFiles = [];
+
+    private readonly DownloadedOwnFiles _downloadedOwnFiles;
+    private readonly IReadOnlyCollection<OwnFile> _ownFilesToLeaveOut;
+
     /// <summary>The archived folders that go in as they are kept (<see cref="KeepAsIs"/>), by the physical path of each folder.</summary>
     private HashSet<string> _keptAsIs = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The archived folder whose unzipped copy a path is, or the path itself (<see cref="ZippedFolders.ArchivedFolders.OuterOf"/>).</summary>
     private Func<string, string> _outerOf = path => path;
 
-    private ArchiveContents(ClaimsPrincipal user, AccessTree tree, Func<ArchiveContents, ZipFolderEntry> makeFolder)
+    private ArchiveContents(ClaimsPrincipal user, AccessTree tree, DownloadedOwnFiles downloadedOwnFiles,
+        IReadOnlyCollection<OwnFile> ownFilesToLeaveOut, Func<ArchiveContents, ZipFolderEntry> makeFolder)
     {
         _user = user;
         _tree = tree;
+        _downloadedOwnFiles = downloadedOwnFiles;
+        _ownFilesToLeaveOut = ownFilesToLeaveOut;
         Folder = makeFolder(this);
     }
 
@@ -77,19 +86,23 @@ public sealed class ArchiveContents
     public bool LeftOutUnreadable => _leftOutUnreadable != 0;
 
     /// <summary>What is in the directory (which the user may open), as the archive's top level.</summary>
-    public static ArchiveContents OfDirectory(ClaimsPrincipal user, AccessTree tree, EntryLocations locations, string physicalDirectory)
-        => new(user, tree, contents =>
+    /// <param name="ownFilesToLeaveOut">The kinds of the app's own files that aren't to go in. Of the others, what the user may see does.</param>
+    public static ArchiveContents OfDirectory(ClaimsPrincipal user, AccessTree tree, EntryLocations locations, DownloadedOwnFiles downloadedOwnFiles,
+        IReadOnlyCollection<OwnFile> ownFilesToLeaveOut, string physicalDirectory)
+        => new(user, tree, downloadedOwnFiles, ownFilesToLeaveOut, contents =>
         {
             contents._topLevel.Add(physicalDirectory);
-            return ZipService.FolderOnDisk(locations, physicalDirectory, contents.Include, contents.AsKept);
+            return ZipService.FolderOnDisk(locations, physicalDirectory, contents.Include, contents.AsKept, contents.OwnFilesOf);
         });
 
     /// <summary>
     /// The entries (which the user may open), each at the archive's top level by its name. Where two have the same name (selected in different
     /// directories), the later ones get a number, as "name (2).ext".
     /// </summary>
-    public static ArchiveContents OfEntries(ClaimsPrincipal user, AccessTree tree, EntryLocations locations, IReadOnlyList<FileSystemInfo> entries)
-        => new(user, tree, contents =>
+    /// <param name="ownFilesToLeaveOut">As for <see cref="OfDirectory"/>.</param>
+    public static ArchiveContents OfEntries(ClaimsPrincipal user, AccessTree tree, EntryLocations locations, DownloadedOwnFiles downloadedOwnFiles,
+        IReadOnlyCollection<OwnFile> ownFilesToLeaveOut, IReadOnlyList<FileSystemInfo> entries)
+        => new(user, tree, downloadedOwnFiles, ownFilesToLeaveOut, contents =>
         {
             contents._topLevel.AddRange(entries.Select(entry => entry.FullName));
             HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
@@ -100,7 +113,8 @@ public sealed class ArchiveContents
                 if (entry is DirectoryInfo directory)
                 {
                     // (Whether it goes in as it is kept is only known once KeepAsIs was told, before the archive is written)
-                    ZipFolderEntry onDisk = ZipService.FolderOnDisk(locations, directory.FullName, contents.Include, contents.AsKept) with { Name = name };
+                    ZipFolderEntry onDisk = ZipService.FolderOnDisk(locations, directory.FullName, contents.Include, contents.AsKept,
+                        contents.OwnFilesOf) with { Name = name };
                     topLevel.Add(new ZipFolderEntry(name, () => (contents.AsKept(directory, name) ?? onDisk).ListContents()));
                 }
                 else
@@ -115,7 +129,20 @@ public sealed class ArchiveContents
     /// permission to read anything in it make the archive one the user must not get.
     /// </summary>
     public bool StillReadable()
-        => _topLevel.All(path => _tree.CanOpen(_user, path)) && _inside.All(path => _tree.GetAccess(_user, path).CanRead);
+        => _topLevel.All(path => _tree.CanOpen(_user, path)) && _inside.All(path => _tree.GetAccess(_user, path).CanRead)
+           && _ownFiles.All(own => _downloadedOwnFiles.MayGet(_user, own.Directory, own.File));
+
+    /// <summary>What of the app's own files of a directory goes in, as the writer gets to it.</summary>
+    private IEnumerable<ZipEntry> OwnFilesOf(string physicalDirectory)
+    {
+        foreach (OwnFile file in OwnFile.All)
+        {
+            if (_ownFilesToLeaveOut.Contains(file) || _downloadedOwnFiles.EntryOf(_user, physicalDirectory, file) is not { } entry)
+                continue;
+            _ownFiles.Add((physicalDirectory, file));
+            yield return entry;
+        }
+    }
 
     /// <summary>Asked by the writer for each entry inside a directory as it gets to it.</summary>
     private bool Include(FileSystemInfo entry)
@@ -127,9 +154,7 @@ public sealed class ArchiveContents
             return false;
         if (!access.CanRead)
         {
-            // The settings are no entry (only admins read the files, and get them in their archives): leaving them out leaves out nothing
-            if (entry is not FileInfo || !OwnFile.IsSettingsFile(entry.Name))
-                _ = Interlocked.Exchange(ref _leftOutUnreadable, 1);
+            _ = Interlocked.Exchange(ref _leftOutUnreadable, 1);
             return false;
         }
 

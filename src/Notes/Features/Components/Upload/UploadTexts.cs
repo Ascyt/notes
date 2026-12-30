@@ -90,8 +90,8 @@ public class UploadTexts
     /// <summary>The mark after an archive of the listing that couldn't be unzipped (with the reason after it).</summary>
     public virtual string CouldNotUnzip => "Couldn't be unzipped: {reason}";
 
-    /// <summary>After unzipping, where what can't be an entry was left out (configurations, archives of archived folders, data of the app).</summary>
-    public virtual string LeftOutOfArchive => "{count} entries of {name} were left out: configurations, archives of archived folders and the app's data can't be uploaded.";
+    /// <summary>After unzipping, where what can't be an entry was left out (archives of archived folders, data of the app, and settings where nothing was said about them).</summary>
+    public virtual string LeftOutOfArchive => "{count} entries of {name} were left out: archives of archived directories, the app's data, and settings that weren't chosen.";
 
     public virtual string NotAnArchive => "Only a .zip or a .7z can be unzipped.";
     public virtual string ArchiveDamaged(string name) => $"'{name}' is damaged, or not what its name says.";
@@ -155,7 +155,7 @@ public class UploadTexts
 
     /// <summary>Below the list: files of directories that can't be uploaded.</summary>
     public virtual string LeftOutOfDirectory
-        => "Left out, as the app keeps such files for itself (configurations, archives of archived directories, its data): {count}";
+        => "Left out, as the app keeps such files for itself (configurations, archives of archived directories, its data): {count}. An archive of the directory can bring in what is set for it.";
 
     public virtual string NothingInIt => "There are no files in it.";
     public virtual string CantBeRead => "What was dropped couldn't be read.";

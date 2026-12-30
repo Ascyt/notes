@@ -13,6 +13,9 @@
 // and what is in it goes in. One inside a folder that goes in as it is kept is part of that archive: its box is disabled. If the
 // directory itself goes in as it is kept, the download is its archive (POST ?archive=as-is), and the options are greyed out. Everyone else
 // is told that the folders are unzipped for it.
+//
+// What is set for the directories in it (keywords, permissions, …) has a box for each kind that is there (_OwnFileChoices.cshtml). Those that
+// aren't ticked are sent as "leaveOut".
 (function () {
     // An archived folder in what is downloaded, with its box in the dialog (admins only)
     interface FolderRow {
@@ -51,6 +54,7 @@
     let options: HTMLFieldSetElement;
     let unzipAll: HTMLInputElement | null; // (only for admins, and only where there are archived folders)
     let wholeAsIs: HTMLElement;
+    let ownFiles: HTMLElement;
     const texts = textsOf('archive-texts');
     const FORMAT_OPTION = 'downloadArchive.filetype';
     const COMPRESSION_OPTION = 'downloadArchive.compressionLevel';
@@ -165,6 +169,7 @@
         options = part('options');
         unzipAll = part<HTMLInputElement>('unzip-all');
         wholeAsIs = part('whole-as-is');
+        ownFiles = part('own-files');
         request = what;
         folders = [...dialog.querySelectorAll<HTMLInputElement>('.archive-folder-unzip')].map(box => ({
             path: box.dataset.path!,
@@ -224,7 +229,8 @@
         const kind = downloadsWholeAsIs() ? 'as-is' : request.kind;
         const asIs = keptAsIs().map(folder => folder.path);
         const body = kind === 'as-is' ? {} : { ...(request.kind === 'selection' ? { version: request.version } : {}),
-            format: chosenFormat(), compression: compression.value, password: password.value, asIs };
+            format: chosenFormat(), compression: compression.value, password: password.value, asIs,
+            leaveOut: ownFileChoices.unticked(ownFiles) };
         request = null;
         if (kind !== 'as-is')
             keepChoice();

@@ -17,7 +17,7 @@ public class _Upload : PageModel
     /// <summary>The files of what was picked or dropped, the list of the dialog, and sending them all in their order.</summary>
     public static readonly IReadOnlyList<string> PartScripts =
     [
-        "Features/Components/Upload/upload-files.js", "Features/Components/Upload/upload-list.js", "Features/Components/Upload/upload-queue.js"
+        "Features/Components/Upload/upload-files.js", "Features/Components/Upload/upload-archives.js", "Features/Components/Upload/upload-list.js", "Features/Components/Upload/upload-queue.js"
     ];
 
     /// <summary>
@@ -26,6 +26,9 @@ public class _Upload : PageModel
     /// </summary>
     public static string LeftOutNames { get; } = string.Join('/',
         [PathService.ReservedName, .. OwnFile.Names, .. ArchivedFolder.ArchiveFileNames]).ToLowerInvariant();
+
+    /// <summary>All of the app's own files, for the script to go by where it can't find out which are in an archive (separated by <c>/</c>).</summary>
+    public static string OwnFileNames { get; } = string.Join('/', OwnFile.Names);
 
     /// <summary>The upload that is under way, kept in the browser's storage to be continued (on every page, see _UploadResume.cshtml).</summary>
     public const string OperationScript = "Features/Components/Upload/upload-operation.js";

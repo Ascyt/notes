@@ -19,6 +19,12 @@ public sealed record UploadTarget(string PhysicalDirectory, IReadOnlyList<string
     public bool UnzipAfterwards { get; init; }
 
     /// <summary>
+    /// Told the physical path of the file when it is there, right before its entry says that it is to be unzipped, which has that begin: for
+    /// what has to be known by then.
+    /// </summary>
+    public Action<string>? BeforeUnzipping { get; init; }
+
+    /// <summary>
     /// Begins the work of putting it in place, which may go on after the request: what the request may do has to be carried along (its unlocked
     /// passwords). Disposed when the work is done.
     /// </summary>

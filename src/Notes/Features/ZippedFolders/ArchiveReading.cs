@@ -143,6 +143,18 @@ public static class ArchiveReading
         => !HasDamagedIndex(archivePath, format) && IsEncryptedIfReadable(archivePath, format) != false
            && (password is null || !OpensWith(archivePath, format, password));
 
+    /// <summary>
+    /// What the index of the archive says is in it, read from a stream that needn't have more than that. Throws an
+    /// <see cref="ArchiveUnreadableException"/> if it can't be read, also as it is encrypted (anything in it).
+    /// </summary>
+    internal static List<ArchiveEntry> EntriesOf(Stream file, ArchiveFormat format)
+        => Read(file, "The archive", format, password: null, archive =>
+        {
+            List<IArchiveEntry> entries = [.. archive.Entries];
+            return entries.Exists(entry => entry.IsEncrypted) ? throw new ArchiveUnreadableException("The archive is encrypted.")
+                : entries.ConvertAll(entry => EntryOf(entry, format));
+        });
+
     /// <summary>The names at the top of the archive (from its index): the files and directories it puts into its directory.</summary>
     public static HashSet<string> TopLevelNames(string archivePath, ArchiveFormat format, string? password)
         => Read(archivePath, format, password, archive => archive.Entries
@@ -299,9 +311,15 @@ public static class ArchiveReading
     /// </summary>
     private static T Read<T>(string archivePath, ArchiveFormat format, string? password, Func<IArchive, T> use)
     {
+        using FileStream file = new(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920);
+        return Read(file, archivePath, format, password, use);
+    }
+
+    /// <param name="name">What the archive is called in messages.</param>
+    private static T Read<T>(Stream file, string name, ArchiveFormat format, string? password, Func<IArchive, T> use)
+    {
         try
         {
-            using FileStream file = new(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920);
             ReaderOptions options = new() { Password = password, LeaveStreamOpen = true };
             using IArchive archive = format == ArchiveFormat.SevenZip
                 ? SevenZipArchive.OpenArchive(file, options)
@@ -310,12 +328,12 @@ public static class ArchiveReading
         }
         catch (Exception e) when (e is not (IOException or UnauthorizedAccessException or OperationCanceledException))
         {
-            throw new ArchiveUnreadableException($"{archivePath} can't be read: {e.Message}", e);
+            throw new ArchiveUnreadableException($"{name} can't be read: {e.Message}", e);
         }
         catch (IOException e) when (e is not (ArchiveUnreadableException or FileNotFoundException or DirectoryNotFoundException)
                                     && IsAboutTheData(e))
         {
-            throw new ArchiveUnreadableException($"{archivePath} can't be read: {e.Message}", e);
+            throw new ArchiveUnreadableException($"{name} can't be read: {e.Message}", e);
         }
     }
 

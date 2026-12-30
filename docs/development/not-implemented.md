@@ -65,6 +65,10 @@ Not planned yet: **the sizes of directories** ([Information about a directory](.
 2. Whatever the app changes (a file saved, added, removed, moved) changes the size of its directory and of every directory above it, up to the root.
 3. To be decided: what is shown to a user who may not open everything in it. The size of all of it would tell them how much there is that they can't see, which the [information about a directory](../usage/information.md#what-counts) doesn't do now. Also what was changed on the server by hand, and two changes at the same time.
 
+### Uploading and downloading
+
+Not planned yet: **settings of a directory that is uploaded as a directory** (not as an archive). Its `.config.json`, `.perms.json`, `.keywords.json` and `.listdef.json` are always left out ([Uploading directories](../usage/organizing.md#uploading-directories)), as its files arrive one by one, also in a directory that is there already and has settings of its own: it would have to be decided which count then, and what applies until all of them are there. An [archive](../usage/organizing.md#what-an-archive-says-about-its-directories) of it can bring them in.
+
 ### Storage operations
 
 Specified in [Storage operations](storage-operations.md). All of it is built.

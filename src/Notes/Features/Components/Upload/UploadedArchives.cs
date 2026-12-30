@@ -59,12 +59,11 @@ public static class UploadedArchives
     }
 
     /// <summary>
-    /// Whether an entry of the archive (its path, by its parts) is left out: what can't be an entry anywhere (settings, the archive of an
-    /// archived folder, the app's data folder), which a download by an admin may hold. Uploading is no way to set permissions or passwords.
-    /// Any other of the app's own files (the definition of a list) comes in with its directory, as it gives nobody access to anything.
+    /// Whether an entry of the archive (its path, by its parts) is left out whatever was chosen: what can't be an entry anywhere (the archive of
+    /// an archived folder, the app's data folder), which a download by an admin may hold.
     /// </summary>
     public static bool IsLeftOut(IReadOnlyList<string> parts, bool isFile)
-        => parts.Any(part => part == PathService.ReservedName || OwnFile.IsSettingsFile(part) || ArchivedFolder.IsArchiveFileName(part))
+        => parts.Any(part => part == PathService.ReservedName || ArchivedFolder.IsArchiveFileName(part))
            || parts.Take(isFile ? parts.Count - 1 : parts.Count).Any(OwnFile.IsOwnFile);
 
     /// <summary>
@@ -73,8 +72,12 @@ public static class UploadedArchives
     /// can't be read (damaged).
     /// </summary>
     /// <param name="work">Told the bytes written and the entries gone through. Stops it, also in the middle of a file.</param>
+    /// <param name="chosen">
+    /// Which of the app's own files come in (unchecked: see <see cref="IncomingOwnFiles.Prepare"/>). The others are left out without counting
+    /// them, as was chosen. Null where nothing was: only <see cref="IncomingOwnFiles.Unasked"/> do, and the others count.
+    /// </param>
     public static int Extract(string archivePath, ArchiveFormat format, string staging, string name, LimitsConfig limits,
-        UploadTexts texts, NameTexts nameTexts, WorkProgress work)
+        UploadTexts texts, NameTexts nameTexts, WorkProgress work, IReadOnlyCollection<OwnFile>? chosen = null)
     {
         _ = Directory.CreateDirectory(staging);
         string root = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
@@ -104,6 +107,11 @@ public static class UploadedArchives
             if (IsLeftOut(parts, isFile: contents is not null))
             {
                 leftOut++;
+                return;
+            }
+            if (contents is not null && OwnFile.Of(parts[^1]) is { } kind && !(chosen ?? IncomingOwnFiles.Unasked).Contains(kind))
+            {
+                leftOut += chosen is null ? 1 : 0;
                 return;
             }
 

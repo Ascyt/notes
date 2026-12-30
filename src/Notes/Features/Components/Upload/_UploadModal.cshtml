@@ -34,6 +34,8 @@
             </div>
             <div id="upload-unzip-hint" class="form-text">@Texts.UnzipArchivesHint</div>
         </div>
+        @* Only while one of the ticked archives has any (_Upload.ts looks into them): the boxes of the kinds that are there *@
+        <partial name="/Features/Components/OwnFileChoices/_OwnFileChoices.cshtml" model="Model.OwnFiles"/>
         <ul id="upload-list" class="list-group"></ul>
         <div id="upload-left-out" class="form-text" hidden></div>
     </div>

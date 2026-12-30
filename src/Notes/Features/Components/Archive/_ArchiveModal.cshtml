@@ -71,6 +71,7 @@
                     max-length="ArchiveOptions.MaxPasswordLength" autocomplete="new-password" described-by="archive-password-hint"/>
                 <div id="archive-password-hint" class="form-text">@Texts.PasswordHint</div>
             </div>
+            <partial name="/Features/Components/OwnFileChoices/_OwnFileChoices.cshtml" model="Model.OwnFiles"/>
         </fieldset>
     </form>
     <modal-footer cancel-label="@Texts.Cancel">

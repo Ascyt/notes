@@ -128,6 +128,7 @@
                 chunkSize: options.chunkSize,
                 texts: options.texts,
                 unzip: item.unzip,
+                ownFiles: options.ownFiles.filter(name => item.ownFiles?.includes(name)),
                 signal,
                 resume: item.id ? { id: item.id, offset: item.offset } : null,
                 onStarted: id => {

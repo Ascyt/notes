@@ -8,6 +8,7 @@ using Notes.Features.Components.Selection;
 using Notes.Features.Editor;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Archive;
 
@@ -19,7 +20,9 @@ namespace Notes.Features.Components.Archive;
 /// For admins: the archived folders in it (virtual paths) that go in as they are kept, their configuration and their archive, instead of what is
 /// in them. The other archived folders in it are unzipped for it.
 /// </param>
-public sealed record ArchiveRequest(string? Format, string? Compression, string? Password, long? Version, IReadOnlyList<string>? AsIs = null);
+/// <param name="LeaveOut">The names of the app's own files that aren't to go in (<see cref="DownloadedOwnFiles"/>).</param>
+public sealed record ArchiveRequest(string? Format, string? Compression, string? Password, long? Version, IReadOnlyList<string>? AsIs = null,
+    IReadOnlyList<string>? LeaveOut = null);
 
 /// <summary>An archived folder in what is downloaded, as the dialog lists it.</summary>
 /// <param name="Path">Its virtual path, as <see cref="ArchiveRequest.AsIs"/> names it.</param>
@@ -47,7 +50,7 @@ public sealed record ArchivedFolderInDownload(string Path, string Label, bool Zi
 /// cref="ArchiveRequest.AsIs"/>); for everyone else they are unzipped for it and zipped again later.
 /// </summary>
 public sealed class ArchiveHandler(EntryLocations locations, IPathService path, AccessTree tree, ISelectionService selection,
-    PreparedArchives archives, DownloadHandler downloads, ArchiveTexts texts, EntryTexts entryTexts,
+    PreparedArchives archives, DownloadHandler downloads, DownloadedOwnFiles downloadedOwnFiles, ArchiveTexts texts, EntryTexts entryTexts,
     ZippedFolders.ArchivedFolders archivedFolders, ZippedFolders.FolderPasswords folderPasswords, ZippedFolders.FolderZipper zipper,
     ZippedFolders.FolderUnzipper unzipper, ZippedFolders.FolderUses folderUses, ZippedFolders.ArchivePasswordPrompt passwordPrompt,
     Passwords.PasswordLocks passwordLocks, Operations.StorageOperations operations, ILogger<ArchiveHandler> logger)
@@ -103,7 +106,7 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
 
         if (await ReadBodyAsync(request.Context) is not { } body
             || ArchiveOptions.Parse(body.Format, body.Compression, body.Password) is not { } options
-            || body.AsIs?.Any(folder => folder is null) == true)
+            || body.AsIs?.Any(folder => folder is null) == true || body.LeaveOut?.Any(name => OwnFile.Of(name) is null) == true)
             return new BadRequestObjectResult(entryTexts.InvalidRequest);
 
         // Given back once the archive is made (the job holds it), or right away if nothing is
@@ -133,8 +136,8 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     {
         // What goes in, checked now; what is inside the directories is checked as the archive gets to it, and all of it again at the end
         (ArchiveContents? contents, string? name, IReadOnlyList<string>? topLevel, IActionResult? refusal) = request.Value == "directory"
-            ? OfDirectory(request)
-            : OfSelection(request.Context, request.User, userId, body.Version);
+            ? OfDirectory(request, body)
+            : OfSelection(request.Context, request.User, userId, body);
         if (refusal is not null)
             return (refusal, null);
 
@@ -178,17 +181,13 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
     /// <param name="ofSelection">Those in the user's selection, rather than in the directory of the request.</param>
     public IReadOnlyList<ArchivedFolderInDownload> FoldersIn(EntryRequest request, string userId, bool ofSelection)
     {
-        IReadOnlyList<string> topLevel;
+        IReadOnlyList<string> topLevel = TopLevelOf(request, userId, ofSelection);
         string from;
         if (!ofSelection)
-        {
-            topLevel = [request.PhysicalPath];
             from = request.VirtualPath.Trim('/');
-        }
         else
         {
             SelectionSnapshot snapshot = selection.Get(userId);
-            topLevel = [.. snapshot.Paths.Select(path.ToPhysicalPath).OfType<string>()];
             string[] parents = [.. snapshot.Paths.Select(selected => selected.Contains('/') ? selected[..selected.LastIndexOf('/')] : "")
                 .Distinct(StringComparer.OrdinalIgnoreCase)];
             from = parents.Length == 1 ? parents[0] : "";
@@ -211,6 +210,19 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
         }
         return folders;
     }
+
+    /// <summary>The kinds of the app's own files that the user would get with the download, for the dialog, and whether that isn't sure.</summary>
+    /// <param name="folders">The archived folders in it (<see cref="FoldersIn"/>).</param>
+    public (IReadOnlyList<OwnFile> Kinds, bool MayBeMore) OwnFilesIn(EntryRequest request, string userId, bool ofSelection,
+        IReadOnlyList<ArchivedFolderInDownload> folders)
+    {
+        string[] zipped = [.. folders.Where(folder => folder.Zipped).Select(folder => path.ToPhysicalPath(folder.Path)).OfType<string>()];
+        return (downloadedOwnFiles.KindsIn(request.User, TopLevelOf(request, userId, ofSelection), zipped), zipped.Length > 0);
+    }
+
+    /// <summary>What is downloaded (physical paths): the directory of the request, or what the user selected.</summary>
+    private IReadOnlyList<string> TopLevelOf(EntryRequest request, string userId, bool ofSelection)
+        => ofSelection ? [.. selection.Get(userId).Paths.Select(path.ToPhysicalPath).OfType<string>()] : [request.PhysicalPath];
 
     /// <summary>
     /// Starts making it, apart from the request (which may be cut off by a proxy long before a big archive is done), and answers at once
@@ -336,22 +348,22 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             : new JsonResult(new { id = result.Archive.Id, result.LeftOutUnreadable });
 
     /// <returns>What goes in, the name of the archive and the physical paths at its top level (to measure them), or why nothing does.</returns>
-    private (ArchiveContents?, string?, IReadOnlyList<string>?, IActionResult?) OfDirectory(EntryRequest request)
+    private (ArchiveContents?, string?, IReadOnlyList<string>?, IActionResult?) OfDirectory(EntryRequest request, ArchiveRequest body)
     {
         if (!Directory.Exists(request.PhysicalPath))
             return (null, null, null, new BadRequestObjectResult(texts.NotADirectory));
 
-        return (ArchiveContents.OfDirectory(request.User, tree, locations, request.PhysicalPath),
+        return (ArchiveContents.OfDirectory(request.User, tree, locations, downloadedOwnFiles, OwnFilesToLeaveOut(body), request.PhysicalPath),
             downloads.DownloadNameOf(request.VirtualPath, locations.NameOf(request.PhysicalPath)), [request.PhysicalPath], null);
     }
 
     private (ArchiveContents?, string?, IReadOnlyList<string>?, IActionResult?) OfSelection(HttpContext context, ClaimsPrincipal user,
-        string userId, long? version)
+        string userId, ArchiveRequest body)
     {
         SelectionSnapshot snapshot = selection.Get(userId);
         if (snapshot.Busy)
             return (null, null, null, new ConflictObjectResult(texts.SelectionBusy));
-        if (snapshot.Version != version)
+        if (snapshot.Version != body.Version)
             return (null, null, null, new ConflictObjectResult(texts.SelectionChanged));
         if (snapshot.Paths.Count == 0)
             return (null, null, null, new BadRequestObjectResult(texts.NothingSelected));
@@ -377,9 +389,12 @@ public sealed class ArchiveHandler(EntryLocations locations, IPathService path, 
             .Distinct(StringComparer.OrdinalIgnoreCase)];
         string parentPath = parents.Length == 1 ? parents[0] : "";
         string parentName = parentPath == "" ? "" : parentPath[(parentPath.LastIndexOf('/') + 1)..];
-        return (ArchiveContents.OfEntries(user, tree, locations, entries), downloads.DownloadNameOf(parentPath, parentName),
+        return (ArchiveContents.OfEntries(user, tree, locations, downloadedOwnFiles, OwnFilesToLeaveOut(body), entries), downloads.DownloadNameOf(parentPath, parentName),
             [.. entries.Select(entry => entry.FullName)], null);
     }
+
+    private static IReadOnlyCollection<OwnFile> OwnFilesToLeaveOut(ArchiveRequest body)
+        => [.. (body.LeaveOut ?? []).Select(OwnFile.Of).OfType<OwnFile>()];
 
     /// <param name="isUnzippedForIt">Whether that archived folder is unzipped, for what is in it to go in.</param>
     private Task<ArchiveJobResult> MakeAsync(ArchiveJob job, string userId, ArchiveContents contents, IReadOnlyList<string> topLevel,

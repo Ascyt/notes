@@ -15,14 +15,14 @@ public abstract class ArchiveTest(NotesAppFactory app) : IntegrationTest(app)
 
     /// <summary>Asks for an archive of the directory (<c>kind</c> "directory") or of the selection ("selection", with its version).</summary>
     protected Task<HttpResponseMessage> PrepareAsync(TestUser user, string address, string kind, string format = "7z", string compression = "high",
-        string? password = null, long? version = null)
-        => Client.PostJsonAsync(user, address + "?archive=" + kind, new { format, compression, password, version });
+        string? password = null, long? version = null, string[]? leaveOut = null)
+        => Client.PostJsonAsync(user, address + "?archive=" + kind, new { format, compression, password, version, leaveOut });
 
     /// <summary>Makes the archive (which must work) and downloads it.</summary>
     protected async Task<(PreparedArchiveDto Prepared, byte[] Bytes)> PrepareAndDownloadAsync(TestUser user, string address, string kind,
-        string format = "7z", string compression = "high", string? password = null, long? version = null)
+        string format = "7z", string compression = "high", string? password = null, long? version = null, string[]? leaveOut = null)
     {
-        HttpResponseMessage prepared = await PrepareAsync(user, address, kind, format, compression, password, version);
+        HttpResponseMessage prepared = await PrepareAsync(user, address, kind, format, compression, password, version, leaveOut);
         await AssertStatus(HttpStatusCode.OK, prepared);
         PreparedArchiveDto dto = (await prepared.Content.ReadFromJsonAsync<PreparedArchiveDto>(Cancellation))!;
 

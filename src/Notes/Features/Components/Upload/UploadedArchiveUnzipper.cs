@@ -5,6 +5,7 @@ using Notes.Features.Bridges;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.OwnFiles;
 using Notes.Features.ZippedFolders;
 
 namespace Notes.Features.Components.Upload;
@@ -13,7 +14,11 @@ namespace Notes.Features.Components.Upload;
 /// <param name="FolderVirtualPath">The folder it went into; null if it failed (or was given up: the archive was gone).</param>
 /// <param name="LeftOut">The entries that were left out, as they can't be entries here (see <see cref="UploadedArchives.IsLeftOut"/>).</param>
 /// <param name="Error">Why it failed, or null.</param>
-public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string? Error);
+public sealed record UnzipOutcome(string? FolderVirtualPath, int LeftOut, string? Error)
+{
+    /// <summary>Why any of the app's own files in it that were to come in didn't (<see cref="IncomingOwnFiles.Prepare"/>).</summary>
+    public IReadOnlyList<string> OwnFilesLeftOut { get; init; } = [];
+}
 
 /// <summary>An uploaded archive that is being unzipped (<see cref="Outcome"/> null), or was lately.</summary>
 /// <param name="PhysicalPath">Where the archive is (or was).</param>
@@ -31,10 +36,12 @@ public sealed record UploadUnzipping(string PhysicalPath, WorkStatus? Status, Un
 /// It is unzipped into the app's data of the location (the same volume), without a lock, and only put in place under the lock of the archive
 /// and its directory's settings (<see cref="NewEntryLocks"/>), in one move: nothing half unzipped is ever an entry. If the archive is gone by then (renamed, moved, deleted), or its entry no longer
 /// says it is to be unzipped (an admin removed that), what was unzipped is thrown away. Who uploaded it was checked when it was uploaded (that
-/// they may create the folder); the folder is not checked again, nor the number its name may get.
+/// they may create the folder); the folder is not checked again, nor the number its name may get. Whether they may bring in the settings in it is
+/// (<see cref="IncomingOwnFiles"/>), as long as it is known who it was.
 /// </remarks>
 public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathService path, EntryLocks entryLocks, FolderConfigStore configs,
     LimitsConfig limits, UploadTexts texts, NameTexts nameTexts, HistoryService history, ILogger<UploadedArchiveUnzipper> logger,
+    UnzipChoices choices, IncomingOwnFiles incomingOwnFiles, Passwords.PasswordLocks passwordLocks,
     IHostApplicationLifetime lifetime, NewEntryLocks newEntryLocks, FolderUses? folderUses = null, ArchivedFolders? archives = null,
     ArchivingReconciler? reconciler = null, Operations.StorageOperations? operations = null)
 {
@@ -159,6 +166,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         UnzipOutcome? outcome = null;
         bool broken = false;
         bool startsAgain = false;
+        bool isLeftForNextStart = false;
         try
         {
             // Pending while another one is unzipped: which one is said
@@ -183,6 +191,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
         {
             // The app stops: its entry still says it is to be unzipped, which starts it again
+            isLeftForNextStart = true;
         }
         catch (OperationCanceledException) when (job.Work.IsStoppedBySwitch)
         {
@@ -202,6 +211,8 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         }
         finally
         {
+            if (!startsAgain && !isLeftForNextStart)
+                choices.Forget(job.PhysicalPath);
             if (outcome is not null)
                 Remember(job.PhysicalPath, outcome);
             // (Without an outcome, and not broken: cancelled, the app stopping, or the archive gone meanwhile)
@@ -238,12 +249,19 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
                 (int entries, long declared) = await Task.Run(() => UploadedArchives.DeclaredSize(job.PhysicalPath, format), stopping);
                 job.Entries = entries;
                 job.Work.Begin(WorkPhases.Unzipping, entries, declared);
+                UnzipChoice? choice = choices.Of(job.PhysicalPath);
                 int leftOut = await Task.Run(() => UploadedArchives.Extract(job.PhysicalPath, format, staging, name, limits, texts, nameTexts,
-                    job.Work), stopping);
+                    job.Work, choice?.OwnFiles), stopping);
+                // What it says about its directories is checked before any of it is in place, with what the user had unlocked
+                using IDisposable unlocked = passwordLocks.WithUnlocks(choice?.Unlocks ?? (_ => false));
+                IReadOnlyList<string> ownFilesLeftOut = await Task.Run(() => incomingOwnFiles.Prepare(choice?.User ?? job.User,
+                    UploadedArchives.ContentsOf(staging), path.ToVirtualPath(Path.Combine(directory, FolderNameOf(name))),
+                    choice?.OwnFiles ?? IncomingOwnFiles.Unasked), stopping);
                 // On the disk before the archive is deleted, which is all there is of it otherwise
                 job.Work.Begin(WorkPhases.Placing, DiskEntries.CountFiles(staging));
                 await Task.Run(() => DurableFiles.FlushTree(staging, job.Work), stopping);
-                return await PutInPlaceAsync(job, staging, leftOut);
+                return await PutInPlaceAsync(job, staging, choice) is { } placed
+                    ? placed with { LeftOut = leftOut, OwnFilesLeftOut = ownFilesLeftOut } : null;
             }
         }
         catch (UploadRefusedException e)
@@ -274,7 +292,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
     /// Puts what was unzipped in place of the archive, under the lock, as an upload puts its file: with the next free "name (n)". Null if the
     /// archive is gone, or no longer to be unzipped.
     /// </summary>
-    private async Task<UnzipOutcome?> PutInPlaceAsync(Job job, string staging, int leftOut)
+    private async Task<UnzipOutcome?> PutInPlaceAsync(Job job, string staging, UnzipChoice? choice)
     {
         string name = Path.GetFileName(job.PhysicalPath);
         string folderName = FolderNameOf(name);
@@ -284,6 +302,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
         int longestInside = Directory.EnumerateFileSystemEntries(contents, "*", SearchOption.AllDirectories)
             .Select(entry => Encoding.UTF8.GetByteCount("/" + Path.GetRelativePath(contents, entry).Replace('\\', '/')))
             .DefaultIfEmpty(0).Max();
+        OwnFile[] ownFiles = [.. OwnFileIndex.Walk(contents, isLocationRoot: false).Select(file => OwnFile.Of(file.Name)!).Distinct()];
 
         string archivePath;
         string finalPath;
@@ -310,9 +329,13 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
                 if (newEntryLocks.IsFree(finalPath))
                 {
+                    // Asked again now that nothing can change it: whoever may no longer set such things here doesn't by this either
+                    if (choice?.User is { } user && ownFiles.Select(file => incomingOwnFiles.WhyNot(user, finalPath, file)).OfType<string>().FirstOrDefault()
+                        is { } why)
+                        throw new UploadRefusedException(StatusCodes.Status403Forbidden, why);
                     try
                     {
-                        // (What is in it has no configuration of its own: it has the permissions of the folder it is in)
+                        // (What says nothing of its own has the permissions of the folder it is in)
                         Directory.Move(contents, finalPath);
                         // (For the index: that it has none is then known too)
                         configs.TreeChanged(finalPath);
@@ -338,7 +361,7 @@ public sealed class UploadedArchiveUnzipper(EntryLocations locations, IPathServi
 
         history.AfterChange(job.User, [archivePath, finalPath, .. configs.SettingsPathsOf(Path.GetDirectoryName(archivePath)!)],
             HistoryChangeKind.Change);
-        return new UnzipOutcome(path.ToVirtualPath(finalPath), leftOut, null);
+        return new UnzipOutcome(path.ToVirtualPath(finalPath), 0, null);
     }
 
     /// <summary>The archive, and the settings of its directory, whose entry for it changes (or all of the directory: <see cref="NewEntryLocks"/>).</summary>

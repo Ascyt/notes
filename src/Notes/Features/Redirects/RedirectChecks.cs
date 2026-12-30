@@ -32,7 +32,10 @@ public sealed class RedirectChecks(IPathService paths, AppAddresses app, OptionT
     public string? ProblemOfShortName(string shortName, string virtualDirectory, string where)
         // The entry would never be reached by its address any more
         => paths.ToPhysicalPath(virtualDirectory == "" ? shortName : virtualDirectory + "/" + shortName) is not null
-            ? texts.ShortNameNamesEntry(where) : null;
+            ? ShortNameNamesEntry(where) : null;
+
+    /// <summary>What is said of a short name that is the name of an entry.</summary>
+    public string ShortNameNamesEntry(string where) => texts.ShortNameNamesEntry(where);
 
     /// <summary>What is wrong with a target (one that <see cref="RedirectTargets.KindOf"/> takes) in the directory, or null.</summary>
     /// <param name="where">What the message calls it.</param>

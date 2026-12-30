@@ -36,7 +36,8 @@ public static class ComponentServices
         _ = services.AddSingleton<ITransferService, TransferService>();
         _ = services.AddSingleton<IZipService, ZipService>();
         _ = services.AddSingleton<IUploadService, UploadService>();
-        _ = services.AddSingleton<UploadedArchiveUnzipper>();
+        _ = services.AddSingleton<UploadedArchiveUnzipper>().AddSingleton<UnzipChoices>().AddSingleton<IncomingOwnFiles>();
+        _ = services.AddSingleton<DownloadedOwnFiles>();
         _ = services.AddSingleton<SelectionStatusReader>();
         _ = services.AddSingleton<OptionChanges.OptionWriter>();
         _ = services.AddSingleton<SelectedRedirects.SelectedRedirectFinder>().AddSingleton<SelectedRedirects.RedirectTransfer>();
@@ -74,6 +75,7 @@ public static class ComponentServices
         services.TryAddSingleton<UploadTexts>();
         services.TryAddSingleton<TransferTexts>();
         services.TryAddSingleton<ArchiveTexts>();
+        services.TryAddSingleton<OwnFileChoices.OwnFileTexts>();
         services.TryAddSingleton<BusyTexts>();
         services.TryAddSingleton<Loading.LoadingTexts>();
         services.TryAddSingleton<ProgressTexts>();

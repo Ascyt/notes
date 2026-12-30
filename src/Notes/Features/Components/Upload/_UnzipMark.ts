@@ -1,6 +1,6 @@
 // The bars after uploaded archives of the listing that are being unzipped (_UnzipMark.cshtml): how it goes, as the server tells it (the
 // live message 'uploadUnzips': those being unzipped and those that ended lately, each { directory, name, state, status, folder, leftOut,
-// error }), until it ended. Unzipped: the page is loaded again, where the archive is a folder now (unless a dialog is open: then once it
+// ownFilesLeftOut, error }), until it ended. Unzipped: the page is loaded again, where the archive is a folder now (unless a dialog is open: then once it
 // closes). Failed: the bar becomes the red mark. No longer told of (it was cancelled, or the archive is gone): the bar goes.
 (function () {
     const texts = textsOf('unzip-mark-texts');
@@ -14,6 +14,8 @@
         status: WorkStatus | null;
         folder?: string;
         leftOut: number;
+        /** Why any of the settings in it that were to come in were left out. */
+        ownFilesLeftOut: string[];
         error?: string;
     }
 
@@ -58,6 +60,8 @@
             notifyAfterNavigation(fillIn(texts.unzippedInto, { name, folder: folder ?? '' }));
             if (state.leftOut > 0)
                 notifyAfterNavigation(fillIn(texts.leftOutOfArchive, { count: state.leftOut, name }), 'warning');
+            for (const message of state.ownFilesLeftOut)
+                notifyAfterNavigation(message, 'warning');
             reloadWhenFree();
         } else
             mark.remove();

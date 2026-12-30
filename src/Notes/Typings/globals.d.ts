@@ -159,6 +159,8 @@ interface UploadFileOptions {
     onBytes?: (bytes: number, offset: number) => void;
     onPhase?: (phase: 'sending' | 'retrying' | 'placing') => void;
     unzip?: boolean;
+    /** With unzip: the names of the app's own files that are to come in. */
+    ownFiles?: string[];
     signal?: AbortSignal;
     resume?: { id: string; offset: number } | null;
     onStarted?: (id: string) => void;
@@ -198,6 +200,20 @@ interface UploadItem extends StoredUploadFile {
     file: File | null;
     /** Why it couldn't be uploaded. */
     error?: string;
+    /** Of an archive: the names of the app's own files in it, once that is known. */
+    ownFiles?: string[];
+}
+
+interface UploadArchives {
+    /** The names of the app's own files in the archive (which isn't uploaded for that), out of all there are. */
+    ownFilesIn(file: File, directory: string, all: string[]): Promise<string[]>;
+}
+
+/** The boxes for the app's own files in an archive (own-file-choices.ts). */
+interface OwnFileChoices {
+    ticked(part: HTMLElement): string[];
+    unticked(part: HTMLElement): string[];
+    show(part: HTMLElement, names: ReadonlySet<string>): void;
 }
 
 interface UploadListOptions {
@@ -223,6 +239,8 @@ interface UploadQueueOptions {
     chunkSize: number;
     texts: Texts;
     signal: AbortSignal;
+    /** Those of the app's own files in the archives that are to come in. */
+    ownFiles: string[];
     /** Something changed: what is being uploaded now, the one begun first at the start. */
     onChange(running: readonly UploadStep[]): void;
 }
@@ -917,6 +935,8 @@ declare var passwordPrompt: PasswordPrompt;
 // Uploads
 declare var uploadChunks: UploadChunks;
 declare var uploadFiles: UploadFiles;
+declare var uploadArchives: UploadArchives;
+declare var ownFileChoices: OwnFileChoices;
 declare var uploadList: UploadList;
 declare var uploadQueue: UploadQueue;
 declare var uploadOperation: UploadOperation | undefined;

@@ -219,6 +219,7 @@
 
 @if (!Model.IsReadOnly)
 {
+    <script component-asset="@Notes.Features.Components.OwnFileChoices._OwnFileChoices.Script"></script>
     <partial name="/Features/Components/Upload/_Upload.cshtml" model="new _Upload { DisabledReason = Model.CreateDeniedReason }"/>
 }
 

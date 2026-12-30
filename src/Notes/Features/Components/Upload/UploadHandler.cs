@@ -2,9 +2,11 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Notes.Features.Addresses;
 using Notes.Features.Auth;
+using Notes.Features.Components.OwnFileChoices;
 using Notes.Features.EntryActions;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.OwnFiles;
 
 namespace Notes.Features.Components.Upload;
 
@@ -20,12 +22,15 @@ namespace Notes.Features.Components.Upload;
 /// <para>
 /// A .zip or .7z can be unzipped once it is uploaded: <c>&amp;unzip</c> (with every chunk, so that it is checked early whether the folder
 /// may be made) puts it in place as a file that is to be unzipped into a new folder named after it, in the background
-/// (<see cref="UploadedArchiveUnzipper"/>), which the listing shows.
+/// (<see cref="UploadedArchiveUnzipper"/>), which the listing shows. <c>&amp;settings=</c> names which of the app's own files in it come in
+/// (<see cref="IncomingOwnFiles"/>); <c>?upload=settings</c> tells which there are, from the index of an archive that isn't uploaded yet
+/// (<see cref="ArchiveIndexes"/>).
 /// </para>
 /// </summary>
 public sealed class UploadHandler(IPathService path, IUploadService uploadService, AccessTree tree, LimitsConfig limits, HistoryService history,
     AppAddresses appAddresses, UploadTexts texts, EntryTexts entryTexts, NameTexts nameTexts, Configuration.FolderConfigStore configs,
-    UploadedArchiveUnzipper unzipper, Preferences.Resolution.EntryOptions entryOptions, Passwords.PasswordLocks passwordLocks)
+    UploadedArchiveUnzipper unzipper, UnzipChoices unzipChoices, IncomingOwnFiles incomingOwnFiles, OwnFileTexts ownFileTexts,
+    Preferences.Resolution.EntryOptions entryOptions, Passwords.PasswordLocks passwordLocks)
     : IEntryPostAction
 {
     public const string UploadParameter = "upload";
@@ -49,6 +54,8 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         // (Not a Forbid: the cookie scheme would answer it with a redirect to a page that doesn't exist)
         if (userId is null)
             return Forbidden(texts.LoginRequired);
+        if (upload == SettingsParameter)
+            return await OwnFilesInAsync(request);
 
         // The folders inside the directory the file goes into (&folder=a/b), made if they aren't there. Each is a name of a new entry.
         List<string> folders = [];
@@ -131,6 +138,11 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         string unzippedFolder = UploadedArchiveUnzipper.FolderNameOf(name);
         if (unzip && !MayCreate(Path.Combine(targetDirectory, unzippedFolder)))
             return Forbidden(texts.CantCreateFolder(name, unzippedFolder));
+        if (!TryReadChosen(request, unzip, out List<OwnFile>? chosen))
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+        foreach (OwnFile file in chosen ?? [])
+            if (incomingOwnFiles.WhyNot(user, Path.Combine(targetDirectory, unzippedFolder), file) is { } why)
+                return Forbidden(ownFileTexts.MayNotComeIn(why, file.Name));
 
         bool isLast = request.Query["last"].Count > 0;
         // (Putting it in place may go on after this request, with what its browser has unlocked)
@@ -139,6 +151,7 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
             new UploadTarget(physicalPath, folders, name, MayCreate, MayEnter)
             {
                 UnzipAfterwards = unzip,
+                BeforeUnzipping = archive => unzipChoices.Keep(archive, new UnzipChoice(chosen, user, unlocks)),
                 CarryRequest = () => passwordLocks.WithUnlocks(unlocks),
                 WhenPlaced = finished => WhenPlaced(finished, user, unzip)
             },
@@ -149,6 +162,40 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
             { Stage: UploadStage.Receiving } when !isLast => new ContentResult { Content = "" },
             _ => AnswerOf(standing)
         };
+    }
+
+    /// <summary>
+    /// Which of the app's own files are to come in, where that was chosen (null otherwise). False if a name is none of them.
+    /// </summary>
+    private static bool TryReadChosen(HttpRequest request, bool unzip, out List<OwnFile>? chosen)
+    {
+        chosen = null;
+        if (!unzip || !request.Query.ContainsKey(SettingsParameter))
+            return true;
+        OwnFile?[] named = [.. request.Query[SettingsParameter].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries).Select(OwnFile.Of)];
+        chosen = [.. named.OfType<OwnFile>().Distinct()];
+        return !named.Contains(null);
+    }
+
+    /// <summary>
+    /// Which of the app's own files are in an archive, by its first bytes and its end (<see cref="ArchiveIndexes"/>), or where that would have
+    /// to begin: <c>{ "ownFiles": [ … ] }</c> or <c>{ "from": 1234 }</c>.
+    /// </summary>
+    private async Task<IActionResult> OwnFilesInAsync(HttpRequest request)
+    {
+        if (UploadedArchives.FormatOf(request.Query["name"].ToString()) is not { } format
+            || !long.TryParse(request.Query["size"], out long size) || size < 0
+            || !long.TryParse(request.Query["from"], out long from) || from < 0 || from > size)
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+        int head = (int)Math.Min(ArchiveIndexes.HeadBytes, size);
+        if (size - from > ArchiveIndexes.MaxBytes)
+            return new ObjectResult(entryTexts.InvalidRequest) { StatusCode = StatusCodes.Status413PayloadTooLarge };
+        if (await Editor.TextFiles.ReadAtMostAsync(request.Body, ArchiveIndexes.MaxBytes + ArchiveIndexes.HeadBytes) is not { } sent
+            || sent.Length != head + (size - from))
+            return new BadRequestObjectResult(entryTexts.InvalidRequest);
+
+        ArchiveLook look = ArchiveIndexes.Read(format, sent.AsMemory(0, head), sent.AsMemory(head), from, size);
+        return new JsonResult(look.From is { } needed ? new { from = needed } : new { ownFiles = look.OwnFiles.Select(file => file.Name) });
     }
 
     /// <summary>The file has its place now, and an entry in the configuration of its directory.</summary>
@@ -171,4 +218,5 @@ public sealed class UploadHandler(IPathService path, IUploadService uploadServic
         => new(message) { StatusCode = StatusCodes.Status403Forbidden };
 
     public const string UnzipParameter = "unzip";
+    public const string SettingsParameter = "settings";
 }

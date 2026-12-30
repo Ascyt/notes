@@ -120,7 +120,10 @@ The download icon (or Alt+PageDown) downloads the file. For a directory it downl
 - **Format:** `.7z` (the default), which is smaller, or `.zip`, which every system opens without another program.
 - **Compression:** None (store) for a zip or Min for a 7z, then Medium, High or Max. The higher, the smaller the archive and the longer it takes to make.
 - **Password:** optional. With one, the archive is encrypted (AES-256); a 7z hides the names of the files inside too, a zip can't.
+- **What it says about its directories:** a box for each kind of file that is in it, ticked at first: **Keywords** (`.keywords.json`), **Definitions of lists** (`.listdef.json`), **Configurations** (`.config.json`) and **Permissions** (`.perms.json`). Ticked, they go into the archive, so that they can be [uploaded with it](organizing.md#what-an-archive-says-about-its-directories) again. There is no box for a kind that isn't in it. In directories that are zipped now it isn't known what there is, so where one of them is unzipped for the download, all boxes are there.
+
+What goes in is what you may see: the keywords and the configuration of the directories whose keywords and configuration you may open, as their pages show them to you (without the entries of files you can't see, and with `(hidden)` in place of the hash of a password you may not change), and the permissions for admins only. Everything else is left out; the dialog says so in general, to everyone but admins, whether there is any or not.
 
 The format and compression start as the option `downloadArchive` sets them (see [The options](../preferences/options.md)); what is chosen is kept in this browser as a local preference for the next time, the password never is. The archive is made on the server while the page is covered, with a bar that shows how far it got (the page can't be left meanwhile; closing it anyway cancels the archive after a minute), and then downloaded; entries without read access are left out, and a message says so. It is kept on the server for an hour, then deleted.
 
-Without logging in, and in an earlier state, a directory is downloaded as a zip right away, without the dialog.
+Without logging in, and in an earlier state, a directory is downloaded as a zip right away, without the dialog; of the files above, it has the definitions of lists only (for admins, all of them).

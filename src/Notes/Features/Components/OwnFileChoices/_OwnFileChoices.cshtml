@@ -1,0 +1,26 @@
+@model _OwnFileChoices
+@inject OwnFileTexts Texts
+
+<fieldset id="@(Model.IdPrefix)-own-files" class="@Model.CssClass" hidden="@Model.IsHidden">
+    @if (Model.Choices.Count > 0)
+    {
+        <legend class="form-label fs-6 mb-1">@Model.Title</legend>
+    }
+    @foreach ((int index, OwnFileChoice choice) in Model.Choices.Index())
+    {
+        string id = $"{Model.IdPrefix}-own-file-{index}";
+        <div class="form-check own-file-choice" data-own-file="@choice.File.Name" data-disabled-reason="@choice.DisabledReason">
+            <input type="checkbox" class="form-check-input" id="@id" checked="@(choice.IsTicked && choice.DisabledReason is null)"
+                disabled="@(choice.DisabledReason is not null)" aria-describedby="@(choice.Note is null ? null : id + "-note")"/>
+            <label class="form-check-label" for="@id">@Texts.NameOf(choice.File) <span class="text-secondary small">@choice.File.Name</span></label>
+            @if (choice.Note is { } note)
+            {
+                <div class="form-text mt-0" id="@(id)-note">@note</div>
+            }
+        </div>
+    }
+    @foreach (string hint in Model.Hints)
+    {
+        <div class="form-text">@hint</div>
+    }
+</fieldset>

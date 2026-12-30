@@ -11,7 +11,7 @@ Admins have a button with a user and a shield left of the gear of the configurat
 
 ![The permissions of a directory](../screenshots/permissions-desktop.png)
 
-Like `.config.json`, `.perms.json` is never listed, can't be opened or created by any other means, and is left out of downloads and copies by everyone but admins. For admins it is part of a zip download of a directory, and of a copy or move of it. When a non-admin copies or moves a directory, the copy has no permissions of its own and has those of where it went.
+Like `.config.json`, `.perms.json` is never listed, can't be opened or created by any other means, and is left out of downloads and copies by everyone but admins. For admins it is part of a download of a directory (unless they [leave it out](../usage/viewing-and-editing.md#downloading)), and of a copy or move of it. Only admins can bring one in with [an archive that is unzipped](../usage/organizing.md#what-an-archive-says-about-its-directories). When a non-admin copies or moves a directory, the copy has no permissions of its own and has those of where it went.
 
 ## The file
 

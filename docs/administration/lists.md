@@ -249,7 +249,7 @@ In [the table](../usage/lists.md#the-page-of-a-list), a field of the type `refer
 
 - **Only the Markdown files directly in the directory** are items. A directory below is a list only if it has a definition of its own.
 - **`.listdef.json` is no entry:** it is never listed, and nothing can be created, uploaded or renamed to that name.
-- **It goes along with its directory** when that is copied, moved, renamed, downloaded, or unzipped from an uploaded archive, whoever does it. This is why it isn't a part of `.config.json`, which only goes along for admins.
+- **It goes along with its directory** when that is copied, moved, renamed, downloaded, or unzipped from an uploaded archive, whoever does it (unless they untick it in the dialog). One in an archive that [takes its fields](#the-fields-of-another-list) from a list that whoever uploads it can't open is left out, and they are told. This is why it isn't a part of `.config.json`, which only goes along for admins.
 - **Of an [archived directory](archived-directories.md)**, it is next to the archive, as the configuration is, so that the directory is known to be a list while it is zipped. It isn't encrypted with the archive.
 - **It is always kept in the [history](history.md)**, as the configurations are, and as little shown there. An earlier state of a list is shown as an ordinary directory.
 
