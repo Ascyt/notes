@@ -30,8 +30,7 @@
                             @if (operation.PartOf is null)
                             {
                                 <button type="button" id="operation-cancel-@operation.Id" class="btn btn-sm btn-outline-danger operation-cancel"
-                                    disabled="@(!operation.CanCancel || operation.Cancelling)"
-                                    title="@(operation.CanCancel ? null : Texts.MayNotCancel)">@(operation.Cancelling ? Texts.Cancelling : Texts.Cancel)</button>
+                                    disabled="@operation.Cancelling" action-label="" disabled-reason="@(operation.CanCancel ? null : Texts.MayNotCancel)">@(operation.Cancelling ? Texts.Cancelling : Texts.Cancel)</button>
                             }
                         </div>
                         @* The bar (or an hourglass or spinner, see showStatus in site.ts) *@

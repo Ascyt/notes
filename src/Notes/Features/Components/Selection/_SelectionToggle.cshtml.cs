@@ -10,6 +10,9 @@ public class _SelectionToggle : PageModel
 {
     public const string Script = "Features/Components/Selection/selection-toggle.js";
 
+    /// <summary>How the box looks, which that of a directory needs too (<see cref="_SelectionBar"/>).</summary>
+    public const string ButtonScript = "Features/Components/Selection/select-button.js";
+
     /// <summary>The path of the file, as the selection names it.</summary>
     public string VirtualPath { get; init; } = "";
 }

@@ -1,15 +1,15 @@
 @using Notes.Features.Lists.Fields
 @model _ItemCells
 
-@* Rendered by MarkdownRenderer, which leaves nothing in it that could run a script *@
-@foreach ((ListField column, IReadOnlyList<ShownValue> cell) in Model.Columns.Zip(Model.Row.Cells))
+@* Rendered by MarkdownRenderer, which leaves nothing in it that could run a script. Where each is written is for Alt and a click (_EntryGroup.ts) *@
+@foreach ((ListField column, ItemCell cell) in Model.Columns.Zip(Model.Row.Cells))
 {
-    <td class="item-value @_ItemCells.WidthClassOf(column)">
-        @foreach (ShownValue value in cell)
+    <td class="@_ItemCells.ClassesOf(column)" data-edit-line="@cell.Place?.Line" data-edit-column="@cell.Place?.Column">
+        @foreach (ShownValue value in cell.Values)
         {
             if (value.Html is not null)
             {
-                <div class="markdown-body">@Html.Raw(value.Html)</div>
+                <div class="markdown-body" data-edit-line="@value.Place.Line" data-edit-column="@value.Place.Column" data-edit-last-line="@value.Place.LastLine">@Html.Raw(value.Html)</div>
             }
             else if (value is { IsSwitch: true, Fits: true })
             {
@@ -17,7 +17,8 @@
             }
             else
             {
-                <div class="item-value-as-written @(value.Fits ? null : "value-that-does-not-fit")">@value.Text</div>
+                <div class="item-value-as-written @(value.Fits ? null : "value-that-does-not-fit")"
+                    data-edit-line="@value.Place.Line" data-edit-column="@value.Place.Column" data-edit-last-line="@value.Place.LastLine">@value.Text</div>
             }
         }
     </td>

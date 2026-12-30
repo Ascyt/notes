@@ -87,9 +87,9 @@ else
         </text>;
     if (isLocked)
     {
-        <div class="media-tile" data-locked-entry="@Model.Name" title="@reason">@contents(null)</div>
+        <div class="media-tile" data-locked-entry="@Model.Name" title="@reason" data-disabled-reason="@reason">@contents(null)</div>
     }
-    else if (isPasswordLocked && Model.ShowsCheckbox)
+    else if (isPasswordLocked &&Model.ShowsCheckbox)
     {
         <div class="media-tile entry-row @(Model.IsSelected ? "table-active" : "")" data-group="media" data-path="@Model.VirtualPath"
             data-password-locked-entry="@Model.Name" title="@reason">@contents(null)</div>
@@ -100,6 +100,6 @@ else
     }
     else
     {
-        <div class="media-tile" data-no-history-entry="@Model.Name" title="@reason">@contents(null)</div>
+        <div class="media-tile" data-no-history-entry="@Model.Name" title="@reason" data-disabled-reason="@reason">@contents(null)</div>
     }
 }

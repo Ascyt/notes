@@ -25,7 +25,7 @@
     <div id="preferences-warning" class="alert alert-warning small" role="alert">@Model.Warning</div>
 }
 @Html.AntiForgeryToken()
-<div class="form-check form-switch">
+<div class="form-check form-switch" data-disabled-reason="@(Model.Warning is null ? null : Texts.CantSwitchWhileInvalid)">
     <input type="checkbox" role="switch" class="form-check-input" id="enable-preferences" checked="@Model.ArePreferencesEnabled"
         disabled="@(Model.Warning is not null)" autocomplete="off" aria-describedby="enable-preferences-hint" key="+p"/>
     <label class="form-check-label" for="enable-preferences">@Texts.EnablePreferences</label>

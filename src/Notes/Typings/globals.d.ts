@@ -103,6 +103,8 @@ interface TextPlace {
 /** Where an editor starts: a place, and the rendered text before it where the address names a character inside a block. */
 interface StartPlace extends TextPlace {
     before?: string;
+    /** The last line that what is rendered is from, if that is known: the text isn't looked for below it. */
+    lastLine?: number;
 }
 
 /** What Enter does in a list (see markdown-lists.ts): put this text in place of the line break, or take the empty item's marker away (what is
@@ -527,6 +529,20 @@ interface EditorToolbar {
 declare var shownEditor: ShownEditor;
 declare var editorToolbar: EditorToolbar;
 
+/** A place between two characters of a page. */
+interface CharacterPlace {
+    node: Text;
+    offset: number;
+}
+
+// editor-place.ts
+interface EditorPlace {
+    characterAt(x: number, y: number): CharacterPlace | null;
+    textBefore(block: HTMLElement, place: CharacterPlace): string;
+    /** The place is as it is written in the attributes of the page. */
+    fragmentOf(start: { line: string; column: string; lastLine?: string }, before: string): string;
+}
+
 interface EditorStartPosition {
     read(): StartPlace | null;
     goToInMonaco(editor: MonacoCodeEditor, position: StartPlace): void;
@@ -743,6 +759,10 @@ interface SelectionDrag {
 
 declare var selectionDrag: SelectionDrag;
 
+// select-button.ts
+type SelectButtonState = 'selected' | 'inside' | 'unselected';
+declare var showSelectButton: (state: SelectButtonState, label: string) => void;
+
 /** What the card of the selection offers to do with the pins of what is selected (PinOffer). */
 interface PinOffer {
     /** Whether it unpins those that are pinned; otherwise it pins all of them. */
@@ -854,6 +874,7 @@ declare var editorGoToLine: EditorGoToLine;
 declare var textIndent: TextIndent;
 declare var simpleEditor: SimpleEditor;
 declare var markdownLists: MarkdownLists;
+declare var editorPlace: EditorPlace;
 declare var editorStartPosition: EditorStartPosition;
 
 // The editor of the page (FileView.ts, ConfigEditorView.ts), which the tests look at too, and the one of the changes of a commit

@@ -8,7 +8,6 @@
 @{
     IReadOnlyList<EntryRow> rows = Model.Rows;
     _ItemHead? nameHead = Model.Table is null ? null : Model.HeadOf(Texts.Name, null, "title");
-    int valueColumns = Model.Table?.Columns.Count ?? 0;
 }
 <table id="@(Model.Group)-group" class="table entry-table @(Model.IsLast ? "mb-0" : "")">
     @if (rows.Count > 0 || Model.Redirects.Count > 0)
@@ -16,11 +15,15 @@
         <thead>
         <tr>
             <th class="fw-normal small text-secondary" aria-sort="@nameHead?.AriaSort">
-                @* Pinned entries are selected with the others of their kind, by the boxes above those *@
+                @* Pinned entries are selected with the others of their kind, by the boxes above those: here is a pin in place of one *@
                 @if (Model.HasSelectAll)
                 {
                     <input type="checkbox" class="form-check-input entry-select-all" data-group="@Model.SelectionGroup" key="@Model.SelectAllKey"
                         aria-label="@Model.SelectAllLabel(Texts)"/>
+                }
+                else if (Model.IsPinned)
+                {
+                    <i class="fa-solid fa-thumbtack pinned-group-mark" aria-hidden="true"></i>
                 }@if (nameHead is null)
                 {@Model.Title(Texts)}
                 else
@@ -57,12 +60,10 @@
                 <partial name="/Features/Components/Create/_CreateButton.cshtml" model="new _CreateButton
                 {
                     IsFile = Model.Kind != EntryGroupKind.Directories,
-                    IsItem = Model.Kind == EntryGroupKind.Items,
                     DisabledReason = Model.Listing.CreateDeniedReason,
                     ShowsLabel = rows.Count == 0
                 }"/>
             </td>
-            <partial name="/Features/Lists/Table/_NoValues.cshtml" model="valueColumns"/>
         </tr>
     }
     </tbody>

@@ -32,7 +32,7 @@ public sealed record EntryRow(ListedEntry Entry, EntryType Type, int Index);
 
 /// <summary>
 /// One of the tables of a listing: its pinned entries, its directories, lists, items or files, each a row with its number, icon and name, and below
-/// the directories and the files (in a list, the items) the button that adds one. An empty group is only its button, which then says what it adds.
+/// the directories and the files the button that adds one. An empty group is only its button, which then says what it adds.
 /// </summary>
 public class _EntryGroup : PageModel
 {
@@ -80,10 +80,10 @@ public class _EntryGroup : PageModel
         _ => true
     };
 
-    /// <summary>Whether it has the button that adds a directory or a file.</summary>
+    /// <summary>Whether it has the button that adds a directory or a file. (That of the items is above their table, see DirectoryView.)</summary>
     public bool HasCreateButton => !Listing.IsReadOnly && Kind switch
     {
-        EntryGroupKind.Directories or EntryGroupKind.Items => true,
+        EntryGroupKind.Directories => true,
         EntryGroupKind.Files => !Listing.IsList,
         _ => false
     };
@@ -123,6 +123,9 @@ public class _EntryGroup : PageModel
 
     /// <summary>The pinned redirects, below the pinned entries; none in the other groups.</summary>
     public IReadOnlyList<Features.Redirects.RedirectLink> Redirects => IsPinned ? Listing.PinnedRedirects : [];
+
+    /// <summary>Whether the row has a pin of its own: that of an item, which stays in the table of the list.</summary>
+    public bool ShowsPin(EntryRow row) => Kind == EntryGroupKind.Items && row.Entry.IsPinned;
 
     /// <summary>The name of the group, in its id.</summary>
     public string Group => Kind switch
@@ -200,6 +203,7 @@ public class _EntryGroup : PageModel
             IsDirectory = row.Type == EntryType.Directory,
             Icon = IconOf(row),
             Kind = entry.Kind,
+            ShowsPin = ShowsPin(row),
             Archived = entry.Archived,
             Problem = entry.Problem,
             ArchiveEncrypted = entry.ArchiveEncrypted,

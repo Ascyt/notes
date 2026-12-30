@@ -1,10 +1,10 @@
 # Organizing
 
-Everything here needs to be logged in, and permission for it (see [Permissions](../administration/permissions.md)), and nothing it touches may be [locked](../preferences/locks.md). A control that can't be used is grayed out, and hovering it says why.
+Everything here needs to be logged in, and permission for it (see [Permissions](../administration/permissions.md)), and nothing it touches may be [locked](../preferences/locks.md). A control that can't be used is grayed out, and hovering or tapping it says why.
 
 ## Creating
 
-The plus below the subdirectories creates a subdirectory (`n`), the one below the files a file (Shift+N). Where a directory has no subdirectories or no files, that group has no header, only its plus with **Create directory** or **Create file** next to it; for whoever can't create anything there, the empty group is left out. A new entry is named after the current date and time, for example `2026-11-09_14-30` or `2026-11-09_14-30.md` (another format can be set, see [Names of new entries](../preferences/listing.md#names-of-new-entries)); a new file opens in the editor right away. In a [list](lists.md#a-new-item), it has the fields of the list already. A name that is a [redirect](../preferences/redirects.md#redirects-and-names) of the directory can't be given to an entry. It can be renamed whenever.
+The plus below the subdirectories creates a subdirectory (`n`), the one below the files a file (Shift+N). Where a directory has no subdirectories or no files, that group has no header, only its plus with **Create directory** or **Create file** next to it; for whoever can't create anything there, the empty group is left out. A new entry is named after the current date and time, for example `2026-11-09_14-30` or `2026-11-09_14-30.md` (another format can be set, see [Names of new entries](../preferences/listing.md#names-of-new-entries)); a new file opens in the editor right away. In a [list](lists.md#a-new-item), it has the fields of the list already, and is made with **New item** above the table. A name that is a [redirect](../preferences/redirects.md#redirects-and-names) of the directory can't be given to an entry. It can be renamed whenever.
 
 An address can do the same, for a bookmark: `/docs?new-file` makes a file in `docs` as soon as it is opened, `/docs?new-directory` a directory, and `/docs?new-directory&new-file&edit` a directory with a file in it, opened in the editor (see [URL parameters](../development/url-parameters.md#creating-by-an-address)).
 
@@ -57,7 +57,7 @@ The boxes in front of the entries select them, also several at once:
 - clicking a row anywhere but on its link, or dragging over several rows: everything from where it started to where it is gets selected (or unselected, if the first one was selected). Of media, the picture is the row: clicking it selects, and only the name below it opens the file. On a phone, a tap on a picture selects it, and holding a finger on a tile for a moment starts dragging. Near the top or bottom of the window the page scrolls by itself while dragging,
 - Ctrl and the number of an entry (Ctrl+Shift for files),
 - the box above the directories (`a`) or above the files (Shift+A) for all of them. If some of them are selected already (the box shows a dash), it unselects them instead,
-- on the page of a file (an image or video too), the box at the right of the toolbar (`x`), which is in the color of the links while the file is selected, as the boxes of the listing.
+- on the page of a file (an image or video too) or a directory, the box at the right of the toolbar (`x`) for the file or the directory itself. It is in the color of the links while it is selected, as the boxes of the listing, and has a dash where only something inside of the directory is. The root can't be selected.
 
 A file that isn't listed in its directory (see [Permissions](../administration/permissions.md#what-they-mean)), selected on its page, is listed for whoever selected it, with the crossed-out link after its name, as long as it stays selected.
 

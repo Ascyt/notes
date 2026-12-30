@@ -79,7 +79,7 @@ public sealed class DocumentedPropertyTests
     [Fact]
     public void What_is_in_an_object_is_in_it()
     {
-        Assert.Equal(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag", "color", "editorColor", "previewColor"],
+        Assert.Equal(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag", "color", "editorColor", "previewColor", "inplaceColor"],
             Find("keywords").Properties.Select(property => property.Name));
         Assert.Equal(["name"], Find("keywords").Properties.Where(property => property.IsRequired).Select(property => property.Name));
         Assert.Equal(["to", "title", "listed", "pinned"], Find("options", "redirects", "").Properties.Select(property => property.Name));

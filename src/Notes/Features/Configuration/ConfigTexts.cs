@@ -303,9 +303,10 @@ public class ConfigTexts : OptionTexts
     public virtual string SchemaKeywordTitle => "The text it is shown as; null for the keyword as it is written.";
     public virtual string SchemaKeywordIncludeWhitespace => "false takes away the spaces directly before and after it when it is shown. Default true.";
     public virtual string SchemaKeywordRequireExplicitTag => "true: it only counts in angle brackets (<@johndoe>). Default false.";
-    public virtual string SchemaKeywordColor => "Its color everywhere, as \"#rrggbb\": short for editorColor and previewColor, each of which counts before it.";
+    public virtual string SchemaKeywordColor => "Its color everywhere, as \"#rrggbb\": short for editorColor, previewColor and inplaceColor, each of which counts before it.";
     public virtual string SchemaKeywordEditorColor => "Its color in the editors, as \"#rrggbb\". Default green.";
     public virtual string SchemaKeywordPreviewColor => "Its color in the rendered file, as \"#rrggbb\"; null for that of the text around it. Does nothing for \"inplace\".";
+    public virtual string SchemaKeywordInplaceColor => "For \"inplace\": the color of the text that is put in its place, as \"#rrggbb\"; null for that of the text around it.";
 
     public virtual string SchemaFiles => "The files of this folder, kept up to date automatically. A file without an entry has the settings of the folder.";
 

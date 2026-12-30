@@ -24,7 +24,7 @@ public sealed class ListDefinitionReaderTests
         ListField phone = definition.Fields[0], born = definition.Find("BORN")!;
         Assert.Equal((ListFieldType.Line, null, false, false, true), (phone.Types[0], phone.Title, phone.IsRequired, phone.IsMany, phone.IsColumn));
         Assert.Equal(("Birthday", "Of the person", true, false), (born.Title, born.Description, born.IsRequired, born.IsColumn));
-        Assert.False(definition.Find("about")!.IsColumn);
+        Assert.True(definition.Find("about")!.IsColumn);
         Assert.Equal(["Rex", "Tom"], definition.Find("pets")!.Defaults);
         Assert.Equal((true, "One\n\nTwo"), (definition.Find("größe")!.IsColumn, definition.Find("größe")!.Defaults[0]));
         Assert.Null(definition.Find("name"));
@@ -91,7 +91,7 @@ public sealed class ListDefinitionReaderTests
             """);
         Assert.Equal(["DateOnly", "DateTime"], definition.Find("met")!.Types.Select(type => type.Name));
         Assert.Equal([ListFieldType.Line], definition.Find("same")!.Types);
-        Assert.Equal([true, false], new[] { "met", "owner" }.Select(name => definition.Find(name)!.IsColumn));
+        Assert.Equal([true, true], new[] { "met", "owner" }.Select(name => definition.Find(name)!.IsColumn));
         Assert.Equal("6", definition.Find("size")!.Defaults[0]);
         // A default that needs no lines of its own has none
         Assert.Contains("\nowner:: somebody\n", NewItem.TextFor(definition));
@@ -109,6 +109,15 @@ public sealed class ListDefinitionReaderTests
     [InlineData("\"type\": [\"DateOnly\", \"DateTime\"], \"default\": \"soon\"", ".default")]
     public void Wrong_types_are_refused_where_they_are(string properties, string where)
         => Assert.StartsWith("fields.x" + where + ":", Assert.Single(ListsInTest.Reader.Read(ListDefinitions.Of($"\"x\": {{ {properties} }}")).Errors));
+
+    [Fact]
+    public void Every_field_is_a_column_that_cuts_its_values_unless_it_says_otherwise()
+    {
+        ListDefinition definition = ListsInTest.Define("\"a\": \"text\", \"b\": { \"type\": \"line\", \"column\": false, \"overflow\": \"wrap\" }, "
+            + "\"c\": { \"type\": \"int\", \"overflow\": \"scroll\" }, \"d\": { \"type\": \"int\", \"overflow\": \"cut\" }");
+        Assert.Equal([(true, Overflow.Cut), (false, Overflow.Wrap), (true, Overflow.Scroll), (true, Overflow.Cut)],
+            definition.Fields.Select(field => (field.IsColumn, field.Overflow)));
+    }
 
     [Fact]
     public void What_belongs_to_a_type_is_read_by_it()
@@ -143,6 +152,8 @@ public sealed class ListDefinitionReaderTests
     // What is no width
     [InlineData("\"type\": \"line\", \"renamedFrom\": \"1st\"", ".renamedFrom")]
     [InlineData("\"type\": \"line\", \"renamedFrom\": null", ".renamedFrom")]
+    [InlineData("\"type\": \"line\", \"overflow\": \"hidden\"", ".overflow")]
+    [InlineData("\"type\": \"line\", \"overflow\": null", ".overflow")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 0", ".fixedWidthPercent")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": 100.5", ".fixedWidthPercent")]
     [InlineData("\"type\": \"line\", \"fixedWidthPercent\": \"15%\"", ".fixedWidthPercent")]

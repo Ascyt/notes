@@ -5,7 +5,6 @@
 }
 
 <details class="small mt-2" data-documented-properties="@Model.Of" hidden="@Model.IsHidden">
-    <summary key="@Model.Key">@Texts.Title</summary>
-    <p class="mt-2 mb-2">@Texts.Whole <code data-type>@whole.Type</code></p>
+    <summary key="@Model.Key">@Texts.Title <span class="font-monospace text-secondary" data-type>@whole.Type</span></summary>
     <partial name="/Features/Components/DocumentedProperties/_DocumentedPropertyList.cshtml" model="whole.Properties"/>
 </details>

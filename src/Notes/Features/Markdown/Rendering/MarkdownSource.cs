@@ -1,3 +1,5 @@
+using Notes.Features.Keywords;
+
 namespace Notes.Features.Markdown.Rendering;
 
 /// <summary>A file that a text (or a part of it) is from.</summary>
@@ -13,12 +15,17 @@ public sealed record SourcePart(int Start, SourceFile File, int Line, int Column
 /// <summary>A place in a file, its line and column counted from 1.</summary>
 public sealed record SourcePlace(SourceFile File, int Line, int Column);
 
+/// <summary>What is put in place with a color of its own (<c>inplaceColor</c>).</summary>
+public sealed record ColoredExtent(SectionExtent Extent, KeywordColor Color);
+
 /// <summary>
 /// A text that is rendered, and which files it is from: more than one once others are put in place in it
 /// (<see cref="References.InplaceFiles"/>).
 /// </summary>
 /// <param name="values">Files that were put in place as the values of fields, in order (<see cref="Values"/>).</param>
-public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts, IReadOnlyList<SectionExtent>? values = null)
+/// <param name="colors">What was put in place with a color.</param>
+public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts, IReadOnlyList<SectionExtent>? values = null,
+    IReadOnlyList<ColoredExtent>? colors = null)
 {
     // The editors count line breaks like this too (\r\n, \r and \n alike), so the position is the same in both
     private readonly Lazy<List<int>> _lineStarts = new(() => LineStarts(text));
@@ -38,6 +45,8 @@ public sealed class MarkdownSource(string text, IReadOnlyList<SourcePart> parts,
     /// may have fields of their own, which would end a value that is written in a file.
     /// </summary>
     public IReadOnlyList<SectionExtent> Values { get; } = values ?? [];
+
+    public IReadOnlyList<ColoredExtent> Colors { get; } = colors ?? [];
 
     /// <summary>The part the place in the text is in.</summary>
     public SourcePart PartAt(int position)

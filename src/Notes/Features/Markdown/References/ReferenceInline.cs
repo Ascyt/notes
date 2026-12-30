@@ -53,6 +53,9 @@ public sealed partial class ReferenceInline : ContainerInline
     /// <summary>The color of its link or card, or null for the usual one.</summary>
     public KeywordColor? PreviewColor => Target is null ? null : ItemReferences.PreviewColorOf(Target, InField);
 
+    /// <summary>The color of what is put in its place, or null for that of the text around it.</summary>
+    public KeywordColor? InplaceColor => Target is null ? null : ItemReferences.InplaceColorOf(Target, InField);
+
     /// <summary>
     /// What it shows in place of what is written, or null for that: something about the entry, or the value of a field, and otherwise the title.
     /// (A value that is to be put in place has been, unless that would be too much: then it is a link.)

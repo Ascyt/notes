@@ -75,7 +75,8 @@ internal sealed class CommonMarkHtml(MarkdownSource source, FullAddresses addres
                 // (Without the file it shows and a color, it is a link as any other)
                 reference.Target = target with
                 {
-                    Address = addresses.OfEntry(target.Address), ShownFile = null, Keyword = target.Keyword is { } keyword ? keyword with { PreviewColor = null } : null
+                    Address = addresses.OfEntry(target.Address), ShownFile = null,
+                    Keyword = target.Keyword is { } keyword ? keyword with { PreviewColor = null, InplaceColor = null } : null
                 };
                 break;
             case ReferenceInline reference:

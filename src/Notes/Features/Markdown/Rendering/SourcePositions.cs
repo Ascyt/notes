@@ -3,6 +3,8 @@ using Markdig;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
+using Notes.Features.Keywords;
+using Notes.Features.Markdown.References;
 
 namespace Notes.Features.Markdown.Rendering;
 
@@ -70,6 +72,12 @@ internal sealed class SourcePositions(MarkdownSource source)
 
             HtmlAttributes attributes = new();
             AddTo(attributes, place);
+            // (Of one that is put in place with a color: InplaceColors)
+            if (block.GetData(typeof(ReadableColors)) is ReadableColors colors)
+            {
+                attributes.AddClass(InplaceColors.Class);
+                attributes.AddProperty("style", colors.Style);
+            }
             renderer.Write("<div").WriteAttributes(attributes).Write('>');
             codeBlockRenderer.Write(renderer, block);
             renderer.EnsureLine().WriteLine("</div>");

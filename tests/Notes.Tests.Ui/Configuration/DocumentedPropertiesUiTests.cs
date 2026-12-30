@@ -19,17 +19,17 @@ public sealed class DocumentedPropertiesUiTests(UiFixture fixture) : UiTest(fixt
     {
         await OpenAsync(url);
         await Expect(Shown).ToHaveCountAsync(1);
-        ILocator inside = Shown.Locator($"> dl > dd > details[data-inside='{of}']");
-        await Expect(inside).ToBeHiddenAsync();
+        ILocator outer = Shown.Locator($"> ul > li[data-property='{of}'] > details");
+        await Expect(outer).ToBeHiddenAsync();
 
         await Page.Keyboard.PressAsync("Alt+1");
-        await Expect(inside).ToBeVisibleAsync();
-        ILocator property = inside.Locator($"> div > dl > dt[data-property='{inner}']");
+        await Expect(outer).ToBeVisibleAsync();
+        ILocator property = outer.Locator($"> ul > li[data-property='{inner}']");
         await Expect(property).ToBeHiddenAsync();
 
-        await inside.Locator("> summary").ClickAsync();
+        await outer.Locator("> summary").ClickAsync();
         await Expect(property).ToBeVisibleAsync();
-        await Expect(property.Locator("[data-type]")).ToHaveTextAsync(type);
+        await Expect(property.Locator("[data-type]").First).ToHaveTextAsync(type);
     }
 
     [Fact]
@@ -38,11 +38,11 @@ public sealed class DocumentedPropertiesUiTests(UiFixture fixture) : UiTest(fixt
         await OpenAsync("/docs?preferences");
         await Expect(Shown).ToHaveAttributeAsync("data-documented-properties", "user");
         await Page.Keyboard.PressAsync("Alt+1");
-        await Expect(Shown.Locator("> dl")).ToBeVisibleAsync();
+        await Expect(Shown.Locator("> ul")).ToBeVisibleAsync();
 
         // It stays open
         await Page.Locator("label[for='layer-local']").ClickAsync();
         await Expect(Shown).ToHaveAttributeAsync("data-documented-properties", "local");
-        await Expect(Shown.Locator("> dl")).ToBeVisibleAsync();
+        await Expect(Shown.Locator("> ul")).ToBeVisibleAsync();
     }
 }

@@ -20,6 +20,9 @@ public class _UnopenableEntry : PageModel
     /// </summary>
     public ListedKind Kind { get; init; }
 
+    /// <summary>See <see cref="_EntryGroup.ShowsPin"/>.</summary>
+    public bool ShowsPin { get; init; }
+
     /// <summary>How many other columns the table has, in which nothing is shown of it.</summary>
     public int ValueColumns { get; init; }
 

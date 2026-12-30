@@ -93,6 +93,16 @@ public class ToolbarTexts
 
     public virtual string UnselectFile => "Unselect this file";
 
+    /// <summary>The same for the directory whose listing it is above (_SelectionBar.ts).</summary>
+    public virtual string SelectDirectory => "Select this directory";
+
+    public virtual string UnselectDirectory => "Unselect this directory";
+
+    /// <summary>With a dash in the box: only something inside the directory is selected.</summary>
+    public virtual string UnselectInside => "Unselect everything in this directory";
+
+    public virtual string RootNotSelectable => "The root can't be selected.";
+
     /// <summary>Where the server couldn't be asked, or said nothing about why.</summary>
     public virtual string SelectionNotChanged => "The selection couldn't be changed.";
 

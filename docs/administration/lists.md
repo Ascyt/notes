@@ -8,8 +8,8 @@ The clipboard icon in the toolbar of a directory (`fa-solid fa-clipboard-list`, 
 
 - **Making a list:** in a directory without a definition, the editor has one without fields. Directly inside of another list, it has `"fieldsFrom": ".."` instead, which takes [the fields of that list](#the-fields-of-another-list). Saving it makes the directory a list. Its files stay as they are.
 - **Making a new directory that is a list** is done with [**Create other...**](../usage/organizing.md#creating-something-else) below a listing, also with [the fields of the list it is in](#subdirectories-of-a-list).
-- **What can be set** below the editor (Alt+1) lists every property with its type and what it does, also those of a field.
-- **Saving** checks the text completely, says what is wrong, and saves it exactly as written. If the items could follow what changed, it [asks](#changing-the-items-too) whether they should.
+- **JSON description** below the editor (Alt+1) lists every property with its type and what it does, also those of a field.
+- **Saving** checks the text completely, says what is wrong, and saves it as written, but for [`renamedFrom`](#changing-the-items-too), which is taken out. If the items could follow what changed, it [asks](#changing-the-items-too) whether they should.
 - **Making it an ordinary directory again:** the bin icon (or `Delete`) deletes the definition, after asking. The items stay as they are, with their fields.
 
 Whoever may open the list may also open its definition, read-only, as most of it is seen in the table anyway. That includes the comments and the directories of `to`, so nothing belongs there that not every reader of the list may know. Changing it is changing how every item is shown and checked, so it needs what saving the [configuration](permissions.md#what-they-mean) of the directory needs (`configAllow`). In a directory that is no list, only who may make it one has the icon.
@@ -32,7 +32,7 @@ Below are the items that stay as they are, and how many won't follow the new def
 
 There is no dialog if no item would change, such as for a new `title`.
 
-**That a field was renamed has to be said**, as a new name could also be another field: with `renamedFrom`, the name it had. The editor adds it by itself once the cursor leaves a name that was changed. It only counts while the definition is saved, where the one before has a field of that name and not the new one. After that it does nothing, and can stay or be deleted.
+**That a field was renamed has to be said**, as a new name could also be another field: with `renamedFrom`, the name it had. The editor adds it by itself once the cursor leaves a name that was changed. It only counts while the definition is saved, where the one before has a field of that name and not the new one. After that it would do nothing, so what is saved doesn't have it any more, whether the items were changed or not, and it is gone from the editor too. (One that was written into the file on the server stays there until the definition is saved in the app.)
 
 ```jsonc
 "fields": {
@@ -46,14 +46,14 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "fields": {
         "born": { "type": "DateOnly", "title": "Birthday", "required": true, "fixedWidthPercent": 15 },
         "status": { "type": "choice", "values": ["family", "friend", "work"], "default": "friend" },
         "phone": "line", // the same as { "type": "line" }
         "met": ["DateOnly", "DateTime"], // a day, with or without a time
         "pets": { "type": "reference", "to": ["/dogs", "/cats"], "many": true },
-        "about": { "type": "text" }
+        "about": { "type": "text", "overflow": "wrap" }
     }
 }
 ```
@@ -72,7 +72,7 @@ Two lists can share a definition, so that it is written in one place only. In `/
 
 ```jsonc
 {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "fieldsFrom": "/people"
 }
 ```
@@ -95,7 +95,7 @@ A directory that is created in a list is an ordinary one. To have a list with th
 
 ```jsonc
 {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "fieldsFrom": ".."
 }
 ```
@@ -116,12 +116,23 @@ A directory that is created in a list is an ordinary one. To have a list with th
 | `many` | `true`: it may have several values | `false` |
 | `default` | What a new item has, written as in a file. With `many`, it may be a list of values. It has to fit the type, its limits included | Empty |
 | `renamedFrom` | The name it had before, for the [items](#changing-the-items-too) that still have that. Not the name of a field that is in the definition, and not the same for two fields | |
-| `column` | Whether it is a column of the table | `true`, but `false` if `text` is a type of it |
+| `column` | Whether it is a column of the table | `true` |
+| `overflow` | What happens to a value that is wider than its column: `"cut"`, `"wrap"` or `"scroll"` (see [Longer values in the table](#longer-values-in-the-table)) | `"cut"` |
 | `fixedWidthPercent` | How wide its column is, in percent of the width that is seen of the table, on a phone as well: a number above 0, at most 100 (`12.5`), and at most 100 for all columns together. If the other columns don't fit next to it, the table scrolls sideways | As wide as its values need |
 | `min`, `max` | The smallest and the largest value, both included. Only for numbers, `DateOnly` and `DateTime` | No limit |
 | `values` | The values there are, each a string of one line, without repetition. Only for `choice`, which needs it | |
 | `to` | The directories the entry may be in: from the root (`/dogs`), or from the directory of the list the item is in (`./dogs`, `../dogs`). Only for `reference` | Any entry |
 | `referenceType` | [How the reference is shown](#how-a-reference-is-shown): a type (`"inplace"`), or an object. Only for `reference` | `"link"` |
+
+#### Longer values in the table
+
+`overflow` says what is seen of a value that is wider than its column:
+
+1. **`"cut"`:** one line, with "…" where it is cut off. Every row is as high as one line, so that many items fit on the page.
+2. **`"wrap"`:** it goes on in new lines, as many as it needs, as in the rendered file.
+3. **`"scroll"`:** one line, which scrolls sideways within its cell.
+
+In one line, a text of several lines, such as one with paragraphs or a list, has them one after the other, without the marks and the spaces that set them apart. Pictures keep their size. Several values are below each other in any case, each cut or scrolled by itself.
 
 ## Types
 
@@ -213,7 +224,7 @@ A list that is [ordered](../usage/lists.md#order) by such a field has its values
 |---|---|---|
 | `type` | One of [the three types](../usage/references.md#the-three-types): `"default"` (a card), `"link"` or `"inplace"` | `"link"` |
 | `title` | The text it is shown as, or `null` for the title of the entry. Does nothing for `inplace` | `null` |
-| `color`, `editorColor`, `previewColor` | Its colors, as for a keyword | As the keyword says, if it is one |
+| `color`, `editorColor`, `previewColor`, `inplaceColor` | Its colors, as for a keyword | As the keyword says, if it is one |
 
 A keyword's other properties are errors here, as they would do nothing: a field has its own name, and nothing but the reference is in its value, so there is no text around it that spaces or brackets would matter to.
 
@@ -232,7 +243,7 @@ shows the `street` and the `city` of `vienna.md` below `address`, with a line at
 
 Several items can share one, and it is written in one place only. An item put in can put in others, as deep and as many as [anywhere](../usage/references.md#in-place); one that would put in itself, such as a person who is their own ancestor, is a link there. So it always ends.
 
-In [the table](../usage/lists.md#the-page-of-a-list), a reference `inplace` is a link, as a whole file has no room in a cell.
+In [the table](../usage/lists.md#the-page-of-a-list), a field of the type `reference` is always a link, with `inplace` too, as a whole item has no room in a cell.
 
 ## What it applies to
 

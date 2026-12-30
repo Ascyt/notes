@@ -45,15 +45,18 @@ public sealed class KeywordsParserTests
     }
 
     [Theory]
-    [InlineData("\"color\": \"#000001\"", 1, 1)]
-    [InlineData("\"color\": \"#000001\", \"editorColor\": \"#000002\"", 2, 1)]
-    [InlineData("\"previewColor\": \"#000002\", \"color\": \"#000001\"", 1, 2)]
-    [InlineData("\"color\": \"#000001\", \"previewColor\": null", 1, null)]
-    public void Color_is_short_for_both_colors_and_each_of_them_counts_before_it(string colors, int editor, int? preview)
+    [InlineData("\"color\": \"#000001\"", 1, 1, 1)]
+    [InlineData("\"color\": \"#000001\", \"editorColor\": \"#000002\"", 2, 1, 1)]
+    [InlineData("\"previewColor\": \"#000002\", \"color\": \"#000001\"", 1, 2, 1)]
+    [InlineData("\"color\": \"#000001\", \"previewColor\": null", 1, null, 1)]
+    [InlineData("\"inplaceColor\": \"#000002\", \"color\": \"#000001\"", 1, 1, 2)]
+    [InlineData("\"color\": \"#000001\", \"inplaceColor\": null", 1, 1, null)]
+    public void Color_is_short_for_the_other_colors_and_each_of_them_counts_before_it(string colors, int editor, int? preview, int? inplace)
     {
         KeywordStyle style = Assert.Single(Parse($"\"keywords\": [{{ \"name\": \"x\", {colors} }}]").Value!.Own).Style;
         Assert.Equal(new KeywordColor(editor), style.EditorColor);
         Assert.Equal(new Written<KeywordColor?>(preview is { } rgb ? new KeywordColor(rgb) : null), style.PreviewColor);
+        Assert.Equal(new Written<KeywordColor?>(inplace is { } inplaceRgb ? new KeywordColor(inplaceRgb) : null), style.InplaceColor);
     }
 
     [Theory]
@@ -69,6 +72,7 @@ public sealed class KeywordsParserTests
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"editorColor\": \"red\" }]", "keywords[0].editorColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"editorColor\": null }]", "keywords[0].editorColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"previewColor\": \"#12345g\" }]", "keywords[0].previewColor:")]
+    [InlineData("\"keywords\": [{ \"name\": \"x\", \"inplaceColor\": \"red\" }]", "keywords[0].inplaceColor:")]
     [InlineData("\"keywords\": [{ \"name\": \"x\", \"inherit\": 1 }]", "keywords[0].inherit:")]
     [InlineData("\"default\": { \"namePrefix\": \"a b\" }", "default.namePrefix:")]
     [InlineData("\"default\": { \"name\": \"x\" }", "default.name:")]

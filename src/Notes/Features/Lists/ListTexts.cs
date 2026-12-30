@@ -60,6 +60,9 @@ public class ListTexts
     public virtual string DefaultCantBeWritten(string where)
         => $"{where}: has a line in it that ends the field (another field, or code that isn't closed), so it can't be written into an item.";
 
+    public virtual string NotAnOverflow(string where, IEnumerable<string> values)
+        => $"{where}: must be one of {string.Join(", ", values.Select(value => $"\"{value}\""))}.";
+
     public virtual string RenamedFromAField(string where, string name)
         => $"{where}: \"{name}\" is a field of its own here, so it can't be told which of the two the items mean. Leave one of them out.";
 
@@ -125,9 +128,18 @@ public class ListTexts
     public virtual string SchemaDefault => "What a new item has, written as in a file. With \"many\", it may be a list of values.";
 
     public virtual string SchemaRenamedFrom
-        => "The name the field had before. Saving the definition then renames it in the items too, if you want that. Not needed any more afterwards.";
+        => "The name the field had before. Saving the definition then renames it in the items too, if you want that, and takes this out of the definition.";
 
-    public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true, but false if it can be a \"text\".";
+    public virtual string SchemaColumn => "Whether the field is a column of the table. Without it: true.";
+    public virtual string SchemaOverflow => "What happens to a value that is wider than its column. Without it: \"cut\".";
+
+    public virtual string SchemaOverflowValue(Overflow overflow) => overflow switch
+    {
+        Overflow.Wrap => "It has as many lines as it needs.",
+        Overflow.Scroll => "It is on one line, which scrolls sideways.",
+        _ => "It is on one line, which ends with \"…\"."
+    };
+
     public virtual string SchemaFixedWidthPercent => "How wide its column is, in percent of the width that is seen of the table, at most 100 for all columns together. Without it: as wide as its values need.";
     public virtual string SchemaMin => "The smallest value. Only for numbers, DateOnly and DateTime.";
     public virtual string SchemaMax => "The largest value. Only for numbers, DateOnly and DateTime. If both of these are types of the field, a day is all of it.";

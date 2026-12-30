@@ -1,8 +1,10 @@
 using System.Text;
 using Notes.Features.Editor.Live;
 using Notes.Features.Helpers;
+using Notes.Features.Keywords;
 using Notes.Features.Lists;
 using Notes.Features.Lists.Fields;
+using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 
@@ -60,6 +62,11 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
     /// <summary>How much is read of all files for one text: as much as may be rendered, this many times.</summary>
     private const int MostReadFactor = 4;
 
+    /// <summary>How large a file may be that is only put in if it is a single line: with room for characters of several bytes, and empty lines.</summary>
+    private const int MostBytesOfLine = 8 * FieldValue.MostKept;
+
+    private static readonly System.Buffers.SearchValues<char> LineBreaks = System.Buffers.SearchValues.Create("\r\n");
+
     /// <summary>A reference that something is being put in the place of: the file it is in, and where in it.</summary>
     private sealed record Opened(string PhysicalPath, int Position);
 
@@ -71,6 +78,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         private readonly StringBuilder _text = new();
         private readonly List<SourcePart> _parts = [];
         private readonly List<SectionExtent> _values = [];
+        private readonly List<ColoredExtent> _colors = [];
         private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
         private readonly Dictionary<WrittenReference, ReferenceTarget?> _targets = [];
         private long _bytes = bytes;
@@ -84,7 +92,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         public IReadOnlySet<WrittenReference> WithoutSection => _withoutSection;
 
         public MarkdownSource ToSource(SourceFile file)
-            => new(_text.ToString(), _parts.Count > 0 ? _parts : [new SourcePart(0, file, 1, 1)], [.. _values.OrderBy(value => value.Start)]);
+            => new(_text.ToString(), _parts.Count > 0 ? _parts : [new SourcePart(0, file, 1, 1)], [.. _values.OrderBy(value => value.Start)], _colors);
 
         /// <summary>Adds the text of the page's file, with what is put in place in it. False if finding that takes too long.</summary>
         public Task<bool> AddPageAsync(MarkdownSource source)
@@ -113,7 +121,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 WrittenReference written = reference.Reference.In(file.Directory);
                 IReadOnlyList<Opened> opened = [.. around, new Opened(physicalPath, reference.Start)];
                 if (reference.Start < adder.Position || _targets.GetValueOrDefault(written) is not { ShownFile: { } shownFile, Variable: null } target
-                    || !IsInplace(reference, target, file.Directory, out bool isValue)
+                    || !IsInplace(reference, target, file.Directory, out bool isValue, out KeywordColor? color)
                     // (A field is only one at the start of a line, where the text it is in may not have been put)
                     || (isValue && !isAtLineStart && text.AsSpan(extent.Start, reference.Start - extent.Start).IndexOfAny('\r', '\n') < 0)
                     || _filesIn >= MostFiles || opened.Count > limits.MaxInplaceDepth || ++_tried > MarkdownPreviews.MostPaths)
@@ -142,7 +150,8 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 SourceFile shownSource = resolver.SourceFileOf(shownFile);
                 string? section = target.Section;
                 // (Of a section, only its own size counts, which isn't known before)
-                if (await TextOfAsync(shownFile, section is null ? room : limits.MaxRenderedMarkdownBytes) is not { } content)
+                long most = section is not null ? limits.MaxRenderedMarkdownBytes : page.OnlyPutsLinesInPlace ? Math.Min(room, MostBytesOfLine) : room;
+                if (await TextOfAsync(shownFile, most) is not { } content)
                     continue;
                 IReadOnlyList<SectionExtent>? extents = [new SectionExtent(0, content.Length)];
                 if (section is not null)
@@ -160,6 +169,8 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                         || extents.Any(part => open.Position >= part.Start && open.Position < part.End))))
                     continue;
                 extents = [.. extents.Select(part => WithoutLineBreaksAround(content, part))];
+                if (page.OnlyPutsLinesInPlace && !IsLine(content, extents))
+                    continue;
                 // The values of a field are each on a line of their own, or paragraphs if one of them has several lines
                 string between = extents.Any(part => content.AsSpan(part.Start, part.End - part.Start).ContainsAny('\r', '\n')) ? "\n\n" : "\n";
                 int contentBytes = extents.Sum(part => Encoding.UTF8.GetByteCount(content.AsSpan(part.Start, part.End - part.Start)))
@@ -171,6 +182,7 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                 adder.AddUpTo(start);
                 if (isValue)
                     StartValue(adder);
+                int contentStart = _text.Length;
                 for (int i = 0; i < extents.Count; i++)
                 {
                     if (i > 0)
@@ -178,6 +190,8 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
                     if (!await AddAsync(shownFile, content, shownSource, extents[i], opened))
                         return false;
                 }
+                if (color is not null)
+                    _colors.Add(new ColoredExtent(new SectionExtent(contentStart, _text.Length), color.Value));
                 if (isValue)
                     EndValue(adder);
                 adder.Skip(end);
@@ -187,13 +201,26 @@ public sealed class InplaceFiles(ReferenceResolver resolver, LiveDocuments docum
         }
 
         /// <param name="isValue">Whether it is all of the value of a field of the type <c>reference</c>, which then is a longer one.</param>
-        private bool IsInplace(FoundReference reference, ReferenceTarget target, string directory, out bool isValue)
+        /// <param name="color">That of the text that is put in, or null for that of the text around it.</param>
+        private bool IsInplace(FoundReference reference, ReferenceTarget target, string directory, out bool isValue, out KeywordColor? color)
         {
             ListField? field = ItemReferences.IfReference(items.FieldOf(directory, reference.Field, page), reference.Field);
             isValue = field is not null;
+            color = ItemReferences.InplaceColorOf(target, field);
+            if (isValue && page.OnlyPutsLinesInPlace)
+                return false;
             return ItemReferences.TypeOf(reference.Reference, target, field) == ReferenceType.Inplace
                 && (field is null || ItemReferences.LeadsWhereItShould(target, field, directory));
         }
+
+        /// <summary>
+        /// Whether what is to be put in is short and on a single line, which means nothing for the lines around it (it could otherwise be the end
+        /// of the value that it is put into).
+        /// </summary>
+        private static bool IsLine(string content, IReadOnlyList<SectionExtent> extents)
+            => extents is [{ } only] && only.End - only.Start <= FieldValue.MostKept
+                && content[only.Start..only.End] is var line && !line.ContainsAny(LineBreaks)
+                && (string.IsNullOrWhiteSpace(line) || FieldValue.IsReadBack("value", line.Trim(), isLonger: true));
 
         // A value that is put in is on lines of its own, up to one with only "::"
         private const string ValueStart = "\n", ValueEnd = "\n::";

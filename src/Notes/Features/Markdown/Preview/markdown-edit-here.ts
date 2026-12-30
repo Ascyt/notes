@@ -56,52 +56,16 @@
     // The place between two characters of the text nearest to a point of the screen, or null if the point isn't over a character
     // of a block. `before` is the text of the block before that place, which the editor finds the place in its text by.
     function textPlaceAt(x: number, y: number): { block: HTMLElement; before: string } | null {
-        let node: Node | null | undefined;
-        let offset = 0;
-        if (typeof document.caretPositionFromPoint === 'function') {
-            const caret = document.caretPositionFromPoint(x, y);
-            if (caret)
-                ({ offsetNode: node, offset } = caret);
-        } else if (typeof document.caretRangeFromPoint === 'function') {
-            const caret = document.caretRangeFromPoint(x, y);
-            if (caret)
-                ({ startContainer: node, startOffset: offset } = caret);
-        }
-        if (!(node instanceof Text))
-            return null;
-        const block = blockAt(node.parentElement);
-        if (!block || !isOverCharacter(node, offset, x, y))
-            return null;
-
-        const range = document.createRange();
-        range.setStart(block, 0);
-        range.setEnd(node, offset);
-        return { block, before: range.toString() };
-    }
-
-    // The caret is put at the nearest place even far from any text, so this checks that the point is on the character next to it
-    function isOverCharacter(node: Text, offset: number, x: number, y: number): boolean {
-        const range = document.createRange();
-        for (const [start, end] of [[offset - 1, offset], [offset, offset + 1]]) {
-            if (start < 0 || end > node.length)
-                continue;
-            range.setStart(node, start);
-            range.setEnd(node, end);
-            for (const box of range.getClientRects())
-                if (x >= box.left - 1 && x <= box.right + 1 && y >= box.top && y <= box.bottom)
-                    return true;
-        }
-        return false;
+        const place = editorPlace.characterAt(x, y);
+        const block = place ? blockAt(place.node.parentElement) : null;
+        return place && block ? { block, before: editorPlace.textBefore(block, place) } : null;
     }
 
     function linkTo(block: HTMLElement, before: string): void {
         const otherFile = block.dataset.inplaceFile;
         const line = otherFile ? block.dataset.inplaceLine! : block.dataset.sourceLine!;
         const column = otherFile ? block.dataset.inplaceColumn! : block.dataset.sourceColumn!;
-        let place = '#line=' + encodeURIComponent(line) + '&column=' + encodeURIComponent(column);
-        if (before)
-            place += '&textBefore=' + encodeURIComponent(before.replace(/\s+/g,
-                ' ')); // the editor doesn't count spaces, which keeps the address short
+        const place = editorPlace.fragmentOf({ line, column }, before);
         // Only the place changes: the rest of the address is the page's (in an earlier state it has the state, see _EarlierStateCard)
         const address = ownAddress || button.getAttribute('href')!.split('#')[0];
         ownAddress = otherFile ? address : '';

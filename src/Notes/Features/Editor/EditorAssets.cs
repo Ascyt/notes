@@ -12,6 +12,9 @@ public static class EditorAssets
     /// <summary>Where the editor opens in a file: the place the preview was opened from.</summary>
     public const string StartPosition = "Features/Editor/editor-start-position.js";
 
+    /// <summary>The address of such a place, for the pages that lead to it.</summary>
+    public const string Place = "Features/Editor/editor-place.js";
+
     /// <summary>CodeMirror, which the simple editor is made with (bundled by build-bundles.mjs).</summary>
     public const string CodeMirror = "Features/Editor/Simple/codemirror.js";
 

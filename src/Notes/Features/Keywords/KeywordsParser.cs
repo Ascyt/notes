@@ -25,6 +25,7 @@ public static class KeywordsParser
     public const string ColorKey = "color";
     public const string EditorColorKey = "editorColor";
     public const string PreviewColorKey = "previewColor";
+    public const string InplaceColorKey = "inplaceColor";
 
     /// <summary>The most keywords one entry may have.</summary>
     public const int MaxPerEntry = 1000;
@@ -33,7 +34,7 @@ public static class KeywordsParser
     public const int MaxSources = 100;
 
     private static readonly string[] StyleKeys =
-        [TypeKey, TitleKey, IncludeWhitespaceKey, RequireExplicitTagKey, ColorKey, EditorColorKey, PreviewColorKey];
+        [TypeKey, TitleKey, IncludeWhitespaceKey, RequireExplicitTagKey, ColorKey, EditorColorKey, PreviewColorKey, InplaceColorKey];
 
     /// <param name="maxPathBytes">
     /// The longest path a directory in <c>includeFrom</c> may have (<c>Config:Limits:MaxPathBytes</c>), which saving checks; null not to check it.
@@ -149,7 +150,7 @@ public static class KeywordsParser
                 errors.Add(errors.Texts.NotATitle(StrictJson.Join(path, TitleKey), OptionsParser.MaxTitleLength));
         }
 
-        // Short for the other two, each of which counts before it
+        // Short for the other three, each of which counts before it
         KeywordColor? color = null;
         if (properties.TryGetValue(ColorKey, out JsonElement colorValue) && (color = ColorOf(colorValue)) is null)
             errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, ColorKey), orNull: false));
@@ -158,20 +159,27 @@ public static class KeywordsParser
         if (properties.TryGetValue(EditorColorKey, out JsonElement editorValue) && (editorColor = ColorOf(editorValue)) is null)
             errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, EditorColorKey), orNull: false));
 
-        Written<KeywordColor?>? previewColor = color is null ? null : new Written<KeywordColor?>(color);
-        if (properties.TryGetValue(PreviewColorKey, out JsonElement previewValue))
-        {
-            previewColor = new Written<KeywordColor?>(ColorOf(previewValue));
-            if (previewColor.Value is null && previewValue.ValueKind != JsonValueKind.Null)
-                errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, PreviewColorKey), orNull: true));
-        }
-
         return new KeywordStyle
         {
-            Type = type, Title = title, EditorColor = editorColor, PreviewColor = previewColor,
+            Type = type, Title = title, EditorColor = editorColor,
+            PreviewColor = ReadColorOrNull(properties, PreviewColorKey, path, errors) ?? OfAll(color),
+            InplaceColor = ReadColorOrNull(properties, InplaceColorKey, path, errors) ?? OfAll(color),
             IncludeWhitespace = ReadBoolean(properties, IncludeWhitespaceKey, path, errors),
             RequireExplicitTag = ReadBoolean(properties, RequireExplicitTagKey, path, errors)
         };
+    }
+
+    private static Written<KeywordColor?>? OfAll(KeywordColor? color) => color is null ? null : new Written<KeywordColor?>(color);
+
+    /// <summary>A color that may be written as null, for that of the text around it. Null if it isn't written.</summary>
+    private static Written<KeywordColor?>? ReadColorOrNull(Dictionary<string, JsonElement> properties, string key, string path, ConfigProblems errors)
+    {
+        if (!properties.TryGetValue(key, out JsonElement value))
+            return null;
+        KeywordColor? color = ColorOf(value);
+        if (color is null && value.ValueKind != JsonValueKind.Null)
+            errors.Add(errors.Texts.NotAColor(StrictJson.Join(path, key), orNull: true));
+        return new Written<KeywordColor?>(color);
     }
 
     private static KeywordColor? ColorOf(JsonElement value)

@@ -53,7 +53,8 @@ public static class KeywordsSchema
         [KeywordsParser.RequireExplicitTagKey] = Boolean(texts.SchemaKeywordRequireExplicitTag),
         [KeywordsParser.ColorKey] = Color("string", texts.SchemaKeywordColor),
         [KeywordsParser.EditorColorKey] = Color("string", texts.SchemaKeywordEditorColor),
-        [KeywordsParser.PreviewColorKey] = Color(new[] { "string", "null" }, texts.SchemaKeywordPreviewColor)
+        [KeywordsParser.PreviewColorKey] = Color(new[] { "string", "null" }, texts.SchemaKeywordPreviewColor),
+        [KeywordsParser.InplaceColorKey] = Color(new[] { "string", "null" }, texts.SchemaKeywordInplaceColor)
     };
 
     private static Dictionary<string, object> ListOf(Dictionary<string, object> properties, string required, int max, object type, string description)

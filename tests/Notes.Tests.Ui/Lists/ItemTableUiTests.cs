@@ -103,6 +103,71 @@ public sealed class ItemTableUiTests(UiFixture fixture) : UiTest(fixture), IClas
         await Page.WaitForURLAsync("**/docs/b.md");
     }
 
+    /// <summary>Alt and a click on the character of the text in the cell.</summary>
+    private async Task AltClickAsync(ILocator cell, string text)
+    {
+        float[] place = await cell.EvaluateAsync<float[]>("""
+            (cell, text) => {
+                const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    const at = walker.currentNode.data.indexOf(text);
+                    if (at < 0)
+                        continue;
+                    const range = document.createRange();
+                    range.setStart(walker.currentNode, at);
+                    range.setEnd(walker.currentNode, at + 1);
+                    const box = range.getBoundingClientRect();
+                    return [box.left + 1, box.top + box.height / 2];
+                }
+            }
+            """, text);
+        await Page.Keyboard.DownAsync("Alt");
+        await Page.Mouse.ClickAsync(place[0], place[1]);
+        await Page.Keyboard.UpAsync("Alt");
+    }
+
+    private async Task<string> CursorAsync()
+    {
+        await WaitForEditorAsync();
+        return await Page.EvaluateAsync<string>("() => { const place = window.editor.getPosition(); return place.lineNumber + ':' + place.column; }");
+    }
+
+    [Fact]
+    public async Task Alt_and_a_click_on_a_value_opens_the_editor_there()
+    {
+        _ = Tree.File("docs/" + ListDefinitions.FileName, ListDefinitions.Of("\"born\": \"line\", \"friend\": \"line\", \"about\": { \"type\": \"text\", \"overflow\": \"wrap\" }"));
+        _ = Tree.File("docs/a.md", "# John\n\nborn:: in **Old** Vienna\nfriend::\nabout::\n\nFirst\n\n- Second line\n::\n");
+        ILocator cells = Page.Locator("tr[data-path='docs/a.md'] td.item-value");
+        foreach ((int column, string text, string place) in new[] { (0, "Vienna", "3:19"), (0, "ld", "3:14"), (2, "line", "9:10") })
+        {
+            await OpenAsync("/docs");
+            await AltClickAsync(cells.Nth(column), text);
+            await Page.WaitForURLAsync("**/docs/a.md?edit");
+            Assert.Equal(place, await CursorAsync());
+        }
+        // In an empty cell, at the field
+        await OpenAsync("/docs");
+        await cells.Nth(1).ClickAsync(new() { Modifiers = [KeyboardModifier.Alt] });
+        await Page.WaitForURLAsync("**/docs/a.md?edit");
+        Assert.Equal("4:9", await CursorAsync());
+    }
+
+    [Fact]
+    public async Task What_does_not_fit_is_cut_wrapped_or_scrolls_as_the_definition_says()
+    {
+        string field = "{ \"type\": \"text\", \"overflow\": \"X\" }";
+        _ = Tree.File("docs/" + ListDefinitions.FileName, ListDefinitions.Of($"\"a\": \"text\", \"b\": {field.Replace("X", "wrap")}, \"c\": {field.Replace("X", "scroll")}"));
+        string text = "::\n# One\n\n- two\n- three\n\n" + string.Concat(Enumerable.Repeat("many words ", 30)) + "\n::\n";
+        _ = Tree.File("docs/a.md", $"a{text}b{text}c{text}");
+        await OpenAsync("/docs");
+        ILocator values = Page.Locator("tr[data-path='docs/a.md'] td.item-value > div");
+        float[] heights = [.. await Task.WhenAll(Enumerable.Range(0, 3).Select(async i => (await values.Nth(i).BoundingBoxAsync())!.Height))];
+        Assert.InRange(heights[0], 10, 40);
+        Assert.True(heights[1] > 100, "the wrapped one has several lines");
+        Assert.InRange(heights[2], 10, 50);
+        Assert.True(await values.Nth(2).EvaluateAsync<bool>("value => { value.scrollLeft = 50; return value.scrollLeft === 50; }"));
+    }
+
     [Fact]
     public async Task Shift_N_creates_an_item()
     {

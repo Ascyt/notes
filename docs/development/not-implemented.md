@@ -59,7 +59,11 @@ Not specified yet, only kept in mind:
 
 Specified in [Writing Markdown](../usage/writing-markdown.md), [Markdown for elsewhere](../usage/commonmark.md) and [Information about an entry](../usage/information.md). Built so far: the [editor toolbar](../usage/writing-markdown.md#the-editor-toolbar), with switching markup on and off, the [help of the editor](../usage/writing-markdown.md#the-help-of-the-editor), the [boxes](../usage/writing-markdown.md#boxes) of the code editor, [lists](../usage/writing-markdown.md#lists) that count by themselves, [folding](../usage/writing-markdown.md#folding), [Markdown for elsewhere](../usage/commonmark.md), and the [information about an entry](../usage/information.md), for a directory only its times and how many entries are directly in it.
 
-Not planned yet: **the sizes of directories** ([Information about a directory](../usage/information.md#a-directory)), how many entries are further down in them, and what takes up the room.
+Not planned yet: **the sizes of directories** ([Information about a directory](../usage/information.md#a-directory)), how many entries are further down in them, and what takes up the room. The idea to start from, which is still to be specified together with how it is shown:
+
+1. A directory has a file of its own (such as `.metadata.json`, next to `.config.json`) with its size, so that showing it is reading one value, and nothing is added up.
+2. Whatever the app changes (a file saved, added, removed, moved) changes the size of its directory and of every directory above it, up to the root.
+3. To be decided: what is shown to a user who may not open everything in it. The size of all of it would tell them how much there is that they can't see, which the [information about a directory](../usage/information.md#what-counts) doesn't do now. Also what was changed on the server by hand, and two changes at the same time.
 
 ### Storage operations
 

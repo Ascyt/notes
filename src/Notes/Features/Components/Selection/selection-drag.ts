@@ -111,6 +111,9 @@
                 // Links, boxes and the like do their own thing
                 if (!row || !rows.includes(row) || target!.closest('a, input, button, label'))
                     return;
+                // (Opens the editor there: _EntryGroup.ts)
+                if (e.altKey && target!.closest('.item-value'))
+                    return;
 
                 e.preventDefault(); // no text highlighting (or dragging of a picture) while dragging
                 void start(row);

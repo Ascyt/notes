@@ -55,6 +55,7 @@
     const progress = document.getElementById('selection-progress')!;
     const progressGroup = document.getElementById('selection-progress-group')!;
     const clearButton = document.getElementById('selection-clear')!;
+    const directoryBox = document.getElementById('select-entry-button')!;
     const directory = bar.dataset.directory!;
     const createDeniedReason = bar.dataset.createDenied || null; // nothing may be copied or moved into this directory
     const canAddRedirectsForEveryone = bar.dataset.redirectsForEveryone === 'true';
@@ -88,6 +89,7 @@
     // ---- Showing the selection ----
 
     const texts = textsOf('selection-texts');
+    const toolbarTexts = textsOf('selection-toggle-texts');
     const BUSY_REASON = texts.busy;
 
     // The directories (lower case, as the server compares paths ignoring case) with something selected somewhere inside them. Taken from the
@@ -124,9 +126,10 @@
         for (const row of rows) {
             setRowChecked(row, selected.has(keyOf(row)));
             checkboxOf(row).disabled = isBusy();
-            row.title = isBusy() ? BUSY_REASON : '';
+            row.title = row.dataset.disabledReason = isBusy() ? BUSY_REASON : '';
         }
         renderHeaders();
+        renderDirectoryBox();
         renderStatus();
 
         const count = selected.size;
@@ -158,7 +161,8 @@
         const removeDeniedReason = state.canDelete ? redirectsDeniedReason : texts.cantDeleteOrMove;
         // (A redirect is no entry, which nothing is created for)
         const asksForWhom = redirectCount > 0 && canAddRedirectsForEveryone;
-        const putDeniedReason = lockedReason || (count > redirectCount ? createDeniedReason : null)
+        const isInsideSelected = [...selected].some(key => !isRedirect(key) && isDirectoryOrAbove(key));
+        const putDeniedReason = lockedReason || (count > redirectCount ? createDeniedReason : null) || (isInsideSelected ? texts.notIntoItself : null)
             || (redirectCount > 0 && !asksForWhom ? redirectsForMeDeniedReason : null);
         const disabledChoices = { me: redirectsForMeDeniedReason };
         copyButton.show(allHere ? null : {
@@ -237,6 +241,21 @@
             button.removeAttribute('key');
     }
 
+    // Whether the entry is this directory, or one it is in
+    const isDirectoryOrAbove = (path: string) => (directory + '/').toLowerCase().startsWith(path.toLowerCase() + '/');
+
+    // The box of this very directory, in the toolbar: like that of a row, which it has in the listing above. The root can't be selected.
+    const directoryState = (): SelectButtonState => directory === '' ? 'unselected'
+        : [...selected].some(key => key.toLowerCase() === directory.toLowerCase()) ? 'selected'
+        : directoriesWithSelectedInside.has(directory.toLowerCase()) ? 'inside' : 'unselected';
+
+    function renderDirectoryBox(): void {
+        const state = directoryState();
+        showSelectButton(state, state === 'selected' ? toolbarTexts.unselectDirectory
+            : state === 'inside' ? toolbarTexts.unselectInside : toolbarTexts.selectDirectory);
+        setButtonDisabled(directoryBox, directory === '' ? toolbarTexts.rootNotSelectable : isBusy() ? BUSY_REASON : null);
+    }
+
     // The box above a group of entries: checked if all are selected, a dash if only some
     function renderHeaders(): void {
         for (const header of headers) {
@@ -245,7 +264,8 @@
             header.checked = count > 0 && count === group.length;
             header.indeterminate = count > 0 && count < group.length;
             header.disabled = isBusy() || group.length === 0;
-            header.closest<HTMLElement>('th, .media-group-header')!.title = isBusy() ? BUSY_REASON : group.length === 0 ? texts.nothingToSelect : '';
+            const cell = header.closest<HTMLElement>('th, .media-group-header')!;
+            cell.title = cell.dataset.disabledReason = isBusy() ? BUSY_REASON : group.length === 0 ? texts.nothingToSelect : '';
         }
     }
 
@@ -387,13 +407,18 @@
     // A dash means some of it is selected, so (like the box above a group) using it unselects all of it: everything selected inside the
     // directory, at any depth. Using it again then selects the directory itself.
     function unselectInside(row: HTMLElement): void {
-        const prefix = row.dataset.path!.toLowerCase() + '/';
-        const inside = [...selected].filter(key => pathOf(key).toLowerCase().startsWith(prefix));
         const box = checkboxOf(row);
         box.checked = false;
         box.indeterminate = false; // until the server's answer is there, which makes the boxes as it says
-        void change(inside, false);
+        void change(selectedInside(row.dataset.path!), false);
     }
+    const selectedInside = (path: string) => [...selected].filter(key => pathOf(key).toLowerCase().startsWith(path.toLowerCase() + '/'));
+
+    // The box of this directory does the same as one of a row
+    directoryBox.addEventListener('click', function () {
+        const state = directoryState();
+        void change(state === 'inside' ? selectedInside(directory) : [directory], state === 'unselected');
+    });
 
     // A box of a single entry (clicked, or Space/shortcut while focused)
     for (const row of rows)

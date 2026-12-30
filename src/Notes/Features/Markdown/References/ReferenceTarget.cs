@@ -11,6 +11,9 @@ public sealed record KeywordDisplay(ReferenceType? Type, string? Title, bool Inc
     /// <summary>The color of its link or card, or null for the usual one.</summary>
     public KeywordColor? PreviewColor { get; init; }
 
+    /// <summary>The color of the text that is put in its place, or null for that of the text around it.</summary>
+    public KeywordColor? InplaceColor { get; init; }
+
     /// <summary>The color of what is written, in the editors, or null for the usual one.</summary>
     public KeywordColor? EditorColor { get; init; }
 }

@@ -533,51 +533,7 @@ public static partial class ConfigText
 
     /// <summary>The object (its text) without those properties, with the commas that belong to them. Null if it isn't an object.</summary>
     public static string? RemoveProperties(string objectText, IReadOnlyCollection<string> keys)
-    {
-        for (;;)
-        {
-            byte[] bytes = Encoding.UTF8.GetBytes(objectText);
-            (int From, int To)? removed = null;
-            try
-            {
-                Utf8JsonReader reader = new(bytes, ReaderOptions);
-                if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-                    return null;
-
-                // (Where the value before ended, for the comma before the last property)
-                int previousEnd = -1;
-                while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-                {
-                    int start = (int)reader.TokenStartIndex;
-                    bool isKey = false;
-                    foreach (string key in keys)
-                        isKey |= reader.ValueTextEquals(key);
-                    _ = reader.Read();
-                    reader.Skip();
-                    int end = (int)reader.BytesConsumed;
-                    if (isKey)
-                    {
-                        // The comma after it goes with it; the last one takes the comma before it along instead
-                        int afterComma = AfterSeparator(bytes, end);
-                        removed = afterComma >= 0 ? (start, afterComma) : previousEnd >= 0 ? (previousEnd, end) : (start, end);
-                        break;
-                    }
-                    previousEnd = end;
-                }
-                if (removed is null && reader.TokenType != JsonTokenType.EndObject)
-                    return null;
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-
-            if (removed is not var (from, to))
-                return objectText;
-            // One at a time: the positions of the others change
-            objectText = Encoding.UTF8.GetString(Replace(bytes, from, to, ""));
-        }
-    }
+        => RemoveProperties(objectText, path => path.Count == 1 && keys.Contains(path[0]));
 
     // ---- Where things are
 

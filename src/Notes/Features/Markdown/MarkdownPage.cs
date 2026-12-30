@@ -11,8 +11,11 @@ namespace Notes.Features.Markdown;
 /// <param name="IsEarlierState">Whether the text is of an earlier state of the file, whose references only lead there.</param>
 public sealed record MarkdownPage(string PhysicalPath, ClaimsPrincipal Reader, string SiteHost, string RawQuery = "raw", bool IsEarlierState = false)
 {
-    /// <summary>Whether references that put a file in place do so. Otherwise they are links to it.</summary>
-    public bool PutsFilesInPlace { get; init; } = true;
+    /// <summary>
+    /// Whether references only put in place what fits into a line: a picture, or a text of a single one (<see cref="Fields.FieldValue.MostKept"/>).
+    /// Those to anything else, and the values of fields of the type <c>reference</c>, are links. For the table of a list.
+    /// </summary>
+    public bool OnlyPutsLinesInPlace { get; init; }
 
     /// <summary>Whether fields are shown as the lists of their files say.</summary>
     public bool ShowsFieldsByLists { get; init; } = true;

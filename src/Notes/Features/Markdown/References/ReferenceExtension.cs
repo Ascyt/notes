@@ -14,8 +14,10 @@ internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IM
 
     public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
     {
-        if (renderer is HtmlRenderer htmlRenderer)
-            htmlRenderer.ObjectRenderers.Insert(0, new Renderer());
+        if (renderer is not HtmlRenderer htmlRenderer)
+            return;
+        htmlRenderer.ObjectRenderers.Insert(0, new Renderer());
+        htmlRenderer.ObjectRenderers.Insert(0, new InplaceColors.Renderer());
     }
 
     private sealed class Renderer : HtmlObjectRenderer<ReferenceInline>
@@ -45,7 +47,7 @@ internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IM
 
             if (reference.IsOnlyValue)
             {
-                renderer.WriteChildren(reference);
+                InplaceColors.Write(renderer, reference, reference.InplaceColor);
                 return;
             }
 
@@ -54,10 +56,8 @@ internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IM
                 reference.GetAttributes().AddClass("reference");
             if (reference.PreviewColor is { } color)
             {
-                // (One for each theme, as the page may change its theme: markdown.scss takes the one that counts)
-                ReadableColors colors = ReadableColors.Of(color);
-                reference.GetAttributes().AddClass("reference-colored");
-                _ = renderer.Write($" style=\"--on-light:{colors.OnLight};--on-dark:{colors.OnDark}\"");
+                reference.GetAttributes().AddClass(InplaceColors.Class);
+                _ = renderer.Write($" style=\"{ReadableColors.Of(color).Style}\"");
             }
             if (!string.IsNullOrEmpty(reference.Title))
                 _ = renderer.Write(" title=\"").WriteEscape(reference.Title).Write('"');

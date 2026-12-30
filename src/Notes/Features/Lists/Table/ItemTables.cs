@@ -38,16 +38,17 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
             IReadOnlyList<ItemProblem> problems = checker.ProblemsOf(fields, definition);
             if (problems.Count > 0 && !tree.GetAccess(user, path, isDirectory: false).CanWrite)
                 problems = [];
-            MarkdownPage page = new(path, user, siteHost) { PutsFilesInPlace = false, Definition = asColumns };
+            MarkdownPage page = new(path, user, siteHost) { OnlyPutsLinesInPlace = true, Definition = asColumns };
             rows[path] = new ItemRow(await CellsOfAsync(fields, columns, page), problems);
         }
         return new ItemTable(columns, rows);
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<ShownValue>>> CellsOfAsync(IReadOnlyList<FieldValue> fields, ListField[] columns, MarkdownPage page)
+    private async Task<IReadOnlyList<ItemCell>> CellsOfAsync(IReadOnlyList<FieldValue> fields, ListField[] columns, MarkdownPage page)
     {
-        FieldValue[][] values = [.. columns.Select(column => fields
-            .Where(value => !value.IsEmpty && string.Equals(value.Name, column.Name, StringComparison.OrdinalIgnoreCase)).ToArray())];
+        FieldValue[][] written = [.. columns.Select(column => fields
+            .Where(value => string.Equals(value.Name, column.Name, StringComparison.OrdinalIgnoreCase)).ToArray())];
+        FieldValue[][] values = [.. written.Select(ofColumn => ofColumn.Where(value => !value.IsEmpty).ToArray())];
 
         // All that are rendered at once, each column as a field of its own
         StringBuilder text = new();
@@ -56,7 +57,9 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
                 _ = text.Append(FieldValue.Written(NameOf(i), Shown(value), value.IsLonger));
         IReadOnlyDictionary<string, List<string>>? rendered = text.Length == 0 ? null : (await previews.RenderAsync(text.ToString(), page)).FieldValues;
 
-        return [.. columns.Select((column, i) => CellOf(column, values[i], rendered?.GetValueOrDefault(NameOf(i)) ?? []))];
+        return [.. columns.Select((column, i) => new ItemCell(
+            ShownValuesOf(column, values[i], rendered?.GetValueOrDefault(NameOf(i)) ?? []),
+            (values[i].FirstOrDefault() ?? written[i].FirstOrDefault())?.Place))];
     }
 
     private static string NameOf(int column) => $"column-{column}";
@@ -72,13 +75,14 @@ public sealed partial class ItemTables(MarkdownFileIndex files, ItemChecker chec
     private static string Shown(FieldValue value) => value.IsCut ? value.Text + Ellipsis : value.Text;
 
     /// <param name="rendered">The HTML of those that are <see cref="IsRendered"/>, in order.</param>
-    private static IReadOnlyList<ShownValue> CellOf(ListField column, FieldValue[] values, List<string> rendered)
+    private static IReadOnlyList<ShownValue> ShownValuesOf(ListField column, FieldValue[] values, List<string> rendered)
     {
         // (Where it isn't as many, the text couldn't be rendered: all are shown as they are written)
         bool wasRendered = rendered.Count == values.Count(value => IsRendered(column, value));
         int next = 0;
         return [.. values.Select(value => new ShownValue(Shown(value),
-            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Fits(value), column.DisplayOf(value) == ValueDisplay.Switch))];
+            wasRendered && IsRendered(column, value) ? ForCell(rendered[next++]) : null, column.Fits(value),
+            column.DisplayOf(value) == ValueDisplay.Switch, value.Place))];
     }
 
     /// <summary>Without the paragraph around a single line, and without ids, which only the page of the file itself may have.</summary>

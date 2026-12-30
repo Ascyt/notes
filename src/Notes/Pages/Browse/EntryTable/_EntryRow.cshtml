@@ -30,7 +30,8 @@
         <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
             key-anchor="@_EntryGroup.KeyAnchorOf(icon)" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
             data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
-            key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (entry.IsUnlisted)
+            key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (Model.Group.ShowsPin(row))
+        {<partial name="/Pages/Browse/EntryTable/_PinMark.cshtml"/>}@if (entry.IsUnlisted)
         {<partial name="/Features/Permissions/_UnlistedMark.cshtml"/>}@if (entry.IsUnlocked)
         {<partial name="/Features/Passwords/_UnlockedMark.cshtml"/>}@if (entry.Archived is { } archived)
         {<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml" model="new Notes.Features.ZippedFolders._ArchivedMark

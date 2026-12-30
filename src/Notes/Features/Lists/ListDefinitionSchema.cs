@@ -59,6 +59,12 @@ public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configText
                 },
                 [ListFieldReader.RenamedFromKey] = Text(texts.SchemaRenamedFrom, WrittenFields.MostInName),
                 [ListFieldReader.ColumnKey] = Switch(texts.SchemaColumn),
+                [ListFieldReader.OverflowKey] = new Dictionary<string, object>
+                {
+                    ["enum"] = ListFieldReader.Overflows.Keys.ToArray(),
+                    ["enumDescriptions"] = ListFieldReader.Overflows.Values.Select(texts.SchemaOverflowValue).ToArray(),
+                    ["description"] = texts.SchemaOverflow
+                },
                 [ListFieldReader.FixedWidthPercentKey] = new Dictionary<string, object>
                 {
                     ["type"] = "number", ["exclusiveMinimum"] = 0, ["maximum"] = 100, ["description"] = texts.SchemaFixedWidthPercent

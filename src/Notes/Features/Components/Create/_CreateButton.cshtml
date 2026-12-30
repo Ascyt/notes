@@ -2,13 +2,27 @@
 @inject CreateTexts Texts
 
 @{
-    string label = Model.IsItem ? Texts.CreateItem : Texts.Create(Model.IsFile);
+    string label = Texts.Create(Model.IsFile);
+    string action = "?create=" + (Model.IsFile ? "file" : "directory");
+    string key = Model.IsFile ? "+n" : "n";
 }
 
-@* Icon only (the label is its tooltip and aria-label), unless it stands in for an empty group. Disabled like the toolbar buttons (site.ts):
-   it says why on hover, and clicking it does nothing *@
-<form method="post" class="d-flex gap-3">
-    <button type="submit" formaction="?create=@(Model.IsFile ? "file" : "directory")" class="btn btn-sm p-0" key="@(Model.IsFile ? "+n" : "n")"
-        action-label="@label" icon-only disabled-reason="@Model.DisabledReason"><i class="fa-solid fa-plus"></i>@if (Model.ShowsLabel){<span
-        class="fst-italic text-secondary ms-2">@label</span>}</button>
-</form>
+@* Disabled like the toolbar buttons (site.ts): it says why on hover and when it is clicked, and does nothing else *@
+@if (Model.IsItem)
+{
+    @* Above the table of a list, whose main action it is *@
+    <form method="post" class="mb-2">
+        <button type="submit" formaction="@action" class="btn btn-sm btn-primary" key="@key" action-label="" disabled-reason="@Model.DisabledReason">
+            <i class="fa-solid fa-plus"></i> @Texts.NewItem
+        </button>
+    </form>
+}
+else
+{
+    @* Icon only (the label is its tooltip and aria-label), unless it stands in for an empty group *@
+    <form method="post" class="d-flex gap-3">
+        <button type="submit" formaction="@action" class="btn btn-sm p-0" key="@key"
+            action-label="@label" icon-only disabled-reason="@Model.DisabledReason"><i class="fa-solid fa-plus"></i>@if (Model.ShowsLabel){<span
+            class="fst-italic text-secondary ms-2">@label</span>}</button>
+    </form>
+}

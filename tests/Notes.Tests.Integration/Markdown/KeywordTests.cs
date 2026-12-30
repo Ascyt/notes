@@ -71,6 +71,30 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
+    public async Task What_is_put_in_place_can_have_a_color_of_its_own()
+    {
+        Tree.File("docs/price.md", "12 *€*\n");
+        Tree.File("docs/blocks.md", "- one\n- two\n\n```\ncode\n```\n");
+        Tree.File("docs/outer.md", "from PRICE on");
+        Keywords("docs", "", ("price.md", Keyword("PRICE", ", \"type\": \"inplace\", \"color\": \"#c2185b\"")),
+            ("blocks.md", Keyword("BLOCKS", ", \"type\": \"inplace\", \"inplaceColor\": \"#1a7f37\"")),
+            ("outer.md", Keyword("OUTER", ", \"type\": \"inplace\", \"inplaceColor\": \"#1a7f37\"")));
+        static string Colored(string html) => Regex.Replace(html, "<span style=\"--on-light:([^;]*);[^\"]*\" class=\"reference-colored\">", "<$1>")
+            .Replace("</span>", "</>");
+
+        Assert.Equal("<p>It costs <#c2185b>12 <em>€</em></>, <strong>not <#c2185b>12 <em>€</em></></strong>.</p>",
+            Colored(await ShownAsync("It costs PRICE, **not <PRICE>**.")));
+        // The color of what is inside counts there
+        Assert.Equal("<p>a <#1a7f37>from <#c2185b>12 <em>€</em></> on</> b</p>", Colored(await ShownAsync("a OUTER b")));
+        string blocks = await ShownAsync("a\n\nBLOCKS\n\nb");
+        Assert.Matches("<ul [^>]*reference-colored", blocks);
+        Assert.Matches("<div [^>]*reference-colored[^>]*>\\s*<pre", blocks);
+        Assert.Equal(2, Regex.Count(blocks, "reference-colored"));
+        // What is only text about the entry has it too, but not what stays a link
+        Assert.Contains("<#c2185b>price", Colored(await ShownAsync("PRICE$name")));
+    }
+
+    [Fact]
     public async Task The_keywords_of_a_text_that_is_put_in_place_are_those_of_its_own_directory()
     {
         Tree.File("team/part.md", "own: who");

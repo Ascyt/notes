@@ -73,7 +73,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         {
             KeywordDisplay display = new(keyword.Style.Type, keyword.Title, keyword.IncludeWhitespace)
             {
-                PreviewColor = keyword.PreviewColor, EditorColor = keyword.Style.EditorColor
+                PreviewColor = keyword.PreviewColor, InplaceColor = keyword.InplaceColor, EditorColor = keyword.Style.EditorColor
             };
             if (entry is not null && tree.CanOpen(page.Reader, entry))
                 yield return (page.IsEarlierState ? LinkTo(keyword.VirtualPath, meaning.Part)
@@ -81,7 +81,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
             else if (entry is not null ? IsOnlyLocked(page.Reader, entry) : IsInZipped(page.Reader, keyword.VirtualPath))
                 yield return LinkTo(keyword.VirtualPath, meaning.Part) with
                 {
-                    Keyword = display with { Title = null, PreviewColor = null, EditorColor = null }
+                    Keyword = display with { Title = null, PreviewColor = null, InplaceColor = null, EditorColor = null }
                 };
         }
     }

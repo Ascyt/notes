@@ -20,6 +20,9 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
     private static readonly string After = ListDefinitions.Of(
         "\"born\": \"line\", \"email\": \"line\", \"mobile\": { \"type\": \"line\", \"renamedFrom\": \"phone\" }");
 
+    /// <summary>What is saved of it: without the former name.</summary>
+    private static readonly string Saved = After.Replace(", \"renamedFrom\": \"phone\"", "");
+
     private void MakeList()
     {
         Tree.Config("docs", Cfg.Folder(Cfg.Perms(configAllow: ["u:alice"], rwAllow: ["u:alice"])));
@@ -80,7 +83,7 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
     {
         MakeList();
         await AssertStatus(HttpStatusCode.OK, await SaveAsync(Users.Alice, "", After, madeOn: Before));
-        Assert.Equal(After, Tree.Read(File));
+        Assert.Equal(Saved, Tree.Read(File));
         Assert.Equal("born:: 1990\nphone:: 1\nfax:: 2\n", Tree.Read("docs/people/john.md"));
     }
 
@@ -92,7 +95,8 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
         MakeList();
         await AssertStatus(HttpStatusCode.OK, await SaveAsync(Users.Alice, query, After, madeOn: Before));
 
-        Assert.Equal(After, Tree.Read(File));
+        // Once followed, the former name isn't in it any more
+        Assert.Equal(Saved, Tree.Read(File));
         Assert.Equal(john, Tree.Read("docs/people/john.md"));
         Assert.Equal("born:: 1985\nemail:: \n", Tree.Read("docs/people/jane.md"));
         // Neither what didn't follow the definition, nor what is no item
@@ -104,7 +108,7 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
             .Select(field => field.Name));
         Assert.Empty(Directory.GetDirectories(Tree.Physical("_/temp/items")));
 
-        // Once followed, "renamedFrom" does nothing any more
+        // Followed again, it does nothing
         await AssertStatus(HttpStatusCode.NoContent, await AskAsync(Users.Alice, After + "\n"));
     }
 
@@ -191,7 +195,7 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
         await AssertStatus(HttpStatusCode.Conflict, await SaveAsync(Users.Alice, "&items=change", After));
         Assert.Equal(Before, Tree.Read(File));
         await AssertStatus(HttpStatusCode.OK, await SaveAsync(Users.Alice, "", After));
-        Assert.Equal(After, Tree.Read(File));
+        Assert.Equal(Saved, Tree.Read(File));
     }
 
     [Fact]
@@ -204,7 +208,7 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
         Guid id = Guid.NewGuid();
         HttpResponseMessage answer = await SendAsPageAsync(Users.Alice, "/docs/people?listdef&items=change", new StringContent(After), id);
         await AssertStatus(HttpStatusCode.Accepted, answer);
-        Assert.Equal(After, await BodyOf(answer));
+        Assert.Equal(Saved, await BodyOf(answer));
 
         Assert.Equal((Users.Alice.Sub, OperationKind.ChangingItems), (Operations.Find(id)!.UserId, Operations.Find(id)!.Kind));
         await Eventually(() => MarkedOn(page).Length == 3, "its items are marked");
@@ -219,7 +223,7 @@ public sealed class ItemsFollowingTests : OngoingWorkTest
         await AssertStatus(HttpStatusCode.Accepted,
             await SendAsPageAsync(Users.Alice, "/docs/people?listdef&items=change", new StringContent(After), Guid.NewGuid()));
         await AllEndedAsync();
-        Assert.Equal(After, Tree.Read(File));
+        Assert.Equal(Saved, Tree.Read(File));
         Assert.Equal("born:: 1985\nemail:: \n", Tree.Read("docs/people/jane.md"));
     }
 }

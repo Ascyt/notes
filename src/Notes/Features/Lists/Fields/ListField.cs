@@ -4,6 +4,19 @@ using Notes.Features.Markdown.References;
 
 namespace Notes.Features.Lists.Fields;
 
+/// <summary>What happens to a value that is wider than its column (docs/administration/lists.md, Longer values in the table).</summary>
+public enum Overflow
+{
+    /// <summary>One line, which ends with "…".</summary>
+    Cut,
+
+    /// <summary>As many lines as it needs.</summary>
+    Wrap,
+
+    /// <summary>One line, which scrolls sideways.</summary>
+    Scroll
+}
+
 /// <summary>A field that the items of a list have.</summary>
 /// <param name="Types">At least one, each once, as they are written. A value has to fit one of them.</param>
 public sealed record ListField(string Name, params IReadOnlyList<ListFieldType> Types)
@@ -31,7 +44,10 @@ public sealed record ListField(string Name, params IReadOnlyList<ListFieldType> 
     public string? RenamedFrom { get; init; }
 
     /// <summary>Whether it is a column of the table.</summary>
-    public bool IsColumn { get; init; } = Types.All(type => type.IsColumnByDefault);
+    public bool IsColumn { get; init; } = true;
+
+    /// <summary>What happens to a value in the table that is wider than its column.</summary>
+    public Overflow Overflow { get; init; } = Overflow.Cut;
 
     /// <summary>How wide its column is, in percent of what is seen of the table (above 0, at most 100), or null for as wide as its values need.</summary>
     public double? FixedWidthPercent { get; init; }

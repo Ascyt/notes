@@ -48,7 +48,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The subdirectories that are lists, as far as the user may be told, which are listed after the others.</summary>
     public ListedEntry[] Lists { get; private set; } = [];
 
-    /// <summary>In a list, its items: the Markdown files, which are in a table of their own before the other files.</summary>
+    /// <summary>
+    /// In a list, its items: the Markdown files, which are in a table of their own before the other files. The pinned are the first of them.
+    /// </summary>
     public ListedEntry[] Items { get; private set; } = [];
 
     /// <summary>The files, chosen like <see cref="Directories"/>, but without the media and the <see cref="Items"/>.</summary>
@@ -60,7 +62,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The pinned directories, which are listed under Pinned instead of with the others (none in an earlier state).</summary>
     public ListedEntry[] PinnedDirectories { get; private set; } = [];
 
-    /// <summary>The pinned files, as <see cref="PinnedDirectories"/>.</summary>
+    /// <summary>The pinned files, as <see cref="PinnedDirectories"/>, without the <see cref="Items"/>.</summary>
     public ListedEntry[] PinnedFiles { get; private set; } = [];
 
     /// <summary>The pinned media, as <see cref="PinnedDirectories"/>, listed as rows.</summary>
@@ -68,7 +70,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
     public bool HasPinned => PinnedDirectories.Length + PinnedFiles.Length + PinnedMedia.Length + PinnedRedirects.Count > 0;
 
-    /// <summary>The entries of the kind that aren't pinned (in their own part of the listing).</summary>
+    /// <summary>The entries of the kind that aren't listed under Pinned but in their own part of the listing.</summary>
     public ListedEntry[] UnpinnedOf(EntryType type) => type switch
     {
         EntryType.Directory => [.. Directories, .. Lists],
@@ -442,9 +444,10 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         (ListedEntry[] pinnedLists, Lists) = Split(directories.Where(directory => directory.IsList), isDirectory: true);
         PinnedDirectories = [.. pinnedDirectories, .. pinnedLists];
         bool IsItem(ListedEntry file) => IsList && MarkdownTitles.IsMarkdown(file.Path);
-        (ListedEntry[] pinnedItems, Items) = Split(files.Where(IsItem), isDirectory: false);
-        (ListedEntry[] pinnedFiles, Files) = Split(files.Where(file => !IsItem(file) && !MediaEntries.IsMedia(NameOf(file.Path))), isDirectory: false);
-        PinnedFiles = [.. pinnedItems, .. pinnedFiles];
+        // (Pinned items stay in their table, where their values are seen, as its first rows)
+        (ListedEntry[] pinnedItems, ListedEntry[] items) = Split(files.Where(IsItem), isDirectory: false);
+        Items = [.. pinnedItems, .. items];
+        (PinnedFiles, Files) = Split(files.Where(file => !IsItem(file) && !MediaEntries.IsMedia(NameOf(file.Path))), isDirectory: false);
         (PinnedMedia, Media) = Split(files.Where(file => MediaEntries.IsMedia(NameOf(file.Path))), isDirectory: false);
     }
 

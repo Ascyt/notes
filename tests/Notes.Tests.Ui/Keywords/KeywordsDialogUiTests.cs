@@ -118,12 +118,12 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
         ILocator documentation = Dialog.Locator("[data-documented-properties]");
         // (The default values are only shown here, not changed)
         await Expect(documentation).ToHaveCountAsync(1);
-        await Expect(documentation.Locator("dl")).ToBeHiddenAsync();
+        await Expect(documentation.Locator("ul").First).ToBeHiddenAsync();
 
         await Page.Keyboard.PressAsync("Alt+1");
-        await Expect(documentation.Locator("dt code")).ToHaveTextAsync(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag",
-            "color", "editorColor", "previewColor"]);
-        await Expect(documentation.Locator("dl")).ToBeVisibleAsync();
+        await Expect(documentation.Locator("[data-property] > code")).ToHaveTextAsync(["name", "inherit", "type", "title", "includeWhitespace", "requireExplicitTag",
+            "color", "editorColor", "previewColor", "inplaceColor"]);
+        await Expect(documentation.Locator("ul").First).ToBeVisibleAsync();
         await Expect(documentation.Locator("[data-type]").First).ToHaveTextAsync("array of object");
     }
 

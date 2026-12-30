@@ -1,0 +1,15 @@
+// The JSON description below an editor (_DocumentedPropertyList.cshtml): each level is indented by as much as the arrow of the one above it takes
+
+.documented-properties,
+.documented-values {
+  padding-left: 1.1rem;
+
+  > li {
+    margin-top: 0.5rem;
+  }
+
+  // The arrow is before the name, so that the names are in one line with and without one
+  > li > details > summary {
+    list-style-position: outside;
+  }
+}

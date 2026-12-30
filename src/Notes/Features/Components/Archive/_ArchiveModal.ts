@@ -98,6 +98,7 @@
         const element = document.getElementById(id)!;
         element.textContent = reason;
         element.hidden = reason === null;
+        element.parentElement!.dataset.disabledReason = reason ?? '';
     }
 
     function keepChoice(): void {
@@ -133,8 +134,10 @@
                 notes.push(texts.zippedNow);
             if (folder.encrypted)
                 notes.push(texts.encrypted);
-            if (kept !== null)
-                notes.push(fillIn(texts.insideKept, { folder: kept.label }));
+            const keptReason = kept === null ? '' : fillIn(texts.insideKept, { folder: kept.label });
+            if (keptReason !== '')
+                notes.push(keptReason);
+            folder.box.parentElement!.dataset.disabledReason = keptReason;
             folder.note.textContent = notes.length > 0 ? ' (' + notes.join(', ') + ')' : '';
         }
         // The box above them all: ticked if all are, a dash if some are
@@ -146,6 +149,7 @@
 
         const whole = downloadsWholeAsIs();
         options.disabled = whole;
+        options.dataset.disabledReason = whole ? wholeAsIs.textContent! : '';
         wholeAsIs.hidden = !whole;
     }
 

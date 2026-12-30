@@ -18,6 +18,7 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
     public const string DefaultKey = "default";
     public const string RenamedFromKey = "renamedFrom";
     public const string ColumnKey = "column";
+    public const string OverflowKey = "overflow";
     public const string FixedWidthPercentKey = "fixedWidthPercent";
     public const string MinKey = "min";
     public const string MaxKey = "max";
@@ -33,13 +34,20 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
 
     private static readonly string[] Keys =
     [
-        TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, RenamedFromKey, ColumnKey, FixedWidthPercentKey, MinKey, MaxKey, ValuesKey,
-        ToKey, ReferenceTypeKey
+        TypeKey, TitleKey, DescriptionKey, RequiredKey, ManyKey, DefaultKey, RenamedFromKey, ColumnKey, OverflowKey, FixedWidthPercentKey, MinKey,
+        MaxKey, ValuesKey, ToKey, ReferenceTypeKey
     ];
+
+    /// <summary>What <c>overflow</c> can be, as it is written.</summary>
+    public static readonly IReadOnlyDictionary<string, Overflow> Overflows
+        = new Dictionary<string, Overflow> { ["cut"] = Overflow.Cut, ["wrap"] = Overflow.Wrap, ["scroll"] = Overflow.Scroll };
 
     /// <summary>Of a keyword, what a reference in a field can have too: the rest would do nothing there.</summary>
     public static readonly string[] ReferenceStyleKeys =
-        [KeywordsParser.TypeKey, KeywordsParser.TitleKey, KeywordsParser.ColorKey, KeywordsParser.EditorColorKey, KeywordsParser.PreviewColorKey];
+    [
+        KeywordsParser.TypeKey, KeywordsParser.TitleKey, KeywordsParser.ColorKey, KeywordsParser.EditorColorKey, KeywordsParser.PreviewColorKey,
+        KeywordsParser.InplaceColorKey
+    ];
 
     /// <summary>The field, or null (and why is reported) if anything about it is wrong.</summary>
     public ListField? Read(string name, JsonElement element, string where)
@@ -73,6 +81,8 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
             IsRequired = ReadBoolean(properties, RequiredKey, where) ?? false,
             IsMany = ReadBoolean(properties, ManyKey, where) ?? false,
             RenamedFrom = ReadName(properties, RenamedFromKey, where),
+            IsColumn = ReadBoolean(properties, ColumnKey, where) ?? true,
+            Overflow = ReadOverflow(properties, where),
             FixedWidthPercent = ReadPercent(properties, FixedWidthPercentKey, where),
             Values = ReadList(properties, ValuesKey, MaxValues, where, IsValue, at => texts.NotAChoice(at, MaxValueLength)),
             To = ReadList(properties, ToKey, MaxDirectories, where, path => KeywordSources.IsPath(path, MaxDirectoryBytes), texts.NotADirectory),
@@ -80,7 +90,6 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
         };
         field = field with
         {
-            IsColumn = ReadBoolean(properties, ColumnKey, where) ?? field.IsColumn,
             Min = ReadLimit(properties, MinKey, field, where),
             Max = ReadLimit(properties, MaxKey, field, where)
         };
@@ -163,6 +172,16 @@ internal sealed class ListFieldReader(ConfigTexts configTexts, ListTexts texts, 
             return element.GetBoolean();
         errors.Add(configTexts.NotABoolean(StrictJson.Join(where, key)));
         return null;
+    }
+
+    private Overflow ReadOverflow(Dictionary<string, JsonElement> properties, string where)
+    {
+        if (!properties.TryGetValue(OverflowKey, out JsonElement element))
+            return Overflow.Cut;
+        if (element.ValueKind == JsonValueKind.String && Overflows.TryGetValue(element.GetString()!, out Overflow overflow))
+            return overflow;
+        errors.Add(texts.NotAnOverflow(StrictJson.Join(where, OverflowKey), Overflows.Keys));
+        return Overflow.Cut;
     }
 
     private double? ReadPercent(Dictionary<string, JsonElement> properties, string key, string where)

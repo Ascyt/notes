@@ -64,7 +64,7 @@
                         <span>@{ await WriteWithCodeAsync(Texts.Removed(field.Name, withValue, empty)); }</span>
                         @if (withValue > 0)
                         {
-                            <div class="form-check form-switch mt-1">
+                            <div class="form-check form-switch mt-1" data-disabled-reason="@Model.WhyNotNow">
                                 <input type="checkbox" role="switch" class="form-check-input" id="@switchId" data-delete-values="@field.Name"
                                     autocomplete="off" disabled="@(Model.WhyNotNow is not null)"/>
                                 <label class="form-check-label" for="@switchId">@Texts.DeleteValues(withValue)</label>
@@ -96,7 +96,8 @@
     </div>
     <modal-footer cancel-label="@Texts.Cancel">
         <button type="button" id="save-without-items" class="btn btn-secondary" key="s">@Texts.SaveOnly</button>
-        <button type="button" id="save-with-items" class="btn btn-primary" key="Enter" disabled="@(Model.WhyNotNow is not null)">
+        <button type="button" id="save-with-items" class="btn btn-primary" key="Enter" action-label=""
+            disabled-reason="@Model.WhyNotNow">
             <i class="fa-regular fa-floppy-disk"></i> @Texts.SaveAndChange
         </button>
     </modal-footer>

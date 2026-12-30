@@ -37,6 +37,10 @@ internal static class ItemReferences
     public static KeywordColor? PreviewColorOf(ReferenceTarget target, ListField? field)
         => field?.ReferenceStyle.PreviewColor is { } color ? color.Value : target.Keyword?.PreviewColor;
 
+    /// <summary>The same for the color of the text that is put in its place.</summary>
+    public static KeywordColor? InplaceColorOf(ReferenceTarget target, ListField? field)
+        => field?.ReferenceStyle.InplaceColor is { } color ? color.Value : target.Keyword?.InplaceColor;
+
     /// <summary>The same for the color of what is written, in the editors.</summary>
     public static KeywordColor? EditorColorOf(ReferenceTarget target, ListField? field)
         => field?.ReferenceStyle.EditorColor ?? target.Keyword?.EditorColor;

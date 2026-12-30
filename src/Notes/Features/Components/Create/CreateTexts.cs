@@ -9,7 +9,7 @@ public class CreateTexts
     public virtual string Create(bool isFile) => isFile ? "Create file" : "Create directory";
 
     /// <summary>In a list, whose files are its items.</summary>
-    public virtual string CreateItem => "Create item";
+    public virtual string NewItem => "New item";
 
     /// <summary>What covers the page while its address has something created (<see cref="_CreateByAddress"/>).</summary>
     public virtual string Creating => "Creating…";

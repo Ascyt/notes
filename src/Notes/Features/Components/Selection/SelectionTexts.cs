@@ -44,6 +44,7 @@ public class SelectionTexts
     public virtual string Busy => "A copy, move or delete of the selection is in progress.";
     public virtual string NothingToSelect => "There is nothing to select.";
     public virtual string CantDeleteOrMove => "Insufficient permissions to delete or move some of the selected entries.";
+    public virtual string NotIntoItself => "A directory can't be copied or moved into itself.";
 
     public virtual string OneElement => "1 element";
     public virtual string ManyElements => "{count} elements";

@@ -127,6 +127,41 @@ public sealed class SelectionUiTests(UiFixture fixture) : UiTest(fixture), IClas
     }
 
     [Fact]
+    public async Task The_box_of_the_directory_in_the_toolbar_selects_it_or_unselects_what_is_inside()
+    {
+        await OpenAsync("/docs");
+        ILocator box = Page.Locator("#select-entry-button");
+
+        await box.ClickAsync();
+        await Eventually(() => ServerSelection.SequenceEqual(["docs"]), "the server has the directory");
+        await Expect(box).ToHaveClassAsync(new Regex("text-primary"));
+        await ExpectDisabledWithReason(Page.Locator("#selection-copy")); // (not into itself)
+
+        await box.ClickAsync();
+        await Eventually(() => ServerSelection.Count == 0, "the server has none");
+
+        // With something inside it selected it has a dash, and unselects that
+        await Page.Locator("tr.entry-row[data-group='files'] .entry-select").First.CheckAsync();
+        await Eventually(() => ServerSelection.Count == 1, "the server has the file");
+        await Expect(box.Locator(".fa-square-minus")).ToBeVisibleAsync();
+        await box.ClickAsync();
+        await Eventually(() => ServerSelection.Count == 0, "the server has none again");
+    }
+
+    [Fact]
+    public async Task The_root_cant_be_selected_and_a_click_says_why()
+    {
+        await OpenAsync("/");
+        ILocator box = Page.Locator("#select-entry-button");
+
+        await ExpectDisabledWithReason(box);
+        await box.ClickAsync(new LocatorClickOptions { Force = true });
+        await box.ClickAsync(new LocatorClickOptions { Force = true });
+        await Expect(Page.Locator(".toast-card")).ToHaveCountAsync(1);
+        Assert.Empty(ServerSelection);
+    }
+
+    [Fact]
     public async Task Dragging_over_rows_selects_them()
     {
         await OpenAsync("/mixed");

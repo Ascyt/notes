@@ -75,6 +75,7 @@
         inPlaceSwitch.disabled = isUploading || !canBeShown;
         inPlaceSwitch.checked = canBeShown && isInPlaceWanted;
         inPlaceHelp.textContent = canBeShown ? inPlaceHelpText : texts.onlyLinked;
+        inPlaceSwitch.parentElement!.dataset.disabledReason = canBeShown ? '' : texts.onlyLinked;
     }
 
     function showPreview(file: File | null): void {

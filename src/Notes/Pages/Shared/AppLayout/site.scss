@@ -99,6 +99,13 @@ body {
   background-color: transparent;
 }
 
+// A browser swallows clicks on a disabled control: what is around it gets them instead, and says why (site.ts). Bootstrap does so for
+// boxes and buttons already.
+.form-control:disabled,
+.form-select:disabled {
+  pointer-events: none;
+}
+
 // For a gray button that destroys something (deleting, the kill switch): it looks like the buttons next to it, and only shows
 // that it is dangerous when about to be used
 .btn-danger-on-hover {

@@ -1,52 +1,59 @@
 @model IReadOnlyList<Notes.Features.Components.DocumentedProperties.DocumentedProperty>
 @inject Notes.Features.Components.DocumentedProperties.DocumentedPropertiesTexts Texts
 
-@* The properties of an object. What is in one of them is opened below it, with this view again *@
-<dl class="mb-0">
+@* The properties of an object. One that has more to it (properties of its own, values with a meaning each) has an arrow at its name, which
+   opens that below it, with this view again *@
+<ul class="documented-properties list-unstyled mb-0">
     @foreach (DocumentedProperty property in Model)
     {
-        <dt data-property="@property.Name">
-            @if (property.Place == DocumentedPlace.Named)
+        bool areValuesDescribed = property.Values.Any(value => value.Description is not null);
+        Func<object?, object> head =
+            @<text>
+                @if (property.Place == DocumentedPlace.Named)
+                {
+                    <code class="fw-bold">@property.Name</code>
+                }
+                else
+                {
+                    <em>@Texts.NameOf(property.Place)</em>
+                }
+                <span class="font-monospace text-secondary" data-type>@property.Type</span>
+                @if (property.IsRequired)
+                {
+                    <span class="text-secondary">@Texts.IsRequired</span>
+                }
+                <span class="d-block">
+                    @property.Description
+                    @if (property.Values.Count > 0 && !areValuesDescribed)
+                    {
+                        <span data-values>@Texts.OneOf @foreach (DocumentedValue value in property.Values) { <code>@value.Json</code> @(" ") }</span>
+                    }
+                </span>
+            </text>;
+        <li data-property="@property.Name">
+            @if (areValuesDescribed || property.Properties.Count > 0)
             {
-                <code>@property.Name</code>
+                <details>
+                    <summary>@head(null)</summary>
+                    @if (areValuesDescribed)
+                    {
+                        <ul class="documented-values list-unstyled mb-0" data-values>
+                            @foreach (DocumentedValue value in property.Values)
+                            {
+                                <li><code>@value.Json</code> @value.Description</li>
+                            }
+                        </ul>
+                    }
+                    @if (property.Properties.Count > 0)
+                    {
+                        <partial name="/Features/Components/DocumentedProperties/_DocumentedPropertyList.cshtml" model="property.Properties"/>
+                    }
+                </details>
             }
             else
             {
-                <em class="fw-normal">@Texts.NameOf(property.Place)</em>
+                @head(null)
             }
-            <span class="fw-normal font-monospace text-secondary" data-type>@property.Type</span>
-            @if (property.IsRequired)
-            {
-                <span class="fw-normal text-secondary">@Texts.IsRequired</span>
-            }
-        </dt>
-        <dd>
-            @property.Description
-            @if (property.Values.Count > 0 && property.Values.All(value => value.Description is null))
-            {
-                <span data-values>@Texts.OneOf @foreach (DocumentedValue value in property.Values) { <code>@value.Json</code> @(" ") }</span>
-            }
-            else if (property.Values.Count > 0)
-            {
-                <details class="mt-1" data-values>
-                    <summary>@Texts.Values(property.Values.Count)</summary>
-                    <ul class="list-unstyled ms-1 mt-1 mb-0 ps-3 border-start">
-                        @foreach (DocumentedValue value in property.Values)
-                        {
-                            <li><code>@value.Json</code> @value.Description</li>
-                        }
-                    </ul>
-                </details>
-            }
-            @if (property.Properties.Count > 0)
-            {
-                <details class="mt-1" data-inside="@property.Name">
-                    <summary>@Texts.Inside(property)</summary>
-                    <div class="ms-1 mt-1 ps-3 border-start">
-                        <partial name="/Features/Components/DocumentedProperties/_DocumentedPropertyList.cshtml" model="property.Properties"/>
-                    </div>
-                </details>
-            }
-        </dd>
+        </li>
     }
-</dl>
+</ul>

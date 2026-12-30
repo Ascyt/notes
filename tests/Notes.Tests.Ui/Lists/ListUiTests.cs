@@ -158,14 +158,19 @@ public sealed class ListUiTests(UiFixture fixture) : UiTest(fixture), IClassFixt
         await dialog.Locator("[data-delete-values='fax']").CheckAsync();
         await dialog.Locator("#save-with-items").ClickAsync();
         await Eventually(() => Tree.Read("docs/john.md") == "# John\n\nborn:: 1990\nmobile:: 1\nemail:: \n", "the item is changed");
-        await Eventually(() => Tree.Read(File).Contains("renamedFrom"), "the definition is saved");
+        await Eventually(() => Tree.Read(File).Contains("mobile"), "the definition is saved");
         await ExpectDisabledWithReason(Page.Locator("#save-button"));
+
+        // The former name is gone from both, and the cursor is where it was
+        Assert.DoesNotContain("renamedFrom", Tree.Read(File));
+        Assert.Equal(Tree.Read(File), await DefinitionAsync());
+        Assert.NotEqual(1, await Page.EvaluateAsync<int>("() => window.editor.getPosition().column"));
 
         // What was saved is what the next change is one of
         await TypeOverAsync("email", "mail");
         await Page.Locator("#save-button").ClickAsync();
         await dialog.Locator("#save-without-items").ClickAsync();
-        await Eventually(() => Tree.Read(File).Contains("\"renamedFrom\": \"email\""), "the definition is saved");
+        await Eventually(() => Tree.Read(File).Contains("\"mail\""), "the definition is saved");
         await ExpectDisabledWithReason(Page.Locator("#save-button"));
         Assert.Contains("email:: ", Tree.Read("docs/john.md"));
 

@@ -59,6 +59,27 @@
         editor.pushUndoStop();
     }
 
+    // Makes the text (its line breaks as \n) the given one by replacing only the part that differs, so that the cursor stays where it is
+    function changeInto(text: string): void {
+        const editor = window.editor!;
+        const before = editor.getValue().replace(/\r\n/g, '\n');
+        const shorter = Math.min(before.length, text.length);
+        let start = 0, sameAtEnd = 0;
+        while (start < shorter && before[start] === text[start])
+            start++;
+        while (sameAtEnd < shorter - start && before[before.length - 1 - sameAtEnd] === text[text.length - 1 - sameAtEnd])
+            sameAtEnd++;
+        const placeOf = function (offset: number): { line: number; column: number } {
+            const lines = before.slice(0, offset).split('\n');
+            return { line: lines.length, column: lines[lines.length - 1].length + 1 };
+        };
+        const from = placeOf(start), to = placeOf(before.length - sameAtEnd);
+        const range = { startLineNumber: from.line, startColumn: from.column, endLineNumber: to.line, endColumn: to.column };
+        editor.pushUndoStop();
+        editor.executeEdits('config', [{ range, text: text.slice(start, text.length - sameAtEnd) }]);
+        editor.pushUndoStop();
+    }
+
     // Puts the default into the editor. Nothing is saved until Save.
     function resetConfig(): void {
         if (!window.editor)
@@ -69,7 +90,7 @@
     }
 
     // The text is sent as it is; the server checks all of it and says what is wrong, or answers with what it saved, which may have more
-    // in it than what was sent (entries for new files).
+    // in it than what was sent (entries for new files), or less (the former names of the fields of a list).
     async function save(): Promise<void> {
         if (!window.editor || isSaving)
             return;
@@ -123,7 +144,7 @@
             }
 
             if (window.editor.getValue().replace(/\r\n/g, '\n') !== message)
-                replaceAll(message);
+                changeInto(message);
             // Saved, but something about it is worth knowing (archiving inside an archived folder, say)
             const warning = response.headers.get('X-Notes-Config-Warning');
             if (warning)

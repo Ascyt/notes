@@ -276,14 +276,22 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             Href: shown ? "?" : "?showUnlisted", Tone: shown ? ToolbarTone.Success : ToolbarTone.Secondary);
 
     /// <summary>
-    /// The box of an open file, rightmost: selects it or unselects it, as its box in the listing does (selection-toggle.ts, which also changes
-    /// the icon, label and color: the link color while selected, as the boxes of the listing). Only for those who may select, and not in an
-    /// earlier state.
+    /// The box of the page's file or directory, rightmost: selects it or unselects it, as its box in the listing does (selection-toggle.ts; with
+    /// a listing, _SelectionBar.ts), which also changes the icon, label and color: the link color while selected, as the boxes of the listing.
+    /// Only for those who may select, and not in an earlier state.
     /// </summary>
-    /// <param name="selected">Whether the file is selected now.</param>
-    public ToolbarButton SelectEntry(bool selected)
+    /// <param name="selected">Whether it is selected now.</param>
+    /// <param name="isRoot">Whether it is the root, which can't be selected.</param>
+    public ToolbarButton SelectEntry(bool isFile, bool selected, bool isRoot = false)
         => new(Id: "select-entry-button", Group: ToolbarGroup.Entry, Icon: selected ? "fa-solid fa-square-check" : "fa-regular fa-square",
-            Label: selected ? texts.UnselectFile : texts.SelectFile, Key: "x", Tone: selected ? ToolbarTone.Primary : ToolbarTone.Normal);
+            Label: (isFile, selected) switch
+            {
+                (true, false) => texts.SelectFile,
+                (true, true) => texts.UnselectFile,
+                (false, false) => texts.SelectDirectory,
+                (false, true) => texts.UnselectDirectory
+            },
+            Key: "x", Tone: selected ? ToolbarTone.Primary : ToolbarTone.Normal, DisabledReason: isRoot ? texts.RootNotSelectable : null);
 
     /// <summary>Puts the default configuration into the editor of the configuration page (it is only saved by Save).</summary>
     public ToolbarButton ResetConfig()

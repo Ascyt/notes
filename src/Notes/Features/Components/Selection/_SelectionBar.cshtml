@@ -3,6 +3,7 @@
 @model _SelectionBar
 @inject SelectionTexts Texts
 @inject PinTexts PinTexts
+@inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 
 @{
     // Who is to have the redirects that are copied or moved
@@ -78,6 +79,9 @@
 <script type="application/json" id="selection-state">@Json.Serialize(SelectionView.Of(Model.Selection, Model.Status))</script>
 <script-texts id="selection-texts" texts="@Texts"/>
 <script-texts id="pin-texts" texts="@PinTexts"/>
+@* (For the box of the directory itself, in the toolbar) *@
+<script-texts id="selection-toggle-texts" texts="@ToolbarTexts"/>
+<script component-asset="@_SelectionToggle.ButtonScript"></script>
 <script component-asset="@_SelectionBar.DragScript"></script>
 <script component-asset="@_ChoiceButton.Script"></script>
 <script component-asset="@_PinButton.Script"></script>

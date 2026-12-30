@@ -6,20 +6,12 @@
         return;
     const { path } = JSON.parse(document.getElementById('selection-toggle-state')!.textContent!) as { path: string };
     const texts = textsOf('selection-toggle-texts');
-    const icon = button.querySelector('.btn-icon')!;
     let isSelected = button.classList.contains('text-primary');
     let isSending = false;
 
     function show(selected: boolean): void {
         isSelected = selected;
-        button!.classList.toggle('text-primary', selected);
-        button!.classList.toggle('text-body', !selected);
-        icon.classList.remove('fa-solid', 'fa-regular', 'fa-square-check', 'fa-square');
-        icon.classList.add(...(selected ? ['fa-solid', 'fa-square-check'] : ['fa-regular', 'fa-square']));
-        const label = selected ? texts.unselectFile : texts.selectFile;
-        button!.dataset.label = label;
-        button!.setAttribute('aria-label', label);
-        setButtonDisabled(button!, null); // makes the tooltip from the label again
+        showSelectButton(selected ? 'selected' : 'unselected', selected ? texts.unselectFile : texts.selectFile);
     }
 
     onClickOf('select-entry-button', async function () {

@@ -1,6 +1,6 @@
 // Buttons that are there but can't be used right now are never just greyed out: they say why, and while they work they show a spinner.
 //
-//   setButtonDisabled(button, 'Select something first.')   greys it out and shows the reason on hover
+//   setButtonDisabled(button, 'Select something first.')   greys it out and shows the reason on hover, and in a toast when it is clicked
 //   setButtonDisabled(button, null)                         makes it usable again
 //   setButtonBusy(button, true)                             replaces its icon with a spinner (and it can't be used) until false
 //
@@ -10,6 +10,8 @@
 //
 // The buttons stay clickable as far as the browser is concerned, but do nothing (see below): a real `disabled` attribute would stop some
 // browsers from showing the tooltip, and silences mouse events.
+//
+// What does have the `disabled` attribute (a box, a switch) has the reason in `data-disabled-reason` of what is around it, such as its row.
 
 function refreshButton(button: HTMLElement): void {
     const reason = button.dataset.disabledReason || '';
@@ -216,13 +218,41 @@ document.addEventListener('error', function (e) {
         e.target.hidden = true;
 }, true);
 
-// Swallows every click on such a button before anything else (listeners, shortcuts) gets to see it
-document.addEventListener('click', function (e) {
-    if (e.target instanceof Element && e.target.closest('[aria-disabled="true"]')) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+(function () {
+    let dismissReason: (() => void) | null = null;
+
+    // A phone has no tooltips, so a tap says it too. (Again and again on the same button: still one message)
+    function sayReason(reason: string | undefined): void {
+        if (!reason)
+            return;
+        dismissReason?.();
+        dismissReason = notify(reason, 'info');
     }
-}, true);
+
+    // What can be used within something that can't: the link to a locked entry in its row
+    function isUsable(target: Element, around: Element): boolean {
+        const control = target.closest('a, button, input, select, textarea, label');
+        return control !== null && control !== around && around.contains(control)
+            && !(control instanceof HTMLLabelElement && control.control?.matches(':disabled'));
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!(e.target instanceof Element))
+            return;
+        // Swallows every click on such a button before anything else (listeners, shortcuts) gets to see it
+        const button = e.target.closest<HTMLElement>('[aria-disabled="true"]');
+        if (button) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            sayReason(button.dataset.disabledReason);
+            return;
+        }
+        // (A control with the disabled attribute gets no clicks: what is around it does)
+        const around = e.target.closest<HTMLElement>('[data-disabled-reason]:not([data-disabled-reason=""])');
+        if (around && !isUsable(e.target, around))
+            sayReason(around.dataset.disabledReason);
+    }, true);
+})();
 
 // The buttons made by the server start out in the state their data attributes describe
 document.addEventListener('DOMContentLoaded', function () {

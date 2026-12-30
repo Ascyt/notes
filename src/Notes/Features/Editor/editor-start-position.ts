@@ -1,6 +1,6 @@
 // Where an editor starts: the rendered view of a markdown file can lead to a place in its text (#line=…&column=…, both counted from 1,
 // where a block starts; see markdown-edit-here.ts). With &textBefore=… it leads to a character inside the block instead: the rendered text of
-// the block before it, which is found again in the markdown it was rendered from.
+// the block before it, which is found again in the markdown it was rendered from (up to &lastLine=…, if that is said).
 //
 //   editorStartPosition.read()                          the place the address asks for ({ line, column, before }), or null
 //   editorStartPosition.goToInMonaco(editor, position)  puts the cursor there, in the middle of the editor
@@ -12,19 +12,19 @@
 
     // The offset in the text of where the rendered text before the place ends: each of its characters is looked for after the one
     // before it. Spaces are left out, as rendering changes them (line breaks, several in a row).
-    function offsetAfter(text: string, start: number, before: string): number {
+    function offsetAfter(text: string, start: number, end: number, before: string): number {
         let offset = start;
         for (const character of before.replace(/\s+/g, '')) {
             const found = text.indexOf(character, offset);
-            if (found !== -1 && found - offset <= MAX_MARKUP_LENGTH)
+            if (found !== -1 && found < end && found - offset <= MAX_MARKUP_LENGTH)
                 offset = found + character.length;
         }
         // A place right after a space is at the start of the next word: past the markup up to that space (the end of a link), and the space
         if (/\s$/.test(before)) {
-            const space = text.slice(offset, offset + MAX_MARKUP_LENGTH).search(/\s/);
+            const space = text.slice(offset, Math.min(end, offset + MAX_MARKUP_LENGTH)).search(/\s/);
             if (space !== -1)
                 offset += space;
-            while (offset < text.length && /[ \t]/.test(text[offset]))
+            while (offset < end && /[ \t]/.test(text[offset]))
                 offset++;
         }
         return offset;
@@ -49,7 +49,8 @@
     function resolve(text: string, position: StartPlace): TextPlace {
         text = text.replace(/\r\n?/g, '\n');
         const start = offsetOf(text, position);
-        return positionOf(text, position.before ? offsetAfter(text, start, position.before) : start);
+        const end = position.lastLine ? offsetOf(text, { line: position.lastLine, column: Infinity }) : text.length;
+        return positionOf(text, position.before ? offsetAfter(text, start, end, position.before) : start);
     }
 
     window.editorStartPosition = {
@@ -61,7 +62,11 @@
             if (Number.isNaN(line))
                 return null;
             history.replaceState(history.state, '', window.location.pathname + window.location.search);
-            return { line: Math.max(1, line), column: Number.isNaN(column) ? 1 : Math.max(1, column), before: parameters.get('textBefore') || '' };
+            const lastLine = parseInt(parameters.get('lastLine') ?? '', 10);
+            return {
+                line: Math.max(1, line), column: Number.isNaN(column) ? 1 : Math.max(1, column), before: parameters.get('textBefore') || '',
+                lastLine: Number.isNaN(lastLine) ? undefined : Math.max(line, lastLine)
+            };
         },
 
         goToInMonaco(editor, position) {

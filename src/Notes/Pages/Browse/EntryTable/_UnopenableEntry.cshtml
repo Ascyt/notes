@@ -36,7 +36,8 @@
             {
                 @Model.Name
             }
-            <i class="fa-solid @mark fa-xs ms-1" aria-label="@reason"></i>@if (Model.Archived is { } archived)
+            <i class="fa-solid @mark fa-xs ms-1" aria-label="@reason"></i>@if (Model.ShowsPin)
+            {<partial name="/Pages/Browse/EntryTable/_PinMark.cshtml"/>}@if (Model.Archived is { } archived)
             {<partial name="/Features/ZippedFolders/_ArchivedMark.cshtml" model="new Notes.Features.ZippedFolders._ArchivedMark
                 { State = archived, Encrypted = Model.ArchiveEncrypted, Progress = Model.ZipProgress, Address = Model.Address }"/>}@if (Model.Problem is { } problem)
             {<partial name="/Features/ZippedFolders/Problems/_ProblemMark.cshtml" model="problem"/>}</td>;
@@ -47,7 +48,7 @@
    attribute even when its value is null. *@
 @if (Model.Kind == ListedKind.Locked)
 {
-    <tr data-locked-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
+    <tr data-locked-entry="@Model.Name" title="@reason" data-disabled-reason="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }
 else if (Model.Kind == ListedKind.PasswordLocked && Model.IsSelectable)
 {
@@ -60,5 +61,5 @@ else if (Model.Kind == ListedKind.PasswordLocked)
 }
 else
 {
-    <tr data-no-history-entry="@Model.Name" title="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
+    <tr data-no-history-entry="@Model.Name" title="@reason" data-disabled-reason="@reason">@cell(null)<partial name="/Features/Lists/Table/_NoValues.cshtml" model="Model.ValueColumns"/></tr>
 }

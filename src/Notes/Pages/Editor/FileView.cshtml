@@ -90,7 +90,7 @@
     toolbarButtons.Add(Buttons.Download(isFile: true));
     // Its box, rightmost, as the box of an entry in the listing
     if (Model.IsSelected is { } isSelected)
-        toolbarButtons.Add(Buttons.SelectEntry(isSelected));
+        toolbarButtons.Add(Buttons.SelectEntry(isFile: true, isSelected));
     // Locking its password again, right after the way up (as it is now only)
     if (Model.OwnPasswordUnlocked && !Model.ShowsEarlierState)
         toolbarButtons.Insert(1, Buttons.LockEntry(isFile: true));
@@ -194,6 +194,7 @@
         <script component-asset="@_ItemProblems.Script"></script>
     }
     <script component-asset="@MarkdownAssets.Print"></script>
+    <script component-asset="@EditorAssets.Place"></script>
     <script component-asset="@MarkdownAssets.EditHere"></script>
     <script component-asset="@FileView.SourceScrollersScript"></script>
     <script component-asset="@FileView.ScrollMemoryScript"></script>

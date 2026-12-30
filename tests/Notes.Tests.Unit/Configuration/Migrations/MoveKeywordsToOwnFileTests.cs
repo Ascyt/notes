@@ -29,7 +29,7 @@ public sealed class MoveKeywordsToOwnFileTests
             // What the keywords of what is in this folder have in common, such as { "namePrefix": "@", "type": "link" }.
             "keywordDefault": null,
             // Names that Markdown files can mention this folder by: [{ "name": "@team" }].
-            // Next to its name, each can have: inherit, type ("default", "link", "inplace"), title, includeWhitespace, requireExplicitTag, color, editorColor, previewColor.
+            // Next to its name, each can have: inherit, type ("default", "link", "inplace"), title, includeWhitespace, requireExplicitTag, color, editorColor, previewColor, inplaceColor.
             // The entry of a file can have "keywords" too.
             "keywords": [{ "name": "docs" }],
             // the files

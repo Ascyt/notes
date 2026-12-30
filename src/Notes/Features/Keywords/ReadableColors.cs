@@ -8,6 +8,12 @@ namespace Notes.Features.Keywords;
 /// <param name="OnDark">For the dark ones: on the black of midnight, what can be read on dark gray is only easier to read.</param>
 public sealed record ReadableColors(KeywordColor OnLight, KeywordColor OnDark)
 {
+    /// <summary>
+    /// The style of what has the class <c>reference-colored</c>: one for each theme, as the page may change its theme (markdown.scss takes the
+    /// one that counts).
+    /// </summary>
+    public string Style => $"--on-light:{OnLight};--on-dark:{OnDark}";
+
     /// <summary>The contrast that WCAG 2 asks for between a text and what is behind it.</summary>
     public const double LeastContrast = 4.5;
 

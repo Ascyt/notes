@@ -106,7 +106,7 @@ Markup that several components have the same is written once. What is a few attr
 |---|---|
 | `<modal id title close-label>` and `<modal-footer cancel-label>` | A dialog: its frame and header (the title, the X where there is a `close-label`), and the footer with the button that cancels. Inside is the body, written by the view as `<div class="modal-body">` (or a `<form class="modal-body">`). `scrollable`, `large`, `static-backdrop` (left by its buttons only) and `above-busy-overlay` are Bootstrap's and the page's options for it; `form-id` makes the whole dialog a form, and `form-page` one that posts to a page (with the antiforgery token). The body of a `scrollable` one gets the focus when it opens (`site.ts`), so that the arrow keys scroll it, unless its script focuses a field. Other attributes (`data-…`) go on the dialog. Its title is labelled by `{id}-title`. |
 | `<button-icon icon small>` | The icon of a button and the spinner that takes its place while it works (`setButtonBusy`, `site.ts`). Without `icon`, what is inside is what the spinner replaces. |
-| `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. |
+| `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. A click on it says the reason in a toast. So does one on anything else that is `disabled`, where it or what is around it (its `<label>`, its row) has the reason in `data-disabled-reason`. |
 | `<progress-bar label percent striped inline>` | A progress bar. The script moves it; `percent` is where it starts. `inline` makes it of spans, to stand in a line of text. |
 | `<password-field id toggle-id label show-label>` | A password field with the button that shows it. |
 | `_UploadProgress` (a partial) | The spinner, status line and bar of a dialog that sends files: the upload's and that of the media of a file. |
@@ -180,7 +180,7 @@ The layout is made of components too (`Pages/Shared/AppLayout`: `_Head`, `_Overl
 | `ListTexts`, `ListDefinitionViewTexts`, `DefinitionChangesTexts` | What is said about the definition of a list (errors, the meaning of each property) and about items that don't follow it, the page that edits it, the dialog that asks whether the items should follow a change |
 | `EntryTexts`, `NameTexts` | What any action about an entry answers (not found, refused); why a name can't be used |
 | `RunnerTexts` | The runner (the field that goes to an entry by name) |
-| `DocumentedPropertiesTexts` | What is around the list of what can be set, below the editors for JSON (`_DocumentedProperties`; see [principle 21](principles.md#21-what-can-be-written-is-said-where-it-is-written)) |
+| `DocumentedPropertiesTexts` | What is around the JSON description, below the editors for JSON (`_DocumentedProperties`; see [principle 21](principles.md#21-what-can-be-written-is-said-where-it-is-written)) |
 | `DialogTexts`, `LoadingTexts`, `PeekTexts` | What is said while a dialog or an extra loads (or that it can't be), the peek |
 | `LayoutTexts`, `AppPageTexts`, `AuthTexts`, `KillSwitchTexts` | The layout, the pages of the app, the login, the page of a shut down app |
 

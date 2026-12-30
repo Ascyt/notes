@@ -46,7 +46,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     /// <summary>A text with the files put in place in it, and where its references lead for the reader (null if it has none).</summary>
     private sealed record PreparedText(MarkdownSource Source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? References)
     {
-        public string SourceHash => HashOf((Source.Text, Source.Parts, Source.Values));
+        public string SourceHash => HashOf((Source.Text, Source.Parts, Source.Values, Source.Colors));
         public string ReferencesHash => References is null ? "" : HashOf(References.ToList());
     }
 
@@ -124,7 +124,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     }
 
     private bool MayPutFilesIn(ReferencesFound found, MarkdownSource source, MarkdownPage page)
-        => inplace is not null && page is { PutsFilesInPlace: true, IsEarlierState: false } && !found.TookTooLong
+        => inplace is not null && !page.IsEarlierState && !found.TookTooLong
             && found.References.Any(reference => inplace.MayBePutIn(reference, source.Parts[0].File.Directory, page));
 
     /// <summary>Where the references lead for the reader. One that isn't among them is ordinary text.</summary>

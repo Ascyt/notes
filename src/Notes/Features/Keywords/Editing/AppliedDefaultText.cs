@@ -31,7 +31,9 @@ public static class AppliedDefaultText
         if (style.EditorColor is { } editorColor)
             text[KeywordsParser.EditorColorKey] = editorColor.ToString();
         if (style.PreviewColor is { } previewColor)
-            text[KeywordsParser.PreviewColorKey] = previewColor.Value is { } color ? color.ToString() : null;
+            text[KeywordsParser.PreviewColorKey] = previewColor.Value?.ToString();
+        if (style.InplaceColor is { } inplaceColor)
+            text[KeywordsParser.InplaceColorKey] = inplaceColor.Value?.ToString();
         return text.Count == 0 ? "" : text.ToJsonString(Options);
     }
 }

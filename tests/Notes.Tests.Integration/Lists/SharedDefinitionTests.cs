@@ -15,6 +15,9 @@ public sealed class SharedDefinitionTests : OngoingWorkTest
     private static readonly string Before = ListDefinitions.Of("\"born\": \"line\", \"phone\": \"line\"");
     private static readonly string After = ListDefinitions.Of("\"born\": \"line\", \"mobile\": { \"type\": \"line\", \"renamedFrom\": \"phone\" }");
 
+    /// <summary>What is saved of it: without the former name.</summary>
+    private static readonly string Saved = After.Replace(", \"renamedFrom\": \"phone\"", "");
+
     /// <summary>Alice may configure /docs and /team. Bob may only read /docs, and nothing of /team.</summary>
     private void MakeLists()
     {
@@ -136,7 +139,7 @@ public sealed class SharedDefinitionTests : OngoingWorkTest
         Assert.Contains("data-list=\"team/friends\"", dialog);
 
         await AssertStatus(HttpStatusCode.OK, await SaveAsync("/docs/people", After, query: "&items=change"));
-        Assert.Equal(After, Tree.Read(People));
+        Assert.Equal(Saved, Tree.Read(People));
         Assert.Equal("born:: 1990\nmobile:: 1\n", Tree.Read("docs/people/john.md"));
         Assert.Equal("born:: 2020\nmobile:: 2\n", Tree.Read("team/friends/rex.md"));
         Assert.Equal(ListDefinitions.From("/docs/people"), Tree.Read(Friends));

@@ -15,7 +15,8 @@ public sealed record ListDefinitionChange(IReadOnlyList<RenamedField> Renamed, I
 
     public static ListDefinitionChange Between(ListDefinition before, ListDefinition after)
     {
-        // (A "renamedFrom" that was followed already stays in the definition, and does nothing: the field had its new name before, too)
+        // (A "renamedFrom" that was followed already does nothing: the field had its new name before, too. Saving takes them out, but one may
+        // have been written by hand)
         List<RenamedField> renamed = [.. after.Fields
             .Where(field => field.RenamedFrom is { } from && before.Find(from) is not null && before.Find(field.Name) is null)
             .Select(field => new RenamedField(field.RenamedFrom!, field))];

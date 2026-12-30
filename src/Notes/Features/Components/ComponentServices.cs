@@ -81,7 +81,7 @@ public static class ComponentServices
         _ = services.AddSingleton<ToolbarButtons>();
         _ = services.AddSingleton<NewEntryCreator>().AddSingleton<ListCreator>().AddSingleton<RedirectCreator>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,
-            _SelectionBar.Styles, _Upload.Styles, _BusyOverlay.Styles, Operations._EntriesInWork.Styles);
+            _SelectionBar.Styles, _DocumentedProperties.Styles, _Upload.Styles, _BusyOverlay.Styles, Operations._EntriesInWork.Styles);
 
         // The dialogs that are fetched when they are opened
         _ = services

@@ -30,7 +30,9 @@ An entry the user may not read is shown by its name only, whatever its title is:
 
 An entry with `"pinned": true` is listed under **Pinned**, at the top of the listing, instead of in its own section. Pinning only changes where an entry is listed: an entry that isn't listed for the user (not listed by the permissions, hidden by a lock) isn't listed under Pinned either, and an entry listed with a lock (one the user may not open) is pinned with its lock.
 
-Under Pinned, entries are rows, as files are (also media), with directories first, then files, then media, each in the order of the listing. They keep the numbers and shortcuts of their kind, numbered first: the pinned directories are `1`, `2`, …, and the other directories go on from there.
+Under Pinned, entries are rows, as files are (also media), with directories first, then files, then media, each in the order of the listing. They keep the numbers and shortcuts of their kind, numbered first: the pinned directories are `1`, `2`, …, and the other directories go on from there. The section has no box that selects all of it (its entries are selected with the others of their kind); in its place is a small gray pin.
+
+In a [list](../usage/lists.md#the-page-of-a-list), a pinned item isn't under Pinned but in the table of the items, where its values are: at the top of it, before the other items whatever they are ordered by, with the small pin after its name. Everything else that is pinned there is under Pinned.
 
 A listed [redirect](redirects.md#in-the-listing) with `"pinned": true` comes after them, in the order of the short names. It has no number, as it is no entry.
 

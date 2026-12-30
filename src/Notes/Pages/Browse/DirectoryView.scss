@@ -22,6 +22,14 @@
   cursor: pointer;
 }
 
+// The pin above the pinned entries, where the other groups have their box: as wide as one, so that the heads are in line
+.pinned-group-mark {
+  width: 1em;
+  margin-right: 0.5rem;
+  text-align: center;
+  opacity: 0.6;
+}
+
 // The box of an entry that can't be opened, which only keeps the names in line
 .entry-select:disabled,
 .media-select:disabled {

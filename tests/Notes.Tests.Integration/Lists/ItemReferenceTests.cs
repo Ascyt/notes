@@ -126,7 +126,7 @@ public sealed class ItemReferenceTests : IntegrationTest
         Assert.Contains("<a href=\"/docs/addresses/vienna.md\">Vienna</a>", page);
         Assert.DoesNotContain("Ring", page);
         Assert.Contains("value-that-does-not-fit\">./missing.md</span>", page);
-        Assert.Matches("<div class=\"item-value-as-written ?\">\\*a\\*</div>", page);
+        Assert.Matches("<div class=\"item-value-as-written ?\"[^>]*>\\*a\\*</div>", page);
         await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs?ordering.by=field:address"));
     }
 

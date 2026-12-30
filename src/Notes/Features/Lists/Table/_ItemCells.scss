@@ -53,3 +53,46 @@
     margin-bottom: 0;
   }
 }
+
+// On one line each, whatever blocks a value has: its texts follow each other. (Pictures and players keep their size)
+.item-value-cut,
+.item-value-scroll {
+  .item-value-as-written {
+    white-space: inherit;
+  }
+
+  .markdown-body :is(p, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd, blockquote, pre, div, figure, table, thead, tbody, tr, th, td) {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: inherit;
+    white-space: inherit;
+  }
+
+  .markdown-body br {
+    display: none;
+  }
+}
+
+// What doesn't fit on the line is cut off with "…". (Breaking anywhere, so that a long word is cut too, and keeps no column wide)
+.item-value-cut > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+// The line scrolls inside of its cell, which gets no wider than this unless the definition gives it a width
+.item-value-scroll > div {
+  max-width: 20rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+
+.item-value-scroll.item-column-of-fixed-width > div {
+  max-width: none;
+  contain: inline-size;
+}

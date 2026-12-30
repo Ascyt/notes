@@ -11,7 +11,8 @@ public sealed partial class ItemTableTests : IntegrationTest
 
     public ItemTableTests(NotesAppFactory app) : base(app)
         => _ = Tree.File("mixed/" + ListDefinitions.FileName, ListDefinitions.Of("""
-            "born": { "type": "line", "title": "Birthday", "description": "When" }, "pet": { "type": "line", "many": true }, "about": "text"
+            "born": { "type": "line", "title": "Birthday", "description": "When" }, "pet": { "type": "line", "many": true },
+            "about": { "type": "text", "column": false }
             """));
 
     private async Task<string> PageAsync(TestUser user, string address = "/mixed") => await BodyOf(await Client.GetAsync(user, address));
@@ -19,7 +20,7 @@ public sealed partial class ItemTableTests : IntegrationTest
     [GeneratedRegex("""data-(?:path|locked-entry|password-locked-entry)="([^"]+)"[^>]*>(.*?)</tr>""", RegexOptions.Singleline)]
     private static partial Regex Row();
 
-    [GeneratedRegex("""<td class="item-value">(.*?)</td>""", RegexOptions.Singleline)]
+    [GeneratedRegex("""<td class="item-value[^>]*>(.*?)</td>""", RegexOptions.Singleline)]
     private static partial Regex Cell();
 
     [GeneratedRegex(@"\s*<[^>]*>\s*")]
@@ -43,11 +44,11 @@ public sealed partial class ItemTableTests : IntegrationTest
         string page = await PageAsync(Users.Alice);
 
         Assert.Equal([("mixed/view.md", "longer, "), ("mixed/open.md", "1990, Rex|Tom"), ("mixed/keep.md", ", "), ("locked.md", "")], RowsOf(page));
-        Assert.Matches("""value-that-does-not-fit">longer</div>""", page);
+        Assert.Matches("""value-that-does-not-fit"[^>]*>\s*longer</div>""", page);
         Assert.Contains("title=\"When\">Birthday</a>", page);
         Assert.Equal(["mixed/keep.txt"], PathsOf(page, "files"));
         Assert.Equal(["closed"], PathsOf(page, "directories"));
-        // One plus for a file, below the items
+        // Creating an item is the only way to create a file
         Assert.Single(Regex.Matches(page, "formaction=\"\\?create=file\""));
         // The files go on from the items
         Assert.Matches("""href="/mixed/keep.txt" key="(\+|&#x2B;)5" """.TrimEnd(), page);
@@ -121,7 +122,7 @@ public sealed partial class ItemTableTests : IntegrationTest
         Assert.Equal([("mixed/view.md", "9, small, perhaps, &lt;b&gt;"), ("mixed/open.md", "10, large, , **a**"), ("mixed/keep.md", "101, medium, , "), ("locked.md", "")],
             RowsOf(page));
         Assert.Single(Regex.Matches(page, "fa-check\" role=\"img\" aria-label=\"true\""));
-        Assert.Matches("value-that-does-not-fit\">101<", page);
+        Assert.Matches("value-that-does-not-fit\"[^>]*>101<", page);
         Assert.Equal("mixed/view.md", PathsOf(await PageAsync(Users.Alice, "/mixed?ordering.by=field:size2&ordering.direction=asc"))[0]);
     }
 
@@ -176,10 +177,64 @@ public sealed partial class ItemTableTests : IntegrationTest
         Assert.Contains("<strong>1990</strong>", page);
         Assert.DoesNotContain("<script>alert", page);
         Assert.Matches(@"reference-cards[^""]*\.js", page); // (its address has a fingerprint in it)
-        // A file is never put in place in a cell
+        // A file of several lines isn't put in place in a cell
         Assert.DoesNotContain("Text of the other", page);
         Assert.Matches("""class="reference[^>]*href="/mixed/view.md"|href="/mixed/view.md"[^>]*class="reference""", page);
         Assert.DoesNotContain("href=\"/mixed/locked.md\"", page);
+    }
+
+    [Fact]
+    public async Task What_a_keyword_or_a_path_puts_in_place_is_shown_if_it_is_a_single_line()
+    {
+        Tree.Keywords("mixed", Cfg.Keywords("", ("dot.md", "{ \"name\": \"DOT\", \"type\": \"inplace\", \"includeWhitespace\": false, \"inplaceColor\": \"#c2185b\" }"),
+            ("lines.md", "{ \"name\": \"LINES\", \"type\": \"inplace\" }")));
+        _ = Tree.File("mixed/dot.md", "\n·\n");
+        _ = Tree.File("mixed/lines.md", "one\n\ntwo\n");
+        _ = Tree.File("mixed/field.md", "born:: 1\n");
+        _ = Tree.File("mixed/locked.md", "secret");
+        _ = Tree.File("mixed/open.md", "born:: Paris DOT 1990\npet:: LINES\npet:: ./lines.md:inplace\npet:: ./locked.md:inplace\npet:: ./field.md:inplace\n");
+        string page = await PageAsync(Users.Alice);
+
+        Assert.Matches("Paris<span style=\"[^\"]*#c2185b[^\"]*\" class=\"reference-colored\">·</span>1990", page);
+        Assert.Matches("<a href=\"/mixed/lines.md\"[^>]*>LINES</a>", page);
+        Assert.Matches("<a href=\"/mixed/lines.md\"[^>]*>./lines.md</a>", page);
+        // What would be read as something else by itself, and what may not be read
+        Assert.Matches("<a href=\"/mixed/field.md\"[^>]*>./field.md</a>", page);
+        Assert.DoesNotContain("secret", page);
+    }
+
+    [Fact]
+    public async Task A_text_is_a_column_and_every_cell_says_where_it_is_written()
+    {
+        _ = Tree.File("docs/list/" + ListDefinitions.FileName, ListDefinitions.Of("""
+            "about": { "type": "text", "overflow": "scroll" }, "born": "line"
+            """));
+        _ = Tree.File("docs/list/a.md", "# A\n\nabout::\n\nOne\n\nTwo\n::\nborn::\n");
+        _ = Tree.File("docs/list/b.md", "");
+        string page = await PageAsync(Users.Alice, "/docs/list?ordering.by=name&ordering.direction=asc");
+
+        Assert.Equal([("docs/list/a.md", "One|Two, "), ("docs/list/b.md", ", ")], RowsOf(page));
+        Assert.Contains("item-value-scroll\" data-edit-line=\"5\" data-edit-column=\"1\"", page);
+        Assert.Contains("data-edit-line=\"5\" data-edit-column=\"1\" data-edit-last-line=\"7\"", page);
+        // An empty field, and an item without the field
+        Assert.Contains("<td class=\"item-value item-value-cut\" data-edit-line=\"9\" data-edit-column=\"7\">", page);
+        Assert.Contains("<td class=\"item-value item-value-cut\" data-edit-line=\"\" data-edit-column=\"\">", page);
+    }
+
+    [Fact]
+    public async Task Pinned_items_come_first_in_every_order_with_a_mark_and_new_ones_are_made_above_the_table()
+    {
+        _ = Tree.File("mixed/keep.md", "born:: 1");
+        _ = Tree.File("mixed/view.md", "born:: 2");
+        _ = Tree.File("mixed/open.md", "born:: 3");
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/mixed/view.md?preferences", """{ "pinned": true }"""));
+
+        string page = await PageAsync(Users.Alice, "/mixed?ordering.by=field:born&ordering.direction=asc");
+        Assert.Equal([("mixed/view.md", "2, "), ("mixed/keep.md", "1, "), ("mixed/open.md", "3, "), ("locked.md", "")], RowsOf(page));
+        Assert.DoesNotContain("pinned-group", page);
+        Assert.Single(Regex.Matches(page, "data-pin-mark"));
+        Assert.True(page.IndexOf("?create=file", StringComparison.Ordinal) < page.IndexOf("items-group", StringComparison.Ordinal));
+        Assert.DoesNotContain("data-pin-mark", await PageAsync(Users.Bob));
     }
 
     [Fact]

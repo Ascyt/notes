@@ -22,13 +22,16 @@ A list that the user may not open is shown among the directories with a lock, as
 The Markdown files directly in the list are its items, each a row of the table. Subdirectories, other files and media are in their own sections, as in any directory.
 
 - **The first column is always the name of the item:** its [title](../preferences/listing.md#titles) (the first `# Heading`, unless another is set), or the name of its file. It opens the item, and stays in sight where the table scrolls sideways, such as on a phone. There is no icon before it, as all items are Markdown files.
-- **The other columns are the fields**, in the order of the definition. A field can be left out of the table; a longer text is, unless the definition says otherwise. A column is as wide as its values need, unless the definition gives it a [width](../administration/lists.md#a-field).
+- **The other columns are the fields**, in the order of the definition. A field can be left out of the table. A column is as wide as its values need, up to a limit, unless the definition gives it a [width](../administration/lists.md#a-field). A value that is wider is cut to one line, with "…" at its end, unless the definition has it [go on in new lines, or scroll](../administration/lists.md#longer-values-in-the-table).
 - **Several values** are below each other in their cell. A field that is empty or isn't there is an empty cell.
-- **Values are shown as in the rendered file**, with their formulas and [references](references.md). Two things are shorter: of a value of more than about 1,000 characters only the start is there, with "…" after it, and a file that would be put [in place](references.md#in-place) is a link.
+- **Values are shown as in the rendered file**, with their formulas and [references](references.md). Of a value of more than about 1,000 characters only the start is there, with "…" after it.
+- **What is put [in place](references.md#in-place)** is in the table too, if it is a single line of at most 1,000 characters, or a picture: a keyword for a separator, say. A longer file has no room in a cell and is a link there, and so is any field of the type [`reference`](../administration/lists.md#how-a-reference-is-shown), which has the title of the entry.
 - **A value that doesn't fit its type** is shown as it is written, in red. So it is in the rendered file, except for a longer value where only one line is allowed: that stays Markdown there.
 - **An item that the user may not open** has its name and its lock, and no values.
+- **[Pinned](../preferences/listing.md#pinned) items** are the first rows of the table, with a small pin after their name. They stay at the top whatever the table is ordered by, and are ordered among themselves.
+- **Alt and a click on a value** opens the item in the editor, with the cursor at that character, as in the [rendered file](viewing-and-editing.md#markdown); beside the value, or in an empty cell, it is at the field. If the item doesn't have the field, the editor starts where it usually does. With Ctrl too, or with the middle button, it opens in a new tab.
 
-Numbers, boxes, shortcuts and pinned items are those of [any listing](browsing.md#directories).
+Numbers, boxes and shortcuts are those of [any listing](browsing.md#directories).
 
 ### Order
 
@@ -38,7 +41,7 @@ Values are ordered by their type: numbers by their size, dates by time, a choice
 
 ## A new item
 
-The plus below the items is **Create item** (Shift+N). It makes a file as in any directory, with the fields of the definition already in it, and opens it in the editor:
+**New item** (Shift+N) is above the table, in blue, as it is what is done most in a list. It makes a file as in any directory, with the fields of the definition already in it, and opens it in the editor:
 
 ```markdown
 # 

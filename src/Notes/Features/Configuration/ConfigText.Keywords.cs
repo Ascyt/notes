@@ -30,7 +30,7 @@ public static partial class ConfigText
         new(KeywordsParser.KeywordsKey, KeywordsParser.KeywordsKey, EmptyList,
         [
             "Names that Markdown files can mention this folder by: [{ \"name\": \"@team\" }].",
-            "Next to its name, each can have: inherit, type (\"default\", \"link\", \"inplace\"), title, includeWhitespace, requireExplicitTag, color, editorColor, previewColor."
+            "Next to its name, each can have: inherit, type (\"default\", \"link\", \"inplace\"), title, includeWhitespace, requireExplicitTag, color, editorColor, previewColor, inplaceColor."
         ])
     ];
 

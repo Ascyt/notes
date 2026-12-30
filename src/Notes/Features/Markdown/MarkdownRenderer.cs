@@ -174,6 +174,8 @@ public static class MarkdownRenderer
                 positions.Mark(block);
         }
 
+        InplaceColors.Apply(document, source, time);
+
         Dictionary<string, List<string>> fieldValues = new(StringComparer.Ordinal);
         IReadOnlyList<string> blocks = RenderBlocks(document, pipeline, time, fieldValues);
         return new RenderedMarkdown(string.Concat(blocks), hasMath, hasDiagrams, hasAbbreviations) { Blocks = blocks, FieldValues = fieldValues };

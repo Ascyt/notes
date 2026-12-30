@@ -66,9 +66,6 @@ public sealed class ListFieldType
     /// <summary>Whether a value may have several lines.</summary>
     public bool TakesLongerValues { get; private init; }
 
-    /// <summary>Whether its fields are columns of the table where they don't say so.</summary>
-    public bool IsColumnByDefault { get; private init; } = true;
-
     /// <summary>Whether its fields can have a smallest and a largest value.</summary>
     public bool HasLimits { get; private init; }
 
@@ -78,7 +75,7 @@ public sealed class ListFieldType
     /// <summary>Markdown of any length.</summary>
     public static ListFieldType Text { get; } = new("text", text => text)
     {
-        Display = ValueDisplay.Markdown, TakesLongerValues = true, IsColumnByDefault = false
+        Display = ValueDisplay.Markdown, TakesLongerValues = true
     };
 
     /// <summary>One of the values that the field lists.</summary>

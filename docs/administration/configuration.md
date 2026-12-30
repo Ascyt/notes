@@ -13,7 +13,7 @@ The configuration of an entry that a [lock](../preferences/locks.md) hides still
 - For a **directory** the editor shows its whole `.config.json`.
 - For a **file** it shows only that file's entry in the `.config.json` of the directory it is in, without the `name`.
 
-**What can be set** below the editor (Alt+1) lists every setting with its type, what it does and the values it takes. Those with settings of their own, such as `archive` and `options`, can be opened in it.
+**JSON description** below the editor (Alt+1) lists every setting with its type, what it does and the values it takes. The arrow at the name of one with settings of its own, such as `archive` and `options`, opens those below it.
 
 For admins, below the editor is where the entry is on disk (its physical path), which tells which folder its `.config.json` is in, also for a [bridge](bridges.md).
 

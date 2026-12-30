@@ -64,8 +64,8 @@
     function showCancel(button: HTMLButtonElement, operation: RunningOperation): void {
         const cancelling = operation.cancelling || cancelled.has(operation.id);
         button.textContent = cancelling ? texts.cancelling : texts.cancel;
-        button.disabled = !operation.canCancel || cancelling || operation.status.isFinishing === true;
-        button.title = !operation.canCancel ? texts.mayNotCancel : operation.status.isFinishing && !cancelling ? texts.isFinishing : '';
+        button.disabled = cancelling; // (which it says itself)
+        setButtonDisabled(button, !operation.canCancel ? texts.mayNotCancel : operation.status.isFinishing && !cancelling ? texts.isFinishing : null);
     }
 
     async function cancel(id: string): Promise<void> {

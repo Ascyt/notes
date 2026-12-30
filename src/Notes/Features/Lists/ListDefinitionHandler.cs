@@ -17,7 +17,8 @@ namespace Notes.Features.Lists;
 
 /// <summary>
 /// Answers <c>?listdef</c>: the definition that makes a directory a list. A GET is made into a page (another view of the directory, see
-/// <see cref="CreateView"/>), a POST saves the text as it was sent, once it is checked completely, and a DELETE makes the directory an
+/// <see cref="CreateView"/>), a POST saves the text as it was sent, but for the former names of fields
+/// (<see cref="ListDefinitionText"/>), once it is checked completely, and a DELETE makes the directory an
 /// ordinary one. The items only change with it if that is asked for (<see cref="ItemsMigrator"/>).
 /// </summary>
 /// <remarks>
@@ -123,6 +124,7 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
     {
         if (RefusalOf(request, sentDefinitions.Read(request.User, request.PhysicalPath, text)) is { } refusal)
             return refusal;
+        text = ListDefinitionText.WithoutFormerNames(text);
         changes.Save(request.User, request.PhysicalPath, OwnFile.ListDefinition, text);
         return Saved(text);
     }
@@ -147,6 +149,7 @@ public sealed class ListDefinitionHandler(OwnFileStore files, ListDefinitionStor
         if (!lists.All(entryLocks.IsHeldHere))
             return Failed(StatusCodes.Status409Conflict, texts.AnotherListUsesIt);
 
+        text = ListDefinitionText.WithoutFormerNames(text);
         ItemsChangeResult result = await migrator.RunAsync(user, new ItemsChange(directory, lists, before!, after!, text,
                 new HashSet<string>(deletedValues, StringComparer.OrdinalIgnoreCase)), StorageOperations.IdNamedBy(request.Request),
             operation => going.MayBeAnswered(operation, () =>

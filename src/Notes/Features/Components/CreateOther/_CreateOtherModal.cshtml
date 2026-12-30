@@ -35,7 +35,7 @@
                 <label class="form-label" for="create-redirect-name">@Texts.ShortName</label>
                 <input type="text" class="form-control" id="create-redirect-name" name="shortName" spellcheck="false" autocapitalize="off"/>
             </div>
-            <div class="form-check">
+            <div class="form-check" data-disabled-reason="@onlyForMeReason">
                 <input type="checkbox" class="form-check-input" id="create-redirect-only-for-me" name="onlyForMe" checked="@(!Model.CanChangeConfiguration)"
                     disabled="@(onlyForMeReason is not null)" aria-describedby="@(onlyForMeReason is null ? null : "create-redirect-only-for-me-reason")"/>
                 <label class="form-check-label" for="create-redirect-only-for-me">@Texts.OnlyForMe</label>

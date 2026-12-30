@@ -24,6 +24,9 @@ public sealed record KeywordStyle
     public KeywordColor? EditorColor { get; init; }
     public Written<KeywordColor?>? PreviewColor { get; init; }
 
+    /// <summary>Of the text that is put in its place.</summary>
+    public Written<KeywordColor?>? InplaceColor { get; init; }
+
     /// <summary>This style, with what it doesn't say taken from the other.</summary>
     public KeywordStyle Over(KeywordStyle other) => new()
     {
@@ -32,7 +35,8 @@ public sealed record KeywordStyle
         IncludeWhitespace = IncludeWhitespace ?? other.IncludeWhitespace,
         RequireExplicitTag = RequireExplicitTag ?? other.RequireExplicitTag,
         EditorColor = EditorColor ?? other.EditorColor,
-        PreviewColor = PreviewColor ?? other.PreviewColor
+        PreviewColor = PreviewColor ?? other.PreviewColor,
+        InplaceColor = InplaceColor ?? other.InplaceColor
     };
 }
 
