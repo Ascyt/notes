@@ -185,11 +185,15 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         };
 
     /// <summary>The target with what the listing shows its entry as, for who reads it.</summary>
-    public ReferenceTarget WithTitle(ReferenceTarget target, ClaimsPrincipal reader)
+    /// <param name="written">How that is written in the file, or null if it isn't from there.</param>
+    public ReferenceTarget WithTitle(ReferenceTarget target, ClaimsPrincipal reader, out WrittenValue? written)
     {
+        written = null;
         if (target is not { IsOpen: true, EntryPath: { } virtualPath } || paths.ToPhysicalPath(virtualPath) is not { } physicalPath)
             return target;
-        string? title = listing.LookOf(reader, physicalPath, isDirectory: Directory.Exists(physicalPath), canRead: true).Title;
+        bool isDirectory = Directory.Exists(physicalPath);
+        string? title = listing.LookOf(reader, physicalPath, isDirectory, canRead: true).Title;
+        written = isDirectory ? null : values.WrittenTitleOf(new FileInfo(physicalPath), title);
         return target with { EntryTitle = title ?? (virtualPath == "" ? null : Path.GetFileName(virtualPath)) };
     }
 
@@ -201,10 +205,11 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         string entryPath = paths.ToVirtualPath(entry.FullName);
         bool canBeShown = entry is FileInfo
             && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf));
+        ReferenceValue value = values.ValueOf(reader, entry, entryPath, part, own);
         return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + part.Fragment, canBeShown ? entry.FullName : null)
         {
             EntryPath = entryPath, IsOpen = true, Section = EntryReference.SectionOf(part.Fragment), Variable = part.Variable,
-            Value = values.ValueOf(reader, entry, entryPath, part, own)
+            Value = value.Text, WrittenValue = value.Written
         };
     }
 

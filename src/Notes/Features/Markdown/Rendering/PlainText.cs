@@ -1,7 +1,10 @@
 using System.Text;
 using Markdig;
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Notes.Features.Markdown.Fields;
+using Notes.Features.Markdown.References;
 
 namespace Notes.Features.Markdown.Rendering;
 
@@ -21,19 +24,33 @@ internal static class PlainText
     public static string Of(ContainerInline markdown)
     {
         StringBuilder text = new();
-        foreach (Inline inline in markdown.Descendants<Inline>())
-        {
+        Add(markdown, text);
+        return text.ToString().Trim();
+    }
+
+    private static void Add(ContainerInline markdown, StringBuilder text)
+    {
+        foreach (Inline inline in markdown)
             _ = inline switch
             {
                 LiteralInline literal => text.Append(literal.Content),
                 CodeInline code => text.Append(code.Content),
+                MathInline math => text.Append(math.Delimiter, math.DelimiterCount).Append(math.Content).Append(math.Delimiter, math.DelimiterCount),
                 AutolinkInline autolink => text.Append(autolink.Url),
                 HtmlEntityInline entity => text.Append(entity.Transcoded),
+                WrittenValueInline value => text.Append(value.Text),
                 LineBreakInline => text.Append(' '),
+                // (One that leads nowhere is shown with its type and brackets, which what is inside it doesn't have)
+                ReferenceInline { Target: null, Written: { } written } => text.Append(written),
+                ContainerInline container => AddInside(container, text),
                 _ => text
             };
-        }
-        return text.ToString().Trim();
+    }
+
+    private static StringBuilder AddInside(ContainerInline container, StringBuilder text)
+    {
+        Add(container, text);
+        return text;
     }
 
     /// <summary>The same of one line of Markdown, or the line itself if it can't be parsed.</summary>

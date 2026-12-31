@@ -195,6 +195,7 @@ Nothing a user sends is unbounded. The limits that can be changed are in `Config
 | Fields of a file | 1,000 values; what comes after is ordinary text | |
 | Paths a file mentions | 1,000 different ones are looked up, the rest are ordinary text | `MarkdownPreviews` |
 | Files put in place in a file | 100, at most `Config:Limits:MaxInplaceDepth` (5) inside each other; all of it within the limits of rendered Markdown. Looking for references in all of them takes 5 seconds at most, otherwise the file is shown as its source | `InplaceFiles` |
+| Values and titles with references of their own that the references in a file show | 1,000, at most `Config:Limits:MaxInplaceDepth` inside each other, in 5 seconds; the rest stay as they are written | `MarkdownPreviews` |
 | An image that is converted | `Config:Limits:MaxConvertedImageBytes` (256 MiB), `MaxConvertedImagePixels` (200 million), 30,000 pixels on a side | `ImageForBrowser` |
 
 How much disk space all users together may take is not limited by the app: that is the job of the disk (or a quota of the server).

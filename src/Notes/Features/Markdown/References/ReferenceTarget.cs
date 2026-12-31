@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Notes.Features.Keywords;
 
 namespace Notes.Features.Markdown.References;
@@ -52,6 +53,10 @@ public sealed record ReferenceTarget(string Address, string? ShownFile = null)
 
     /// <summary>What that is, or the value of the field that <see cref="Section"/> names. Null for none, and where nothing is said of the entry.</summary>
     public string? Value { get; init; }
+
+    /// <summary>What <see cref="Value"/> is made of, until the references in it are looked up (<see cref="MarkdownPreviews"/>); null then.</summary>
+    [JsonIgnore]
+    public WrittenValue? WrittenValue { get; init; }
 
     /// <summary>Whether there is nothing that could be put in place, though the reader may open the entry.</summary>
     public bool LacksWhatIsPutInPlace => LacksSection || (IsOpen && Variable is not null && Value is null);

@@ -22,7 +22,7 @@ namespace Notes.Features.Markdown;
 /// <param name="resolver">Finds where the references in a text lead for its reader. Without it, they are ordinary text.</param>
 /// <param name="inplace">Puts files in place in a text. Without it, their references are links.</param>
 /// <param name="items">Finds the lists that the files are items of. Without it, fields are shown by their names.</param>
-public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, ILogger<MarkdownPreviews> logger, ReferenceResolver? resolver = null,
+public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, ILogger<MarkdownPreviews> logger, ReferenceResolver? resolver = null,
     InplaceFiles? inplace = null, ItemsInText? items = null) : IDisposable
 {
     /// <summary>How long one file may take: far longer than any that isn't made to be slow.</summary>
@@ -89,8 +89,10 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
     }
 
     /// <summary>What the text is made of for the reader, or null if finding that takes too long.</summary>
-    private async Task<PreparedText?> PrepareAsync(string markdown, MarkdownPage page)
+    /// <param name="around">The values that the text is one of, or null for a text of its own.</param>
+    private async Task<PreparedText?> PrepareAsync(string markdown, MarkdownPage page, ValuesAround? around = null)
     {
+        around ??= new ValuesAround();
         MarkdownSource source = new(markdown, resolver?.PageFileOf(page.PhysicalPath) ?? new SourceFile("", null));
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null;
         IReadOnlySet<WrittenReference> withoutSection = new HashSet<WrittenReference>();
@@ -109,7 +111,7 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                 return null;
             if (found.References.Count > 0 || found.Escaped.Count > 0)
             {
-                Dictionary<WrittenReference, ReferenceTarget?> targets = TargetsOf(found, source, withoutSection, parts, page);
+                Dictionary<WrittenReference, ReferenceTarget?> targets = await TargetsOfAsync(found, source, withoutSection, parts, page, around);
                 // The fields of lists show a reference by the title of the entry
                 foreach (FoundReference reference in found.References.Where(reference => reference.Field?.IsWhole == true))
                 {
@@ -117,7 +119,11 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
                     WrittenReference written = reference.Reference.In(file);
                     if (ItemReferences.IfReference(items?.FieldOf(file.Directory, reference.Field, page), reference.Field) is not null
                         && targets.GetValueOrDefault(written) is { EntryTitle: null } target)
-                        targets[written] = resolver.WithTitle(target, page.Reader);
+                    {
+                        target = resolver.WithTitle(target, page.Reader, out WrittenValue? title);
+                        targets[written] = title is null ? target
+                            : target with { EntryTitle = await ShownAsync(new ReferenceValue(target.EntryTitle, title), page, around) ?? target.EntryTitle };
+                    }
                 }
                 references = targets;
             }
@@ -138,14 +144,20 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
 
     /// <summary>Where the references lead for the reader. One that isn't among them is ordinary text.</summary>
     /// <param name="withoutSection">Those to a section that the file they lead to doesn't have.</param>
-    private Dictionary<WrittenReference, ReferenceTarget?> TargetsOf(ReferencesFound found, MarkdownSource source,
-        IReadOnlySet<WrittenReference> withoutSection, IReadOnlyDictionary<string, FileParts> parts, MarkdownPage page)
-        => resolver!.Resolve([.. found.References.Select(reference => (reference.Reference, reference.TextPosition))
+    private async Task<Dictionary<WrittenReference, ReferenceTarget?>> TargetsOfAsync(ReferencesFound found, MarkdownSource source,
+        IReadOnlySet<WrittenReference> withoutSection, IReadOnlyDictionary<string, FileParts> parts, MarkdownPage page, ValuesAround around)
+    {
+        Dictionary<WrittenReference, ReferenceTarget?> targets = resolver!.Resolve([.. found.References.Select(reference => (reference.Reference, reference.TextPosition))
             .Concat(found.Escaped.Select(escaped => (escaped.Reference, escaped.TextPosition)))
             .Select(written => written.Reference.In(source.PartAt(written.TextPosition).File))
             .Distinct().Where(written => !FileParts.AreMissing(written, parts)).Take(MostPaths)], page, parts)
             .ToDictionary(target => target.Key, target => withoutSection.Contains(target.Key) && target.Value is not null
                 ? target.Value with { LacksSection = true } : target.Value);
+        foreach ((WrittenReference written, ReferenceTarget? target) in targets.ToList())
+            if (target is { WrittenValue: { } value })
+                targets[written] = target with { Value = await ShownAsync(new ReferenceValue(target.Value, value), page, around), WrittenValue = null };
+        return targets;
+    }
 
     /// <summary>
     /// The references that are written in the text itself, in order, with where each leads for the reader (null for nowhere): for the editors,
@@ -162,8 +174,8 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
             return [];
         // (Only put in to find the sections that aren't there)
         StitchedText? stitched = MayPutFilesIn(found, source, page) ? await inplace!.PutInAsync(source, page, FindReferencesAndSectionsAsync) : null;
-        Dictionary<WrittenReference, ReferenceTarget?> targets = TargetsOf(found, source, stitched?.WithoutSection ?? new HashSet<WrittenReference>(),
-            PartsOf(source, found, page), page);
+        Dictionary<WrittenReference, ReferenceTarget?> targets = await TargetsOfAsync(found, source, stitched?.WithoutSection ?? new HashSet<WrittenReference>(),
+            PartsOf(source, found, page), page, new ValuesAround());
         return [.. found.References.Where(reference => targets.ContainsKey(reference.Reference.In(file)))
             .Select(reference => (reference, targets[reference.Reference.In(file)])).OrderBy(reference => reference.reference.Start)];
     }
@@ -181,8 +193,11 @@ public sealed class MarkdownPreviews(LimitsConfig limits, MarkdownTexts texts, I
 
     private static readonly JsonSerializerOptions HashedJson = new() { IncludeFields = true }; // (tuples have fields)
 
+    /// <summary>False only if it has none. Quick, so that most texts needn't be parsed to find out.</summary>
+    private bool MayHaveReferences(MarkdownSource source) => EntryReference.MayPathsBeIn(source.Text) || resolver?.KeywordsIn(source) is not null;
+
     private Task<ReferencesFound> FindReferencesAsync(MarkdownSource source)
-        => EntryReference.MayPathsBeIn(source.Text) || resolver?.KeywordsIn(source) is not null ? FindReferencesAndSectionsAsync(source)
+        => MayHaveReferences(source) ? FindReferencesAndSectionsAsync(source)
             : Task.FromResult(ReferencesFound.Nothing(TimeSpan.Zero));
 
     private Task<ReferencesFound> FindReferencesAndSectionsAsync(MarkdownSource source)

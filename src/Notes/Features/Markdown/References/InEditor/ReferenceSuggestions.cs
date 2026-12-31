@@ -68,7 +68,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
 
         SuggestedReferences entries = IsPath(typed.Text) ? EntriesFor(typed, nameStart) : KeywordsFor(typed);
         return dollar > nameStart && TargetOf(typed, typed.Text[..dollar]) is { } described
-            ? entries with { Suggestions = [.. VariablesOf(typed, described, start + dollar), .. entries.Suggestions] } : entries;
+            ? entries with { Suggestions = [.. await VariablesOfAsync(typed, described, start + dollar), .. entries.Suggestions] } : entries;
     }
 
     /// <summary>What there is of the file itself, after nothing but a <c>#</c> or <c>$</c> and maybe more of it.</summary>
@@ -78,7 +78,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         int colon = typed.Text.LastIndexOf(':');
         return colon > 0 ? EntryReference.IsOwnPart(typed.Text[..colon]) ? TypesOf(file, typed.TextStart + colon) : []
             : typed.Text[0] == '#' ? await SectionsOfAsync(typed, file, typed.TextStart)
-            : typed.IsInLink ? [] : [.. VariablesOf(typed, file, typed.TextStart)];
+            : typed.IsInLink ? [] : await VariablesOfAsync(typed, file, typed.TextStart);
     }
 
     private static bool IsPath(string text)
@@ -97,12 +97,20 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         => [.. EntryReference.Types.Where(type => type.Value != ReferenceType.Inplace || target.ShownFile is not null || target.Value is not null)
             .Select(type => new ReferenceSuggestion(start, ":" + type.Key, SuggestionKind.Type))];
 
-    private IEnumerable<ReferenceSuggestion> VariablesOf(Typed typed, ReferenceTarget target, int start)
-        => paths.FindEntries([target.EntryPath!])[0] is not { } entry ? []
-            : from variable in ReferenceVariables.All
-              let value = values.ValueOf(typed.Page.Reader, entry, target.EntryPath!, new ReferencedPart("", variable))
-              where value is not null
-              select new ReferenceSuggestion(start, ReferenceVariables.Start + variable, SuggestionKind.Variable, value);
+    private async Task<IReadOnlyList<ReferenceSuggestion>> VariablesOfAsync(Typed typed, ReferenceTarget target, int start)
+    {
+        if (paths.FindEntries([target.EntryPath!])[0] is not { } entry)
+            return [];
+        List<ReferenceSuggestion> found = [];
+        foreach (string variable in ReferenceVariables.All)
+            if (await ShownAsync(typed, entry, target, new ReferencedPart("", variable)) is { } value)
+                found.Add(new ReferenceSuggestion(start, ReferenceVariables.Start + variable, SuggestionKind.Variable, value));
+        return found;
+    }
+
+    /// <summary>What a reference to the part of the entry would show.</summary>
+    private Task<string?> ShownAsync(Typed typed, FileSystemInfo entry, ReferenceTarget target, ReferencedPart part)
+        => previews.ShownAsync(values.ValueOf(typed.Page.Reader, entry, target.EntryPath!, part), typed.Page);
 
     private async Task<IReadOnlyList<ReferenceSuggestion>> SectionsOfAsync(Typed typed, ReferenceTarget target, int start)
     {
@@ -111,9 +119,10 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
             return [];
         IEnumerable<string> names = (await previews.SectionsInAsync(text, resolver.PageFileOf(file.FullName))).Where(CanBeWritten);
         // (The fields come first: they have a value to show)
-        return [.. names.Select(name => new ReferenceSuggestion(start, "#" + name, SuggestionKind.Section,
-            values.ValueOf(typed.Page.Reader, file, target.EntryPath!, new ReferencedPart("#" + name))))
-            .OrderBy(section => section.Detail is null).Take(MostSuggestions)];
+        List<ReferenceSuggestion> sections = [];
+        foreach (string name in names)
+            sections.Add(new ReferenceSuggestion(start, "#" + name, SuggestionKind.Section, await ShownAsync(typed, file, target, new ReferencedPart("#" + name))));
+        return [.. sections.OrderBy(section => section.Detail is null).Take(MostSuggestions)];
     }
 
     /// <summary>Whether the name of a section is one that a reference can have after its <c>#</c>.</summary>

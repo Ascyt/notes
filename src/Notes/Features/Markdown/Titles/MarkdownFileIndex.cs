@@ -21,7 +21,7 @@ public sealed class MarkdownFileIndex
     /// rescan only reads again what changed, not every file without a title.
     /// </summary>
     /// <param name="Fields">Null where they weren't read, as the file was no item of a list then.</param>
-    private sealed record KnownFile(string? Title, IReadOnlyList<FieldValue>? Fields, DateTime LastWriteUtc, long Length);
+    private sealed record KnownFile(MarkdownTitle? Title, IReadOnlyList<FieldValue>? Fields, DateTime LastWriteUtc, long Length);
 
     /// <summary>Every markdown file that was read, by its physical path (normalized).</summary>
     private readonly ConcurrentDictionary<string, KnownFile> _files = new(StringComparer.OrdinalIgnoreCase);
@@ -47,7 +47,10 @@ public sealed class MarkdownFileIndex
     }
 
     /// <summary>The title of the markdown file (physical path), or null if it has none or isn't known (it is then shown by its file name).</summary>
-    public string? TitleOf(string physicalPath)
+    public string? TitleOf(string physicalPath) => WrittenTitleOf(physicalPath)?.Text;
+
+    /// <summary>The same with how it is written in the file.</summary>
+    public MarkdownTitle? WrittenTitleOf(string physicalPath)
         => _files.TryGetValue(Normalize(physicalPath), out KnownFile? known) ? known.Title : null;
 
     /// <summary>
@@ -161,7 +164,7 @@ public sealed class MarkdownFileIndex
             string? text = _lists.ForItem(file.FullName) is null ? null : ReadText(file.FullName);
             _files[file.FullName] = text is null
                 ? new KnownFile(MarkdownTitles.OfFile(file.FullName), null, file.LastWriteTimeUtc, file.Length)
-                : new KnownFile(MarkdownTitles.Of(text), FieldValue.AllIn(text), file.LastWriteTimeUtc, file.Length);
+                : new KnownFile(MarkdownTitles.Read(text), FieldValue.AllIn(text), file.LastWriteTimeUtc, file.Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

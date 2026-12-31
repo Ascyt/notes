@@ -29,7 +29,7 @@ public sealed class MarkdownTitlesTests
         try
         {
             File.WriteAllText(path, "# From the file\n\nText.");
-            Assert.Equal("From the file", MarkdownTitles.OfFile(path));
+            Assert.Equal("From the file", MarkdownTitles.OfFile(path)?.Text);
         }
         finally
         {

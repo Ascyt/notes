@@ -197,6 +197,19 @@ public static class MarkdownRenderer
         return new CommonMarkTranslator(source, document, addresses, PlainHtmlPipeline, time).Translate(mostCharacters);
     }
 
+    /// <summary>
+    /// The plain text of the value of a field, with what the references in it show, or null for a value of several lines or none.
+    /// </summary>
+    /// <param name="source">The field alone, as it is written, with what is put in place in it.</param>
+    /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
+    /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
+    public static string? PlainValueOf(MarkdownSource source, TimeSpan mostTime, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references,
+        IReadOnlyDictionary<string, ListDefinition>? lists)
+    {
+        MarkdownDocument document = Read(source, references, lists, new RenderingTime(mostTime), out _);
+        return document.Descendants<FieldBlock>().FirstOrDefault() is [ParagraphBlock { Inline: { } shown }] ? PlainText.Of(shown) : null;
+    }
+
     /// <summary>Parses the text, and settles what depends on more than one place in it: the numbers of lists, the names of sections, the references, the values of items.</summary>
     private static MarkdownDocument Read(MarkdownSource source, IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references,
         IReadOnlyDictionary<string, ListDefinition>? lists, RenderingTime time, out MarkdownPipeline pipeline)

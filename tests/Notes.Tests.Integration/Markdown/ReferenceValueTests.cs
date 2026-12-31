@@ -118,6 +118,50 @@ public sealed class ReferenceValueTests : PasswordTest
     }
 
     [Fact]
+    public async Task The_references_in_a_value_or_title_show_there_what_they_show_in_their_file()
+    {
+        Tree.File("people/office.md", "# Office\n\nphone:: +43 1 555\n");
+        Tree.File("people/city.md", "Vienna\n");
+        Tree.File("people/long.md", "one\n\ntwo\n");
+        Tree.File("people/john.md", "# John of @city\n\nphone:: @office#phone (*work*)\nhome:: @city\nwhere:: /people/office.md$title, @john$name $name\n"
+            + "text:: \\@city `@city` ./missing.md:inplace @long:inplace\nboth:: a\nboth:: @city\nunder:: @office#phone:inplace\n");
+        Tree.Keywords("people", Cfg.Keywords("", ("john.md", """{ "name": "@john" }"""), ("office.md", """{ "name": "@office" }"""),
+            ("city.md", """{ "name": "@city", "type": "inplace" }"""), ("long.md", """{ "name": "@long" }""")));
+
+        Assert.Equal($"{Card("/people/john.md", "John of Vienna")} John of Vienna", await ShownAsync("@john$title <@john$title:inplace>"));
+        foreach ((string field, string shown) in new[]
+            {
+                ("phone", "+43 1 555 (work)"), ("home", "Vienna"), ("where", "Office, @john$name john"), ("both", "a, Vienna"), ("under", "+43 1 555"),
+                // (What would be more than a line is a link there)
+                ("text", "@city @city ./missing.md:inplace @long")
+            })
+            Assert.Equal(Card($"/people/john.md#{field}", shown), await ShownAsync("@john#" + field));
+    }
+
+    [Fact]
+    public async Task Values_that_show_each_other_come_to_an_end()
+    {
+        Tree.File("docs/one.md", "# One ./two.md$title\n\na:: 1 ./two.md#b\n");
+        Tree.File("docs/two.md", "# Two ./one.md$title\n\nb:: 2 ./one.md#a\n");
+
+        Assert.Equal(Card("/docs/one.md#a", "1 2 1 ./two.md#b"), await ShownAsync("./one.md#a"));
+        Assert.Equal(Card("/docs/one.md", "One Two One ./two.md$title"), await ShownAsync("./one.md$title"));
+    }
+
+    [Fact]
+    public async Task What_a_value_mentions_is_looked_up_for_who_reads_it()
+    {
+        Tree.File("vault/secret.md", "phone:: 555\n");
+        Tree.File("people/john.md", "phone:: /vault/secret.md#phone\n");
+
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal(Card("/people/john.md#phone", "/vault/secret.md#phone"), await ShownAsync("@john#phone"));
+            Assert.Equal(Card("/people/john.md#phone", "555"), await ShownAsync("@john#phone", Users.Admin));
+        }
+    }
+
+    [Fact]
     public async Task Nothing_is_told_of_an_entry_that_the_reader_may_not_open()
     {
         Tree.File("vault/secret.md", "# Secret title\n\nphone:: 555\n");
