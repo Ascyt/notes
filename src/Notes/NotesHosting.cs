@@ -164,12 +164,13 @@ public static class NotesHosting
     /// where the pipeline would have its routing: after what the site does with every request first (forwarded headers, HTTPS, the
     /// exception handler).
     /// </summary>
-    public static WebApplication UseNotes(this WebApplication app)
+    /// <param name="onStartupStep">Told what is being done, for a site that shows it: with many entries it can take minutes.</param>
+    public static WebApplication UseNotes(this WebApplication app, Action<string>? onStartupStep = null)
     {
         // Two actions with the same parameter don't let the app start, nor do links of the breadcrumb that are none
         _ = app.Services.GetRequiredService<EntryActions>();
         _ = app.Services.GetRequiredService<BreadcrumbStarts>();
-        PrepareTheApp(app);
+        PrepareTheApp(app, new StartupSteps(app.Logger, onStartupStep));
         ScheduleJobs(app);
 
         // Empty error responses (404 and the like) get the error page. Only for requests a browser navigates to: the
@@ -238,7 +239,7 @@ public static class NotesHosting
     }
 
     /// <summary>What has to be there, and done, before the first request.</summary>
-    private static void PrepareTheApp(WebApplication app)
+    private static void PrepareTheApp(WebApplication app, StartupSteps steps)
     {
         string dir = Path.GetFullPath(app.Services.GetRequiredService<Config>().Dir);
         if (!Directory.Exists(dir))
@@ -265,29 +266,29 @@ public static class NotesHosting
         // What changed while the app didn't run goes into the history on its own, before the migrations change anything
         // (Each step is logged with how long it took: a big folder can make them slow, and a start that goes quiet says nothing otherwise)
         HistoryService history = app.Services.GetRequiredService<HistoryService>();
-        StartupSteps.Run(app.Logger, "committing what changed while the app didn't run to the history",
+        steps.Run("committing what changed while the app didn't run to the history",
             () => history.CommitPending(CommitReason.Startup));
 
         // Writes what was migrated while reading back to the files, now that nothing else is using them
         int migrated = 0;
-        StartupSteps.Run(app.Logger, "looking through the configuration files and migrating them",
+        steps.Run("looking through the configuration files and migrating them",
             () => migrated = app.Services.GetRequiredService<FolderConfigStore>().MigrateAll());
         if (migrated > 0)
-            StartupSteps.Run(app.Logger, "committing the migrated configuration files to the history",
+            steps.Run("committing the migrated configuration files to the history",
                 () => history.CommitPending(CommitReason.Migration));
 
         // Every user's preferences are only ever taken from memory: read once, here
-        StartupSteps.Run(app.Logger, "reading the preferences of the users",
+        steps.Run("reading the preferences of the users",
             () => app.Services.GetRequiredService<Features.Preferences.Users.UserPreferencesStore>().LoadAll());
 
         // What zipping or unzipping an archived folder left when the app stopped is put right (nothing of it is lost), before it is used
-        StartupSteps.Run(app.Logger, "putting right what zipping or unzipping archived folders left",
+        steps.Run("putting right what zipping or unzipping archived folders left",
             () => app.Services.GetRequiredService<ArchivedFolderRecovery>().RecoverAsync().GetAwaiter().GetResult());
         // What unzipping an uploaded archive left is deleted: the listing starts it over (the archive's entry still says it is to be unzipped)
-        StartupSteps.Run(app.Logger, "deleting what unzipping uploaded archives left",
+        steps.Run("deleting what unzipping uploaded archives left",
             () => app.Services.GetRequiredService<Features.Components.Upload.UploadedArchiveUnzipper>().ClearLeftovers());
         // The titles of the markdown files, which entries are shown and found by, are only ever taken from memory: read once, here
-        StartupSteps.Run(app.Logger, "reading the titles of the markdown files",
+        steps.Run("reading the titles of the markdown files",
             () => app.Services.GetRequiredService<Features.Markdown.Titles.MarkdownFileIndex>().WalkAll());
     }
 

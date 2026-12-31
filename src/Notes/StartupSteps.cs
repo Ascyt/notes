@@ -6,10 +6,12 @@ namespace Notes;
 /// Runs what the app does before its first request, logging when each step starts and when it ends. A start that takes long (a big
 /// folder to look through, leftovers to delete) then shows in the log which step it is in, instead of going quiet.
 /// </summary>
-internal static class StartupSteps
+/// <param name="onStep">Told what each step does when it starts.</param>
+internal sealed class StartupSteps(ILogger logger, Action<string>? onStep)
 {
-    public static void Run(ILogger logger, string description, Action step)
+    public void Run(string description, Action step)
     {
+        onStep?.Invoke(description);
         logger.LogInformation("Startup: {step}", description);
         Stopwatch stopwatch = Stopwatch.StartNew();
         try

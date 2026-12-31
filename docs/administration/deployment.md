@@ -42,6 +42,14 @@ The rest is set by hand in the admin console:
 - The groups mapper and the access token lifespan: see [Permissions](permissions.md#keycloak).
 - The session lifetimes and "Remember me": see [Sessions](sessions.md#keycloak).
 
+## While the app starts
+
+Before the app answers its first request it gets the entries ready: it commits what changed while it didn't run to the [history](history.md), migrates configuration files and reads the titles. With many entries on a slow disk that takes minutes. Until then every address shows a page that says that the app is starting and what it is doing, with the status 503. The page loads what was asked for by itself once the app is there.
+
+The page is shown to everyone, as nobody can be logged in yet. It says only the title of the site and the step, nothing of the entries. The setting `StartingPage` set to `false` (`StartingPage=false` in the environment) switches it off.
+
+The log says the same steps, with how long each took: `docker compose logs notes`.
+
 ## Running it
 
 - **Updates:** `docker compose up -d --build` builds the app again with the newest .NET images of its version (`pull: true` in `compose.yaml`), which is how security fixes of .NET get in: also worth doing now and then without a new version of the app. `docker compose exec notes dotnet --list-runtimes` shows which one runs.

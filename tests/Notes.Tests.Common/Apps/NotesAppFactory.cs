@@ -110,6 +110,8 @@ public class NotesAppFactory : WebApplicationFactory<Program>
         builder.UseStaticWebAssets();
         // Settings (not ConfigureAppConfiguration), as Program reads the configuration before the app is built
         builder.UseSetting("Config:Dir", NotesDir);
+        // (It would listen on the port of a real site)
+        builder.UseSetting("StartingPage", "false");
         builder.UseSetting("Config:Title", "Notes");
         builder.UseSetting("Config:KillSwitchMarker", KillSwitchMarker);
         builder.UseSetting("Config:StorageOperationsOffMarker", StorageOperationsOffMarker);

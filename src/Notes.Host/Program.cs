@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Notes;
+using Notes.Host;
 
 // The site of the app as it is deployed (docs/administration/deployment.md): nothing but the app, with its defaults, behind a
 // reverse proxy. How another site uses them is described in docs/library.md.
@@ -17,6 +18,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 WebApplication app = builder.Build();
 
+// Getting the entries ready can take minutes, in which the app doesn't answer yet
+StartingPage? startingPage = app.Configuration.GetValue("StartingPage", true)
+    ? await StartingPage.ShowAsync(args, app.Services.GetRequiredService<Config>().Title)
+    : null;
+
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
@@ -26,9 +32,11 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseHttpsRedirection();
 
-app.UseNotes();
+app.UseNotes(onStartupStep: step => startingPage?.Show(step));
 
 app.MapStaticAssets();
 app.MapNotes();
 
-app.Run();
+if (startingPage is not null)
+    await startingPage.DisposeAsync();
+await app.RunAsync();
