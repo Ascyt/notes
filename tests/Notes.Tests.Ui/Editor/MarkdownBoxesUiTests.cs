@@ -179,8 +179,9 @@ public sealed class MarkdownBoxesUiTests(UiFixture fixture) : UiTest(fixture), I
         await OpenEditorAsync("|");
         await PressAsync("Control+k", "\"text\"", "Tab");
         await ExpectAsync("[text](|)", boxes: 1);
-        await PressAsync("\"./a.md\"", "Tab");
-        await ExpectAsync("[text](./a.md)|", boxes: 0);
+        // (Not a path: Tab would take one that is suggested by then)
+        await PressAsync("\"https://a.example\"", "Tab");
+        await ExpectAsync("[text](https://a.example)|", boxes: 0);
 
         // The word is its text already, and stays if nothing is filled in
         await OpenEditorAsync("wo|rd");

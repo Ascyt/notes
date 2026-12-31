@@ -29,7 +29,7 @@ public static class TestDirectories
                 Directory.Delete(path, recursive: true);
                 return;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && attempt < 10)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && attempt < 100)
             {
                 Thread.Sleep(50);
             }

@@ -3,6 +3,7 @@ using Notes.Features.Information;
 
 namespace Notes.Tests.Unit.Information;
 
+[Collection(nameof(TimedTests))]
 public sealed class TextCountsTests
 {
     [Theory]

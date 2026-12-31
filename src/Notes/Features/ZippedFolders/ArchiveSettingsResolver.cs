@@ -93,7 +93,7 @@ public sealed partial class ArchiveSettingsResolver(FolderConfigStore configs, E
            && (locations.ShownEntriesIn(folderPath)?.Any(entry => entry is FileInfo && ArchivedFolder.IsArchiveFileName(entry.Name)) == true
                || locations.UnzippedArchives.Any(archive => string.Equals(archive.MountPath, Normalize(folderPath), StringComparison.OrdinalIgnoreCase))
                || ArchivedFolder.ArchivePathsIn(folderPath).Any(File.Exists)
-               || (Directory.Exists(UnzippedDirectoryOf(folderPath)) && HoldsOnlyItsOwn(folderPath)));
+               || (Directory.Exists(UnzippedDirectoryOf(folderPath)) && HoldsOnlyItsOwnOrIsMoving(folderPath)));
 
     /// <summary>
     /// Whether the folder holds nothing but its settings and archive: what is left of an archived folder whose contents are its copy.
@@ -101,6 +101,19 @@ public sealed partial class ArchiveSettingsResolver(FolderConfigStore configs, E
     public static bool HoldsOnlyItsOwn(string folderPath)
         => Directory.EnumerateFileSystemEntries(folderPath).Select(Path.GetFileName).All(name =>
             OwnFile.IsOwnFile(name) || ArchivedFolder.IsArchiveFileName(name!));
+
+    /// <summary>The same, for asking while the folder may be archived: it isn't there for the moment in which its contents become its copy.</summary>
+    private static bool HoldsOnlyItsOwnOrIsMoving(string folderPath)
+    {
+        try
+        {
+            return HoldsOnlyItsOwn(folderPath);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+    }
 
     /// <summary>Where the folder's unzipped copy is (whether or not it is there): in the data of the location it is in.</summary>
     public string UnzippedDirectoryOf(string folderPath)

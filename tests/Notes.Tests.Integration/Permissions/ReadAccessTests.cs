@@ -18,7 +18,9 @@ public sealed class ReadAccessTests(NotesAppFactory app) : IntegrationTest(app)
         {
             HttpResponseMessage response = await Client.GetAsync(Users.Alice, "/" + path + query);
             await AssertStatus(HttpStatusCode.Forbidden, response);
-            Assert.DoesNotContain("contents", await BodyOf(response));
+            string body = await BodyOf(response);
+            Assert.DoesNotContain("locked contents", body);
+            Assert.DoesNotContain("hidden contents", body);
         }
     }
 

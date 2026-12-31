@@ -9,6 +9,7 @@ using Notes.Features.Markdown.Preview;
 namespace Notes.Tests.Unit.Markdown;
 
 /// <summary>Rendering what someone else wrote (<see cref="MarkdownPreviews"/>): it ends, whatever the text is, and keeps to itself.</summary>
+[Collection(nameof(TimedTests))]
 public sealed class MarkdownPreviewsTests : IDisposable
 {
     private readonly MarkdownPreviews _previews = PreviewsWith(new LimitsConfig());

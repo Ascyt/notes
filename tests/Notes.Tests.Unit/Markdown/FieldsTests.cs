@@ -8,6 +8,7 @@ using Notes.Features.Markdown.Titles;
 namespace Notes.Tests.Unit.Markdown;
 
 /// <summary>Values with a name in a markdown file (docs/usage/fields.md).</summary>
+[Collection(nameof(TimedTests))]
 public sealed class FieldsTests
 {
     private static RenderedMarkdown Render(string markdown) => MarkdownRenderer.Render(markdown, "notes.example");

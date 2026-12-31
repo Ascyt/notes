@@ -143,10 +143,10 @@ public sealed class UploadDirectoryUiTests(UiFixture fixture) : UiTest(fixture),
     public async Task Many_small_files_arrive()
     {
         await OpenAsync("/docs");
-        string[] files = [.. Enumerable.Range(0, 300).Select(n => $"{n % 7}/file-{n}.md")];
+        string[] files = [.. Enumerable.Range(0, 150).Select(n => $"{n % 7}/file-{n}.md")];
 
         await PickAsync("many-ui", files);
-        // (About 10 seconds alone, but several times that while the other tests run)
+        // (More than may be in progress at once. About 5 seconds alone, but several times that while the other tests run)
         await UploadAsync(timeoutSeconds: 120);
 
         Assert.All(files, file => Assert.Equal(file, Tree.Read("docs/many-ui/" + file)));

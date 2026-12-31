@@ -6,6 +6,7 @@ using Notes.Features.Markdown.Rendering;
 namespace Notes.Tests.Unit.Markdown;
 
 /// <summary>The sections of a markdown file: their names, and what is in them (docs/usage/viewing-and-editing.md, Sections).</summary>
+[Collection(nameof(TimedTests))]
 public sealed class MarkdownSectionsTests
 {
     private static string SectionOf(string markdown, string name)
