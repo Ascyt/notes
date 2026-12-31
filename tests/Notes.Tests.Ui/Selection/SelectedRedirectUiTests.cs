@@ -27,8 +27,12 @@ public sealed partial class SelectedRedirectUiTests(UiFixture fixture) : UiTest(
         }
     }
 
-    /// <summary>Once the server's answer is there, the buttons have their shortcuts.</summary>
-    private async Task WaitForAnswerAsync() => await Expect(Page.Locator("#selection-clear")).ToHaveAttributeAsync("key", Something());
+    /// <summary>Once the server's answer is there, the buttons have their shortcuts, which the page listens to once all of it is loaded.</summary>
+    private async Task WaitForAnswerAsync()
+    {
+        await Expect(Page.Locator("#selection-clear")).ToHaveAttributeAsync("key", Something());
+        await Page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+    }
 
     [Fact]
     public async Task They_are_selected_with_entries_and_counted_first()
