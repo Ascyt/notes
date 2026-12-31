@@ -1,6 +1,7 @@
 using System.Text;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
+using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
 
 namespace Notes.Features.Markdown;
@@ -54,6 +55,21 @@ internal static class MarkdownLinks
         if (colon > 0 && (firstOther < 0 || colon < firstOther))
             return url; // it has a scheme
         return text[0] == '?' ? $"{address}{text}" : $"{address[..(address.LastIndexOf('/') + 1)]}{text}";
+    }
+
+    /// <summary>False only if the text has no links with an address. Quick, as for references.</summary>
+    public static bool MayBeIn(string markdown) => markdown.Contains("](", StringComparison.Ordinal) || markdown.Contains("]:", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The virtual path of what an ordinary link in a file leads to, or null for another site, an address with a query, and a part of the page
+    /// itself. Whether anything is there isn't looked up.
+    /// </summary>
+    /// <param name="directory">The virtual path of the directory the file is in.</param>
+    public static string? EntryPathOf(string? url, string directory)
+    {
+        if (string.IsNullOrEmpty(url) || url[0] == '#' || url.StartsWith("//", StringComparison.Ordinal) || url.AsSpan().ContainsAny('?', ':', '\\'))
+            return null;
+        return EntryReference.NamesOf(EntryReference.SplitFragment(url).Path, directory) is { } names ? string.Join('/', names) : null;
     }
 
     private static readonly string ControlCharactersAndSpace = string.Concat(Enumerable.Range(0, ' ' + 1).Select(c => (char)c));

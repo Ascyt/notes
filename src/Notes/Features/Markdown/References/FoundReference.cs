@@ -62,6 +62,9 @@ public sealed record ReferencesFound(IReadOnlyList<FoundReference> References, I
     /// <summary>The fields of the text, only looked for if it mentions a section of its own.</summary>
     public IReadOnlyList<FieldValue> Fields { get; init; } = [];
 
+    /// <summary>The virtual paths that the ordinary links of the text lead to.</summary>
+    public IReadOnlySet<string> Linked { get; init; } = new HashSet<string>();
+
     public static ReferencesFound Nothing(TimeSpan took, bool tookTooLong = false)
         => new([], new Dictionary<string, IReadOnlyList<SectionExtent>>(), took, tookTooLong);
 }

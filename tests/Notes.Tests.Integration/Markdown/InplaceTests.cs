@@ -25,6 +25,8 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
         => Regex.Replace(await ShownAsync(markdown, user), " data-(source|inplace)-[a-z]+=\"[^\"]*\"", "");
 
     private static string Link(string address, string written) => $"<a href=\"{address}\">{written}</a>";
+    /// <summary>One to an entry that has a card, which it shows as well.</summary>
+    private static string LinkWithCard(string address, string written) => $"<a href=\"{address}\" data-card=\"true\">{written}</a>";
 
     [Fact]
     public async Task The_text_takes_the_place_of_the_reference()
@@ -98,7 +100,7 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
         Assert.Contains("<img src=\"/docs/my%20%5Bpic%5D%20%281%29.png?raw\" alt=\"my [pic] (1).png\"", await ShownAsync("<./my%20%5Bpic%5D%20(1).png:inplace>"));
         Assert.Contains("<video controls", await ShownAsync("./clip.mp4:inplace"));
         Assert.Contains(Link("/docs/code.cs", "./code.cs"), await ShownAsync("./code.cs:inplace"));
-        Assert.Contains(Link("/docs/nested", "./nested"), await ShownAsync("./nested:inplace"));
+        Assert.Contains(LinkWithCard("/docs/nested", "./nested"), await ShownAsync("./nested:inplace"));
     }
 
     [Fact]
@@ -125,7 +127,7 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
 
         string shown = await ShownAsync("./shop.md#rake:inplace ./shop.md#rake:link ./shop.md#shop:inplace");
 
-        Assert.Contains("<span class=\"reference-not-found\">./shop.md#rake:inplace</span> " + Link("/docs/shop.md#rake", "./shop.md#rake"), shown);
+        Assert.Contains("<span class=\"reference-not-found\">./shop.md#rake:inplace</span> " + LinkWithCard("/docs/shop.md#rake", "./shop.md#rake"), shown);
         // (An empty one is there)
         Assert.DoesNotContain("#shop", shown);
     }
@@ -136,21 +138,21 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
         string shown = await ShownAsync("costs ./page.md#price:inplace\n\n# Price\n\n12 €\n\n# Loop\n\nin ./page.md#loop:inplace");
 
         Assert.Contains("costs 12 €", shown);
-        Assert.Contains("in " + Link("/docs/page.md#loop", "./page.md#loop"), shown);
+        Assert.Contains("in " + LinkWithCard("/docs/page.md#loop", "./page.md#loop"), shown);
 
         // Through another file
         _ = Tree.File("docs/other.md", "other ./page.md#loop:inplace");
-        Assert.Contains("in other " + Link("/docs/page.md#loop", "./page.md#loop"), await ShownAsync("# Loop\n\nin ./other.md:inplace"));
+        Assert.Contains("in other " + LinkWithCard("/docs/page.md#loop", "./page.md#loop"), await ShownAsync("# Loop\n\nin ./other.md:inplace"));
     }
 
     [Fact]
     public async Task What_puts_in_itself_ends_with_a_link()
     {
-        Assert.Contains("me " + Link("/docs/page.md", "./page.md"), await ShownAsync("me ./page.md:inplace"));
+        Assert.Contains("me " + LinkWithCard("/docs/page.md", "./page.md"), await ShownAsync("me ./page.md:inplace"));
 
         _ = Tree.File("docs/one.md", "one ./two.md:inplace");
         _ = Tree.File("docs/two.md", "two ./one.md:inplace");
-        Assert.Contains("one two " + Link("/docs/one.md", "./one.md"), await ShownAsync("./one.md:inplace"));
+        Assert.Contains("one two " + LinkWithCard("/docs/one.md", "./one.md"), await ShownAsync("./one.md:inplace"));
         // (Twice after each other is fine)
         _ = Tree.File("docs/two.md", "two");
         Assert.Contains("one two one two", await ShownAsync("./one.md:inplace ./one.md:inplace"));
@@ -161,7 +163,7 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
     {
         for (int i = 1; i <= 7; i++)
             _ = Tree.File($"docs/level{i}.md", $"in{i} ./level{i + 1}.md:inplace");
-        Assert.Contains("in1 in2 in3 in4 in5 " + Link("/docs/level6.md", "./level6.md"), await ShownAsync("./level1.md:inplace"));
+        Assert.Contains("in1 in2 in3 in4 in5 " + LinkWithCard("/docs/level6.md", "./level6.md"), await ShownAsync("./level1.md:inplace"));
 
         // Each puts in ten of the next, which would be a million
         for (int i = 1; i <= 4; i++)
@@ -180,7 +182,7 @@ public sealed class InplaceTests(NotesAppFactory app) : PasswordTest(app)
         string shown = await ShownAsync("./large.md:inplace\n\n./large.md:inplace");
 
         Assert.Single(Regex.Matches(shown, "large x"));
-        Assert.Contains(Link("/docs/large.md", "./large.md"), shown);
+        Assert.Contains(LinkWithCard("/docs/large.md", "./large.md"), shown);
     }
 
     [Fact]

@@ -76,7 +76,7 @@ public sealed class PathReferenceTests
     public void A_type_is_not_shown_and_chooses_how_it_is()
     {
         Assert.Contains(Card("./a.md"), Render("./a.md:default"));
-        Assert.Contains("<a href=\"/to/a.md\">./a.md</a>", Render("./a.md:link"));
+        Assert.Contains("<a href=\"/to/a.md\" data-card=\"true\">./a.md</a>", Render("./a.md:link"));
         // Not a type: a part of the name
         Assert.Contains(Card("./a.md:other"), Render("./a.md:other"));
     }
@@ -86,7 +86,7 @@ public sealed class PathReferenceTests
     {
         Assert.Contains("<a href=\"./a.md\">some <em>text</em></a>", Render("[some *text*](./a.md)"));
         Assert.Contains("<a href=\"/to/a.md\" class=\"reference\">some <em>text</em></a>", Render("[some *text*](./a.md:default)"));
-        Assert.Contains("<a href=\"/to/a.md\" title=\"T\">text</a>", Render("[text](./a.md:link \"T\")"));
+        Assert.Contains("<a href=\"/to/a.md\" title=\"T\" data-card=\"true\">text</a>", Render("[text](./a.md:link \"T\")"));
         Assert.Contains(Red("text"), Render("[text](./missing.md:link)"));
     }
 
@@ -163,7 +163,7 @@ public sealed class PathReferenceTests
 
     [Fact]
     public void Punctuation_after_the_type_is_not_a_part_of_it_either()
-        => Assert.Contains("<a href=\"/to/a.md\">./a.md</a>, then", Render("see ./a.md:link, then"));
+        => Assert.Contains("<a href=\"/to/a.md\" data-card=\"true\">./a.md</a>, then", Render("see ./a.md:link, then"));
 
     [Fact]
     public void A_question_mark_and_what_is_in_brackets_stay_a_part_of_it()

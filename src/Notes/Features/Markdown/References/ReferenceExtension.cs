@@ -54,6 +54,8 @@ internal sealed class ReferenceExtension(IEnumerable<char> firstCharacters) : IM
             _ = renderer.Write("<a href=\"").WriteEscapeUrl(target.Address).Write('"');
             if (target.HasCard && reference.Type == ReferenceType.Default)
                 reference.GetAttributes().AddClass("reference");
+            else if (target.HasCard)
+                reference.GetAttributes().AddProperty("data-card", "true"); // (as an ordinary link to it)
             if (reference.PreviewColor is { } color)
             {
                 reference.GetAttributes().AddClass(InplaceColors.Class);

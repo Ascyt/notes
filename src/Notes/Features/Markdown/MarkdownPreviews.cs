@@ -37,9 +37,9 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
 
     /// <summary>
     /// What a rendering depends on: the text (by its hash) and the files its parts are from, where it is shown, where its references lead for
-    /// the reader, and the lists the files are items of. Readers for whom any of them leads elsewhere never share one.
+    /// the reader, which links show them a card, and the lists the files are items of. Readers for whom any of them leads elsewhere never share one.
     /// </summary>
-    private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References, string Lists);
+    private sealed record Key(string SourceHash, string SiteHost, string RawQuery, string References, string Lists, string LinksWithCard);
 
     /// <summary>The same for a translation, in which the addresses are full ones.</summary>
     private sealed record TranslationKey(string SourceHash, string PageAddress, string RawQuery, string References);
@@ -49,6 +49,9 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
     {
         public string SourceHash => HashOf((Source.Text, Source.Parts, Source.Values, Source.Colors));
         public string ReferencesHash => References is null ? "" : HashOf(References.ToList());
+
+        /// <summary>The entries that its ordinary links show the reader a card of.</summary>
+        public IReadOnlySet<string> LinksWithCard { get; init; } = new HashSet<string>();
     }
 
     /// <summary>For <see cref="ReferencesIn"/>, which depends on the text, and where there are keywords on which count in which part of it.</summary>
@@ -67,8 +70,8 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
 
         IReadOnlyDictionary<string, ListDefinition>? lists = items?.DefinitionsFor(prepared.Source, page);
         Key key = new(prepared.SourceHash, page.SiteHost.ToLowerInvariant(), page.RawQuery, prepared.ReferencesHash,
-            lists is { Count: > 0 } ? HashOf(lists) : "");
-        return await _queue.DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared.Source, page, prepared.References, lists));
+            lists is { Count: > 0 } ? HashOf(lists) : "", HashOf(prepared.LinksWithCard.Order(StringComparer.Ordinal).ToList()));
+        return await _queue.DoOnceAsync(key, prepared.Source.Text.Length, () => Render(markdown, prepared, page, lists));
     }
 
     /// <summary>
@@ -96,6 +99,7 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
         MarkdownSource source = new(markdown, resolver?.PageFileOf(page.PhysicalPath) ?? new SourceFile("", null));
         IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null;
         IReadOnlySet<WrittenReference> withoutSection = new HashSet<WrittenReference>();
+        IReadOnlySet<string> linksWithCard = new HashSet<string>();
         if (resolver is not null)
         {
             ReferencesFound found = await FindReferencesAsync(source);
@@ -109,6 +113,9 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
             }
             if (found.TookTooLong)
                 return null;
+            // (The entries of an earlier state have no cards)
+            if (found.Linked.Count > 0 && !page.IsEarlierState)
+                linksWithCard = resolver.WithCard([.. found.Linked.Take(MostPaths)], page.Reader);
             if (found.References.Count > 0)
             {
                 Dictionary<WrittenReference, ReferenceTarget?> targets = await TargetsOfAsync(found, source, withoutSection, parts, page, around);
@@ -128,7 +135,7 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
                 references = targets;
             }
         }
-        return new PreparedText(source, references);
+        return new PreparedText(source, references) { LinksWithCard = linksWithCard };
     }
 
     /// <summary>What the file of the page has in it that it may mention itself.</summary>
@@ -193,7 +200,8 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
     private static readonly JsonSerializerOptions HashedJson = new() { IncludeFields = true }; // (tuples have fields)
 
     /// <summary>False only if it has none. Quick, so that most texts needn't be parsed to find out.</summary>
-    private bool MayHaveReferences(MarkdownSource source) => EntryReference.MayPathsBeIn(source.Text) || resolver?.KeywordsIn(source) is not null;
+    private bool MayHaveReferences(MarkdownSource source) => EntryReference.MayPathsBeIn(source.Text) || MarkdownLinks.MayBeIn(source.Text)
+        || resolver?.KeywordsIn(source) is not null;
 
     private Task<ReferencesFound> FindReferencesAsync(MarkdownSource source)
         => MayHaveReferences(source) ? FindReferencesAndSectionsAsync(source)
@@ -211,12 +219,12 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
         long started = Stopwatch.GetTimestamp();
         try
         {
-            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
+            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections, IReadOnlySet<string> linked)
                 = MarkdownRenderer.ReferencesIn(source, MostTime, keywords);
             bool mentionsItself = references.Any(found => found.Reference is { IsKeyword: true, Text: ['#', ..] });
             return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started))
             {
-                Fields = mentionsItself ? FieldValue.AllIn(source.Text) : []
+                Fields = mentionsItself ? FieldValue.AllIn(source.Text) : [], Linked = linked
             };
         }
         catch (RenderingTookTooLongException)
@@ -230,12 +238,11 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
     }
 
     /// <param name="markdown">The text of the file itself, which is shown if the whole can't be rendered.</param>
-    private RenderedMarkdown Render(string markdown, MarkdownSource source, MarkdownPage page,
-        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references, IReadOnlyDictionary<string, ListDefinition>? lists)
+    private RenderedMarkdown Render(string markdown, PreparedText prepared, MarkdownPage page, IReadOnlyDictionary<string, ListDefinition>? lists)
     {
         try
         {
-            return MarkdownRenderer.Render(source, page.SiteHost, page.RawQuery, MostTime, references, lists);
+            return MarkdownRenderer.Render(prepared.Source, page.SiteHost, page.RawQuery, MostTime, prepared.References, lists, prepared.LinksWithCard);
         }
         catch (RenderingTookTooLongException)
         {

@@ -163,6 +163,12 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         return targets;
     }
 
+    /// <summary>Those of the entries (virtual paths) that the reader may open, and that have a card for them.</summary>
+    public IReadOnlySet<string> WithCard(IReadOnlyList<string> virtualPaths, ClaimsPrincipal reader)
+        => virtualPaths.Zip(paths.FindEntries(virtualPaths))
+            .Where(linked => linked.Second is { } entry && tree.CanOpen(reader, entry) && cards.HasCard(reader, entry.FullName, entry is DirectoryInfo))
+            .Select(linked => linked.First).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The virtual path of the directory the file is in ("" for the root), which the paths in it lead from.</summary>
     public string DirectoryOf(string physicalPath)
     {

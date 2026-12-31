@@ -20,7 +20,7 @@
     const string localLayer = "local";
     List<ToolbarButton> toolbarButtons =
     [
-        Buttons.BackToEntry(Model.IsFile, VirtualPaths.ToAddress(Model.VirtualPath)),
+        Buttons.BackToEntry(Model.IsFile, Model.VirtualPath),
         Buttons.Save(),
         Buttons.ResetPreferences(),
         Buttons.ZoomOut(),
@@ -34,7 +34,8 @@
     IsFile = Model.IsFile,
     VirtualPath = Model.VirtualPath,
     RenameDisabledReason = Texts.RenameDisabled,
-    HasBackButton = true
+    HasBackButton = true,
+    ShowsCards = true
 }"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 

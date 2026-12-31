@@ -15,7 +15,7 @@
 
 @{
     const string documentationKey = "!1";
-    List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(isFile: false, VirtualPaths.ToAddress(Model.VirtualPath))];
+    List<ToolbarButton> toolbarButtons = [Buttons.BackToEntry(isFile: false, Model.VirtualPath)];
     if (!Model.IsReadOnly)
     {
         toolbarButtons.Add(Buttons.Save());
@@ -32,7 +32,8 @@
     IsFile = false,
     VirtualPath = Model.VirtualPath,
     RenameDisabledReason = ConfigEditorTexts.RenameDisabled,
-    HasBackButton = true
+    HasBackButton = true,
+    ShowsCards = true
 }"/>
 <partial name="/Features/Components/Toolbar/_Toolbar.cshtml" model="new _Toolbar { Buttons = toolbarButtons }"/>
 

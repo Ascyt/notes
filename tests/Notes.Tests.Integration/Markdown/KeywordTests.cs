@@ -26,6 +26,8 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
 
     private static string Card(string address, string text) => $"<a href=\"{address}\" class=\"reference\">{text}</a>";
     private static string Link(string address, string text) => $"<a href=\"{address}\">{text}</a>";
+    /// <summary>One to an entry that has a card, which it shows as well.</summary>
+    private static string LinkWithCard(string address, string text) => $"<a href=\"{address}\" data-card=\"true\">{text}</a>";
     private static string Red(string text) => $"<span class=\"reference-not-found\">{text}</span>";
 
     [Fact]
@@ -36,7 +38,7 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
         Keywords("docs", "\"includeFrom\": [{ \"path\": \"../people\" }]");
 
         Assert.Equal($"<p>Ask {Card("/people/john.md", "@john")}, {Card("/people/john.md#phone", "@john#phone")}, {Card("/people", "people")} "
-            + $"or {Link("/people/john.md", "@john")}. Call 123!</p>", await ShownAsync("Ask @john, @john#phone, people or @john:link. Call <@john#phone:inplace>!"));
+            + $"or {LinkWithCard("/people/john.md", "@john")}. Call 123!</p>", await ShownAsync("Ask @john, @john#phone, people or @john:link. Call <@john#phone:inplace>!"));
         Assert.Contains(Red("@john#fax:inplace"), await ShownAsync("a @john#fax:inplace"));
 
         // Not taken in there
@@ -54,7 +56,7 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
 
         Assert.Equal("<p>It costs 12 €, not 12 €.</p>", await ShownAsync("It costs PRICE, not <PRICE>."));
         Assert.Equal($"<p>5kgand{Card("/docs/unit.md", "unit")}more</p>", await ShownAsync("5 unit and unit:default more"));
-        Assert.Equal($"<p>{Link("/docs/a.md", "The first")}, {Link("/docs/a.md", "text")}</p>", await ShownAsync("first, [text](first)"));
+        Assert.Equal($"<p>{LinkWithCard("/docs/a.md", "The first")}, {LinkWithCard("/docs/a.md", "text")}</p>", await ShownAsync("first, [text](first)"));
         Assert.Equal($"<p>tagged {Card("/docs/b.md", "tagged")}</p>", await ShownAsync("tagged <tagged>"));
     }
 

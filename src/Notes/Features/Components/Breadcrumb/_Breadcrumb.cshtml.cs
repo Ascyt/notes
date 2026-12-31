@@ -55,6 +55,9 @@ public class _Breadcrumb : PageModel
     /// </summary>
     public IReadOnlyDictionary<string, ParentWithoutHistory> ParentsWithoutHistory { get; init; } = new Dictionary<string, ParentWithoutHistory>();
 
+    /// <summary>Whether its links, and the way up in the toolbar, show the cards of the directories (not in an earlier state, whose entries have none).</summary>
+    public bool ShowsCards { get; init; }
+
     /// <summary>The names below where the breadcrumb starts, down to the entry.</summary>
     private string[] Names => VirtualPath[RootVirtualPath.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
 

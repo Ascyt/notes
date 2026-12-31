@@ -36,7 +36,8 @@
         VirtualPath = Model.VirtualPath,
         RenameDisabledReason = Model.RenameDeniedReason,
         ParentsWithoutHistory = Model.ParentsWithoutHistory,
-        HasUpButton = true
+        HasUpButton = true,
+        ShowsCards = !Model.ShowsEarlierState
     };
     List<ToolbarButton> toolbarButtons = [Buttons.Up(breadcrumb)];
     // What puts the directory away again comes first: locking its password, zipping it (as it is now only)

@@ -115,7 +115,7 @@ A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
 
 ## Cards of entries
 
-Any link to an entry gets the [card](../usage/references.md#the-card) with `data-card="true"`, on every page and also when it comes in later (`reference-cards.ts` listens on the document). Whether the entry has one, `EntryCards` says, by its kind, its `showInCard` and whether it is zipped; it is to be asked for an entry that the user may open.
+Any link to an entry gets the [card](../usage/references.md#the-card) with `data-card="true"`, on every page and also when it comes in later (`reference-cards.ts` listens on the document). Whether the entry has one, `EntryCards` says, by its kind, its `showInCard` and whether it is zipped; it is to be asked for an entry that the user may open. The links of a Markdown file get it while the file is rendered (`MarkdownPreviews`, for who reads it).
 
 What isn't a link that is pointed at (the runner's chosen result) shows a card with `entryCards.showBeside(link, box)`. There is one card at a time, and one request at a time: while one is on its way, only the entry that is pointed at when it is answered is asked for next, so moving over a hundred names asks for a few of them. A request that takes longer than a quarter of a second is given up on for the next one.
 

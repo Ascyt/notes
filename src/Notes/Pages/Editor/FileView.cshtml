@@ -30,7 +30,8 @@
         VirtualPath = Model.VirtualPath,
         RenameDisabledReason = Model.RenameDeniedReason,
         ParentsWithoutHistory = Model.ParentsWithoutHistory,
-        HasUpButton = true
+        HasUpButton = true,
+        ShowsCards = !Model.ShowsEarlierState
     };
     List<ToolbarButton> toolbarButtons = [Buttons.Up(breadcrumb)];
     bool isEditing = !Model.IsBinary && !Model.ShowsPreview;
@@ -48,7 +49,7 @@
     if (Model.IsMarkdown)
     {
         if (isEditing)
-            toolbarButtons.Add(Buttons.Preview());
+            toolbarButtons.Add(Buttons.Preview(cardOf: Model.ShowsEarlierState ? null : Model.VirtualPath));
         else
             toolbarButtons.Add(Model.CanWrite ? Buttons.Edit() : Buttons.ViewSource());
     }

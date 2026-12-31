@@ -72,7 +72,7 @@ public sealed class ItemReferenceTests : IntegrationTest
         Assert.Matches("(?s)Ring</dd>.*>country</dt>\\s*<dd class=\"[^\"]*in-place\">\\s*<dl.*>Bell</dt>\\s*<dd>43</dd>.*</dl>.*</dl>.*>phone</dt>\\s*<dd>123</dd>", shown);
 
         _ = Tree.File("docs/mary.md", "# Mary\n\nboss:: ./john.md");
-        Assert.Contains("<a href=\"/docs/john.md\">John</a>", await ShownAsync("# John\n\nboss:: ./mary.md"));
+        Assert.Contains("<a href=\"/docs/john.md\" data-card=\"true\">John</a>", await ShownAsync("# John\n\nboss:: ./mary.md"));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class ItemReferenceTests : IntegrationTest
         string elsewhere = await ShownAsync("address:: ./other.md");
         Assert.DoesNotContain(text, elsewhere);
         Assert.Contains("value-that-does-not-fit\">./other.md</span>", elsewhere);
-        Assert.Contains("<a href=\"/docs/other.md\">Other</a>", await ShownAsync("boss:: ./other.md:link"));
+        Assert.Contains("<a href=\"/docs/other.md\" data-card=\"true\">Other</a>", await ShownAsync("boss:: ./other.md:link"));
         Assert.Contains("\">./other.md:inplace</span>", await ShownAsync("code:: ./other.md:inplace"));
         Assert.DoesNotContain(text, await ShownAsync("boss:: my ./other.md:inplace"));
         // An ordinary field is as it was
@@ -123,7 +123,7 @@ public sealed class ItemReferenceTests : IntegrationTest
         _ = Tree.File("docs/john.md", "address:: ./addresses/vienna.md\nboss:: ./missing.md\ncode:: *a*");
         string page = await BodyOf(await Client.GetAsync(Users.Alice, "/docs"));
 
-        Assert.Contains("<a href=\"/docs/addresses/vienna.md\">Vienna</a>", page);
+        Assert.Contains("<a href=\"/docs/addresses/vienna.md\" data-card=\"true\">Vienna</a>", page);
         Assert.DoesNotContain("Ring", page);
         Assert.Contains("value-that-does-not-fit\">./missing.md</span>", page);
         Assert.Matches("<div class=\"item-value-as-written ?\"[^>]*>\\*a\\*</div>", page);

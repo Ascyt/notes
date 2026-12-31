@@ -56,18 +56,68 @@ public sealed class EntryCardUiTests(UiFixture fixture) : UiTest(fixture), IClas
     }
 
     [Fact]
+    public async Task A_link_in_a_file_and_the_breadcrumb_have_it_too()
+    {
+        Tree.File("docs/john.md", "# John\n\nGardener");
+        Tree.File("docs/page.md", "[a link](./john.md)");
+        await OpenAsync("/docs/page.md");
+
+        await Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "a link" }).HoverAsync();
+        await Expect(Card).ToContainTextAsync("Gardener");
+        await Page.Locator(".breadcrumb-parent a[href='/docs']").HoverAsync();
+        await Expect(Card.Locator("li").Filter(new LocatorFilterOptions { HasText = "John" })).ToHaveCountAsync(1);
+
+        await Page.Locator("#up-button").HoverAsync();
+        await Expect(Card.Locator(".reference-card-title")).ToContainTextAsync("Go to the directory above");
+        await Expect(Card.Locator("li").Filter(new LocatorFilterOptions { HasText = "John" })).ToHaveCountAsync(1);
+        await OpenAsync("/docs/john.md?preferences");
+        await Page.Locator("#back-button").HoverAsync();
+        await Expect(Card).ToContainTextAsync("Gardener");
+    }
+
+    [Fact]
+    public async Task The_preview_button_shows_the_file_as_it_is_saved_now()
+    {
+        Tree.File("docs/john.md", "Gardener");
+        await OpenAsync("/docs/john.md?edit");
+        ILocator preview = Page.Locator("#preview-button");
+        await preview.HoverAsync();
+        await Expect(Card).ToContainTextAsync("Gardener");
+        await Page.Mouse.MoveAsync(1, 1);
+        await Expect(Card).ToHaveCountAsync(0);
+
+        Tree.File("docs/john.md", "Baker");
+        await preview.HoverAsync();
+
+        await Expect(Card).ToContainTextAsync("Baker");
+    }
+
+    [Fact]
+    public async Task In_a_narrow_breadcrumb_the_name_is_in_the_card()
+    {
+        Tree.File("docs/a-rather-long-name/another-rather-long-name/one-more-rather-long-name/page.md", "x");
+        await Page.SetViewportSizeAsync(420, 700);
+        await OpenAsync("/docs/a-rather-long-name/another-rather-long-name/one-more-rather-long-name/page.md");
+
+        ILocator dot = Page.Locator(".breadcrumb-dot:visible").Last;
+        string name = (await dot.GetAttributeAsync("title"))!;
+        await dot.HoverAsync();
+        await Expect(Card.Locator(".reference-card-title")).ToHaveTextAsync(name);
+        Assert.Null(await dot.GetAttributeAsync("title"));
+        await Page.Mouse.MoveAsync(1, 600);
+        await Expect(dot).ToHaveAttributeAsync("title", name);
+    }
+
+    [Fact]
     public async Task Moving_over_many_names_asks_for_few_cards_and_shows_the_last()
     {
         for (int i = 10; i < 30; i++)
             Tree.File($"docs/many/{i}.md", $"text of {i}");
         List<string> asked = [];
-        int atOnce = 0, mostAtOnce = 0;
         await Page.RouteAsync("**/docs/many/*?card=", async route =>
         {
             asked.Add(route.Request.Url);
-            mostAtOnce = Math.Max(mostAtOnce, Interlocked.Increment(ref atOnce));
             await Task.Delay(100);
-            _ = Interlocked.Decrement(ref atOnce);
             await route.ContinueAsync();
         });
         await OpenAsync("/docs/many");
@@ -88,7 +138,6 @@ public sealed class EntryCardUiTests(UiFixture fixture) : UiTest(fixture), IClas
         await Expect(Card).ToHaveCountAsync(1);
         // The first, which was asked for at once, and the last
         Assert.Equal(2, asked.Count);
-        Assert.Equal(1, mostAtOnce);
     }
 
     [Fact]

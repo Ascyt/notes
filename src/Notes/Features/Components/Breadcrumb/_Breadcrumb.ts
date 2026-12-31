@@ -54,6 +54,7 @@
             const hiddenNames = parents.slice(0, i + 1).map(part => part.dataset.name).join('/');
             collapsedLink.href = parents[i].dataset.address!;
             collapsedLink.title = hiddenNames;
+            collapsedLink.dataset.card = parents[i].querySelector('a')?.dataset.card ?? 'false';
             collapsedLink.setAttribute('aria-label', hiddenNames);
         }
 

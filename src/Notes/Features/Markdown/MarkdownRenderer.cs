@@ -127,11 +127,13 @@ public static class MarkdownRenderer
     /// <param name="references">Where the references lead (as each is written, and in which directory), null for nowhere. One that isn't among them is
     /// ordinary text.</param>
     /// <param name="lists">The lists that files of the text are items of, by their directories: fields are shown by the titles they have there.</param>
+    /// <param name="linksWithCard">The entries (virtual paths) whose card the ordinary links to them show the reader.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
     /// <remarks>For a text someone else wrote, <see cref="MarkdownPreviews"/> is asked instead, which limits all that can go wrong here.</remarks>
     public static RenderedMarkdown Render(MarkdownSource source, string siteHost, string rawQuery = "raw", TimeSpan? mostTime = null,
-        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null, IReadOnlyDictionary<string, ListDefinition>? lists = null)
+        IReadOnlyDictionary<WrittenReference, ReferenceTarget?>? references = null, IReadOnlyDictionary<string, ListDefinition>? lists = null,
+        IReadOnlySet<string>? linksWithCard = null)
     {
         RenderingTime time = new(mostTime ?? TimeSpan.MaxValue);
         MarkdownDocument document = Read(source, references, lists, time, out MarkdownPipeline pipeline);
@@ -147,7 +149,10 @@ public static class MarkdownRenderer
             {
                 case LinkInline link:
                     // (Written where the link is, or in its definition)
-                    link.Url = MarkdownLinks.FromFile(link.Url, source.PartAt(link.Reference?.Span.Start ?? link.Span.Start).File);
+                    SourceFile writtenIn = source.PartAt(link.Reference?.Span.Start ?? link.Span.Start).File;
+                    if (!link.IsImage && MarkdownLinks.EntryPathOf(link.Url, writtenIn.Directory) is { } linked && linksWithCard?.Contains(linked) == true)
+                        link.GetAttributes().AddProperty("data-card", "true");
+                    link.Url = MarkdownLinks.FromFile(link.Url, writtenIn);
                     link.Url = MarkdownLinks.SafeUrl(link.Url, link.IsImage, rawQuery);
                     if (!link.IsImage)
                         MarkdownLinks.MarkIfExternal(link, link.Url, siteHost);
@@ -277,14 +282,16 @@ public static class MarkdownRenderer
     }
 
     /// <inheritdoc cref="ReferencesIn(MarkdownSource, TimeSpan, KeywordsInText?)"/>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections,
+        IReadOnlySet<string> Linked)
         ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null) => ReferencesIn(new MarkdownSource(markdown), mostTime, keywords);
 
-    /// <summary>The references and the sections of the text.</summary>
+    /// <summary>The references and the sections of the text, and the virtual paths that its ordinary links lead to.</summary>
     /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections,
+        IReadOnlySet<string> Linked)
         ReferencesIn(MarkdownSource source, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
@@ -296,8 +303,13 @@ public static class MarkdownRenderer
             (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
             return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
                 !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference, markdown));
-        })], MarkdownSections.Of(document, markdown));
+        })], MarkdownSections.Of(document, markdown), LinkedIn(document, source));
     }
+
+    private static HashSet<string> LinkedIn(MarkdownDocument document, MarkdownSource source)
+        => document.Descendants<LinkInline>().Where(link => !link.IsImage)
+            .Select(link => MarkdownLinks.EntryPathOf(link.Url, source.PartAt(link.Reference?.Span.Start ?? link.Span.Start).File.Directory))
+            .OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static FieldAround? FieldAround(ReferenceInline reference, string markdown)
     {

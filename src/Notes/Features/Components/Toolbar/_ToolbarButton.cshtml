@@ -1,4 +1,5 @@
 @model ToolbarButton
+@inject Notes.Features.Markdown.Cards.EntryCards Cards
 
 @* An icon of a toolbar: that of the page (_Toolbar) or of the editor (_EditorToolbar) *@
 @{
@@ -16,7 +17,8 @@
 {
     <a id="@Model.Id" href="@Model.Href" download="@(Model.IsDownload ? "" : null)" class="toolbar-button @tone" key="@Model.Key"
         action-label="@Model.Label" disabled-reason="@Model.DisabledReason" icon-only hidden="@Model.IsHidden"
-        data-peek="@(Model.HasPeek ? "hold" : "no")">
+        data-peek="@(Model.HasPeek ? "hold" : "no")"
+        data-card="@(Model.CardOf is { } entry && Cards.HasCardAt(User, entry) ? "true" : "false")">
         <button-icon icon="@Model.Icon"/>
     </a>
 }

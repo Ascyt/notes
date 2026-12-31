@@ -40,7 +40,7 @@ The path may have the short name of a [redirect](../preferences/redirects.md) in
 | Type | Shows |
 |---|---|
 | `default` | The text in the color of the text around it, with a dotted line below. It opens [a card](#the-card) with what is in the entry |
-| `link` | An ordinary blue link |
+| `link` | An ordinary blue link, which opens [the card](#links) too |
 | `inplace` | What is in the entry, [in place of the reference](#in-place) |
 
 A keyword can have [a color of its own](../administration/keywords.md#giving-an-entry-keywords), which its card or link then has instead.
@@ -173,6 +173,10 @@ With a [section](viewing-and-editing.md#sections), `./shop.md#prices`, the card 
 |---|---|
 | ![The card of a reference](../screenshots/reference-card-desktop.png) | ![The card of a reference on a phone](../screenshots/reference-card-phone.png) |
 
+### Links
+
+An ordinary link of a Markdown file to an entry of the app has the card too: `[prices](./prices.md)`, `[prices](/shop/prices.md#sale)`, one with a definition, and a reference that is shown as a link (`@johndoe:link`). It looks like any other link, and a tap on a touch screen opens the entry at once. There is no card where the reader may not open the entry, for a link through the short name of a redirect, for one with a query (`./prices.md?history`), and for a full address (`https://…`), even one of the app itself.
+
 ### Elsewhere in the app
 
 The names of entries have the same card wherever they are listed:
@@ -181,14 +185,16 @@ The names of entries have the same card wherever they are listed:
 2. Under **Recently opened**.
 3. In the [runner](browsing.md#the-runner), where the chosen result has it at its right.
 4. In the list of the open tabs, and in that of the [usable keywords](../administration/keywords.md#the-keywords-button).
+5. In the [breadcrumb](browsing.md#directories), for the directories above.
+6. At the buttons of the toolbar that lead to an entry: the arrow up to the directory above, and the arrow back to the file or directory on the pages of its configuration, preferences and list. In the editor of a Markdown file, the preview button shows the file as it was last saved.
 
 Two things are different there. What hovering the name says otherwise (the file name of an entry with a title, where a redirect leads) is the first line of the card, instead of a tooltip over it. On a touch screen a tap opens the entry at once, as it always did: there is no card.
 
-An entry that is locked or zipped has none, and neither do the entries of [earlier states](browsing.md#earlier-states), nor the ordinary links of a Markdown file (`[text](./john.md)`, `@johndoe:link`).
+An entry that is locked or zipped has none, and neither do the entries of [earlier states](browsing.md#earlier-states).
 
 ### Switching it off
 
-The option [`showInCard`](../preferences/options.md) says whether an entry is shown in a card. Set to `false` for a directory it counts for everything in it, and in the user's own preferences of the root for everything they see. Where it is off, a reference of the type `default` is a link.
+The option [`showInCard`](../preferences/options.md) says whether an entry is shown in a card. Set to `false` for a directory it counts for everything in it, and in the user's own preferences of the root for everything they see. Where it is off, a reference of the type `default` is a link, and no link has a card.
 
 ### What it never does
 

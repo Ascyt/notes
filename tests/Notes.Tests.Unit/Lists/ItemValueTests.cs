@@ -50,8 +50,8 @@ public sealed class ItemValueTests
     [Fact]
     public void A_reference_is_a_link_with_the_title_of_the_entry()
     {
-        Assert.Equal("<a href=\"/dogs/rex.md\">Rex &lt;the&gt; dog</a>", Shown(Reference, " ./rex.md", ("./rex.md", Rex)));
-        Assert.Equal("<a href=\"/dogs/rex.md\">Rex &lt;the&gt; dog</a>", Shown(Reference, " @rex", ("@rex", Rex)));
+        Assert.Equal("<a href=\"/dogs/rex.md\" data-card=\"true\">Rex &lt;the&gt; dog</a>", Shown(Reference, " ./rex.md", ("./rex.md", Rex)));
+        Assert.Equal("<a href=\"/dogs/rex.md\" data-card=\"true\">Rex &lt;the&gt; dog</a>", Shown(Reference, " @rex", ("@rex", Rex)));
         // Of what a password locks, nothing is said
         Assert.Equal("<a href=\"/a\">./a</a>", Shown(Reference, " ./a", ("./a", new ReferenceTarget("/a") { EntryPath = "a" })));
     }
@@ -60,7 +60,7 @@ public sealed class ItemValueTests
     public void Of_several_types_each_value_is_shown_as_what_it_is()
     {
         const string either = "[\"line\", \"reference\", \"bool\"]";
-        Assert.Equal("<a href=\"/dogs/rex.md\">Rex &lt;the&gt; dog</a>", Shown(either, " @rex", ("@rex", Rex)));
+        Assert.Equal("<a href=\"/dogs/rex.md\" data-card=\"true\">Rex &lt;the&gt; dog</a>", Shown(either, " @rex", ("@rex", Rex)));
         Assert.Contains("fa-check", Shown(either, " true"));
         Assert.Equal("my <em>dog</em>", Shown(either, " my *dog*"));
         // In a text, a reference is what it is anywhere else
@@ -104,7 +104,7 @@ public sealed class ItemValueTests
         string byKeyword = Shown(Reference, " @rex", ("@rex", keyword));
         Assert.Contains(card, byKeyword);
         Assert.Contains(">Good dog</a>", byKeyword);
-        Assert.Equal("<a href=\"/dogs/rex.md\">Dog</a>", Shown(styled, " @rex", ("@rex", keyword)));
+        Assert.Equal("<a href=\"/dogs/rex.md\" data-card=\"true\">Dog</a>", Shown(styled, " @rex", ("@rex", keyword)));
         Assert.Contains(card, Shown(styled, " @rex:default", ("@rex", keyword)));
         // null is the title of the entry, whatever the keyword says
         Assert.Contains(">Rex &lt;the&gt; dog</a>", Shown("""{ "type": "reference", "referenceType": { "title": null } }""", " @rex", ("@rex", keyword)));

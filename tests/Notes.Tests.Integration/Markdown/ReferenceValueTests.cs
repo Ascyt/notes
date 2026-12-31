@@ -27,6 +27,8 @@ public sealed class ReferenceValueTests : PasswordTest
 
     private static string Card(string address, string text) => $"<a href=\"{address}\" class=\"reference\">{text}</a>";
     private static string Link(string address, string text) => $"<a href=\"{address}\">{text}</a>";
+    /// <summary>One to an entry that has a card, which it shows as well.</summary>
+    private static string LinkWithCard(string address, string text) => $"<a href=\"{address}\" data-card=\"true\">{text}</a>";
     private static string Red(string text) => $"<span class=\"reference-not-found\">{text}</span>";
 
     [Theory]
@@ -38,10 +40,10 @@ public sealed class ReferenceValueTests : PasswordTest
     public async Task Something_about_the_entry_is_shown_by_a_reference_to_it(string variable, string shown)
     {
         string card = Card("/people/john.md", shown);
-        Assert.Equal($"Ask {card}, {card} or {Link("/people/john.md", shown)}. ({shown})",
+        Assert.Equal($"Ask {card}, {card} or {LinkWithCard("/people/john.md", shown)}. ({shown})",
             await ShownAsync($"Ask @john{variable}, /people/john.md{variable} or <../people/john.md{variable}:link>. (<@john{variable}:inplace>)"));
         // It wins over the title of the keyword, but not over a text of its own
-        Assert.Equal($"{Link("/people/john.md", shown)} {Link("/people/john.md", "he")} {Link("/people/john.md", "Johnny")} {shown} {shown}",
+        Assert.Equal($"{LinkWithCard("/people/john.md", shown)} {LinkWithCard("/people/john.md", "he")} {LinkWithCard("/people/john.md", "Johnny")} {shown} {shown}",
             await ShownAsync($"@titled{variable} [he](@titled{variable}) @titled @text{variable} [he](@john{variable}:inplace)"));
     }
 
@@ -84,7 +86,7 @@ public sealed class ReferenceValueTests : PasswordTest
     [Fact]
     public async Task A_field_shows_its_value()
     {
-        Assert.Equal($"Call {Card("/people/john.md#phone", "+43 660 123")}, {Link("/people/john.md#phone", "+43 660 123")}: +43 <strong>660</strong> 123",
+        Assert.Equal($"Call {Card("/people/john.md#phone", "+43 660 123")}, {LinkWithCard("/people/john.md#phone", "+43 660 123")}: +43 <strong>660</strong> 123",
             await ShownAsync("Call @john#phone, @titled#phone: @john#phone:inplace"));
         Assert.Equal(Card("/people/john.md#pets", "Rex, Tom"), await ShownAsync("/people/john.md#pets"));
         // Several lines, nothing, a heading and what isn't there stay as they are written

@@ -52,6 +52,7 @@ public enum ToolbarGroup
 /// <param name="DisabledReason">Disables the button from the start, and is what its tooltip says. Scripts change it with setButtonDisabled.</param>
 /// <param name="IsHidden">Hides the button from the start, for one that only belongs to a state of the page that its script shows it in.</param>
 /// <param name="HasPeek">Whether the link can also be opened in a peek (peek.ts).</param>
+/// <param name="CardOf">The entry (virtual path) that the link leads to, whose card it shows if that has one (reference-cards.ts).</param>
 public sealed record ToolbarButton(
     string Id,
     ToolbarGroup Group,
@@ -63,7 +64,8 @@ public sealed record ToolbarButton(
     ToolbarTone Tone = ToolbarTone.Normal,
     string? DisabledReason = null,
     bool IsHidden = false,
-    bool HasPeek = false);
+    bool HasPeek = false,
+    string? CardOf = null);
 
 public class _Toolbar : PageModel
 {

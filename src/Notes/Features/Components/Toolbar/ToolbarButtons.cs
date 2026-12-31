@@ -19,7 +19,8 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             : breadcrumb.ParentsWithoutHistory.GetValueOrDefault(parent) is { ExistsNow: false } gone ? gone.Reason
             : null;
         return new(Id: "up-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-up", Label: texts.Up, Key: "!ArrowUp Backspace",
-            Href: disabledReason is null ? Helpers.VirtualPaths.ToAddress(breadcrumb.ParentVirtualPath!) : null, HasPeek: true, DisabledReason: disabledReason);
+            Href: disabledReason is null ? Helpers.VirtualPaths.ToAddress(breadcrumb.ParentVirtualPath!) : null, HasPeek: true, DisabledReason: disabledReason,
+            CardOf: breadcrumb.ShowsCards && disabledReason is null ? breadcrumb.ParentVirtualPath : null);
     }
 
     /// <param name="disabledReason">Why the file can never be saved here; without one it can be whenever there are changes.</param>
@@ -50,9 +51,10 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
     /// <summary>
     /// From the editor of a markdown file to what it looks like rendered. Same key as <see cref="Edit"/>, so that it goes back and forth.
     /// </summary>
-    public ToolbarButton Preview()
+    /// <param name="cardOf">The file (virtual path), whose card shows it as it is saved, or null for none.</param>
+    public ToolbarButton Preview(string? cardOf = null)
         => new(Id: "preview-button", Group: ToolbarGroup.Editing, Icon: "fa-solid fa-book", Label: texts.Preview, Key: "e", Href: "?",
-            HasPeek: true);
+            HasPeek: true, CardOf: cardOf);
 
     /// <summary>From a markdown file, or its editor, to the file as Markdown for elsewhere (docs/usage/commonmark.md).</summary>
     public ToolbarButton CommonMark()
@@ -316,9 +318,9 @@ public sealed class ToolbarButtons(ToolbarTexts texts)
             Key: "Delete", DisabledReason: disabledReason);
 
     /// <summary>From a page about the entry (its configuration, its preferences) back to the entry itself, leftmost like <see cref="Up"/>.</summary>
-    public ToolbarButton BackToEntry(bool isFile, string href)
+    public ToolbarButton BackToEntry(bool isFile, string virtualPath)
         => new(Id: "back-button", Group: ToolbarGroup.Leading, Icon: "fa-solid fa-arrow-left",
-            Label: texts.BackToEntry(isFile), Key: "Backspace", Href: href);
+            Label: texts.BackToEntry(isFile), Key: "Backspace", Href: Helpers.VirtualPaths.ToAddress(virtualPath), CardOf: virtualPath);
 
     /// <summary>From the editor of all preferences back to the account page, like <see cref="BackToEntry"/>.</summary>
     public ToolbarButton BackToAccount(string href)

@@ -7,6 +7,7 @@ using Notes.Features.Markdown.Rendering;
 namespace Notes.Tests.Unit.Markdown;
 
 /// <summary>How keywords are written in a markdown file, and how they are shown (docs/usage/references.md).</summary>
+[Collection(nameof(TimedTests))]
 public sealed class KeywordReferenceTests
 {
     private static readonly string[] Known = ["@john", "word", "_under_", "C+", "&co", "👍", "twice", "john.md", "www.x.com", "red"];
@@ -70,7 +71,7 @@ public sealed class KeywordReferenceTests
     /// <summary>The HTML in which only those keywords count that are there.</summary>
     private static string RenderWithFound(string markdown)
     {
-        var (references, _) = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), Keywords);
+        var (references, _, _) = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), Keywords);
         return Between(MarkdownRenderer.Render(markdown, "notes.example", references: references.Select(found => found.Reference)
             .Select(reference => reference.In(new SourceFile("", null))).Distinct()
             .ToDictionary(written => written, ReferenceTarget? (_) => new ReferenceTarget("/to", "shown.md") { HasCard = true })).Html.Trim());
@@ -119,7 +120,7 @@ public sealed class KeywordReferenceTests
         string style = $"style=\"--on-light:#c2185b;--on-dark:{colors.OnDark}\"";
 
         Assert.Equal($"<a href=\"/to\" {style} class=\"reference reference-colored\">@john</a>", Between(Render("@john", colored)));
-        Assert.Equal($"<a href=\"/to\" {style} class=\"reference-colored\">@john</a>", Between(Render("@john:link", colored)));
+        Assert.Equal($"<a href=\"/to\" {style} class=\"reference-colored\" data-card=\"true\">@john</a>", Between(Render("@john:link", colored)));
         Assert.Equal($"<a href=\"/to\" {style} title=\"t\" class=\"reference reference-colored\">he</a>", Between(Render("[he](@john \"t\")", colored)));
         // Not where it is only text, or leads nowhere
         Assert.DoesNotContain("style", Render("[a <@john> b](https://example.com)", colored));
@@ -131,8 +132,8 @@ public sealed class KeywordReferenceTests
     {
         Assert.Equal([new EntryReference("@john", ReferenceType.Link, true), new EntryReference("@john", ReferenceType.Inplace, true, true), new EntryReference("@john", ReferenceType.Default, true)],
             In("@john:link, <@john:inplace> [x](@john:default)"));
-        Assert.Equal("<a href=\"/to\">@john</a>", Between(Render("@john:link")));
-        Assert.Equal("<a href=\"/to\">@john</a>", Between(Render("@john", new KeywordDisplay(ReferenceType.Link, null, true))));
+        Assert.Equal("<a href=\"/to\" data-card=\"true\">@john</a>", Between(Render("@john:link")));
+        Assert.Equal("<a href=\"/to\" data-card=\"true\">@john</a>", Between(Render("@john", new KeywordDisplay(ReferenceType.Link, null, true))));
         Assert.Equal(Card("@john"), Between(Render("@john:default", new KeywordDisplay(ReferenceType.Link, null, true))));
     }
 
@@ -180,7 +181,7 @@ public sealed class KeywordReferenceTests
     {
         KeywordDisplay titled = new(ReferenceType.Link, "John <Doe>", true);
 
-        Assert.Equal("<a href=\"/to\">John &lt;Doe&gt;</a> <a href=\"/to\">he</a>", Between(Render("@john [he](@john)", titled)));
+        Assert.Equal("<a href=\"/to\" data-card=\"true\">John &lt;Doe&gt;</a> <a href=\"/to\" data-card=\"true\">he</a>", Between(Render("@john [he](@john)", titled)));
         // The name of the section stays the same, whatever it is shown as
         Assert.Contains("id=\"user-content-john\"", Render("# @john", titled));
     }
@@ -190,9 +191,9 @@ public sealed class KeywordReferenceTests
     {
         KeywordDisplay joined = new(ReferenceType.Link, null, false);
 
-        Assert.Equal("a<a href=\"/to\">@john</a>b", Between(Render("a  @john b", joined)));
-        Assert.Equal("a<a href=\"/to\">@john</a><a href=\"/to\">word</a>b", Between(Render("a @john word b", joined)));
-        Assert.Equal("a<br />\n<a href=\"/to\">@john</a><br />\nb", Between(Render("a\n@john\nb", joined)));
+        Assert.Equal("a<a href=\"/to\" data-card=\"true\">@john</a>b", Between(Render("a  @john b", joined)));
+        Assert.Equal("a<a href=\"/to\" data-card=\"true\">@john</a><a href=\"/to\" data-card=\"true\">word</a>b", Between(Render("a @john word b", joined)));
+        Assert.Equal("a<br />\n<a href=\"/to\" data-card=\"true\">@john</a><br />\nb", Between(Render("a\n@john\nb", joined)));
     }
 
     [Fact]

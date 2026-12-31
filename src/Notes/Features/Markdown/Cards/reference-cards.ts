@@ -29,12 +29,17 @@
         card: HTMLElement | null;
         /** What it stands at the right of (for 'beside'). */
         box: HTMLElement | null;
-        /** The tooltip of the link, which the card shows instead. */
+        /** The link, or what is pointed at in it (a dot of the breadcrumb), whose tooltip the card shows instead. */
+        titled: HTMLElement;
         title: string;
     }
     let opened: Opened | null = null;
 
     const referenceOf = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLAnchorElement>(LINKS) : null;
+    function titledIn(link: HTMLAnchorElement, target: Element): HTMLElement {
+        const titled = target.closest<HTMLElement>('[title]');
+        return titled && link.contains(titled) ? titled : link;
+    }
     const pointAt = (e: MouseEvent, gap: number): Anchor => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, gap });
 
     function aroundLink(link: HTMLElement): Anchor {
@@ -57,6 +62,9 @@
 
     const knownOf = (address: URL) => {
         const known = loaded.get(address.href);
+        // (What this page is of may have been saved since)
+        if (address.pathname === location.pathname && known !== loading)
+            return null;
         return known && performance.now() - known.at < KEPT_MS ? known.html : null;
     };
 
@@ -200,14 +208,15 @@
 
     // ---- Opening and closing it
 
-    async function open(link: HTMLAnchorElement, by: OpenedBy, anchor: Anchor, box: HTMLElement | null = null): Promise<void> {
+    async function open(link: HTMLAnchorElement, by: OpenedBy, anchor: Anchor, box: HTMLElement | null = null,
+        titled: HTMLElement = link): Promise<void> {
         // Going through the results of the runner, the card of the one before stays until the next is there, so that it doesn't flicker
         const before = by === 'beside' && opened?.by === 'beside' ? opened.card : null;
         close(before);
         before?.classList.add('is-outdated');
-        const opening: Opened = opened = { link, by, anchor, card: before, box, title: link.title };
+        const opening: Opened = opened = { link, by, anchor, card: before, box, titled, title: titled.title };
         if (by === 'mouse')
-            link.removeAttribute('title'); // (the browser would show it over the card)
+            titled.removeAttribute('title'); // (the browser would show it over the card)
         removed.observe(link.closest('[data-rendered-markdown], .modal') ?? document.body, { childList: true, subtree: true });
 
         const html = await load(cardAddressOf(link), () => opened === opening);
@@ -229,7 +238,7 @@
         if (!opened)
             return;
         if (opened.by === 'mouse' && opened.title !== '')
-            opened.link.title = opened.title;
+            opened.titled.title = opened.title;
         if (opened.card !== keptCard)
             opened.card?.remove();
         opened = null;
@@ -255,7 +264,7 @@
         const link = referenceOf(e.target);
         // (While the runner shows one, what happens to be under the mouse doesn't take its place)
         if (link && e.pointerType !== 'touch' && e.buttons === 0 && opened?.by !== 'beside' && !(opened?.link === link && opened.by === 'mouse'))
-            void open(link, 'mouse', pointAt(e, MOUSE_GAP_PX));
+            void open(link, 'mouse', pointAt(e, MOUSE_GAP_PX), null, titledIn(link, e.target as Element));
     });
     document.addEventListener('pointerout', function (e) {
         const link = referenceOf(e.target);

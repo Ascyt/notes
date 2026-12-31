@@ -108,7 +108,7 @@ public sealed class ReferenceCardTests(NotesAppFactory app) : PasswordTest(app)
         // (And so a reference to it has one, but it can't be put in place)
         Tree.File("docs/page.md", "./people ./people:inplace");
         string page = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/page.md"));
-        Assert.Contains("<a href=\"/docs/people\" class=\"reference\">./people</a> <a href=\"/docs/people\">./people</a>", page);
+        Assert.Contains("<a href=\"/docs/people\" class=\"reference\">./people</a> <a href=\"/docs/people\" data-card=\"true\">./people</a>", page);
     }
 
     [Fact]
