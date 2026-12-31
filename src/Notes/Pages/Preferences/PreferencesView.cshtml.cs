@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Notes.Pages.Preferences;
@@ -61,10 +60,6 @@ public class PreferencesView : PageModel
     public bool AreDisabled { get; init; }
 
     public required PreferencesPageOptions Options { get; init; }
-
-    /// <summary>The schemas of the two layers, as JSON, for the lists of what can be set.</summary>
-    public string UserSchema => JsonSerializer.Serialize(Options.UserSchema);
-    public string LocalSchema => JsonSerializer.Serialize(Options.LocalSchema);
 
     public PreferencesPageOptions PageOptions(string monacoPath) => Options with { MonacoPath = monacoPath };
 }

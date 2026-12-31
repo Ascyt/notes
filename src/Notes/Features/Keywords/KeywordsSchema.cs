@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Notes.Features.Configuration;
 using Notes.Features.Markdown.References;
 using Notes.Features.Preferences.Options;
@@ -7,6 +8,17 @@ namespace Notes.Features.Keywords;
 /// <summary>The schemas of the parts of a <c>.keywords.json</c>, and of how a keyword is shown, which the definition of a list has too (<see cref="Lists.ListDefinitionSchema"/>).</summary>
 public static class KeywordsSchema
 {
+    /// <summary>That of one of the parts that the dialog edits, as JSON.</summary>
+    public static string OfPart(string key, ConfigTexts texts) => JsonSerializer.Serialize(key switch
+    {
+        KeywordsParser.KeywordsKey => Keywords(texts),
+        KeywordsParser.DefaultKey => Default(texts),
+        _ => IncludeFrom(texts)
+    });
+
+    /// <summary>What the list of what can be in the part is called.</summary>
+    public static string DescriptionOfPart(string key) => "keywords-part-" + key;
+
     public static Dictionary<string, object> Keywords(ConfigTexts texts)
     {
         Dictionary<string, object> properties = WithStyle(new()

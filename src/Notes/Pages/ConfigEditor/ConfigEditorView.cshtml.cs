@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Notes.Features.Configuration;
+using Notes.Features.Keywords;
 using Notes.Features.Keywords.Editing;
 using Notes.Features.Permissions;
 
@@ -60,6 +61,14 @@ public class ConfigEditorView : PageModel
     /// What is wrong with the saved configuration (which until it is fixed leaves everyone but admins without access), or null if nothing.
     /// </summary>
     public string? Warning { get; init; }
+
+    /// <summary>What the list of what can be written in it is called (<see cref="Features.Components.DocumentedProperties.DescribedJson.Name"/>).</summary>
+    public string Description => Kind switch
+    {
+        SettingsKind.Permissions => PermsSchema.DescriptionOf(IsFile),
+        SettingsKind.Keywords => KeywordsFileSchema.DescriptionOf(IsFile),
+        _ => ConfigSchema.DescriptionOf(IsFile)
+    };
 
     public ConfigEditorOptions EditorOptions(string monacoPath, string readOnlyMessage)
         => new(monacoPath, Contents, DefaultContents, Schema,

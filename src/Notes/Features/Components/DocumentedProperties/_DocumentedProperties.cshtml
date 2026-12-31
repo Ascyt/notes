@@ -1,10 +1,15 @@
+@using Notes.Features.Components.Loading
+@using Notes.Features.Fragments
 @model Notes.Features.Components.DocumentedProperties._DocumentedProperties
 @inject Notes.Features.Components.DocumentedProperties.DocumentedPropertiesTexts Texts
-@{
-    DocumentedProperty whole = DocumentedProperty.Of(Model.Schema);
-}
+@inject Notes.Features.Components.DocumentedProperties.DescribedJsons Jsons
 
+@* Only its heading comes with the page. HTMX fetches the list when it is opened, and puts it in place of what says that it loads. (Where that
+   fails, it stays, so opening it again tries again) *@
 <details class="small mt-2" data-documented-properties="@Model.Of" hidden="@Model.IsHidden">
-    <summary key="@Model.Key">@Texts.Title <span class="font-monospace text-secondary" data-type>@whole.Type</span></summary>
-    <partial name="/Features/Components/DocumentedProperties/_DocumentedPropertyList.cshtml" model="whole.Properties"/>
+    <summary key="@Model.Key">@Texts.Title <span class="font-monospace text-secondary" data-type>@Jsons.Get(Model.Json).Type</span></summary>
+    <div hx-get="?@(FragmentAnswers.Parameter)=@(DocumentedPropertiesFragment.FragmentName)&@(DocumentedPropertiesFragment.OfParameter)=@Model.Json"
+        hx-trigger="toggle from:closest details" hx-sync="this:drop" hx-swap="outerHTML">
+        <partial name="/Features/Components/Loading/_LoadingExtra.cshtml" model="new _LoadingExtra { What = Texts.Title }"/>
+    </div>
 </details>

@@ -40,7 +40,7 @@
     <div id="editor" key="Enter"></div>
 </div>
 <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
+    model="new _DocumentedProperties { Json = Notes.Features.Preferences.Users.UserPreferencesSchema.Description, Key = documentationKey }"/>
 
 <script-texts id="editor-texts" texts="@(new object[] { ToolbarTexts, EditorTexts })"/>
 <script component-asset="@Notes.Features.Editor.EditorAssets.Editor"></script>

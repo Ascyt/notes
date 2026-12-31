@@ -7,4 +7,7 @@ namespace Notes.Features.Components.Loading;
 public class LoadingTexts
 {
     public virtual string Loading(string what) => $"Loading: {what}";
+
+    /// <summary>In place of that, where it couldn't be fetched.</summary>
+    public virtual string NotLoaded(string what) => $"Not loaded: {what}. The server couldn't be reached, or refused it.";
 }

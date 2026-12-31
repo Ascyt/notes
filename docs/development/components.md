@@ -105,7 +105,7 @@ Markup that several components have the same is written once. What is a few attr
 | Tag | What it makes |
 |---|---|
 | `<modal id title close-label>` and `<modal-footer cancel-label>` | A dialog: its frame and header (the title, the X where there is a `close-label`), and the footer with the button that cancels. Inside is the body, written by the view as `<div class="modal-body">` (or a `<form class="modal-body">`). `scrollable`, `large`, `static-backdrop` (left by its buttons only) and `above-busy-overlay` are Bootstrap's and the page's options for it; `form-id` makes the whole dialog a form, and `form-page` one that posts to a page (with the antiforgery token). The body of a `scrollable` one gets the focus when it opens (`site.ts`), so that the arrow keys scroll it, unless its script focuses a field. Other attributes (`data-…`) go on the dialog. Its title is labelled by `{id}-title`. |
-| `<button-icon icon small>` | The icon of a button and the spinner that takes its place while it works (`setButtonBusy`, `site.ts`). Without `icon`, what is inside is what the spinner replaces. |
+| `<button-icon icon small>` | The icon of a button and the spinner that takes its place while it works (`setButtonBusy`, `site.ts`). Without `icon`, what is inside is what the spinner replaces. A button without this tag gets the spinner before its text. |
 | `<button action-label disabled-reason icon-only>` (also `<a>`) | What `site.ts` needs of a button that can say why it can't be used: its label, the reason, and `aria-disabled`. A click on it says the reason in a toast. So does one on anything else that is `disabled`, where it or what is around it (its `<label>`, its row) has the reason in `data-disabled-reason`. |
 | `<progress-bar label percent striped inline>` | A progress bar. The script moves it; `percent` is where it starts. `inline` makes it of spans, to stand in a line of text. |
 | `<password-field id toggle-id label show-label>` | A password field with the button that shows it. |
@@ -119,7 +119,7 @@ A fragment is a part of a page that the browser fetches on its own, as HTML: a d
 
 | Kind | Answered | For |
 |---|---|---|
-| `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the peek, the kill switch |
+| `IAppFragment` | At any address, before its entry is looked at (`AppFragmentFilter`), also where that is locked or doesn't exist. So it must tell nothing of the entry. | What is the same on every page: the open tabs, the operations, the password, the peek, the kill switch, the JSON descriptions |
 | `IEntryFragment` | Like an action of the entry (`FragmentHandler`), for who may read it | What is about the entry: uploading, its history, downloading an archive |
 
 Each says itself who gets it (`ViewFor`, or `ViewForAsync` for one that has to wait for something, gives null for everyone else), and is answered with 404 otherwise, like one that doesn't exist. Hiding the button is not enough.
@@ -130,7 +130,7 @@ An action of its own can answer with HTML in the same way (`FragmentAnswers`), w
 
 No dialog is in the page from the start. It is fetched when it is opened, and gone again once it is closed (`Features/Components/Modal/dialogs.ts`):
 
-- `openDialog(name, { button, query, prepare })` fetches and shows it. The `button` shows a spinner meanwhile (it needs a `<button-icon>`); without one, a card at the bottom says that it loads. `prepare` gets the dialog before it is shown: the script looks up its elements there, not when the page loads.
+- `openDialog(name, { button, query, prepare })` fetches and shows it. The `button` shows a spinner meanwhile; without one, a card at the bottom says that it loads. `prepare` gets the dialog before it is shown: the script looks up its elements there, not when the page loads.
 - A dialog without a script of its own opens by an attribute: `<button data-open-dialog="kill-switch">`.
 - A dialog that a page shows at once comes with the page, in a `<template data-dialog="…">` (the password, on the page of a locked entry).
 - If it can't be fetched, a message says so.
@@ -138,6 +138,8 @@ No dialog is in the page from the start. It is fetched when it is opened, and go
 ### Extras
 
 An extra is loaded by HTMX once the page is there: an element with `hx-get="?fragment=…"` and `hx-trigger="load"`, which holds the partial `_LoadingExtra` (a small gray spinner, and what is loading) until then. The page leaves it out where the server already knows that there is nothing to show. `_RecentlyOpened` is the example. One that changes is fetched again when its script triggers `notes:refresh`.
+
+What is folded in is loaded the same way, but once it is opened: the element is in the `<details>`, with `hx-trigger="toggle from:closest details"` and `hx-swap="outerHTML"`, so that what was fetched takes its place and isn't fetched again. `_DocumentedProperties` is the example. If something can't be fetched, `_LoadingExtra` says so in place of the spinner (`site.ts`), and opening it again tries again.
 
 HTMX comes through LibMan (`src/Notes/libman.json`), as the other libraries do: after a change of that file, `libman restore` is run in `src/Notes`.
 

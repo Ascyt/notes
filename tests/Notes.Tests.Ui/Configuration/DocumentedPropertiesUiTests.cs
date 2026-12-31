@@ -33,6 +33,38 @@ public sealed class DocumentedPropertiesUiTests(UiFixture fixture) : UiTest(fixt
     }
 
     [Fact]
+    public async Task It_is_fetched_when_it_is_opened_and_only_once_unless_that_fails()
+    {
+        int requests = 0;
+        bool fails = true;
+        await Page.RouteAsync("**/*fragment=json-description*", async route =>
+        {
+            requests++;
+            await (fails ? route.FulfillAsync(new() { Status = 500 }) : route.ContinueAsync());
+        });
+        await OpenAsync("/docs?config");
+        Assert.Equal(0, requests);
+        ILocator summary = Shown.Locator("> summary");
+
+        await summary.ClickAsync();
+        await Expect(Shown.Locator("[data-not-loaded]")).ToBeVisibleAsync();
+        await Expect(Shown.Locator(".spinner-border")).ToBeHiddenAsync();
+
+        fails = false;
+        await summary.ClickAsync(); // (closes it)
+        await summary.ClickAsync();
+        await Expect(Shown.Locator("> ul")).ToBeVisibleAsync();
+        await Expect(Shown.Locator(".loading-extra")).ToHaveCountAsync(0);
+
+        int requestsUntilThere = requests;
+        await summary.ClickAsync();
+        await Expect(Shown.Locator("> ul")).ToBeHiddenAsync();
+        await summary.ClickAsync();
+        await Expect(Shown.Locator("> ul")).ToBeVisibleAsync();
+        Assert.Equal(requestsUntilThere, requests);
+    }
+
+    [Fact]
     public async Task On_the_preferences_page_it_is_that_of_the_layer_in_the_editor()
     {
         await OpenAsync("/docs?preferences");

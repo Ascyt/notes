@@ -16,6 +16,9 @@ namespace Notes.Features.Lists;
 /// </summary>
 public sealed class ListDefinitionSchema(ListTexts texts, ConfigTexts configTexts)
 {
+    /// <summary>What the list of what can be in it is called.</summary>
+    public const string Description = "listdef";
+
     private string? _json;
 
     /// <summary>The schema, as JSON.</summary>

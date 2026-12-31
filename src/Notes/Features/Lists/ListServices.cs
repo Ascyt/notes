@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
+using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 using Notes.Features.Lists.Changes;
@@ -28,6 +29,7 @@ public static class ListServices
             .AddSingleton<SentDefinitions>()
             .AddSingleton<SharedDefinitions>()
             .AddSingleton<ListDefinitionSchema>()
+            .AddDescribedJson(ListDefinitionSchema.Description, provider => provider.GetRequiredService<ListDefinitionSchema>().Json)
             .AddSingleton<ItemChecker>()
             .AddSingleton<ItemsInText>()
             .AddSingleton<ItemsOfUser>()

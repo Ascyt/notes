@@ -9,6 +9,9 @@ namespace Notes.Features.Preferences.Users;
 /// </summary>
 public static class UserPreferencesSchema
 {
+    /// <summary>What the list of what can be in it is called.</summary>
+    public const string Description = "preferences";
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
     /// <summary>The schema, as text.</summary>

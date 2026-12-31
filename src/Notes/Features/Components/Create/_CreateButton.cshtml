@@ -13,7 +13,7 @@
     @* Above the table of a list, whose main action it is. As far from what is above it as the head of another table is (its margin and padding) *@
     <form method="post" class="@(Model.IsBelowOthers ? "mt-4" : "") mb-2">
         <button type="submit" formaction="@action" class="btn btn-sm btn-primary" key="@key" action-label="" disabled-reason="@Model.DisabledReason">
-            <i class="fa-solid fa-plus"></i> @Texts.NewItem
+            <button-icon icon="fa-solid fa-plus" small/> @Texts.NewItem
         </button>
     </form>
 }
@@ -22,7 +22,7 @@ else
     @* Icon only (the label is its tooltip and aria-label), unless it stands in for an empty group *@
     <form method="post" class="d-flex gap-3">
         <button type="submit" formaction="@action" class="btn btn-sm p-0" key="@key"
-            action-label="@label" icon-only disabled-reason="@Model.DisabledReason"><i class="fa-solid fa-plus"></i>@if (Model.ShowsLabel){<span
+            action-label="@label" icon-only disabled-reason="@Model.DisabledReason"><button-icon icon="fa-solid fa-plus" small/>@if (Model.ShowsLabel){<span
             class="fst-italic text-secondary ms-2">@label</span>}</button>
     </form>
 }

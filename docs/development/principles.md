@@ -94,6 +94,8 @@ No animations: things appear, move and go away at once, without sliding, fading 
 
 ### 13. Long operations show that they run, and check again at the end
 
+**Everything that waits for the server shows that it does**, however quick it usually is: the connection may be slow. A button shows a spinner and does nothing more until the answer is there (`setButtonBusy`, or `setButtonBusyUntilLeaving` where the page then goes elsewhere), a switch that is saved at once has one after its label (`setSwitchBusy`), and the button that sends a form shows it by itself (all in `site.ts`). Only what nobody waits for has none, such as saving the zoom, or a check while typing.
+
 Whatever may take a while shows that it is running: a progress bar where it can be told how far it is (an upload, a copy or move, preparing an archive), a spinner only where that can't be told without great effort (renaming a directory with much in it). When building something long, plan for the bar: it is often only counting what was done against what was measured before. In the scripts, `whileBusy` (`site.ts`) does this for one request:
 
 - While it runs, leaving the page asks first (the browser's own warning), as its answer would be lost with the page.
@@ -115,7 +117,7 @@ HTML is made by Razor wherever possible, not put together by a script: a view is
 When a part of a page is rendered depends on who needs it:
 
 - **What the view generally needs comes with the page.** It is never fetched afterwards: a page that fills itself in piece by piece is slower and jumps around.
-- **What opens on demand is fetched when it opens.** This holds for every dialog. The button that opens it shows a spinner from the click until the dialog is there (`openDialog`, see [Components](components.md#dialogs)).
+- **What opens on demand is fetched when it opens.** This holds for every dialog. The button that opens it shows a spinner from the click until the dialog is there (`openDialog`, see [Components](components.md#dialogs)). It also holds for what is long and folded in on a page, such as the JSON description below an editor.
 - **What is only an extra is fetched on its own**, after the page: something that isn't part of the view as such, and that the page shouldn't wait for (what was recently opened, under a listing). Where it will be, a small, low-emphasis spinner says at once what is loading. It is loaded with HTMX (see [Components](components.md#extras)). Where the server knows that there is nothing to show, there is no spinner either.
 
 Where the server tells the page that something changed ([principle 14](#14-the-server-tells-the-page-doesnt-ask)), what only moves (how far work got) is told as data and changed in place. Where rows come or go, the list is fetched again as HTML.
@@ -152,7 +154,7 @@ A change to a format that is stored raises its version and comes with a migratio
 
 Wherever JSON, or anything else with a syntax of its own, is written in the app, the page or dialog says what can be written there, without the documentation. A setting that is only described somewhere else is one nobody finds.
 
-- **JSON description**, below the editor, opens a list of every property: its type (`string`, `number`, `boolean`, `object`, `array of …`, and `null` where that is a value), whether it is required, what it does, the values it takes, and what counts without it. A property that has more to it (properties of its own, values with descriptions) has an arrow at its name, which opens that below it, indented, and so on, down to the last one. An error message that lists the values, or a tooltip in the editor, isn't enough, as nobody sees it before they already typed something. The list is made from the schema the editor has (`DocumentedProperty`, shown by `_DocumentedProperties`), so that a new property is in it by itself.
+- **JSON description**, below the editor, opens a list of every property: its type (`string`, `number`, `boolean`, `object`, `array of …`, and `null` where that is a value), whether it is required, what it does, the values it takes, and what counts without it. A property that has more to it (properties of its own, values with descriptions) has an arrow at its name, which opens that below it, indented, and so on, down to the last one. An error message that lists the values, or a tooltip in the editor, isn't enough, as nobody sees it before they already typed something. The list is made from the schema the editor has (`DocumentedProperty`, shown by `_DocumentedProperties`), so that a new property is in it by itself. It is fetched when it is opened for the first time; for that, the schema is registered under a name (`AddDescribedJson`).
 - **Nothing starts empty.** Brackets and quotes are a pain to write by hand, above all on a phone, so an editor for something that isn't set yet starts with a skeleton to fill in. A new `.config.json`, `.perms.json`, `.keywords.json` or `.listdef.json` has every setting that is one of its own, with its default value even where that is "nothing" (`"password": null`).
 - **The app writes no comments** into these files to explain them: the list is where that is said, once, and always as the app is now. Comments that are in a file, whoever wrote them, stay.
 

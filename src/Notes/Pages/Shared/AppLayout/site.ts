@@ -3,15 +3,27 @@
 //   setButtonDisabled(button, 'Select something first.')   greys it out and shows the reason on hover, and in a toast when it is clicked
 //   setButtonDisabled(button, null)                         makes it usable again
 //   setButtonBusy(button, true)                             replaces its icon with a spinner (and it can't be used) until false
+//   setButtonBusyUntilLeaving(button)                       the same, for what leads to another page (or loads this one again)
+//   setSwitchBusy(box, true)                                a switch that is saved at once: a spinner after its label, until false
+//
+// Everything that waits for the server shows that it does (docs/development/principles.md, 13): with these, or with whileBusy below. The button
+// that sends a form does it by itself.
 //
 // This works for buttons that carry their label in `data-label` (and, if disabled from the start, the reason in `data-disabled-reason`),
-// like those of the toolbar: the label is the tooltip as long as there is no reason. A button with an icon `.btn-icon` and a
-// `.btn-spinner` next to it can show the spinner.
+// like those of the toolbar: the label is the tooltip as long as there is no reason. The spinner takes the place of the icon where the
+// button is made with <button-icon>; any other gets one before its text.
 //
 // The buttons stay clickable as far as the browser is concerned, but do nothing (see below): a real `disabled` attribute would stop some
 // browsers from showing the tooltip, and silences mouse events.
 //
 // What does have the `disabled` attribute (a box, a switch) has the reason in `data-disabled-reason` of what is around it, such as its row.
+
+function makeSpinner(classes: string): HTMLElement {
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner-border spinner-border-sm ' + classes;
+    spinner.setAttribute('aria-hidden', 'true');
+    return spinner;
+}
 
 function refreshButton(button: HTMLElement): void {
     const reason = button.dataset.disabledReason || '';
@@ -23,7 +35,11 @@ function refreshButton(button: HTMLElement): void {
     button.title = reason !== '' ? (label !== '' ? label + ': ' + reason : reason) : label;
 
     const icon = button.querySelector('.btn-icon');
-    const spinner = button.querySelector('.btn-spinner');
+    let spinner = button.querySelector('.btn-spinner');
+    if (busy && !spinner) {
+        spinner = makeSpinner('btn-spinner me-1');
+        button.prepend(spinner);
+    }
     if (icon)
         icon.classList.toggle('d-none', busy);
     if (spinner)
@@ -39,6 +55,30 @@ window.setButtonBusy = function (button, busy) {
     button.dataset.busy = String(Boolean(busy));
     refreshButton(button);
 };
+
+window.setButtonBusyUntilLeaving = function (button) {
+    const stop = () => setButtonBusy(button, false);
+    setButtonBusy(button, true);
+    // The page may stay after all, if the browser asks because of something unsaved. It doesn't tell what the answer was, so the button can be
+    // used again as soon as it asks. (Added last, this runs after what makes it ask)
+    window.addEventListener('beforeunload', e => { if (e.defaultPrevented) stop(); }, { once: true });
+    // Or it is shown again as it was left, by the browser's Back
+    window.addEventListener('pageshow', stop, { once: true });
+};
+
+window.setSwitchBusy = function (box, busy) {
+    box.disabled = busy;
+    const label = box.labels![0];
+    label.querySelector('.switch-spinner')?.remove();
+    if (busy)
+        label.append(makeSpinner('switch-spinner ms-2'));
+};
+
+// (On the window, so that a script that sends the form itself, or keeps it from being sent, comes first)
+window.addEventListener('submit', function (e) {
+    if (!e.defaultPrevented && e.submitter)
+        setButtonBusyUntilLeaving(e.submitter);
+});
 
 // A button that leads to settings is green where anything is set, as the server makes it (ToolbarButtons.ToneOfSettings)
 window.showSettingsInUse = function (button, isInUse) {
@@ -267,6 +307,14 @@ document.addEventListener('htmx:load', function (e) {
         if (button.matches('[data-label]'))
             refreshButton(button);
 });
+
+// What HTMX fetches has a spinner in its place until then (_LoadingExtra), which mustn't go on turning when it can't be fetched
+for (const [event, isLoading] of [['htmx:beforeRequest', true], ['htmx:responseError', false], ['htmx:sendError', false]] as const)
+    document.addEventListener(event, function (e) {
+        const extra = (e.target as Element).querySelector('.loading-extra');
+        extra?.querySelector<HTMLElement>('[data-loading]')!.toggleAttribute('hidden', !isLoading);
+        extra?.querySelector<HTMLElement>('[data-not-loaded]')!.toggleAttribute('hidden', isLoading);
+    });
 
 // The heights of the parts that stay at the top of the screen (site.scss), as they change: the navbar's menu opens on a phone
 document.addEventListener('DOMContentLoaded', function () {

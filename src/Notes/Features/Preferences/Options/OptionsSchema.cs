@@ -6,6 +6,9 @@ namespace Notes.Features.Preferences.Options;
 /// </summary>
 public static class OptionsSchema
 {
+    /// <summary>What the list of what can be in a block of the place is called.</summary>
+    public static string DescriptionOf(OptionsPlace place) => "options-" + place.ToString().ToLowerInvariant();
+
     /// <summary>The schema of a block of the place, as objects to be serialized.</summary>
     /// <param name="description">What the block is (shown on its name).</param>
     public static Dictionary<string, object> Of(OptionsPlace place, OptionTexts texts, string description)

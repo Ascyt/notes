@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
+using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Configuration.Migrations;
 using Notes.Features.EntryActions;
 using Notes.Features.OwnFiles;
@@ -40,6 +41,11 @@ public static class ConfigurationServices
         // The configuration page: its texts are the site's to replace (see ConfigEditorTexts)
         services.TryAddSingleton<ConfigEditorTexts>();
         _ = services.AddComponentStyles(ConfigEditorView.Styles);
+        _ = services
+            .AddDescribedJson(ConfigSchema.DescriptionOf(isFile: false), provider => provider.GetRequiredService<ConfigSchema>().Folder)
+            .AddDescribedJson(ConfigSchema.DescriptionOf(isFile: true), provider => provider.GetRequiredService<ConfigSchema>().FileBody)
+            .AddDescribedJson(PermsSchema.DescriptionOf(isFile: false), provider => provider.GetRequiredService<PermsSchema>().Folder)
+            .AddDescribedJson(PermsSchema.DescriptionOf(isFile: true), provider => provider.GetRequiredService<PermsSchema>().FileBody);
         return services.AddEntryAction<ConfigHandler>().AddEntryAction<PermsHandler>();
     }
 }

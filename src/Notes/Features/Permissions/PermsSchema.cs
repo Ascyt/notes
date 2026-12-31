@@ -10,6 +10,9 @@ namespace Notes.Features.Permissions;
 /// </summary>
 public sealed class PermsSchema(ConfigTexts texts)
 {
+    /// <summary>What the list of what can be in it is called.</summary>
+    public static string DescriptionOf(bool isFile) => isFile ? "perms-file" : "perms-directory";
+
     private string? _folder;
     private string? _fileBody;
 

@@ -7,7 +7,6 @@
     const { path } = JSON.parse(document.getElementById('selection-toggle-state')!.textContent!) as { path: string };
     const texts = textsOf('selection-toggle-texts');
     let isSelected = button.classList.contains('text-primary');
-    let isSending = false;
 
     function show(selected: boolean): void {
         isSelected = selected;
@@ -15,9 +14,7 @@
     }
 
     onClickOf('select-entry-button', async function () {
-        if (isSending)
-            return;
-        isSending = true;
+        setButtonBusy(button, true);
         try {
             const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
             const response = await fetch(window.location.pathname + '?selection=' + (isSelected ? 'remove' : 'add'), {
@@ -36,7 +33,7 @@
         } catch {
             notify(texts.selectionNotChanged, 'danger');
         } finally {
-            isSending = false;
+            setButtonBusy(button, false);
         }
     });
 })();

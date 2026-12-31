@@ -228,7 +228,8 @@
     document.addEventListener('input', renew, true);
 
     // The lock button of the navbar locks everything (POST ?lock); that of the toolbar only the entry's own password (POST ?lock=entry)
-    async function lockAndLeave(query: string, message: string): Promise<void> {
+    async function lockAndLeave(query: string, message: string, button: HTMLElement): Promise<void> {
+        setButtonBusyUntilLeaving(button);
         // Where the page goes: the folder above what was unlocked here, if the server names one (instead of the password prompt)
         let location: string | null = null;
         try {
@@ -247,6 +248,6 @@
             window.location.reload();
     }
 
-    onClickOf('lock-button', () => void lockAndLeave('?lock', texts.lockedAll));
-    onClickOf('lock-entry-button', () => void lockAndLeave('?lock=entry', texts.lockedEntry));
+    onClickOf('lock-button', () => void lockAndLeave('?lock', texts.lockedAll, lockButton()!));
+    onClickOf('lock-entry-button', () => void lockAndLeave('?lock=entry', texts.lockedEntry, document.getElementById('lock-entry-button')!));
 })();

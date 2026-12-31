@@ -49,7 +49,7 @@
                 @if (canChange)
                 {
                     <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-                        model="new _DocumentedProperties { Schema = part.Schema!, Key = documentationKey }"/>
+                        model="new _DocumentedProperties { Json = KeywordsSchema.DescriptionOfPart(part.Key), Key = documentationKey }"/>
                 }
                 @if (part.Key == KeywordsParser.KeywordsKey)
                 {
@@ -69,7 +69,7 @@
             class="fa-solid fa-code"></i> @Texts.AsText(!Model.IsReadOnly)</a>
         @if (!Model.IsReadOnly)
         {
-            <button type="button" class="btn btn-primary" data-save key="^s">@Texts.Save</button>
+            <button type="button" class="btn btn-primary" data-save key="^s"><button-icon icon="fa-solid fa-floppy-disk" small/> @Texts.Save</button>
         }
     </modal-footer>
 </modal>

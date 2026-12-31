@@ -39,6 +39,49 @@ public sealed class FragmentTests(NotesAppFactory app) : IntegrationTest(app)
     public async Task What_needs_an_account_is_not_there_for_anyone_else(string name, string address)
         => Assert.NotEqual(HttpStatusCode.OK, (await Client.GetAsync(Users.Anonymous, $"{address}?fragment={name}")).StatusCode);
 
+    /// <summary>What can be written in a JSON is fetched once its list is opened: the page has only the heading.</summary>
+    [Theory]
+    [InlineData("/docs?config", "config-directory", "gitignore")]
+    [InlineData("/docs/a.md?config", "config-file", "options")]
+    [InlineData("/docs?perms", "perms-directory", "perms")]
+    [InlineData("/docs/a.md?perms", "perms-file", "perms")]
+    [InlineData("/docs?keywords", "keywords-directory", "includeFrom")]
+    [InlineData("/docs/a.md?keywords", "keywords-file", "keywords")]
+    [InlineData("/docs?fragment=keywords", "keywords-part-keywords", "inherit")]
+    [InlineData("/docs?fragment=keywords", "keywords-part-default", "namePrefix")]
+    [InlineData("/docs?fragment=keywords", "keywords-part-includeFrom", "path")]
+    [InlineData("/docs?listdef", "listdef", "fields")]
+    [InlineData("/docs?preferences", "options-directory", "redirects")]
+    [InlineData("/docs/a.md?preferences", "options-file", "title")]
+    [InlineData("/docs?preferences", "options-local", "theme")]
+    [InlineData("/_/Account?preferences", "preferences", "profile")]
+    public async Task What_can_be_written_in_a_JSON_is_not_in_the_page_but_fetched(string page, string name, string property)
+    {
+        string body = await BodyOf(await Client.GetAsync(Users.Admin, page));
+        string address = "?fragment=json-description&of=" + name;
+        Assert.Contains($"hx-get=\"{address}\"", body);
+        Assert.DoesNotContain("data-property=", body);
+
+        string list = await BodyOf(await Client.GetAsync(Users.Admin, page.Split('?')[0] + address));
+        Assert.StartsWith("<ul", list.TrimStart());
+        Assert.Contains($"data-property=\"{property}\"", list);
+    }
+
+    /// <summary>It is documentation, and tells nothing of the entry: also who isn't logged in has local preferences to write.</summary>
+    [Fact]
+    public async Task What_can_be_written_in_a_JSON_is_told_everyone_at_any_address()
+    {
+        string expected = await BodyOf(await Client.GetAsync(Users.Admin, "/?fragment=json-description&of=options-local"));
+        foreach (string address in new[] { "/", "/not-there" })
+        {
+            HttpResponseMessage response = await Client.GetAsync(Users.Anonymous, address + "?fragment=json-description&of=options-local");
+            await AssertStatus(HttpStatusCode.OK, response);
+            Assert.Equal(expected, await BodyOf(response));
+        }
+        foreach (string query in new[] { "", "&of=", "&of=nothing-like-it", "&of=listdef&of=listdef" })
+            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Admin, "/?fragment=json-description" + query));
+    }
+
     [Fact]
     public async Task The_kill_switch_asks_only_admins()
     {

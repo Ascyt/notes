@@ -80,6 +80,7 @@ public static class ComponentServices
         services.TryAddSingleton<Loading.LoadingTexts>();
         services.TryAddSingleton<ProgressTexts>();
         services.TryAddSingleton<DocumentedPropertiesTexts>();
+        _ = services.AddSingleton<DescribedJsons>().AddFragment<DocumentedPropertiesFragment>();
         _ = services.AddSingleton<ToolbarButtons>();
         _ = services.AddSingleton<NewEntryCreator>().AddSingleton<ListCreator>().AddSingleton<RedirectCreator>();
         _ = services.AddComponentStyles(_Toolbar.Styles, _Breadcrumb.Styles, _RenameInput.Styles, _Toasts.Styles,

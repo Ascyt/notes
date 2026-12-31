@@ -1,6 +1,7 @@
 @using Notes.Features.Components.Breadcrumb
 @using Notes.Features.Components.DocumentedProperties
 @using Notes.Features.Components.Toolbar
+@using Notes.Features.Preferences.Options
 @model Notes.Pages.Preferences.PreferencesView
 @inject Notes.Features.Components.Toolbar.ToolbarButtons Buttons
 @inject Notes.Features.Components.Breadcrumb.BreadcrumbStarts BreadcrumbStarts
@@ -80,10 +81,10 @@
         @if (Model.IsLoggedIn)
         {
             <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-                model="new _DocumentedProperties { Schema = Model.UserSchema, Key = documentationKey, Of = userLayer }"/>
+                model="new _DocumentedProperties { Json = OptionsSchema.DescriptionOf(Model.IsFile ? OptionsPlace.File : OptionsPlace.Directory), Key = documentationKey, Of = userLayer }"/>
         }
         <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-            model="new _DocumentedProperties { Schema = Model.LocalSchema, Key = documentationKey, Of = localLayer, IsHidden = Model.IsLoggedIn }"/>
+            model="new _DocumentedProperties { Json = OptionsSchema.DescriptionOf(OptionsPlace.Local), Key = documentationKey, Of = localLayer, IsHidden = Model.IsLoggedIn }"/>
     </div>
     <div class="col-lg-6">
         <div class="d-flex align-items-center gap-2 mb-1">

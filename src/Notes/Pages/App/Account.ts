@@ -12,7 +12,7 @@
     async function switchTo(box: HTMLInputElement): Promise<void> {
         const enabled = box.checked;
         const token = document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')!.value;
-        box.disabled = true;
+        setSwitchBusy(box, true);
         let problem: string | null = null;
         try {
             const response = await fetch(`${window.location.pathname}?enablePreferences=${enabled}`, {
@@ -28,7 +28,7 @@
             reloadWith(enabled ? texts.preferencesWereEnabled : texts.preferencesWereDisabled);
             return;
         }
-        box.disabled = false;
+        setSwitchBusy(box, false);
         box.checked = !enabled;
         box.focus();
         notify(problem, 'danger');

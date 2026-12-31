@@ -204,7 +204,7 @@
     // being zipped
     async function zipAndLeave(query: string, button: HTMLElement): Promise<void> {
         let location: string | null = null;
-        setButtonBusy(button, true);
+        setButtonBusyUntilLeaving(button);
         try {
             const response = await fetchBefore(window.location.pathname + query, {
                 method: 'POST',

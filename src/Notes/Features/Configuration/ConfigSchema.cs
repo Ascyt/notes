@@ -14,6 +14,9 @@ public sealed class ConfigSchema(ConfigTexts texts)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
+    /// <summary>What the list of what can be in it is called.</summary>
+    public static string DescriptionOf(bool isFile) => isFile ? "config-file" : "config-directory";
+
     private string? _folder;
     private string? _fileBody;
 

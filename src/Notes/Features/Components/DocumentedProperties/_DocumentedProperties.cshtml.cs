@@ -5,8 +5,8 @@ public sealed record _DocumentedProperties
 {
     public const string Styles = "Features/Components/DocumentedProperties/_DocumentedProperties.css";
 
-    /// <summary>The JSON Schema that the editor has, as JSON.</summary>
-    public required string Schema { get; init; }
+    /// <summary>What the editor has (<see cref="DescribedJson.Name"/>).</summary>
+    public required string Json { get; init; }
 
     /// <summary>The shortcut that opens and closes it.</summary>
     public string? Key { get; init; }

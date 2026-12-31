@@ -63,8 +63,12 @@
 
     function showCancel(button: HTMLButtonElement, operation: RunningOperation): void {
         const cancelling = operation.cancelling || cancelled.has(operation.id);
-        button.textContent = cancelling ? texts.cancelling : texts.cancel;
+        const label = cancelling ? texts.cancelling : texts.cancel;
+        // (Told again and again how far it got: the spinner goes on turning)
+        if (button.textContent !== label)
+            button.textContent = label;
         button.disabled = cancelling; // (which it says itself)
+        setButtonBusy(button, cancelling);
         setButtonDisabled(button, !operation.canCancel ? texts.mayNotCancel : operation.status.isFinishing && !cancelling ? texts.isFinishing : null);
     }
 
@@ -152,7 +156,7 @@
     async function switchTo(box: HTMLInputElement): Promise<void> {
         const on = box.checked;
         let problem: string | null = null;
-        box.disabled = true;
+        setSwitchBusy(box, true);
         try {
             const response = await fetch('/?operations=switch', {
                 method: 'POST',
@@ -164,7 +168,7 @@
         } catch {
             problem = fillIn(texts.switchFailed, { status: 0 });
         }
-        box.disabled = false;
+        setSwitchBusy(box, false);
         box.focus();
         // (It is as the server says, which may have switched them all the same)
         if (problem !== null) {

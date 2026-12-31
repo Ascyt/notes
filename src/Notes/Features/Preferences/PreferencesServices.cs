@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
+using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 using Notes.Features.Preferences.Editing;
@@ -30,6 +32,11 @@ public static class PreferencesServices
         // The preferences of an entry (?preferences): its texts are the site's to replace (see PreferencesViewTexts)
         services.TryAddSingleton<PreferencesViewTexts>();
         _ = services.AddComponentStyles(PreferencesView.Styles);
+        _ = services.AddDescribedJson(UserPreferencesSchema.Description, provider => UserPreferencesSchema.Of(provider.GetRequiredService<PreferencesTexts>()));
+        foreach (OptionsPlace place in Enum.GetValues<OptionsPlace>())
+            // (What the block itself is isn't in the list, only what is in it)
+            _ = services.AddDescribedJson(OptionsSchema.DescriptionOf(place),
+                provider => JsonSerializer.Serialize(OptionsSchema.Of(place, provider.GetRequiredService<PreferencesTexts>(), description: "")));
         return services.AddEntryAction<PreferencesHandler>().AddFragment<PreferencesLegendDialog>();
     }
 }

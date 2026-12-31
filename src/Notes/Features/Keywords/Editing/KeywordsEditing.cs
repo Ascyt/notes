@@ -63,14 +63,8 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
     private KeywordsPart PartOf(string key, string text)
     {
         ParseResult<DirectoryKeywords> read = checks.Read(key, text);
-        Dictionary<string, object> schema = key switch
-        {
-            KeywordsParser.KeywordsKey => KeywordsSchema.Keywords(configTexts),
-            KeywordsParser.DefaultKey => KeywordsSchema.Default(configTexts),
-            _ => KeywordsSchema.IncludeFrom(configTexts)
-        };
-        string json = JsonSerializer.Serialize(schema);
-        return new KeywordsPart(key, text, json, read.IsValid ? null : string.Join('\n', read.Errors), JsonSkeleton.Of(DocumentedProperty.Of(json)));
+        string schema = KeywordsSchema.OfPart(key, configTexts);
+        return new KeywordsPart(key, text, schema, read.IsValid ? null : string.Join('\n', read.Errors), JsonSkeleton.Of(DocumentedProperty.Of(schema)));
     }
 
     /// <summary>

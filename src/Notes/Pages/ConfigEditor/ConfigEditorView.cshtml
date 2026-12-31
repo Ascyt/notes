@@ -69,7 +69,7 @@
     <div id="editor" key="Enter"></div>
 </div>
 <partial name="/Features/Components/DocumentedProperties/_DocumentedProperties.cshtml"
-    model="new _DocumentedProperties { Schema = Model.Schema, Key = documentationKey }"/>
+    model="new _DocumentedProperties { Json = Model.Description, Key = documentationKey }"/>
 @if (Model.PhysicalPath is not null)
 {
     <p id="config-physical-path" class="small text-secondary mt-2 mb-0 text-break"><i

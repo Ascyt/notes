@@ -6,6 +6,9 @@ namespace Notes.Features.Keywords;
 /// <summary>The JSON schemas that the page of the keywords completes and checks against, put together from those of the parts.</summary>
 public sealed class KeywordsFileSchema(ConfigTexts texts)
 {
+    /// <summary>What the list of what can be in it is called.</summary>
+    public static string DescriptionOf(bool isFile) => isFile ? "keywords-file" : "keywords-directory";
+
     private string? _directory, _fileBody;
 
     /// <summary>For the <c>.keywords.json</c> of a directory.</summary>

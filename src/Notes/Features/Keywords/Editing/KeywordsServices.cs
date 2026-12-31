@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Notes.Features.Components.Assets;
+using Notes.Features.Components.DocumentedProperties;
+using Notes.Features.Configuration;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 
@@ -11,6 +13,11 @@ public static class KeywordsServices
     public static IServiceCollection AddKeywordsEditing(this IServiceCollection services)
     {
         services.TryAddSingleton<KeywordsDialogTexts>();
+        foreach (string part in KeywordsEditing.PartsOf(isFile: false))
+            _ = services.AddDescribedJson(KeywordsSchema.DescriptionOfPart(part), provider => KeywordsSchema.OfPart(part, provider.GetRequiredService<ConfigTexts>()));
+        _ = services
+            .AddDescribedJson(KeywordsFileSchema.DescriptionOf(isFile: false), provider => provider.GetRequiredService<KeywordsFileSchema>().Directory)
+            .AddDescribedJson(KeywordsFileSchema.DescriptionOf(isFile: true), provider => provider.GetRequiredService<KeywordsFileSchema>().FileBody);
         return services.AddSingleton<KeywordsPartChecks>()
             .AddSingleton<KeywordsEditing>()
             .AddComponentStyles(_KeywordsModal.Styles)
