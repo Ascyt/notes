@@ -27,26 +27,26 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
     /// <summary>What may be seen of each directory on the way is checked there.</summary>
     public AccessNeeded Needs => AccessNeeded.Known;
 
-    public Task<IActionResult> GetAsync(EntryRequest request)
+    public async Task<IActionResult> GetAsync(EntryRequest request)
     {
         string query = request.Value.Trim();
         // A query is a path of names, at most; anything longer can't lead anywhere a path could
         if (query.Length == 0 || Encoding.UTF8.GetByteCount(query) > limits.MaxPathBytes)
-            return Task.FromResult<IActionResult>(new BadRequestResult());
+            return new BadRequestResult();
 
         string startDirectory = Directory.Exists(request.PhysicalPath) ? request.PhysicalPath : locations.ParentOf(request.PhysicalPath)!;
-        RunnerResult result = resolver.Resolve(request.User, VirtualPathOf(startDirectory), query);
+        RunnerResult result = await resolver.ResolveAsync(request.User, VirtualPathOf(startDirectory), query);
         if (result.Redirect is { } redirect)
-            return Task.FromResult(AnswerOf(request, [ResultOf(request, redirect)], result.Matches));
+            return AnswerOf(request, [ResultOf(request, redirect)], result.Matches);
         if (result.VirtualPath is not { } found)
-            return Task.FromResult<IActionResult>(new NotFoundResult());
+            return new NotFoundResult();
 
         // Ending with .. or . (or listing an empty directory) nothing is matched: the directory it goes to is the one result
         RunnerResultEntry[] itself = result.Matches.Count == 0
             ? [new RunnerResultEntry(AddressOf(found), PathOf(found), CompletionOf(found, canGoInto: true), NameOf(found), NameOf(found),
                 EntryIcons.Directory, PasswordLocked: false)]
             : [];
-        return Task.FromResult(AnswerOf(request, itself, result.Matches));
+        return AnswerOf(request, itself, result.Matches);
     }
 
     /// <summary>What comes before the matches (a redirect, the directory itself), and as many of them as are listed.</summary>

@@ -60,7 +60,7 @@ What can't be shown as its type says is shown as a link: a directory, a PDF, a f
 | `Call @johndoe#phone:inplace` | The value [in place](#in-place), as if it were written there |
 
 - The value is shown as plain text, without its formatting. Several values of one field are shown with commas between them. In a [list](lists.md), a value that isn't Markdown is shown as it is written.
-- References in the value show there what they show in their own file, as plain text: with `phone:: @office#phone` in `john.md`, `@johndoe#phone` shows the phone of the office. So do those in a title that [`$title`](#something-about-the-entry) shows. Up to 5 values go through each other like this (an admin can change that, see [Limits](../administration/limits.md)); what is deeper, or goes round in a circle, stays as it is written. One that would put in more than a line is shown as a link is.
+- References in the value show there what they show in their own file, as plain text: with `phone:: @office#phone` in `john.md`, `@johndoe#phone` shows the phone of the office. So do those in a title, wherever it is shown: by [`$title`](#something-about-the-entry), in the [listing](../preferences/listing.md#titles), the runner, the suggestions and the title of the browser's tab. Up to 5 values go through each other like this (an admin can change that, see [Limits](../administration/limits.md)); what is deeper, or goes round in a circle, stays as it is written. One that would put in more than a line is shown as a link is.
 - What doesn't fit into a line stays as the reference is written: a value of several lines, or one with more than 255 characters. So do an empty field, and a heading (`./shop.md#prices`), which has no value.
 - The value is that of the file as it is saved.
 
@@ -70,7 +70,7 @@ What can't be shown as its type says is shown as a link: a directory, a PDF, a f
 
 | Written as | Shows | |
 |---|---|---|
-| `$title` | John Doe | What the [listing](../preferences/listing.md#titles) shows it as: its title, or its name if it has none. (The listing itself shows references in a title as they are written) |
+| `$title` | John Doe | What the [listing](../preferences/listing.md#titles) shows it as: its title, or its name if it has none. |
 | `$name` | john | Its name, without the extension of a file |
 | `$fileName` | john.md | Its name |
 | `$path` | /people/john.md | |

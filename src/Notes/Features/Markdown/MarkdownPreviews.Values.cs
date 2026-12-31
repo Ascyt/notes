@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Security.Claims;
 using Notes.Features.Lists;
 using Notes.Features.Markdown.Fields;
 using Notes.Features.Markdown.References;
 using Notes.Features.Markdown.Rendering;
+using Notes.Features.Markdown.Titles;
 
 namespace Notes.Features.Markdown;
 
@@ -12,25 +14,28 @@ public sealed partial class MarkdownPreviews
     /// <summary>How many values with references in them are put together for one text, with those inside of others.</summary>
     public const int MostValues = 1000;
 
+    /// <summary>How long the titles of one listing may take: it is waited for, and the runner asks again with every key.</summary>
+    public static readonly TimeSpan MostTimeForTitles = TimeSpan.FromSeconds(2);
+
     /// <summary>What a title is written as the field of, to be read as one. (No list says anything about it, as these aren't asked for a title.)</summary>
     private const string TitleField = "title";
 
     /// <summary>For <see cref="MarkdownRenderer.PlainValueOf"/>.</summary>
     private sealed record ValueKey(string SourceHash, string References, string Lists);
 
-    /// <summary>What was done of <see cref="MostValues"/> and <see cref="MostTime"/> for one text.</summary>
-    private sealed class ValuesDone
+    /// <summary>What was done of <see cref="MostValues"/> and the time there is, for one text or one listing.</summary>
+    private sealed class ValuesDone(TimeSpan mostTime)
     {
         private readonly long _started = Stopwatch.GetTimestamp();
         private int _count;
 
-        public bool MayDoAnother() => ++_count <= MostValues && Stopwatch.GetElapsedTime(_started) < MostTime;
+        public bool MayDoAnother() => ++_count <= MostValues && Stopwatch.GetElapsedTime(_started) < mostTime;
     }
 
     /// <summary>The values that something is inside of, from the outermost one in.</summary>
     private sealed record ValuesAround(IReadOnlyList<(string PhysicalPath, string? Field)> Values, ValuesDone Done)
     {
-        public ValuesAround() : this([], new ValuesDone())
+        public ValuesAround(TimeSpan? mostTime = null) : this([], new ValuesDone(mostTime ?? MostTime))
         {
         }
 
@@ -46,6 +51,23 @@ public sealed partial class MarkdownPreviews
     /// </summary>
     /// <param name="page">The page that the value is shown on.</param>
     public Task<string?> ShownAsync(ReferenceValue value, MarkdownPage page) => ShownAsync(value, page, new ValuesAround());
+
+    /// <summary>The titles of files as the reader is shown them, in the same order. (Use <see cref="Titles.ShownTitles"/>.)</summary>
+    public async Task<IReadOnlyList<string>> TitlesAsync(IReadOnlyList<(string Title, WrittenValue Written)> titles, ClaimsPrincipal reader)
+    {
+        ValuesAround around = new(MostTimeForTitles); // (of all of them together: a listing has many)
+        List<string> shown = [];
+        foreach ((string title, WrittenValue written) in titles)
+            shown.Add(await ShownAsync(new ReferenceValue(title, written), new MarkdownPage(written.PhysicalPath, reader, ""), around) ?? title);
+        return shown;
+    }
+
+    /// <summary>The title of a text as its page shows it, or null if it has none. In an earlier state it is as it is written.</summary>
+    public async Task<string?> TitleOfAsync(string markdown, MarkdownPage page)
+        => MarkdownTitles.Read(markdown) is not { } title ? null
+            : page.IsEarlierState || title.Written is null ? title.Text
+            : await ShownAsync(new ReferenceValue(title.Text, new WrittenValue(page.PhysicalPath, null, [title.Written], () => FieldValue.AllIn(markdown))), page)
+                ?? title.Text;
 
     private async Task<string?> ShownAsync(ReferenceValue value, MarkdownPage page, ValuesAround around)
     {

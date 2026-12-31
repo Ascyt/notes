@@ -68,6 +68,7 @@ public sealed class IndexModel(Config config,
     Features.Configuration.FolderConfigStore configs,
     SelectionStatusReader selectionStatus,
     Features.Listing.ListingArranger arranger,
+    Features.Markdown.Titles.ShownTitles shownTitles,
     Features.Preferences.Resolution.EntryOptions entryOptions,
     Features.Preferences.Editing.PreferencesHandler preferencesHandler,
     ListDefinitionHandler listDefinitionHandler,
@@ -259,7 +260,7 @@ public sealed class IndexModel(Config config,
         if (asksForPreferences)
         {
             SetPageOptions(PhysicalPath);
-            Preferences = preferencesHandler.CreateView(HttpContext, VirtualPath, PhysicalPath);
+            Preferences = await preferencesHandler.CreateViewAsync(HttpContext, VirtualPath, PhysicalPath);
             return Page();
         }
 
@@ -350,6 +351,7 @@ public sealed class IndexModel(Config config,
                 Unzipper = unzipper,
                 Configs = configs,
                 Arranger = arranger,
+                Titles = shownTitles,
                 IsAdmin = tree.CanManageConfiguration(User),
                 ConfigAccess = tree.GetConfigAccess(User, PhysicalPath),
                 KeywordsAccess = tree.GetKeywordsAccess(User, PhysicalPath),
@@ -371,7 +373,7 @@ public sealed class IndexModel(Config config,
                     : 0,
                 MayHaveRecentlyOpened = userId is not null && recentlyOpened.MayHaveSome(userId, VirtualPath)
             };
-            Directory.Init();
+            await Directory.InitAsync();
             if (access.CanRead && Directory.ListDefinition.Definition is { } definition)
             {
                 Directory.ItemTable = await itemTables.OfAsync(definition, Directory.Items.Where(item => item.CanOpen).Select(item => item.Path), User,

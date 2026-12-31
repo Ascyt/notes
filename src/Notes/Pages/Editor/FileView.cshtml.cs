@@ -189,7 +189,7 @@ public class FileView : PageModel
     public bool CanEdit => CanWrite && Translation is null;
 
     /// <summary>The title of a markdown file (its first top-level heading), which the listing shows in place of its name, or null.</summary>
-    public string? Title => IsMarkdown ? MarkdownTitles.Of(Contents) : null;
+    public string? Title { get; private set; }
 
     /// <summary>The host the page is served from, which links in the rendered markdown lead to without opening a new tab.</summary>
     public string SiteHost { get; init; } = "";
@@ -233,6 +233,8 @@ public class FileView : PageModel
         if (IsMarkdown && CanWrite && !TranslationRequested)
             ItemProblems = CheckItem?.Invoke(Contents);
         MarkdownPage page = new(PhysicalPath, user, SiteHost, RawBytesQuery, ShowsEarlierState);
+        if (IsMarkdown)
+            Title = await previews.TitleOfAsync(Contents, page);
         if (ShowsPreview)
             Preview = await previews.RenderAsync(Contents, page);
         else if (IsMarkdown && TranslationRequested)

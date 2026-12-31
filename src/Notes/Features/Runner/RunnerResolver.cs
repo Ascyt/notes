@@ -3,6 +3,7 @@ using Notes.Features.Auth;
 using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Listing;
+using Notes.Features.Markdown.Titles;
 using Notes.Features.OwnFiles;
 using Notes.Features.Passwords;
 using Notes.Features.Redirects;
@@ -30,13 +31,13 @@ public sealed record RunnerResult(string? VirtualPath, IReadOnlyList<RunnerCandi
 /// (docs/preferences/redirects.md, In the runner).
 /// </summary>
 public sealed class RunnerResolver(EntryLocations locations, IPathService path, AccessTree tree, PasswordLocks passwords,
-    ArchivedFolders archives, ListingArranger arranger, RedirectListing redirects)
+    ArchivedFolders archives, ListingArranger arranger, ShownTitles titles, RedirectListing redirects)
 {
     /// <summary>Hidden and system entries are entries like any other (as in the listing).</summary>
     private static readonly EnumerationOptions ListOptions = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
     /// <param name="startVirtualPath">The directory the query starts from, unless it starts with <c>/</c> (<c>""</c> for the root).</param>
-    public RunnerResult Resolve(ClaimsPrincipal user, string startVirtualPath, string query)
+    public async Task<RunnerResult> ResolveAsync(ClaimsPrincipal user, string startVirtualPath, string query)
     {
         string[] parts = query.Split('/', StringSplitOptions.RemoveEmptyEntries);
         string current = query.StartsWith('/') ? "" : startVirtualPath;
@@ -61,7 +62,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
                 continue;
             }
 
-            if (CandidatesIn(user, current, isLast) is not { } candidates)
+            if (await CandidatesInAsync(user, current, isLast) is not { } candidates)
                 return RunnerResult.Nowhere;
             // A whole short name comes before every entry. Before the last part it leads on only to a directory that can be gone into.
             RedirectLink? redirect = redirects.Find(user, path.ToPhysicalPath(current)!, current, part);
@@ -82,7 +83,7 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             current = matches[0].VirtualPath;
         }
 
-        if (!listsContents || CandidatesIn(user, current, withPasswordLocked: true) is not { } contents)
+        if (!listsContents || await CandidatesInAsync(user, current, withPasswordLocked: true) is not { } contents)
             return RunnerResult.Nowhere;
         // An empty directory: it is where it goes, as for ".."
         return contents.Count == 0 ? new RunnerResult(current, []) : new RunnerResult(contents[0].VirtualPath, contents);
@@ -94,14 +95,14 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
            && archives.ArchiveStateOf(physicalPath) is null or ArchiveState.Unzipped;
 
     /// <summary>What is in the directory that the user may open, as the listing shows it and in its order; nothing if they can't go into it.</summary>
-    public IReadOnlyList<RunnerCandidate> OpenableIn(ClaimsPrincipal user, string virtualDirectory)
-        => CanGoInto(user, virtualDirectory) ? CandidatesIn(user, virtualDirectory, withPasswordLocked: false) ?? [] : [];
+    public async Task<IReadOnlyList<RunnerCandidate>> OpenableInAsync(ClaimsPrincipal user, string virtualDirectory)
+        => CanGoInto(user, virtualDirectory) ? await CandidatesInAsync(user, virtualDirectory, withPasswordLocked: false) ?? [] : [];
 
     /// <summary>
     /// The entries of the directory the user may go to, as the listing shows them (directories, lists, files, media, each in the order of the listing,
     /// the pinned first, see <see cref="ListingArranger"/>), by their titles, or null if they may not see what is in it. An entry a password locks only where <paramref name="withPasswordLocked"/>.
     /// </summary>
-    private List<RunnerCandidate>? CandidatesIn(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
+    private async Task<List<RunnerCandidate>?> CandidatesInAsync(ClaimsPrincipal user, string virtualDirectory, bool withPasswordLocked)
     {
         if (path.ToPhysicalPath(virtualDirectory) is not { } physicalDirectory || !Directory.Exists(physicalDirectory)
             || !tree.GetAccess(user, physicalDirectory, isDirectory: true).CanRead)
@@ -135,10 +136,14 @@ public sealed class RunnerResolver(EntryLocations locations, IPathService path, 
             found.Add((candidate, look, child.Entry));
         }
 
+        IReadOnlyList<(RunnerCandidate Candidate, ListedLook Look, FileSystemInfo Info)> shown = await titles.InAsync(found, user,
+            entry => entry.Info.FullName, entry => entry.Candidate.Title,
+            (entry, title) => entry with { Candidate = entry.Candidate with { Title = title } });
+
         // Each kind in the order of the listing, the pinned first
         ListingOrder order = arranger.OrderOf(user, physicalDirectory);
         return [.. Enum.GetValues<RunnerEntryGroup>().SelectMany(group => ListingArranger.PinnedFirst(
-            found.Where(entry => entry.Candidate.Group == group), entry => entry.Look.Pinned,
+            shown.Where(entry => entry.Candidate.Group == group), entry => entry.Look.Pinned,
             entry => arranger.WithValue(new OrderedEntry(entry.Candidate.Name, entry.Candidate.ShownName, entry.Candidate.IsDirectory,
                 !entry.Candidate.PasswordLocked, entry.Info), entry.Info.FullName, order),
             order).Select(entry => entry.Candidate))];

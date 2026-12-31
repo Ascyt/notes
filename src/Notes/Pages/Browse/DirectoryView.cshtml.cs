@@ -125,6 +125,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The titles, pins and order of the entries, for the directory as it is now.</summary>
     public ListingArranger? Arranger { get; init; }
 
+    /// <summary>What the references in the titles show, for the directory as it is now.</summary>
+    public ShownTitles? Titles { get; init; }
+
     /// <summary>
     /// The order of the listing. For an earlier state it is the directory's as it is now, by what the history knows of its entries: their
     /// names, and their types.
@@ -320,11 +323,20 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
         return entry.UnzipError is { } error ? file with { UnzipError = error } : file;
     }
 
-    public void Init()
+    public async Task InitAsync()
     {
         if (!CanBrowse)
             return;
 
+        (ChildEntry[] children, ListedEntry[] directories, ListedEntry[] files) = FindEntries();
+        if (Titles is not null)
+            files = [.. await Titles.InAsync(files, Viewer, file => file.Path, file => file.Title, (file, title) => file with { Title = title })];
+        Init(children, directories, files);
+    }
+
+    /// <summary>What is in the directory, and the entries of it that are shown.</summary>
+    private (ChildEntry[] Children, ListedEntry[] Directories, ListedEntry[] Files) FindEntries()
+    {
         // Every entry asks about the same folders: read their configuration once, not once per entry
         using IDisposable scope = ConfigReadScope.Begin();
 
@@ -379,13 +391,19 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
             .Select(child => child.Entry.FullName)
             .Select(ToListed(isDirectory: false))];
         HasUnlisted = directories.Any(HasHidden) || files.Any(HasHidden);
+        return (children, [.. directories.Where(IsShown)], [.. files.Where(IsShown)]);
+    }
+
+    private void Init(ChildEntry[] children, ListedEntry[] directories, ListedEntry[] files)
+    {
+        using IDisposable scope = ConfigReadScope.Begin();
 
         // Ordered by what the disk knows of them, which the listing read anyway
         Dictionary<string, FileSystemInfo> infos = new(StringComparer.OrdinalIgnoreCase);
         foreach (ChildEntry child in children)
             _ = infos.TryAdd(child.Entry.FullName, child.Entry);
         Order = Arranger?.OrderOf(Viewer, PhysicalPath) ?? ListingOrder.Default;
-        Arrange([.. directories.Where(IsShown)], [.. files.Where(IsShown)], infos.GetValueOrDefault);
+        Arrange(directories, files, infos.GetValueOrDefault);
 
         if (IsRoot)
             DeleteDeniedReason = "The root directory can't be deleted.";
@@ -397,7 +415,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
 
         CreateDeniedReason = tree.CreateDeniedReason(Viewer, PhysicalPath);
         // (Only by what the user sees: that there are others is not said. An archive that is still to be unzipped won't stay a file.)
-        HasUnencryptedFiles = !IsReadOnly && files.Any(file => file.UnzipProgress is null && IsShown(file))
+        HasUnencryptedFiles = !IsReadOnly && files.Any(file => file.UnzipProgress is null)
                               && Archives?.LeavesFilesUnencrypted(PhysicalPath) == true;
     }
 

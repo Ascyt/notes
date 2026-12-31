@@ -39,7 +39,7 @@ public sealed class RecentlyOpenedFragment(RecentlyOpenedEntries entries) : IEnt
 
     public string Name => FragmentName;
 
-    public FragmentView? ViewFor(EntryRequest request)
+    public async Task<FragmentView?> ViewForAsync(EntryRequest request)
     {
         IQueryCollection query = request.Request.Query;
         if (SelectionHandler.UserIdOf(request.User) is not { } userId || !Directory.Exists(request.PhysicalPath)
@@ -49,7 +49,7 @@ public sealed class RecentlyOpenedFragment(RecentlyOpenedEntries entries) : IEnt
         return new FragmentView("/Features/RecentlyOpened/_RecentlyOpened.cshtml", new _RecentlyOpened
         {
             MaxEntries = max,
-            Entries = [.. entries.Of(request.User, userId, request.PhysicalPath, tab).Take(max)]
+            Entries = await entries.ShownAsync(request.User, userId, request.PhysicalPath, tab, max)
         });
     }
 }

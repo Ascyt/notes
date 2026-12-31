@@ -26,7 +26,7 @@ public sealed record RecentEntry(string Address, string Path, string Folder, str
 /// Recently opened.
 /// </summary>
 public sealed class RecentlyOpenedEntries(TabSessions sessions, IPathService paths, AccessTree tree, FolderConfigStore configs,
-    ListingArranger arranger, PasswordLocks locks)
+    ListingArranger arranger, ShownTitles titles, PasswordLocks locks)
 {
     /// <summary>
     /// Whether there may be any for the directory (its virtual path): only what the user's tabs showed is looked at, not the disk, so that a
@@ -54,6 +54,14 @@ public sealed class RecentlyOpenedEntries(TabSessions sessions, IPathService pat
             .OfType<RecentEntry>()
             .Take(OptionSettings.MaxRecentlyOpened)
             .ToList();
+    }
+
+    /// <summary>The first of them with their names as they are shown, for the page. Asked in the request of the user.</summary>
+    public async Task<IReadOnlyList<RecentEntry>> ShownAsync(ClaimsPrincipal user, string userId, string directory, Guid? exceptTab, int max)
+    {
+        string prefix = PrefixOf(paths.ToVirtualPath(directory));
+        return await titles.InAsync([.. Of(user, userId, directory, exceptTab).Take(max)], user, entry => paths.ToPhysicalPath(prefix + entry.Path) ?? "",
+            entry => entry.HasEditor ? entry.ShownName : null, (entry, title) => entry with { ShownName = title });
     }
 
     // (The root's virtual path is ".", or "" as an address has it)

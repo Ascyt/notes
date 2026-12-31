@@ -22,6 +22,8 @@ An entry is shown by the first of these it has:
 2. inferred: for a Markdown file, the text of its first `# Heading` (as now, see [Browsing](../usage/browsing.md#directories));
 3. its name.
 
+[References](../usage/references.md) in the heading of a Markdown file show there what they show in the file, as plain text: with `# Call @johndoe`, the entry is listed as "Call John Doe" where the keyword shows that. They are those of whoever looks: what a reader can't open stays as it is written, so the same entry may have another title for someone else. A `title` that is set is always the text it is.
+
 Directories and files of any kind may have a title. It is shown in the listing and the media grid, in the runner (which also finds the entry by it), and in the title of the browser's tab. Hovering it shows the name; holding Right Ctrl shows the names in place of the titles. The address, the breadcrumb and the order by `name` stay those of the name.
 
 An entry the user may not read is shown by its name only, whatever its title is: a title, set or from a Markdown file, is more than the name and kind (see the [security specification](../development/security-specification.md#what-a-user-may-learn)).
@@ -54,7 +56,7 @@ The card of the selection [pins and unpins](../usage/organizing.md#pinning) entr
 | `by` | Orders by |
 |---|---|
 | `name` | The name (the default) |
-| `title` | What is shown: the title (set, or of the Markdown file), or the name |
+| `title` | What is shown: the title (set, or of the Markdown file, with what its references show), or the name |
 | `modified` | When it was last changed |
 | `created` | When it was made (where the file system doesn't know, when it was last changed; on Linux, saving a file in the app counts as making it) |
 | `size` | The size of a file. Directories, which have no size of their own (it would mean adding up all that is in them), by their name |

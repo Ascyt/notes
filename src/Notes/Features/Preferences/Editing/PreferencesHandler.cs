@@ -24,7 +24,7 @@ namespace Notes.Features.Preferences.Editing;
 /// only a logged-in user saves, and only into their own preferences.
 /// </remarks>
 public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver resolver, UserPreferencesStore store,
-    AccessTree tree, MarkdownFileIndex titles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config,
+    AccessTree tree, MarkdownFileIndex titles, ShownTitles shownTitles, PreferencesTexts texts, PreferencesViewTexts viewTexts, Config config,
     Redirects.RedirectChecks redirectChecks)
     : IEntryPostAction
 {
@@ -38,7 +38,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
     public string Parameter => PreferencesParameter;
     public AccessNeeded Needs => AccessNeeded.Known;
 
-    public PreferencesView CreateView(HttpContext context, string virtualPath, string physicalPath)
+    public async Task<PreferencesView> CreateViewAsync(HttpContext context, string virtualPath, string physicalPath)
     {
         bool isDirectory = Directory.Exists(physicalPath);
         string? userId = UserIdOf(context.User);
@@ -72,7 +72,7 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
                 LocalSchema: OptionsSchema.Of(OptionsPlace.Local, texts, viewTexts.LocalLayer),
                 EntryPath: "/" + virtualPath,
                 Paths: [.. resolver.PathsOf(physicalPath, isDirectory).Select(path => "/" + path)],
-                Applies: AppliesTo(context.User, physicalPath, isDirectory))
+                Applies: await AppliesToAsync(context.User, physicalPath, isDirectory))
         };
     }
 
@@ -113,17 +113,17 @@ public sealed class PreferencesHandler(EntryOptions entryOptions, OptionResolver
         if (store.SetEntry(userId, request.VirtualPath, block) is { Count: > 0 } notSaved)
             return Failed(StatusCodes.Status409Conflict, string.Join("\n", notSaved));
 
-        return new JsonResult(new { text = TextOf(block), applies = AppliesTo(context.User, request.PhysicalPath, isDirectory) });
+        return new JsonResult(new { text = TextOf(block), applies = await AppliesToAsync(context.User, request.PhysicalPath, isDirectory) });
     }
 
     /// <summary>Every option as it applies to the entry for the user, as the server decides it.</summary>
-    private AppliedOptions AppliesTo(ClaimsPrincipal user, string physicalPath, bool isDirectory)
+    private async Task<AppliedOptions> AppliesToAsync(ClaimsPrincipal user, string physicalPath, bool isDirectory)
     {
         ResolvedOptions resolved = entryOptions.For(user, physicalPath, isDirectory);
         // Which directory's configuration sets a value is about how the site is set up: for admins only
         bool isAdmin = tree.CanManageConfiguration(user);
         // A title is what is in the file: only for those who may read it, as the listing has it
-        string? title = !isDirectory && tree.CanOpen(user, physicalPath) ? titles.TitleOf(physicalPath) : null;
+        string? title = !isDirectory && tree.CanOpen(user, physicalPath) ? await shownTitles.OfAsync(physicalPath, titles.TitleOf(physicalPath), user) : null;
 
         List<AppliedSetting> settings = [];
         foreach (OptionSetting setting in OptionSettings.All)

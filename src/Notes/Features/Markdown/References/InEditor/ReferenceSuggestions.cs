@@ -28,7 +28,7 @@ public sealed record SuggestedReferences(IReadOnlyList<ReferenceSuggestion> Sugg
 /// </summary>
 /// <remarks>Asked in the request of the user, as <see cref="ReferenceResolver"/> is.</remarks>
 public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceValues values, KeywordIndex keywords, RunnerResolver runner,
-    MarkdownPreviews previews, LiveDocuments documents, IPathService paths, EntryLocations locations, AccessTree tree, ListingArranger listing)
+    MarkdownPreviews previews, LiveDocuments documents, IPathService paths, EntryLocations locations, AccessTree tree, ListingArranger listing, ShownTitles titles)
 {
     public const int MostSuggestions = 1000;
 
@@ -66,7 +66,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         if (hash > 0 && TargetOf(typed, typed.Text[..hash]) is { } sectioned)
             return new SuggestedReferences(await SectionsOfAsync(typed, sectioned, start + hash));
 
-        SuggestedReferences entries = IsPath(typed.Text) ? EntriesFor(typed, nameStart) : KeywordsFor(typed);
+        SuggestedReferences entries = IsPath(typed.Text) ? await EntriesForAsync(typed, nameStart) : await KeywordsForAsync(typed);
         return dollar > nameStart && TargetOf(typed, typed.Text[..dollar]) is { } described
             ? entries with { Suggestions = [.. await VariablesOfAsync(typed, described, start + dollar), .. entries.Suggestions] } : entries;
     }
@@ -131,12 +131,12 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
             && EntryReference.LengthWithoutPunctuation(section) == section.Length;
 
     /// <summary>What is in the directory that is written.</summary>
-    private SuggestedReferences EntriesFor(Typed typed, int nameStart)
+    private async Task<SuggestedReferences> EntriesForAsync(Typed typed, int nameStart)
     {
         if (EntryReference.NamesOf(typed.Text[..nameStart], typed.File.Directory) is not { } names)
             return None;
         string name = typed.Text[nameStart..], decoded = Uri.UnescapeDataString(name);
-        List<ReferenceSuggestion> found = [.. runner.OpenableIn(typed.Page.Reader, string.Join('/', names))
+        List<ReferenceSuggestion> found = [.. (await runner.OpenableInAsync(typed.Page.Reader, string.Join('/', names)))
             .Where(entry => Has(entry.Name, decoded) || Has(entry.Title, decoded))
             .Select(entry => new ReferenceSuggestion(typed.TextStart + nameStart, EntryReference.WrittenNameOf(entry.Name) + (entry.IsDirectory ? "/" : ""),
                 entry.IsDirectory ? SuggestionKind.Directory : SuggestionKind.File, entry.Title)).Take(MostSuggestions + 1)];
@@ -144,7 +144,7 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
     }
 
     /// <summary>The keywords that count in the file and have what is typed in them, or in the title of their entry.</summary>
-    private SuggestedReferences KeywordsFor(Typed typed)
+    private async Task<SuggestedReferences> KeywordsForAsync(Typed typed)
     {
         List<ReferenceSuggestion> found = [];
         int lookedUp = 0;
@@ -156,9 +156,12 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         {
             // (All at once: each directory is read only once)
             IReadOnlyList<FileSystemInfo?> entries = paths.FindEntries([.. some.Select(same => same[0].VirtualPath)]);
-            foreach ((IReadOnlyList<EntryKeyword> same, FileSystemInfo? entry) in some.Zip(entries))
-                if (SuggestionOf(typed, same, entry) is { } suggestion)
-                    found.Add(suggestion);
+            List<UsableKeyword> openable = [.. some.Zip(entries).Select(pair => IfUsable(typed, pair.First, pair.Second)).OfType<UsableKeyword>()];
+            found.AddRange((await titles.InAsync(openable, typed.Page.Reader, keyword => keyword.Entry.FullName, keyword => keyword.Title,
+                    (keyword, title) => keyword with { Title = title }))
+                .Where(keyword => Has(keyword.Name, typed.Text) || Has(keyword.Title, typed.Text))
+                .Select(keyword => new ReferenceSuggestion(keyword.NeedsBrackets ? 0 : typed.TextStart, keyword.NeedsBrackets ? $"<{keyword.Name}>" : keyword.Name,
+                    SuggestionKind.Keyword, keyword.Title ?? "/" + locations.ToVirtualPath(keyword.Entry.FullName))));
             lookedUp += some.Length;
             if (found.Count > MostSuggestions || lookedUp >= MostLookedUp)
                 break;
@@ -166,9 +169,12 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         return AtMost(found) with { IsIncomplete = found.Count > MostSuggestions || lookedUp >= MostLookedUp };
     }
 
+    /// <summary>A keyword that means an entry which the user may open.</summary>
+    private sealed record UsableKeyword(string Name, bool NeedsBrackets, FileSystemInfo Entry, string? Title);
+
     /// <param name="same">The keywords of the same name.</param>
     /// <param name="first">The entry of the first of them.</param>
-    private ReferenceSuggestion? SuggestionOf(Typed typed, IReadOnlyList<EntryKeyword> same, FileSystemInfo? first)
+    private UsableKeyword? IfUsable(Typed typed, IReadOnlyList<EntryKeyword> same, FileSystemInfo? first)
     {
         bool needsBrackets = !typed.IsInBrackets && same.All(keyword => keyword.RequireExplicitTag);
         if (needsBrackets && typed.IsInLink)
@@ -184,10 +190,8 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
         if (entry is null || !tree.CanOpen(typed.Page.Reader, entry) || !tree.IsReachedFrom(typed.Page.Reader, entry.FullName, locations.Root.PhysicalPath))
             return null;
 
-        string? title = listing.LookOf(typed.Page.Reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title;
-        return !Has(same[0].Name, typed.Text) && !Has(title, typed.Text) ? null
-            : new ReferenceSuggestion(needsBrackets ? 0 : typed.TextStart, needsBrackets ? $"<{same[0].Name}>" : same[0].Name, SuggestionKind.Keyword,
-                title ?? "/" + locations.ToVirtualPath(entry.FullName));
+        return new UsableKeyword(same[0].Name, needsBrackets, entry,
+            listing.LookOf(typed.Page.Reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title);
     }
 
     private static bool Has(string? text, string typed) => text?.Contains(typed, StringComparison.OrdinalIgnoreCase) == true;
