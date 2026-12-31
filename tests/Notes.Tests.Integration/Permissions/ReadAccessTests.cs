@@ -90,9 +90,9 @@ public sealed class ReadAccessTests(NotesAppFactory app) : IntegrationTest(app)
         string body = await BodyOf(response);
 
         // Listed, locked, not linked, not selectable
-        // Each with the reason as its tooltip, and a box that can't be ticked
-        Assert.Matches(@"<tr data-locked-entry=""closed"" title=""[^""]+"">\s*<td[^>]*><input[^>]*disabled", body);
-        Assert.Matches(@"<tr data-locked-entry=""locked.md"" title=""[^""]+"">\s*<td[^>]*><input[^>]*disabled", body);
+        // Each with the reason as its tooltip and for a toast, and a box that can't be ticked
+        Assert.Matches(@"<tr data-locked-entry=""closed"" title=""[^""]+"" data-disabled-reason=""[^""]+"">\s*<td[^>]*><input[^>]*disabled", body);
+        Assert.Matches(@"<tr data-locked-entry=""locked.md"" title=""[^""]+"" data-disabled-reason=""[^""]+"">\s*<td[^>]*><input[^>]*disabled", body);
         Assert.DoesNotContain("href=\"/mixed/closed\"", body);
         Assert.DoesNotContain("href=\"/mixed/locked.md\"", body);
         Assert.DoesNotContain("data-path=\"mixed/closed\"", body);

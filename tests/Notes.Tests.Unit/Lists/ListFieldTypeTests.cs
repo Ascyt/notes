@@ -37,7 +37,7 @@ public sealed class ListFieldTypeTests
     [InlineData("reference", "./rex.md")]
     [InlineData("reference", "/dogs/rex%20the%20dog.md#food:inplace")]
     [InlineData("reference", "@rex")]
-    [InlineData("reference", "#rex#food")]
+    [InlineData("reference", "@rex#food")]
     [InlineData("reference", "< @rex:link >")]
     public void A_value_of_the_type(string type, string value) => Assert.Null(Field(type).MisfitOf(Value(value)));
 
@@ -70,6 +70,7 @@ public sealed class ListFieldTypeTests
     [InlineData("DateTime", "2026-12-13 10:42")]
     [InlineData("DateTime", "2026-12-13T10:42+01:00")]
     [InlineData("reference", "Rex the dog")]
+    [InlineData("reference", "#rex#food")] // (no keyword starts with #)
     [InlineData("reference", "./rex.md, ./tom.md")]
     [InlineData("reference", "./rex.md.")]
     [InlineData("reference", "[Rex](./rex.md)")]
