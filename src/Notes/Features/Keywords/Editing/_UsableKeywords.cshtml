@@ -1,39 +1,24 @@
+@using Notes.Features.Keywords.Editing
 @model Notes.Features.Keywords.Editing._UsableKeywords
-@inject Notes.Features.Keywords.Editing.KeywordsDialogTexts Texts
+@inject KeywordsDialogTexts Texts
 
 @* What is in the fold of the dialog, once it is opened *@
 <div data-usable-keywords>
-    @if (Model.Keywords.Count == 0)
+    @if (Model.Root.Count == 0)
     {
         <p class="text-secondary mt-2 mb-0">@Texts.NoUsableKeywords(Model.IsFile)</p>
     }
     else
     {
-        <div class="table-responsive">
-            <table class="table table-sm mt-2 mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">@Texts.UsableWritten</th>
-                        <th scope="col">@Texts.UsableShownAs</th>
-                        <th scope="col">@Texts.UsableEntry</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (Notes.Features.Keywords.Editing.ListedKeyword keyword in Model.Keywords)
-                    {
-                        <tr>
-                            <td><code>@keyword.Written</code>@if (keyword.OnlyCountsInBrackets)
-                                {<div class="text-secondary">@Texts.OnlyInBrackets</div>}</td>
-                            <td>@Texts.ShownAs(keyword.ShownAs, keyword.ShownText)</td>
-                            <td><a href="@keyword.Address">@keyword.EntryName</a></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="usable-keyword text-secondary mt-2" data-head>
+            <span>@Texts.UsableWritten</span>
+            <span>@Texts.UsableShownAs</span>
+            <span>@Texts.UsableEntry</span>
         </div>
+        <partial name="/Features/Keywords/Editing/_UsableKeywordDirectory.cshtml" model="new _UsableKeywordDirectory(Model.Root, Model.AreOpen)"/>
         @if (Model.IsIncomplete)
         {
-            <p class="text-secondary mt-2 mb-0">@Texts.MoreUsableKeywords(Model.Keywords.Count)</p>
+            <p class="text-secondary mt-2 mb-0">@Texts.MoreUsableKeywords(Model.Root.Count)</p>
         }
     }
 </div>

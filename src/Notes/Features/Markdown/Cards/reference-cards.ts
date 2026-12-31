@@ -1,5 +1,6 @@
 // The card of a reference to another entry (docs/usage/references.md, The card): pointing at it shows what is in the entry (GET ?card), next to
-// the mouse. It is only to look at: nothing in it can be clicked or focused, and it goes away with the mouse.
+// the mouse. It is only to look at: nothing in it can be clicked or focused, and it goes away with the mouse. Links outside of a rendered file
+// have it with data-card, also those that come into the page later (the list of usable keywords, _UsableKeywordDirectory.cshtml).
 (function () {
     const DELAY_MS = 150; // resting on the reference, so that moving over a text doesn't make cards flash up
     const KEPT_MS = 30_000; // how long what was loaded is shown again without asking
@@ -8,7 +9,7 @@
     const FINGER_GAP_PX = 28; // (a finger covers more than the tip of the mouse)
     const FOCUS_GAP_PX = 6;
 
-    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list
+    const LINKS = '[data-rendered-markdown] a.reference, a[data-card]'; // (in the file, or the table of a list)
     const texts = textsOf('markdown-texts');
 
     /** What the card stands next to: a point (the mouse, a finger), or the reference itself. */
@@ -17,7 +18,7 @@
 
     let opened: { link: HTMLAnchorElement; by: OpenedBy; anchor: Anchor; card: HTMLElement | null; timer: number } | null = null;
 
-    const referenceOf = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLAnchorElement>('[data-rendered-markdown] a.reference') : null;
+    const referenceOf = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLAnchorElement>(LINKS) : null;
     const pointAt = (e: MouseEvent, gap: number): Anchor => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, gap });
 
     function aroundLink(link: HTMLElement): Anchor {
@@ -70,6 +71,7 @@
         const card = document.createElement('div');
         card.id = 'reference-card';
         card.className = 'markdown-body';
+        card.classList.toggle('is-over-dialog', link.closest('.modal') !== null);
         card.inert = true;
         if (html === null) {
             const message = document.createElement('p');
@@ -135,7 +137,7 @@
             if (opened === opening)
                 place();
         }, by === 'touch' ? 0 : DELAY_MS);
-        removed.observe(preview, { childList: true, subtree: true });
+        removed.observe(link.closest('[data-rendered-markdown], .modal') ?? document.body, { childList: true, subtree: true });
     }
 
     function close(): void {
@@ -150,17 +152,17 @@
 
     // ---- The mouse (or a pen that hovers)
 
-    preview.addEventListener('pointerover', function (e) {
+    document.addEventListener('pointerover', function (e) {
         const link = referenceOf(e.target);
         if (link && e.pointerType !== 'touch' && e.buttons === 0 && !(opened?.link === link && opened.by === 'mouse'))
             open(link, 'mouse', pointAt(e, MOUSE_GAP_PX));
     });
-    preview.addEventListener('pointerout', function (e) {
+    document.addEventListener('pointerout', function (e) {
         const link = referenceOf(e.target);
         if (link && opened?.link === link && opened.by === 'mouse' && !link.contains(e.relatedTarget as Node | null))
             close();
     });
-    preview.addEventListener('pointermove', function (e) {
+    document.addEventListener('pointermove', function (e) {
         if (opened?.by !== 'mouse')
             return;
         opened.anchor = pointAt(e, MOUSE_GAP_PX);
@@ -169,12 +171,12 @@
 
     // ---- The keyboard
 
-    preview.addEventListener('focusin', function (e) {
+    document.addEventListener('focusin', function (e) {
         const link = referenceOf(e.target);
         if (link?.matches(':focus-visible'))
             open(link, 'focus', aroundLink(link));
     });
-    preview.addEventListener('focusout', () => opened?.by === 'focus' && close());
+    document.addEventListener('focusout', () => opened?.by === 'focus' && close());
     window.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || !opened?.card)
             return;
@@ -208,9 +210,10 @@
             place();
         } else if (opened?.by === 'touch')
             close();
-    }, { passive: true });
+    }, { passive: true, capture: true }); // (also of a dialog, whose scrolling only it is told of)
     window.addEventListener('resize', close);
     window.addEventListener('blur', close);
     window.addEventListener('pagehide', close);
     document.addEventListener('show.bs.modal', close); // (the peek, by Shift and a click or by holding a finger)
+    document.addEventListener('hide.bs.modal', close); // (the dialog that the link is in)
 })();

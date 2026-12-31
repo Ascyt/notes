@@ -1,0 +1,28 @@
+@using Notes.Features.Keywords.Editing
+@model Notes.Features.Keywords.Editing._UsableKeywordDirectory
+@inject KeywordsDialogTexts Texts
+
+@* The directories in it, each a fold with this view again, and then the keywords of its own entries *@
+<ul class="usable-keywords list-unstyled mb-0">
+    @foreach (KeywordDirectory directory in Model.Directory.Directories)
+    {
+        <li>
+            <details open="@Model.IsOpen" data-directory="@directory.Name">
+                <summary><i class="@Notes.Pages.Browse.EntryIcons.Directory"></i> @directory.Name <span class="text-secondary">@directory.Count</span></summary>
+                <partial name="/Features/Keywords/Editing/_UsableKeywordDirectory.cshtml" model="new _UsableKeywordDirectory(directory, Model.IsOpen)"/>
+            </details>
+        </li>
+    }
+    @foreach (ListedKeyword keyword in Model.Directory.Keywords)
+    {
+        <li class="usable-keyword">
+            <span><code>@keyword.Written</code>@if (keyword.OnlyCountsInBrackets)
+                {<span class="d-block text-secondary">@Texts.OnlyInBrackets</span>}</span>
+            <span>@Texts.ShownAs(keyword.ShownAs, keyword.ShownText)</span>
+            <span>@if (keyword.HasCard)
+                {<a href="@keyword.Address" data-card>@keyword.EntryName</a>}
+                else
+                {<a href="@keyword.Address">@keyword.EntryName</a>}</span>
+        </li>
+    }
+</ul>

@@ -26,3 +26,32 @@
 .keywords-problem {
   white-space: pre-line;
 }
+
+// The usable keywords, in folds by directory. What is right of the keyword is as wide in each fold, so that it is in line however far in it is
+.usable-keyword {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem 14rem;
+  gap: 0 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--bs-border-color);
+  overflow-wrap: anywhere;
+
+  // On a phone the keyword has a line of its own
+  @media (max-width: 767.98px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.usable-keywords {
+  summary {
+    padding: 0.25rem 0;
+  }
+
+  .usable-keywords {
+    padding-left: 1.1rem;
+  }
+}

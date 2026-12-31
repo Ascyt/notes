@@ -64,13 +64,13 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         Assert.Null(Tree.ReadKeywords("docs"));
     }
 
-    /// <summary>The rows of the list of usable keywords: what is in each cell, without tags.</summary>
+    /// <summary>The rows of the list of usable keywords, those further down first: what is in each cell, without tags.</summary>
     private async Task<string[]> UsableAsync(TestUser user, string address)
     {
         HttpResponseMessage response = await Client.GetAsync(user, address + "?fragment=usable-keywords");
         await AssertStatus(HttpStatusCode.OK, response);
-        return [.. Regex.Matches(await BodyOf(response), "<tr>\\s*<td>(.*?)</tr>", RegexOptions.Singleline)
-            .Select(row => WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(row.Groups[1].Value, "</td>\\s*<td>|<div[^>]*>", " | "), "<[^>]*>", "")).Trim())];
+        return [.. Regex.Matches(await BodyOf(response), "<li class=\"usable-keyword\">\\s*<span>(.*?)</li>", RegexOptions.Singleline)
+            .Select(row => WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(row.Groups[1].Value, "</span>\\s*<span>|<span class[^>]*>", " | "), "<[^>]*>", "")).Trim())];
     }
 
     [Fact]
@@ -90,15 +90,23 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
 
         string[] ofOthers =
         [
-            "<@city> | Only counts in angle brackets | In place | /people/city.md", "@jd | Link, \"Johnny\" | John Doe", "@john | Card | John Doe",
-            "@people | Link | /people", "@plan | Link | /people/plan.pdf"
+            "<@city> | Only counts in angle brackets | In place | city.md", "@jd | Link, \"Johnny\" | John Doe", "@john | Card | John Doe",
+            "@plan | Link | plan.pdf"
         ];
         string[] ofDirectory = await UsableAsync(Users.Alice, "/docs");
-        Assert.Equal([.. ofOthers, "<@yes!> | Only counts in angle brackets | Card | John Doe"], ofDirectory.Where(row => !row.StartsWith("own ")));
+        // (The directory is listed after what is in it, as it is in the one above)
+        Assert.Equal([.. ofOthers, "<@yes!> | Only counts in angle brackets | Card | John Doe", "@people | Link | people"], ofDirectory.Where(row => !row.StartsWith("own ")));
         Assert.Contains(ofDirectory, row => row.StartsWith("own | Card | "));
         // A file can't use its own, and what the reader can't open isn't there
         Assert.Equal(ofDirectory.Where(row => !row.StartsWith("own ")), await UsableAsync(Users.Bob, "/docs/a.md"));
         Assert.Contains("@secret | Card | Secret name", await UsableAsync(Users.Admin, "/docs"));
+
+        // Each is in the fold of the directory its entry is in, and only what has a card says so
+        string html = await BodyOf(await Client.GetAsync(Users.Alice, "/docs?fragment=usable-keywords"));
+        Assert.Equal(["docs 1", "people 5"], Regex.Matches(html, "<summary>(.*?)</summary>").Select(fold => Regex.Replace(fold.Groups[1].Value, "<[^>]*>", "").Trim()));
+        Assert.Contains("<a href=\"/people/city.md\" data-card>", html);
+        Assert.Contains("<a href=\"/people/plan.pdf\">", html);
+        Assert.DoesNotContain("vault", html);
 
         // The root is a directory like any other
         Tree.Keywords("", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"/vault\" }]"));

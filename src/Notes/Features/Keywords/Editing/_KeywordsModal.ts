@@ -191,7 +191,10 @@
         const usable = dialog.querySelector<HTMLDetailsElement>('[data-usable]');
         const showUsable = () => { if (usable!.open) usable!.scrollIntoView({ block: 'nearest' }); };
         usable?.addEventListener('toggle', showUsable);
-        usable?.addEventListener('htmx:afterSettle', showUsable);
+        usable?.addEventListener('htmx:afterSettle', function () {
+            showUsable();
+            void loadCards(dialog);
+        });
 
         update();
         // (Once it is there: Monaco measures what it is put into, and the dialog takes the focus when it is shown)
@@ -224,13 +227,36 @@
     async function hasCodeEditor(address: string | null): Promise<boolean> {
         if (typeof window.createEditor === 'function' || address === null)
             return typeof window.createEditor === 'function';
-        await new Promise<void>(resolve => {
+        await loadScript(address);
+        return typeof window.createEditor === 'function';
+    }
+
+    /** Done as well where it couldn't be loaded. */
+    function loadScript(address: string): Promise<void> {
+        return new Promise(resolve => {
             const script = Object.assign(document.createElement('script'), { src: address });
             script.addEventListener('load', () => resolve());
             script.addEventListener('error', () => resolve());
             document.head.append(script);
         });
-        return typeof window.createEditor === 'function';
+    }
+
+    let cardsLoading: Promise<void> | null = null;
+
+    // The cards of the entries in the list of usable keywords (reference-cards.ts), for a page that has no rendered file
+    async function loadCards(dialog: HTMLElement): Promise<void> {
+        const needed = dialog.querySelector('[data-cards]')?.textContent;
+        if (!needed || cardsLoading || window.markdownRendering)
+            return;
+        const { styles, scripts }: { styles: string[]; scripts: string[] } = JSON.parse(needed);
+        cardsLoading = (async function () {
+            for (const href of styles)
+                document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
+            // (In this order: each uses the one before)
+            for (const address of scripts)
+                await loadScript(address);
+        })();
+        await cardsLoading;
     }
 
     // The schemas complete and check what is typed. How JSON is checked is the same for all editors of the page (that of a file may be behind the

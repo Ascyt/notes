@@ -171,6 +171,8 @@ With a [section](viewing-and-editing.md#sections), `./shop.md#prices`, the card 
 |---|---|
 | ![The card of a reference](../screenshots/reference-card-desktop.png) | ![The card of a reference on a phone](../screenshots/reference-card-phone.png) |
 
+The entries in the list of [usable keywords](../administration/keywords.md#the-keywords-button) have the same card.
+
 A card never asks for anything: if the entry can't be shown any more (it was deleted, locked or zipped since the page was loaded), it says so. Clicking the reference then does what it always does. In a [peek](browsing.md#peek), Escape closes an open card first, and then the peek. A card is never printed.
 
 ## In place

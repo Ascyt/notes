@@ -11,7 +11,8 @@
     const ID_PREFIX = 'user-content-';
     const GAP_PX = 8; // above the section
 
-    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list (which has no sections)
+    // The file, or the table of a list, which has no sections. (None on a page that only has cards, reference-cards.ts)
+    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]');
     const texts = textsOf('markdown-texts');
 
     function nameIn(hash: string): string {
@@ -25,7 +26,7 @@
     function ofAddress(): HTMLElement | null {
         const name = nameIn(window.location.hash);
         const section = name ? document.getElementById(ID_PREFIX + name) : null;
-        return section && preview.contains(section) ? section : null;
+        return section && preview?.contains(section) ? section : null;
     }
 
     function putIntoAddress(name: string): void {
@@ -62,7 +63,7 @@
     }
 
     // The link only changes the address: the heading is on the screen already, and stays where it is
-    preview.addEventListener('click', function (e) {
+    preview?.addEventListener('click', function (e) {
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !(e.target instanceof Element))
             return;
         const sectionLink = e.target.closest<HTMLAnchorElement>('.markdown-section-link');
@@ -83,7 +84,7 @@
     // A tapped heading shows its link, until something else is tapped (there is no pointing at it on a touch screen)
     document.addEventListener('click', function (e) {
         const tapped = e.target instanceof Element ? e.target.closest('[data-rendered-markdown] :is(h1, h2, h3, h4, h5, h6, .markdown-fields > dt)') : null;
-        for (const heading of preview.querySelectorAll('.is-tapped'))
+        for (const heading of preview?.querySelectorAll('.is-tapped') ?? [])
             heading.classList.toggle('is-tapped', heading === tapped);
         tapped?.classList.add('is-tapped');
     });

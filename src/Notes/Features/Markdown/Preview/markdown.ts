@@ -4,10 +4,12 @@
 //
 //   markdownRendering.render(elements)   renders what is in the elements (loading KaTeX or mermaid first if the page doesn't have it yet)
 (function () {
-    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]')!; // the file, or the table of a list with values from its items
+    // The file, or the table of a list with values from its items. (None on a page that only has cards, reference-cards.ts)
+    const preview = document.querySelector<HTMLElement>('[data-rendered-markdown]');
     const texts = textsOf('markdown-texts');
 
-    // KaTeX and mermaid, for a page that didn't load them (math or diagrams came in later): from where the preview says they are
+    // KaTeX and mermaid, for a page that didn't load them (math or diagrams came in later): from where the page says they are
+    const libraries = () => document.querySelector<HTMLElement>('[data-katex-script]')?.dataset;
     const loading = new Map<string, Promise<void>>();
     function load(url: string | undefined, isStyle = false): Promise<void> {
         if (!url)
@@ -56,7 +58,7 @@
         if (formulas.length === 0)
             return;
         if (!window.katex)
-            await Promise.all([load(preview.dataset.katexStyle, true), load(preview.dataset.katexScript)]);
+            await Promise.all([load(libraries()?.katexStyle, true), load(libraries()?.katexScript)]);
         for (const element of formulas) {
             const isDisplay = element.tagName === 'DIV';
             const source = element.textContent!.trim().replace(/^\\[([]/, '').replace(/\\[)\]]$/, '');
@@ -104,7 +106,7 @@
         if (added.length === 0)
             return;
         if (!window.mermaid)
-            await load(preview.dataset.mermaidScript);
+            await load(libraries()?.mermaidScript);
         if (diagrams.length === 0)
             initializeMermaid();
         diagrams.push(...added);
@@ -141,5 +143,5 @@
     }
 
     window.markdownRendering = { render };
-    void render([...preview.children]);
+    void render([...preview?.children ?? []]);
 })();

@@ -82,19 +82,64 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
         await OpenAsync("/docs");
         await OpenDialogAsync(3);
         ILocator list = Dialog.Locator("[data-usable]");
-        await Expect(list.Locator("summary")).ToBeVisibleAsync();
+        await Expect(list.Locator("> summary")).ToBeVisibleAsync();
         Assert.Equal(0, fetched);
 
-        await list.Locator("summary").ClickAsync();
-        await Expect(list.Locator("tbody tr")).ToHaveCountAsync(1);
+        await list.Locator("> summary").ClickAsync();
+        await Expect(list.Locator("li.usable-keyword")).ToHaveCountAsync(1);
         await Expect(list.Locator("code")).ToHaveTextAsync("<@a>");
         await Expect(list.Locator("code")).ToBeInViewportAsync();
         // Folding it and opening it again (with its shortcut) doesn't fetch it again
-        await list.Locator("summary").ClickAsync();
-        await Expect(list.Locator("table")).ToBeHiddenAsync();
+        await list.Locator("> summary").ClickAsync();
+        await Expect(list.Locator("code")).ToBeHiddenAsync();
         await Page.Keyboard.PressAsync("Alt+u");
-        await Expect(list.Locator("table")).ToBeVisibleAsync();
+        await Expect(list.Locator("code")).ToBeVisibleAsync();
         Assert.Equal(1, fetched);
+    }
+
+    [Theory]
+    [InlineData("/docs")] // (a page without a rendered file, which has nothing for the cards at first)
+    [InlineData("/docs/a.md")]
+    public async Task Pointing_at_the_entry_of_a_usable_keyword_shows_its_card_over_the_dialog(string address)
+    {
+        Permit();
+        Tree.File("people/family/john.md", "# John Doe\n\nGardener, $x^2$\n");
+        Tree.Dir("people/pets");
+        Tree.Keywords("people/family", Cfg.Keywords("", ("john.md", """{ "name": "@john" }""")));
+        Tree.Keywords("people", Cfg.Keywords("", ("pets", "")));
+        Tree.Keywords("people/pets", Cfg.Keywords("\"keywords\": [{ \"name\": \"@pets\" }]"));
+        Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"/people\", \"recursive\": true }]"));
+        await OpenAsync(address);
+        for (int i = 0; i < 2; i++) // (also in a dialog that is opened again)
+        {
+            await OpenDialogAsync(address == "/docs" ? 3 : 1);
+            await Page.Keyboard.PressAsync("Alt+u");
+            ILocator fold = Dialog.Locator("details[data-directory='people'] details[data-directory='family']");
+            ILocator entry = fold.Locator("a", new LocatorLocatorOptions { HasTextString = "John Doe" });
+            ILocator card = Page.Locator("#reference-card");
+
+            // (Until the script is there, pointing does nothing: it is pointed at again)
+            await Expect(entry).ToBeVisibleAsync();
+            await Page.WaitForFunctionAsync("() => !!window.markdownRendering");
+            await entry.HoverAsync();
+            await Expect(card).ToContainTextAsync("Gardener");
+            await Expect(card.Locator(".katex")).ToHaveCountAsync(1);
+            Assert.True(await card.EvaluateAsync<bool>("card => +getComputedStyle(card).zIndex > +getComputedStyle(document.getElementById('keywords-modal')).zIndex"));
+
+            // Escape closes the card first. A directory has none
+            await Page.Keyboard.PressAsync("Escape");
+            await Expect(card).ToHaveCountAsync(0);
+            await Expect(Dialog).ToBeVisibleAsync();
+            await Dialog.Locator("a", new LocatorLocatorOptions { HasTextString = "pets" }).HoverAsync();
+            await Page.WaitForTimeoutAsync(400);
+            await Expect(card).ToHaveCountAsync(0);
+
+            // Folded away, it isn't seen
+            await fold.Locator("summary").ClickAsync();
+            await Expect(entry).ToBeHiddenAsync();
+            await Dialog.Locator(".btn-close").ClickAsync();
+            await Expect(Dialog).ToHaveCountAsync(0);
+        }
     }
 
     [Fact]
