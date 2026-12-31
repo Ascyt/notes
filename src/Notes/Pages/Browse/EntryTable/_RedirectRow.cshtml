@@ -20,7 +20,8 @@
         }
         else
         {
-            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" data-peek="hold" key-held-text="@heldText">@redirect.ShownName</a>
+            <a class="text-decoration-none" href="@redirect.Href" title="@tooltip" data-peek="hold" data-card="@(Model.Listing.HasCard(redirect) ? "true" : "false")"
+                key-held-text="@heldText">@redirect.ShownName</a>
         }
     </td>
 </tr>

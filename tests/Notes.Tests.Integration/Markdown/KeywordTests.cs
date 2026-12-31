@@ -35,7 +35,7 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
         Keywords("people", "\"default\": { \"namePrefix\": \"@\" }, \"keywords\": [" + Keyword("people") + "]", ("john.md", Keyword("john")));
         Keywords("docs", "\"includeFrom\": [{ \"path\": \"../people\" }]");
 
-        Assert.Equal($"<p>Ask {Card("/people/john.md", "@john")}, {Card("/people/john.md#phone", "@john#phone")}, {Link("/people", "people")} "
+        Assert.Equal($"<p>Ask {Card("/people/john.md", "@john")}, {Card("/people/john.md#phone", "@john#phone")}, {Card("/people", "people")} "
             + $"or {Link("/people/john.md", "@john")}. Call 123!</p>", await ShownAsync("Ask @john, @john#phone, people or @john:link. Call <@john#phone:inplace>!"));
         Assert.Contains(Red("@john#fax:inplace"), await ShownAsync("a @john#fax:inplace"));
 

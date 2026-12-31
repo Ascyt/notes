@@ -129,7 +129,7 @@ By default the pages of entries are shown in the app's own layout: a menu with t
 |---|---|---|
 | `/Pages/Shared/AppLayout/_Head.cshtml` | in `<head>`, needed | The styles (Bootstrap and those of the components, `<component-styles/>`), the scripts the pages use while they load, the [options](preferences/options.md) the page applies itself (the theme among them), and the [live connection](development/live-connection.md) of a logged-in user's page. |
 | `/Pages/Shared/AppLayout/_Overlays.cshtml` | at the start of `<body>`, needed | The stack of messages, what covers the page while something long runs, the notice of a session that ended, and what the scripts need to fetch dialogs. |
-| `/Pages/Shared/AppLayout/_Scripts.cshtml` | at the end of `<body>`, needed | Bootstrap's script and the keyboard shortcuts. |
+| `/Pages/Shared/AppLayout/_Scripts.cshtml` | at the end of `<body>`, needed | Bootstrap's script, the keyboard shortcuts, and the [cards](usage/references.md#the-card) of entries. |
 | `/Pages/Shared/AppLayout/_MenuItems.cshtml` | in a `<ul class="navbar-nav">`, optional | About, and for admins Hangfire's dashboard. |
 | `/Pages/Shared/AppLayout/_AccountMenu.cshtml` | optional | Everything of the account: the two parts below, one after the other. |
 | `/Pages/Shared/AppLayout/_AccountButtons.cshtml` | optional, in place of `_AccountMenu` | The icon buttons of the account: that the user's preferences are disabled, locking again what passwords protect, zipping what is unzipped, the storage operations that run, the open tabs, the kill switch for admins. Small enough to stay outside a collapsed menu on a phone. |

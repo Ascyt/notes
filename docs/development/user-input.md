@@ -62,7 +62,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | Parameter | Allowed values | Otherwise |
 |---|---|---|
 | `edit`, `commonMark`, `new-directory`, `new-file`, `raw`, `thumbnail`, `download`, `config`, `keywords`, `listdef`, `preferences`, `history`, `changes`, `previous`, `abort`, `state`, `last`, `newer` | Only whether they are there counts | — |
-| `card` | Nothing, or the name of a section | 404 for an entry that has no card; a section the file doesn't have shows it from its start |
+| `card` | Nothing, or the name of a section | 404 for an entry that has no card (also by its `showInCard`); a section the file doesn't have shows it from its start |
 | `create` | `file`, `directory` | 400 |
 | `rename` | A [name for a new entry](#names-of-new-entries) | 400 with the reason |
 | `upload` | `start`, or an id the server made (a GUID) | 400 |
@@ -85,7 +85,7 @@ A name may contain what means something in an address (`#`, `%`, `?` where the f
 | `before` | A time in ISO 8601 with a time zone (`2026-11-11T13:30:00Z`), not in the future | A redirect to now with the reason; 400 for `?commits` |
 | `commit` | The full id of a commit: 40 hexadecimal digits (upper case is accepted). It is compared with the ids of the history, never handed to git as a revision (`HEAD~1` and the like mean nothing) | A redirect to now with the reason; 400 for `?commits` |
 | `page` (of `?commits`) | A whole number from 1 | Taken as 1 |
-| Options (`GET`: `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`; see [URL parameters](../preferences/layers.md#url-parameters)) | A value the option takes, as in [The options](../preferences/options.md), `null` for automatic; not one that differs from a forced option | 400 with the reason (a `lock` that differs from a forced lock the user may not be told of is ignored) |
+| Options (`GET`: `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `showInCard`, `editor`, `zoom`, `theme`; see [URL parameters](../preferences/layers.md#url-parameters)) | A value the option takes, as in [The options](../preferences/options.md), `null` for automatic; not one that differs from a forced option | 400 with the reason (a `lock` that differs from a forced lock the user may not be told of is ignored) |
 | `returnUrl` (of `/_/Login`) | A local address (`Url.IsLocalUrl`) | The root: the login never leads to another site |
 
 Parameters the page doesn't know are ignored. What each parameter does is in [URL parameters](url-parameters.md).

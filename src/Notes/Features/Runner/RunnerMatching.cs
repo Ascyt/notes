@@ -1,3 +1,5 @@
+using Notes.Pages.Browse;
+
 namespace Notes.Features.Runner;
 
 /// <summary>The groups of a listing, in the order the listing shows them: matches of a rule are tried in this order.</summary>
@@ -20,6 +22,9 @@ public sealed record RunnerCandidate(string Name, string? Title, RunnerEntryGrou
     bool PasswordLocked = false)
 {
     public bool IsDirectory => Group is RunnerEntryGroup.Directory or RunnerEntryGroup.List;
+
+    /// <summary>The icon of the listing (Font Awesome classes).</summary>
+    public string Icon => IsDirectory ? EntryIcons.OfDirectory(Group == RunnerEntryGroup.List) : EntryIcons.OfFile(Name);
 
     /// <summary>The name the listing shows: the title, or the name itself where there is none (a directory, say).</summary>
     public string ShownName => Title ?? Name;

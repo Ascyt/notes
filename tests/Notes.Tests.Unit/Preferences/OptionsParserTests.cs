@@ -45,7 +45,7 @@ public sealed class OptionsParserTests
               "inherit": false, "title": "Photos", "pinned": true, "lock": "readonly",
               "newFileName": "{dd}.{MM}.{yyyy}.md", "newDirectoryName": "{{x}} {yy}",
               "ordering": { "by": "modified", "direction": "asc" }, "recentlyOpened": 0, "downloadArchive": { "filetype": "zip", "compressionLevel": 0 },
-              "autoSave": false, "openMarkdownIn": "editor", "editor": "simple", "zoom": 150, "theme": "dark",
+              "autoSave": false, "openMarkdownIn": "editor", "showInCard": false, "editor": "simple", "zoom": 150, "theme": "dark",
               "redirects": { "cats": "/catPictures", "video": { "to": "https://example.com/v?x=1", "listed": true } }
             }
             """);

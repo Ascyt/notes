@@ -95,7 +95,7 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         ];
         string[] ofDirectory = await UsableAsync(Users.Alice, "/docs");
         // (The directory is listed after what is in it, as it is in the one above)
-        Assert.Equal([.. ofOthers, "<@yes!> | Only counts in angle brackets | Card | John Doe", "@people | Link | people"], ofDirectory.Where(row => !row.StartsWith("own ")));
+        Assert.Equal([.. ofOthers, "<@yes!> | Only counts in angle brackets | Card | John Doe", "@people | Card | people"], ofDirectory.Where(row => !row.StartsWith("own ")));
         Assert.Contains(ofDirectory, row => row.StartsWith("own | Card | "));
         // A file can't use its own, and what the reader can't open isn't there
         Assert.Equal(ofDirectory.Where(row => !row.StartsWith("own ")), await UsableAsync(Users.Bob, "/docs/a.md"));
@@ -104,8 +104,8 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         // Each is in the fold of the directory its entry is in, and only what has a card says so
         string html = await BodyOf(await Client.GetAsync(Users.Alice, "/docs?fragment=usable-keywords"));
         Assert.Equal(["docs 1", "people 5"], Regex.Matches(html, "<summary>(.*?)</summary>").Select(fold => Regex.Replace(fold.Groups[1].Value, "<[^>]*>", "").Trim()));
-        Assert.Contains("<a href=\"/people/city.md\" data-card>", html);
-        Assert.Contains("<a href=\"/people/plan.pdf\">", html);
+        Assert.Contains("<a href=\"/people/city.md\" data-card=\"true\">", html);
+        Assert.Contains("<a href=\"/people/plan.pdf\" data-card=\"false\">", html);
         Assert.DoesNotContain("vault", html);
 
         // The root is a directory like any other

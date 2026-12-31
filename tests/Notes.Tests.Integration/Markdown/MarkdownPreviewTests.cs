@@ -30,14 +30,20 @@ public sealed class MarkdownPreviewTests(NotesAppFactory app) : IntegrationTest(
     }
 
     [Fact]
-    public async Task The_preview_has_its_own_stylesheet_which_the_editor_and_other_pages_do_not_load()
+    public async Task How_it_is_printed_is_only_on_the_page_of_a_file_and_its_other_styles_on_every_page()
     {
         // (The static assets are served under a name with their fingerprint in it)
         string preview = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md"));
-        Match link = Regex.Match(preview, @"<link rel=""stylesheet"" href=""(/_content/Notes/Features/Markdown/Preview/markdown[^""]*\.css)""");
+        Match link = Regex.Match(preview, @"<link rel=""stylesheet"" href=""(/_content/Notes/Features/Markdown/Preview/markdown\.[^""]*css)""");
         Assert.True(link.Success, "the preview links the stylesheet");
-        Assert.DoesNotMatch(@"Preview/markdown", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/a.md?edit")));
-        Assert.DoesNotMatch(@"Preview/markdown", await BodyOf(await Client.GetAsync(Users.Alice, "/docs")));
+        Assert.Matches(@"Preview/markdown-print[^""]*\.css", preview);
+        foreach (string other in new[] { "/docs/a.md?edit", "/docs" })
+        {
+            // (The cards of entries need them, but printing leaves out all that isn't a rendered file)
+            string page = await BodyOf(await Client.GetAsync(Users.Alice, other));
+            Assert.Contains(link.Groups[1].Value, page);
+            Assert.DoesNotContain("Preview/markdown-print", page);
+        }
 
         HttpResponseMessage css = await Client.GetAsync(Users.Alice, link.Groups[1].Value);
         await AssertStatus(HttpStatusCode.OK, css);

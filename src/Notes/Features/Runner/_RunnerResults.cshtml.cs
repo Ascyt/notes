@@ -26,9 +26,10 @@ public class _RunnerResults : PageModel
 /// <param name="ShownName">The name the listing shows (a markdown file's title, otherwise its name).</param>
 /// <param name="Icon">The icon of the listing (Font Awesome classes).</param>
 /// <param name="PasswordLocked">Whether a password locks it (going there asks for it).</param>
+/// <param name="HasCard">Whether it has a card, which the chosen one has at its right (reference-cards.ts).</param>
 /// <param name="LeadsTo">For a redirect, its target as it is shown; null for an entry.</param>
 public sealed record RunnerResultEntry(string Address, string Path, string Completion, string Name, string ShownName, string Icon, bool PasswordLocked,
-    string? LeadsTo = null)
+    bool HasCard, string? LeadsTo = null)
 {
     /// <summary>
     /// What is shown after the name: for a redirect where it leads, and where a title stands in for the file name, that name, which is what the

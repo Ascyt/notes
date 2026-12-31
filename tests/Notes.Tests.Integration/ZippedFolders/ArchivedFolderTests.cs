@@ -821,7 +821,7 @@ public sealed class ArchivedFolderTests() : IntegrationTest(new NotesAppFactory(
         _ = Tree.File("docs/keywords.md", "thevault, thenote, <thenote:inplace> and themore.");
 
         string unzipped = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/keywords.md"));
-        Assert.Contains("<a href=\"/docs/vault\">thevault</a>, <a href=\"/docs/vault/note.md\" class=\"reference\">The note</a>, inside and "
+        Assert.Contains("<a href=\"/docs/vault\" class=\"reference\">thevault</a>, <a href=\"/docs/vault/note.md\" class=\"reference\">The note</a>, inside and "
             + "<a href=\"/docs/vault/deeper/more.md\" class=\"reference\">themore</a>.", unzipped);
 
         Assert.True(await FolderZipper.ZipAsync(Outer));

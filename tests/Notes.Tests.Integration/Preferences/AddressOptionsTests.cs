@@ -14,7 +14,7 @@ public sealed class AddressOptionsTests(NotesAppFactory app) : IntegrationTest(a
     [Theory]
     [InlineData("?autoSave=false")]
     [InlineData("?autosave=true&ORDERING.BY=size&ordering.direction=asc")]
-    [InlineData("?zoom=150&theme=null&editor=simple&openMarkdownIn=editor")]
+    [InlineData("?zoom=150&theme=null&editor=simple&openMarkdownIn=editor&showincard=false")]
     [InlineData("?downloadArchive.filetype=zip&downloadArchive.compressionLevel=0")]
     [InlineData("?lock=readonly")]
     public async Task Options_with_values_they_take_are_accepted(string query)

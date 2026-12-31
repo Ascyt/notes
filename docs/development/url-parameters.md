@@ -19,7 +19,7 @@ The rules for all of them:
 | `new-directory`, `new-file` | Directory, *page* | The page makes a new directory or file in it at once and goes there. See [Creating by an address](#creating-by-an-address). |
 | `raw` | File, *action* | Its bytes, as the browser shows them (media, PDFs). |
 | `thumbnail` | Image or video, *action* | A small picture of it, for the grid of media. |
-| `card`, `card=<section>` | Markdown file, image or video, *action* | What the [card](../usage/references.md#the-card) of a reference to it (or to a section of it) shows, as HTML. |
+| `card`, `card=<section>` | Directory, Markdown file, image or video, *action* | What the [card](../usage/references.md#the-card) of a reference to it (or to a section of it) shows, as HTML. |
 | `download` | Entry, *action* | The file, or a zip of the directory. |
 | `showUnlisted` | Directory | Also the entries that aren't listed (`listed` permission), and those a [lock](../preferences/locks.md) hides, marked. Admins only (403 otherwise). |
 | `fragment=<name>` | Any, *action* | A part of the page as HTML, without the page around it: a dialog (`upload`, `archive` with `of=selection`, `history` with `kind`, `open-tabs`, `information`, `editor-help`, …) an extra (`recently-opened` with `max`, `tab`), or what is folded in (`json-description` with `of`, the name of what is described; `usable-keywords`). 404 for one that doesn't exist or isn't for the user. See [Fragments](components.md#fragments). |
@@ -29,7 +29,7 @@ The rules for all of them:
 
 ## Options
 
-Some [options](../preferences/options.md) can be set for one page, by their name (`?theme=light`, `?ordering.by=modified`): `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `editor`, `zoom`, `theme`. They come after a forced option and before everything else:
+Some [options](../preferences/options.md) can be set for one page, by their name (`?theme=light`, `?ordering.by=modified`): `autoSave`, `lock`, `ordering.by`, `ordering.direction`, `recentlyOpened`, `downloadArchive.filetype`, `downloadArchive.compressionLevel`, `openMarkdownIn`, `showInCard`, `editor`, `zoom`, `theme`. They come after a forced option and before everything else:
 
 > forced option > URL parameter > local preference > user preference > option > inferred > default
 

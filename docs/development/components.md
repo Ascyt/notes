@@ -89,7 +89,7 @@ public class _Toolbar : PageModel
 Linking them:
 
 - `<component-styles/>`, in the head of every layout (`_Head.cshtml`), links the styles of all components, and then those the site added (so the site's win where they set the same). A feature adds its stylesheets with `services.AddComponentStyles(_Toolbar.Styles, …)`.
-- `<component-style path="…"/>` in a view links a stylesheet that only that page needs (the Markdown preview's). It lands in the head with the others: a page is made before its layout, so the tag helper hands the path to `<component-styles/>`.
+- `<component-style path="…"/>` in a view links a stylesheet that only that page needs (how a Markdown file is printed). It lands in the head with the others: a page is made before its layout, so the tag helper hands the path to `<component-styles/>`.
 - `<script component-asset="…">` and `<link rel="stylesheet" component-asset="…"/>` link a script or style by its path. The address comes from `ComponentAssets`, with the fingerprint, and the tag is left out where the site replaced the file with nothing.
 
 All of that is in `Features/Components/Assets` (`ComponentAssets`, `ComponentAssetTagHelpers`, `ScriptTextsTagHelper`).
@@ -112,6 +112,14 @@ Markup that several components have the same is written once. What is a few attr
 | `_UploadProgress` (a partial) | The spinner, status line and bar of a dialog that sends files: the upload's and that of the media of a file. |
 
 A new dialog is `<modal>` and `<modal-footer>`, not the Bootstrap markup again.
+
+## Cards of entries
+
+Any link to an entry gets the [card](../usage/references.md#the-card) with `data-card="true"`, on every page and also when it comes in later (`reference-cards.ts` listens on the document). Whether the entry has one, `EntryCards` says, by its kind, its `showInCard` and whether it is zipped; it is to be asked for an entry that the user may open.
+
+What isn't a link that is pointed at (the runner's chosen result) shows a card with `entryCards.showBeside(link, box)`. There is one card at a time, and one request at a time: while one is on its way, only the entry that is pointed at when it is answered is asked for next, so moving over a hundred names asks for a few of them. A request that takes longer than a quarter of a second is given up on for the next one.
+
+The styles are among those of every page, the scripts come with `_Scripts.cshtml` (`_MarkdownScripts.cshtml`, which a page that needs them earlier, such as that of a Markdown file, has further up; they are only put in once).
 
 ## Fragments
 

@@ -103,6 +103,7 @@ public static class OptionSettings
     public const string DownloadArchiveCompressionLevel = "downloadArchive.compressionLevel";
     public const string AutoSave = "autoSave";
     public const string OpenMarkdownIn = "openMarkdownIn";
+    public const string ShowInCard = "showInCard";
     public const string Editor = "editor";
     public const string Zoom = "zoom";
     public const string Theme = "theme";
@@ -140,6 +141,7 @@ public static class OptionSettings
         new(AutoSave, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true, Locally: true) { IsImplemented = true },
         new(OpenMarkdownIn, OptionKind.PassedOn, OptionValueType.Choice, "preview", InAddress: true)
             { Choices = ["preview", "editor"], IsImplemented = true },
+        new(ShowInCard, OptionKind.PassedOn, OptionValueType.Boolean, true, InAddress: true) { IsImplemented = true },
         new(Editor, OptionKind.PassedOn, OptionValueType.Choice, null, InAddress: true, Locally: true)
             { Choices = ["code", "simple"], IsImplemented = true },
         new(Zoom, OptionKind.PassedOn, OptionValueType.Number, 100, InAddress: true, Locally: true)

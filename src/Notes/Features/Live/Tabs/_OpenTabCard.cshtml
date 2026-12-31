@@ -13,7 +13,7 @@
         <div class="flex-grow-1 open-tab-info">
             @* Which entry it has open, and (the script knows) whether it is this tab *@
             <div class="d-flex align-items-center gap-2">
-                <a class="text-truncate open-tab-entry" href="@tab.Entry">@Uri.UnescapeDataString(tab.Entry)</a>
+                <a class="text-truncate open-tab-entry" href="@tab.Entry" data-card="@(tab.HasCard ? "true" : "false")">@Uri.UnescapeDataString(tab.Entry)</a>
                 @if (tab.Editing)
                 {
                     <span class="badge text-bg-secondary open-tab-editing" title="@Texts.Editing" aria-label="@Texts.Editing"><i class="fa-solid fa-pencil"></i></span>

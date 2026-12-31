@@ -47,7 +47,7 @@ A keyword can have [a color of its own](../administration/keywords.md#giving-an-
 
 A path is of the type `default`, a keyword of the type its configuration says. `:` and a type after a reference choose another one for this time: `@johndoe:link`, `./prices.md:inplace`.
 
-What can't be shown as its type says is shown as a link: a directory, a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. An audio file has no card either, as there is nothing to see: with `default` it is a link. In the text of a link, a reference is only text.
+What can't be shown as its type says is shown as a link: a PDF, a file of code, anything that is neither Markdown nor an image, video or audio file. A directory has a card, which lists what is in it, but can't be put in place. An audio file has no card, as there is nothing to see: with `default` it is a link. So is an entry whose card is [switched off](#switching-it-off). In the text of a link, a reference is only text.
 
 ### A field of the entry
 
@@ -156,7 +156,7 @@ So the same file can look different to two readers. Nobody is told that somethin
 
 ## The card
 
-Pointing at a reference of the type `default` opens a card with what is in the entry: the rendered file, or the image or video (which plays without sound). It stands at the bottom right of the mouse and follows it; where there isn't enough room, it stands at the left of the mouse, above it, or both. It is as large as fits there comfortably. What doesn't fit isn't shown: the card is for a look, not for reading, so it doesn't scroll and nothing in it can be clicked. Moving away from the reference or Escape closes it. Moving the focus onto a reference with the keyboard opens the card too, below or above the reference.
+Pointing at a reference of the type `default` opens a card with what is in the entry: the rendered file, the image or video (which plays without sound), or for a directory the entries in it that the reader may open, in the order of its [listing](../preferences/listing.md#order). It opens as soon as it is loaded, without a delay. It stands at the bottom right of the mouse and follows it; where there isn't enough room, it stands at the left of the mouse, above it, or both. It is as large as fits there comfortably. What doesn't fit isn't shown: the card is for a look, not for reading, so it doesn't scroll and nothing in it can be clicked. Moving away from the reference or Escape closes it. Moving the focus onto a reference with the keyboard opens the card too, below or above the reference.
 
 With a [section](viewing-and-editing.md#sections), `./shop.md#prices`, the card shows that section only. If the file has no such section, it shows the file from its start.
 
@@ -171,7 +171,25 @@ With a [section](viewing-and-editing.md#sections), `./shop.md#prices`, the card 
 |---|---|
 | ![The card of a reference](../screenshots/reference-card-desktop.png) | ![The card of a reference on a phone](../screenshots/reference-card-phone.png) |
 
-The entries in the list of [usable keywords](../administration/keywords.md#the-keywords-button) have the same card.
+### Elsewhere in the app
+
+The names of entries have the same card wherever they are listed:
+
+1. In a [directory](browsing.md#directories): the directories, the files, those under **Pinned**, the items of a [list](lists.md), and the names below the pictures of the media. The [redirects](../preferences/redirects.md#in-the-listing) that lead to an entry have the card of that entry.
+2. Under **Recently opened**.
+3. In the [runner](browsing.md#the-runner), where the chosen result has it at its right.
+4. In the list of the open tabs, and in that of the [usable keywords](../administration/keywords.md#the-keywords-button).
+
+Two things are different there. What hovering the name says otherwise (the file name of an entry with a title, where a redirect leads) is the first line of the card, instead of a tooltip over it. On a touch screen a tap opens the entry at once, as it always did: there is no card.
+
+An entry that is locked or zipped has none, and neither do the entries of [earlier states](browsing.md#earlier-states), nor the ordinary links of a Markdown file (`[text](./john.md)`, `@johndoe:link`).
+
+### Switching it off
+
+The option [`showInCard`](../preferences/options.md) says whether an entry is shown in a card. Set to `false` for a directory it counts for everything in it, and in the user's own preferences of the root for everything they see. Where it is off, a reference of the type `default` is a link.
+
+### What it never does
+
 
 A card never asks for anything: if the entry can't be shown any more (it was deleted, locked or zipped since the page was loaded), it says so. Clicking the reference then does what it always does. In a [peek](browsing.md#peek), Escape closes an open card first, and then the peek. A card is never printed.
 

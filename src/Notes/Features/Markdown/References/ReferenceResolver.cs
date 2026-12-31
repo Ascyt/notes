@@ -4,6 +4,7 @@ using Notes.Features.Bridges;
 using Notes.Features.Helpers;
 using Notes.Features.Keywords;
 using Notes.Features.Listing;
+using Notes.Features.Markdown.Cards;
 using Notes.Features.Markdown.Rendering;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Media;
@@ -19,7 +20,7 @@ namespace Notes.Features.Markdown.References;
 /// </summary>
 /// <remarks>Asks for the permissions of the reader and the passwords their browser has unlocked, so it is to be asked in their request.</remarks>
 public sealed class ReferenceResolver(IPathService paths, EntryLocations locations, AccessTree tree, PasswordLocks locks, ArchivedFolders archives,
-    RedirectFollower redirects, KeywordIndex keywords, ListingArranger listing, ReferenceValues values)
+    RedirectFollower redirects, KeywordIndex keywords, ListingArranger listing, ReferenceValues values, EntryCards cards)
 {
     /// <summary>
     /// The keywords and parts of the file itself that may be meant in the text, whoever reads it, and what tells them apart from others (for a
@@ -210,7 +211,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         ReferenceValue value = values.ValueOf(reader, entry, entryPath, part, own);
         return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + part.Fragment, CanBeShown(entry) ? entry.FullName : null)
         {
-            EntryPath = entryPath, IsOpen = true, Section = EntryReference.SectionOf(part.Fragment), Variable = part.Variable,
+            EntryPath = entryPath, IsOpen = true, HasCard = cards.HasCard(reader, entry.FullName, entry is DirectoryInfo), Section = EntryReference.SectionOf(part.Fragment), Variable = part.Variable,
             Value = value.Text, WrittenValue = value.Written
         };
     }
@@ -247,7 +248,7 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         return target is null ? null : target with
         {
             Address = target.Address[..(target.Address.Length - part.Fragment.Length)] + followed.Query + part.Fragment,
-            ShownFile = followed.Query == "" ? target.ShownFile : null
+            ShownFile = followed.Query == "" ? target.ShownFile : null, HasCard = followed.Query == "" && target.HasCard
         };
     }
 

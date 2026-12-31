@@ -125,6 +125,9 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The titles, pins and order of the entries, for the directory as it is now.</summary>
     public ListingArranger? Arranger { get; init; }
 
+    /// <summary>Which entries have a card, for the directory as it is now.</summary>
+    public Features.Markdown.Cards.EntryCards? Cards { get; init; }
+
     /// <summary>What the references in the titles show, for the directory as it is now.</summary>
     public ShownTitles? Titles { get; init; }
 
@@ -270,6 +273,10 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
     /// <summary>The listed redirects of the directory (none in an earlier state).</summary>
     public IReadOnlyList<Features.Redirects.RedirectLink> Redirects { get; init; } = [];
 
+    /// <summary>Whether the redirect leads to an entry with a card, which it shows then.</summary>
+    public bool HasCard(Features.Redirects.RedirectLink redirect)
+        => redirect.VirtualPath is { } target && Cards?.HasCardAt(Viewer, target) == true;
+
     /// <summary>The pinned ones, after the pinned entries.</summary>
     public IReadOnlyList<Features.Redirects.RedirectLink> PinnedRedirects => [.. Redirects.Where(redirect => redirect.IsPinned)];
 
@@ -358,6 +365,7 @@ public class DirectoryView(EntryLocations locations, IPathService path, AccessTr
                 IsPinned = look.Pinned,
                 IsList = look.IsList,
                 OpensInEditor = !isDirectory && kind == ListedKind.Open && Arranger?.OpensInEditor(Viewer, entry) == true,
+                HasCard = kind == ListedKind.Open && Cards?.HasCard(Viewer, entry, isDirectory) == true,
                 IsUnlocked = kind == ListedKind.Open && Passwords?.HasOwnPassword(entry, isDirectory) == true,
                 Archived = archived,
                 // (Also of one that isn't archived, and holds an archive)

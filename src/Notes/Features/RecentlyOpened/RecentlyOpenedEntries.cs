@@ -3,6 +3,7 @@ using Notes.Features.Auth;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.Listing;
+using Notes.Features.Markdown.Cards;
 using Notes.Features.Markdown.Titles;
 using Notes.Features.Passwords;
 using Notes.Features.Preferences.Options;
@@ -16,9 +17,10 @@ namespace Notes.Features.RecentlyOpened;
 /// <param name="Folder">The directory it is in, from that of the listing (<c>usage</c>).</param>
 /// <param name="ShownName">Its title, or its name where it has none.</param>
 /// <param name="Icon">Its icon (Font Awesome classes).</param>
+/// <param name="HasCard">Whether pointing at it shows a card with what is in it.</param>
 /// <param name="HasEditor">Whether it is a Markdown file, which Alt and a click on it opens in its other view.</param>
 public sealed record RecentEntry(string Address, string Path, string Folder, string Name, string ShownName, string Icon, bool HasEditor,
-    bool OpensInEditor);
+    bool OpensInEditor, bool HasCard);
 
 /// <summary>
 /// What a user recently opened further down in a directory, for the last part of its listing (<see cref="_RecentlyOpened"/>) and for telling its
@@ -26,7 +28,7 @@ public sealed record RecentEntry(string Address, string Path, string Folder, str
 /// Recently opened.
 /// </summary>
 public sealed class RecentlyOpenedEntries(TabSessions sessions, IPathService paths, AccessTree tree, FolderConfigStore configs,
-    ListingArranger arranger, ShownTitles titles, PasswordLocks locks)
+    ListingArranger arranger, ShownTitles titles, PasswordLocks locks, EntryCards cards)
 {
     /// <summary>
     /// Whether there may be any for the directory (its virtual path): only what the user's tabs showed is looked at, not the disk, so that a
@@ -96,6 +98,7 @@ public sealed class RecentlyOpenedEntries(TabSessions sessions, IPathService pat
             ShownName: arranger.LookOf(user, physicalPath, isDirectory, canRead: true).Title ?? name,
             Icon: isDirectory ? EntryIcons.Directory : EntryIcons.OfFile(name),
             HasEditor: !isDirectory && MarkdownTitles.IsMarkdown(physicalPath),
-            OpensInEditor: opensInEditor);
+            OpensInEditor: opensInEditor,
+            HasCard: cards.HasCard(user, physicalPath, isDirectory));
     }
 }

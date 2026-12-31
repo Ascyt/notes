@@ -6,20 +6,16 @@
 @using Notes.Features.Fragments
 @using Notes.Features.Keywords
 @using Notes.Features.Keywords.Editing
-@using Notes.Features.Markdown.Preview
 @model Notes.Features.Keywords.Editing._KeywordsModal
 @inject Notes.Features.Keywords.Editing.KeywordsDialogTexts Texts
 @inject EditorTexts EditorTexts
-@inject MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Toolbar.ToolbarTexts ToolbarTexts
 @inject IOptions<ComponentAssets> Assets
 
 @* Everything that is set about the keywords of an entry, part by part, each in an editor that _KeywordsModal.ts makes *@
 @{
     // (What the site left out isn't loaded)
-    string[] AddressesOf(params string[] paths)
-        => [.. paths.Select(Assets.Value.AddressOf).OfType<string>().Select(address => UniqueAddresses.Of(Context, address))];
-    string? editorScript = AddressesOf(EditorAssets.Editor).FirstOrDefault();
+    string? editorScript = Assets.Value.AddressOf(EditorAssets.Editor) is { } address ? UniqueAddresses.Of(Context, address) : null;
 }
 <modal id="keywords-modal" title="@Texts.Title(Model.IsFile)" title-icon="fa-solid fa-hashtag" close-label="@Texts.Close" large scrollable>
     <div class="modal-body">
@@ -76,14 +72,6 @@
                     <partial name="/Features/Components/Loading/_LoadingExtra.cshtml" model="new _LoadingExtra { What = Texts.UsableKeywords }"/>
                 </div>
             </details>
-            @* For the cards of the entries in it. A page with a rendered file has all of it; for any other, _KeywordsModal.ts loads the styles and
-               scripts once the list is there. (Not with the list: HTMX leaves out script elements) *@
-            <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
-            <script type="application/json" data-cards>@Json.Serialize(new KeywordCardAssets(AddressesOf(MarkdownAssets.Styles),
-                AddressesOf(MarkdownAssets.Sections, MarkdownAssets.Rendering, MarkdownAssets.ReferenceCards)))</script>
-            <div hidden data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
-                data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
-                data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")"></div>
         }
         @Html.AntiForgeryToken()
         <script type="application/json" data-options>@Json.Serialize(Model.Options(Url.Content("~/_content/Notes/lib/monaco-editor/min/vs"), editorScript))</script>

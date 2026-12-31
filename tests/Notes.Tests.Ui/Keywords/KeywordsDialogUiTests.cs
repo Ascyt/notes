@@ -98,13 +98,13 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
     }
 
     [Theory]
-    [InlineData("/docs")] // (a page without a rendered file, which has nothing for the cards at first)
+    [InlineData("/docs")]
     [InlineData("/docs/a.md")]
     public async Task Pointing_at_the_entry_of_a_usable_keyword_shows_its_card_over_the_dialog(string address)
     {
         Permit();
         Tree.File("people/family/john.md", "# John Doe\n\nGardener, $x^2$\n");
-        Tree.Dir("people/pets");
+        Tree.File("people/pets/rex.md", "# Rex");
         Tree.Keywords("people/family", Cfg.Keywords("", ("john.md", """{ "name": "@john" }""")));
         Tree.Keywords("people", Cfg.Keywords("", ("pets", "")));
         Tree.Keywords("people/pets", Cfg.Keywords("\"keywords\": [{ \"name\": \"@pets\" }]"));
@@ -118,20 +118,18 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
             ILocator entry = fold.Locator("a", new LocatorLocatorOptions { HasTextString = "John Doe" });
             ILocator card = Page.Locator("#reference-card");
 
-            // (Until the script is there, pointing does nothing: it is pointed at again)
-            await Expect(entry).ToBeVisibleAsync();
-            await Page.WaitForFunctionAsync("() => !!window.markdownRendering");
             await entry.HoverAsync();
             await Expect(card).ToContainTextAsync("Gardener");
             await Expect(card.Locator(".katex")).ToHaveCountAsync(1);
             Assert.True(await card.EvaluateAsync<bool>("card => +getComputedStyle(card).zIndex > +getComputedStyle(document.getElementById('keywords-modal')).zIndex"));
 
-            // Escape closes the card first. A directory has none
+            // Escape closes the card first. That of a directory lists what is in it
             await Page.Keyboard.PressAsync("Escape");
             await Expect(card).ToHaveCountAsync(0);
             await Expect(Dialog).ToBeVisibleAsync();
             await Dialog.Locator("a", new LocatorLocatorOptions { HasTextString = "pets" }).HoverAsync();
-            await Page.WaitForTimeoutAsync(400);
+            await Expect(card).ToContainTextAsync("Rex");
+            await Page.Mouse.MoveAsync(1, 1);
             await Expect(card).ToHaveCountAsync(0);
 
             // Folded away, it isn't seen

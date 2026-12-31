@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Notes.Features.Components.Assets;
 using Notes.Features.EntryActions;
 using Notes.Features.Markdown.CommonMark;
 using Notes.Features.Markdown.Preview;
@@ -9,11 +10,13 @@ public static class MarkdownServices
 {
     /// <summary>
     /// Rendered Markdown on the page of a file: its texts (the site's to replace, see <see cref="MarkdownTexts"/>), rendering within limits (<see cref="MarkdownPreviews"/>), and keeping open previews
-    /// up to date (<see cref="Preview.Live.LivePreviews"/>). Its styles are only linked by the pages that have it (<see cref="MarkdownAssets.Styles"/>).
+    /// up to date (<see cref="Preview.Live.LivePreviews"/>). Its styles are on every page, as the cards of entries are.
     /// </summary>
     public static IServiceCollection AddMarkdown(this IServiceCollection services)
     {
         services.TryAddSingleton<MarkdownTexts>();
+        _ = services.AddComponentStyles(MarkdownAssets.Styles);
+        _ = services.AddSingleton<Cards.EntryCards>();
         _ = services.AddSingleton<References.ReferenceValues>();
         _ = services.AddSingleton<References.ReferenceResolver>();
         _ = services.AddSingleton<References.InplaceFiles>();

@@ -45,6 +45,9 @@ Every option there is, as the preferences page shows them with their defaults (s
   // What a Markdown file opens in from the listing.
   "openMarkdownIn": "preview", // "preview" | "editor"
 
+  // Shows what is in the entry in a card, when its name is pointed at.
+  "showInCard": true, // true | false
+
   // The editor of text files.
   "editor": null, // null: simple on phones, else code | "code" | "simple"
 
@@ -72,6 +75,7 @@ Every option there is, as the preferences page shows them with their defaults (s
 | `downloadArchive` | Passed on | Yes | Yes | Yes (also the last choice of the download dialog) | Yes | No |
 | `autoSave` | Passed on | Yes | Yes | Yes (also the editor's switch) | Yes | No |
 | `openMarkdownIn` | Passed on | Yes | Yes | No | Yes | No |
+| `showInCard` | Passed on | Yes | Yes | No | Yes | No |
 | `editor` | Passed on | Yes | Yes | Yes (also the editor's switch) | Yes | Simple on phones, code elsewhere |
 | `zoom` | Passed on | Yes | Yes | Yes (also the last zoom) | Yes | No |
 | `theme` | Passed on | Yes | Yes | Yes (also the theme button) | Yes | The system's theme |
@@ -89,6 +93,7 @@ The user's own `displayName` and `color` are no options: they are about the user
 - **`downloadArchive`** is what the [download dialog](../usage/viewing-and-editing.md#downloading) has chosen when it opens; what is chosen there is saved as a local preference. The password is never an option.
 - **`autoSave`** is whether a file is saved while it is typed in (see [Editing live](../development/live-connection.md#on-or-off)). The switch in the editor's toolbar sets it as a local preference.
 - **`openMarkdownIn`** is where a Markdown file's link in the listing (and the runner) leads: its rendered view, or the editor (`?edit`). Alt-clicking the link opens the other one.
+- **`showInCard`** is whether the entry has a [card](../usage/references.md#the-card), everywhere one is shown: at references to it, in listings, in the runner. With `false`, its references of the type `default` are links. It is about convenience, not access: who may open the entry still can.
 - **`editor`** is which editor a text file opens in. The phone and keyboard icons of the editor's toolbar set it as a local preference.
 - **`zoom`** is the size of the text in both editors. Zooming (the magnifying glasses, Ctrl+Plus, …) sets it as a local preference.
 - **`theme`** is light, dark or midnight (see [Themes](../usage/browsing.md#themes)). The menu of the theme button at the top sets it as a local preference.

@@ -23,10 +23,6 @@ public sealed record KeywordsPart(string Key, string Text, string? Schema, strin
 public sealed record KeywordsDialogOptions(IReadOnlyList<KeywordsPart> Parts, bool IsReadOnly, string NamePrefix, bool NeedsBrackets,
     string MonacoPath, string? EditorScript);
 
-/// <summary>What the cards of the entries in the list of usable keywords need, by the addresses it is loaded from (_KeywordsModal.ts).</summary>
-/// <param name="Scripts">In the order they are to run.</param>
-public sealed record KeywordCardAssets(IReadOnlyList<string> Styles, IReadOnlyList<string> Scripts);
-
 /// <summary>The dialog with everything that is set about the keywords of an entry (docs/administration/keywords.md, The keywords button).</summary>
 public sealed record _KeywordsModal
 {

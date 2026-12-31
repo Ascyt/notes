@@ -21,7 +21,7 @@ public sealed class ItemValueTests
 
     private const string Reference = "\"reference\"";
 
-    private static ReferenceTarget Rex => new("/dogs/rex.md", "rex.md") { EntryPath = "dogs/rex.md", IsOpen = true, EntryTitle = "Rex <the> dog" };
+    private static ReferenceTarget Rex => new("/dogs/rex.md", "rex.md") { EntryPath = "dogs/rex.md", IsOpen = true, HasCard = true, EntryTitle = "Rex <the> dog" };
 
     private static string AsWritten(string text) => $"<span class=\"value-as-written\">{text}</span>";
     private static string InRed(string text) => $"<span class=\"value-as-written value-that-does-not-fit\">{text}</span>";

@@ -22,13 +22,13 @@ public sealed record KeywordDisplay(ReferenceType? Type, string? Title, bool Inc
 /// <summary>Where a reference leads, for who reads it.</summary>
 /// <param name="Address">The address it is a link to.</param>
 /// <param name="ShownFile">
-/// The physical path of what can be shown in place, and mostly in a card (a markdown file, image, video or audio file the reader may open). Null
+/// The physical path of what can be shown in place (a markdown file, image, video or audio file the reader may open). Null
 /// for anything else, which is only a link.
 /// </param>
 public sealed record ReferenceTarget(string Address, string? ShownFile = null)
 {
-    /// <summary>Whether there is something to see in a card.</summary>
-    public bool HasCard => ShownFile is not null && Cards.ReferenceCardHandler.HasCard(ShownFile);
+    /// <summary>Whether it has a card for the reader (<see cref="Cards.EntryCards"/>).</summary>
+    public bool HasCard { get; init; }
 
     /// <summary>For a reference by a keyword.</summary>
     public KeywordDisplay? Keyword { get; init; }

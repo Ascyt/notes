@@ -1,6 +1,6 @@
 @use 'layers';
 
-// The card of a reference (reference-cards.ts), which places it. As large as is comfortable next to the mouse; the script makes it lower where
+// The card of an entry (reference-cards.ts), which places it. As large as is comfortable next to the mouse; the script makes it lower where
 // there is less room.
 #reference-card {
   position: fixed;
@@ -41,12 +41,51 @@
     font-size: 1rem;
   }
 
-  // An image or video is the card
-  &:has(> :is(img, video):only-child) {
-    padding: 0;
+  // Of the result before, while the next one is on its way (the runner): only where that takes long enough to be mistaken for the next
+  &.is-outdated {
+    opacity: 0;
+    transition: opacity 0.1s 0.3s;
   }
 
-  > :is(img, video):only-child {
+  // What the tooltip of the link would say
+  > .reference-card-title {
+    margin-bottom: 0.5rem;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+  }
+
+  // What is in a directory
+  > .reference-card-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    i {
+      flex: none;
+      width: 1rem;
+      text-align: center;
+      color: var(--bs-secondary-color);
+    }
+  }
+
+  // An image or video is the card
+  &:has(> :is(img, video)) {
+    padding: 0;
+
+    > .reference-card-title {
+      margin: 0;
+      padding: 0.35rem 0.75rem;
+    }
+  }
+
+  > :is(img, video) {
     display: block;
     max-width: 100%;
     max-height: min(22rem, 60vh);
@@ -63,7 +102,12 @@
 }
 
 // The second tap opens the entry, instead of making the page larger
-.markdown-body .reference,
-[data-card] {
+.markdown-body .reference {
   touch-action: manipulation;
+}
+
+@media print {
+  #reference-card {
+    display: none !important;
+  }
 }

@@ -4,6 +4,7 @@ using Notes.Features.Bridges;
 using Notes.Features.EntryActions;
 using Notes.Features.Fragments;
 using Notes.Features.Helpers;
+using Notes.Features.Markdown.Cards;
 using Notes.Features.Redirects;
 using Notes.Pages.Browse;
 
@@ -15,7 +16,7 @@ namespace Notes.Features.Runner;
 /// it is typed; or 404 if it leads nowhere. The first is where the query leads. The page goes there itself. See <see cref="RunnerResolver"/> for how a query is followed.
 /// </summary>
 public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locations, IPathService path, LimitsConfig limits,
-    Listing.ListingArranger arranger, FragmentAnswers answers) : IEntryGetAction
+    Listing.ListingArranger arranger, EntryCards cards, FragmentAnswers answers) : IEntryGetAction
 {
     public const string RunnerParameter = "runner";
 
@@ -44,7 +45,7 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
         // Ending with .. or . (or listing an empty directory) nothing is matched: the directory it goes to is the one result
         RunnerResultEntry[] itself = result.Matches.Count == 0
             ? [new RunnerResultEntry(AddressOf(found), PathOf(found), CompletionOf(found, canGoInto: true), NameOf(found), NameOf(found),
-                EntryIcons.Directory, PasswordLocked: false)]
+                EntryIcons.Directory, PasswordLocked: false, HasCard: cards.HasCardAt(request.User, found))]
             : [];
         return AnswerOf(request, itself, result.Matches);
     }
@@ -66,12 +67,13 @@ public sealed class RunnerHandler(RunnerResolver resolver, EntryLocations locati
         string path = PathOf(redirect.ShortNamePath);
         string completion = redirect.VirtualPath is { } target && resolver.CanGoInto(request.User, target) ? CompletionOf(target, canGoInto: true) : path;
         return new RunnerResultEntry(redirect.Href, path, completion, redirect.ShortName, redirect.ShownName, redirect.Icon, PasswordLocked: false,
-            LeadsTo: redirect.Target);
+            HasCard: redirect.VirtualPath is { } leadsTo && cards.HasCardAt(request.User, leadsTo), LeadsTo: redirect.Target);
     }
 
     private RunnerResultEntry ResultOf(EntryRequest request, RunnerCandidate match)
         => new(LinkOf(request, match), PathOf(match.VirtualPath), CompletionOf(match.VirtualPath, match.CanGoInto), match.Name, match.ShownName,
-            match.IsDirectory ? EntryIcons.OfDirectory(match.Group == RunnerEntryGroup.List) : EntryIcons.OfFile(match.Name), match.PasswordLocked);
+            match.Icon, match.PasswordLocked, HasCard: !match.PasswordLocked && path.ToPhysicalPath(match.VirtualPath) is { } physicalPath
+                && cards.HasCard(request.User, physicalPath, match.IsDirectory));
 
     /// <summary>The address of a match as the listing links it: a Markdown file to its editor where <c>openMarkdownIn</c> says so.</summary>
     private string LinkOf(EntryRequest request, RunnerCandidate match)

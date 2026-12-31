@@ -100,6 +100,23 @@ public sealed class ScreenshotTests(ScreenshotFixture fixture) : UiTest(fixture)
     }
 
     [Fact]
+    public Task Runner_with_the_card_of_the_chosen_entry()
+    {
+        _ = Tree.File("docs/plans/meeting.md", Guide);
+        _ = Tree.File("docs/plans/budget.md", "# Budget");
+        _ = Tree.File("docs/plans/travel/hotels.md", "# Hotels");
+        return CaptureAsync("runner", Users.Alice, "/docs", async page =>
+        {
+            await page.Keyboard.PressAsync("Space");
+            await page.Locator("#runner-input").PressSequentiallyAsync("plans/meet");
+            await Assertions.Expect(page.Locator(".runner-result.chosen")).ToContainTextAsync("Meeting notes");
+            // (A phone has no room for the card)
+            if (page.ViewportSize!.Width > 800)
+                await Assertions.Expect(page.Locator("#reference-card .katex-display")).ToHaveCountAsync(1);
+        });
+    }
+
+    [Fact]
     public Task Markdown_preview()
     {
         _ = Tree.File("docs/meeting.md", Guide);

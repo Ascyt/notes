@@ -28,7 +28,7 @@
             checked="@isSelected"/>}<span class="entry-index">@Model.Group.Number(row)</span>@if (icon is not null)
         {<i class="@icon"></i>}
         <a class="@_EntryGroup.LinkDecoration(entry)" href="@_EntryGroup.HrefOf(row, virtualPath)" key="@_EntryGroup.OpenKey(row)" data-peek="hold"
-            key-anchor="@_EntryGroup.KeyAnchorOf(icon)" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
+            data-card="@(entry.HasCard ? "true" : "false")" key-anchor="@_EntryGroup.KeyAnchorOf(icon)" data-has-editor="@(_EntryGroup.HasEditor(row) ? "true" : "false")"
             data-opens-in-editor="@(entry.OpensInEditor ? "true" : "false")" title="@(entry.Title is null ? null : name)"
             key-held-text="@(entry.Title is null ? null : name)">@shownName</a>@if (Model.Group.ShowsPin(row))
         {<partial name="/Pages/Browse/EntryTable/_PinMark.cshtml"/>}@if (entry.IsUnlisted)

@@ -29,12 +29,15 @@ public class MarkdownTexts
     /// <summary>What the editor says when typing into it.</summary>
     public virtual string TranslationCantBeChanged => "This is the file as Markdown for other apps, which can only be copied.";
 
+    /// <summary>In the card of a directory, which doesn't tell one that is empty from one with nothing in it that the user may open.</summary>
+    public virtual string NothingInDirectory => "There is nothing in it to show.";
+
     // The scripts'
 
     /// <summary>Of the link after a heading.</summary>
     public virtual string LinkToSection => "Put a link to this section into the address bar";
 
-    /// <summary>In the card of a reference to something that isn't there or can't be opened any more.</summary>
+    /// <summary>In the card of something that isn't there or can't be opened any more.</summary>
     public virtual string CardNotShown => "This can't be shown right now.";
 
     public virtual string DiagramNotDrawn => "This diagram could not be drawn: {error}";

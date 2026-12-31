@@ -916,6 +916,8 @@ declare var markdownDiagramsRendered: Promise<void> | undefined;
 declare var markdownSections: { addLinks(headings: HTMLElement[]): void; ofAddress(): HTMLElement | null; goTo(section: HTMLElement): void };
 declare var markdownRendering: { render(elements: Element[]): Promise<void> };
 declare var printMarkdown: () => Promise<void>;
+/** The cards of entries (reference-cards.ts). */
+declare var entryCards: { showBeside(link: HTMLAnchorElement, box: HTMLElement): void; close(): void };
 
 // The history (_CommitSidebar.ts)
 declare var toggleCommitSidebar: () => void;

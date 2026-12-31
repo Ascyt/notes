@@ -9,7 +9,7 @@ public sealed class PathReferenceTests
     /// <summary>Every path leads to an entry that has a card, but for those with "missing" in them.</summary>
     private static string Render(string markdown)
         => MarkdownRenderer.Render(markdown, "notes.example", references: PathsIn(markdown).Distinct()
-            .ToDictionary(path => new WrittenReference("", path), path => path.Contains("missing") ? null : new ReferenceTarget("/to" + path.TrimStart('.'), "shown.md"))).Html;
+            .ToDictionary(path => new WrittenReference("", path), path => path.Contains("missing") ? null : new ReferenceTarget("/to" + path.TrimStart('.'), "shown.md") { HasCard = true })).Html;
 
     private static IEnumerable<string> PathsIn(string markdown)
         => MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5)).References.Select(found => found.Reference.Text);

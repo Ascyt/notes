@@ -1,5 +1,7 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Notes.Tests.Integration.Passwords;
+using Notes.Tests.Integration.Runner;
 
 namespace Notes.Tests.Integration.Markdown;
 
@@ -71,14 +73,14 @@ public sealed class ReferenceCardTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
-    public async Task Pictures_and_videos_have_one_and_nothing_else()
+    public async Task Pictures_and_videos_have_one_and_other_files_do_not()
     {
         foreach (string name in new[] { "p.png", "v.mp4", "s.mp3", "d.pdf", "c.cs" })
             Tree.File("docs/" + name, "x");
 
         Assert.Contains("<img src=\"?raw\" alt=\"p.png\"", await CardOf("/docs/p.png?card"));
         Assert.Contains("<video src=\"?raw\"", await CardOf("/docs/v.mp4?card"));
-        foreach (string other in new[] { "/docs/s.mp3", "/docs/d.pdf", "/docs/c.cs", "/docs", "/docs/gone.md" })
+        foreach (string other in new[] { "/docs/s.mp3", "/docs/d.pdf", "/docs/c.cs", "/docs/gone.md" })
             await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, other + "?card"));
 
         // (And so their references are links)
@@ -89,6 +91,89 @@ public sealed class ReferenceCardTests(NotesAppFactory app) : PasswordTest(app)
         Assert.Contains("<a href=\"/docs/s.mp3\">", page);
         Assert.Contains("<a href=\"/docs/d.pdf\">", page);
     }
+
+    [Fact]
+    public async Task Of_a_directory_what_the_user_may_open_in_it_is_listed()
+    {
+        Tree.File("docs/people/john.md", "# John Doe");
+        Tree.File("docs/people/city.png", "x");
+        Tree.Dir("docs/people/family");
+        Tree.Dir("docs/none");
+
+        string card = await CardOf("/docs/people?card");
+
+        int family = card.IndexOf("family", StringComparison.Ordinal), john = card.IndexOf("John Doe", StringComparison.Ordinal);
+        Assert.True(family >= 0 && family < john && john < card.IndexOf("city.png", StringComparison.Ordinal), card);
+        Assert.Contains("nothing in it to show", await CardOf("/docs/none?card"));
+        // (And so a reference to it has one, but it can't be put in place)
+        Tree.File("docs/page.md", "./people ./people:inplace");
+        string page = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/page.md"));
+        Assert.Contains("<a href=\"/docs/people\" class=\"reference\">./people</a> <a href=\"/docs/people\">./people</a>", page);
+    }
+
+    [Fact]
+    public async Task What_is_locked_in_a_directory_is_not_even_counted()
+    {
+        // (The listing of the root has the names of what alice may not open)
+        string root = await CardOf("/?card");
+
+        Assert.Contains("docs", root);
+        Assert.DoesNotContain("vault", root);
+        Assert.DoesNotContain("safe", root);
+        Assert.Contains("vault", await CardOf("/?card", Users.Admin));
+    }
+
+    [Fact]
+    public async Task A_directory_as_long_as_can_be_sends_no_more_than_could_be_seen()
+    {
+        for (int i = 0; i < 60; i++)
+            Tree.File($"docs/many/{i:00}.md", "x");
+
+        Assert.Equal(30, (await CardOf("/docs/many?card")).Split("<li>").Length - 1);
+    }
+
+    [Fact]
+    public async Task The_names_in_a_listing_the_runner_and_recently_opened_say_whether_there_is_one()
+    {
+        Tree.File("docs/some/john.md", "# John");
+        Tree.File("docs/some/code.cs", "x");
+        Tree.File("docs/some/p.png", "x");
+        Tree.Dir("docs/some/more");
+
+        string listing = await BodyOf(await Client.GetAsync(Users.Alice, "/docs/some"));
+
+        Assert.Equal("true", CardOfLink(listing, "/docs/some/john.md"));
+        Assert.Equal("false", CardOfLink(listing, "/docs/some/code.cs"));
+        Assert.Equal("true", CardOfLink(listing, "/docs/some/p.png"));
+        Assert.Equal("true", CardOfLink(listing, "/docs/some/more"));
+        RunnerAnswer runner = await RunnerAnswer.ReadAsync(await Client.GetAsync(Users.Alice, "/docs?runner=some/"), Cancellation);
+        Assert.Equal([("code.cs", false), ("john.md", true), ("more", true), ("p.png", true)],
+            runner.Results.Select(result => (result.Name, result.HasCard)).OrderBy(result => result.Name, StringComparer.Ordinal));
+        // One that a password locks has none
+        RunnerAnswer root = await RunnerAnswer.ReadAsync(await Client.GetAsync(Users.Alice, "/docs?runner=/safe"), Cancellation);
+        Assert.False(root.Results[0].HasCard);
+    }
+
+    [Fact]
+    public async Task It_can_be_switched_off_for_a_directory_and_by_the_user()
+    {
+        Tree.File("docs/off/john.md", "# John");
+        Tree.File("docs/page.md", "./off/john.md");
+        await AssertStatus(HttpStatusCode.OK, await Client.PostAsync(Users.Alice, "/docs/off?preferences", """{ "showInCard": false }"""));
+
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/off/john.md?card"));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/off?card"));
+        Assert.Equal("false", CardOfLink(await BodyOf(await Client.GetAsync(Users.Alice, "/docs/off")), "/docs/off/john.md"));
+        Assert.Contains("<a href=\"/docs/off/john.md\">", await BodyOf(await Client.GetAsync(Users.Alice, "/docs/page.md")));
+        await AssertStatus(HttpStatusCode.OK, await Client.GetAsync(Users.Alice, "/docs/page.md?card"));
+        // Only for alice
+        Assert.Contains("John", await CardOf("/docs/off/john.md?card", Users.Bob));
+        Assert.Contains("class=\"reference\"", await BodyOf(await Client.GetAsync(Users.Bob, "/docs/page.md")));
+    }
+
+    /// <summary>What the link to the address says about its card.</summary>
+    private static string CardOfLink(string html, string address)
+        => Regex.Match(html, $"<a\\s[^<]*?href=\"{Regex.Escape(address)}\"[^<]*?data-card=\"(?<card>[^\"]*)\"").Groups["card"].Value;
 
     [Fact]
     public async Task It_is_only_for_who_may_open_the_entry()

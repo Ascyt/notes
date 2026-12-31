@@ -1,6 +1,6 @@
 {
     // The version of this file's format. The app keeps it up to date: don't change it.
-    "version": "2.6.0",
+    "version": "2.7.0",
     // true leaves the files of this folder and its subfolders out of the history (configuration files are always kept).
     // A subfolder with a configuration of its own decides for itself.
     "gitignore": false,

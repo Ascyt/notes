@@ -25,7 +25,7 @@ JSON, in which comments are allowed (`//` and `/* */`). Everything is checked st
 
 ```jsonc
 {
-    "version": "2.6.0",                       // the version of this format, see "Versions and migrations"
+    "version": "2.7.0",                       // the version of this format, see "Versions and migrations"
     "gitignore": false,                       // required: whether the history leaves this directory out
     "passwordHash": "$2a$12$…",               // optional: the hash of a password that protects the directory, see Passwords
     "archive": { "enabled": false, "filetype": "7z", "compressionLevel": 2, "encrypted": false, "onLowestLevel": false },
@@ -82,6 +82,7 @@ The migrations there are:
 | 2.4.0 | The option `newFolderName` is called `newDirectoryName`, in `options` and `forcedOptions` (on the text, so comments stay). |
 | 2.5.0 | `useKeywordsFrom`, `keywordDefault` and `keywords` come in (see [Keywords](keywords.md)). Every directory gets them, with nothing set, before `files` (on the text, so comments stay). A file's entry doesn't get `keywords`; it may have it. |
 | 2.6.0 | `useKeywordsFrom`, `keywordDefault` and `keywords`, the directory's and each file's, move into a [`.keywords.json`](keywords.md#installations-from-before-there-was-a-keywordsjson) next to it, where the first two are called `includeFrom` and `default` (on the text: their comments go along, but for those the app wrote). Where nothing is set, they are only taken out. The `.keywords.json` is written first. |
+| 2.7.0 | The option `showInCard` comes in (see [The options](../preferences/options.md)). It is optional, so files only get the new version. |
 
 The editor doesn't take the text of a configuration from before 2.3.0 (pasted in, say), as its permissions would be lost: it says so, and that they go into the permissions. The same goes for one from before 2.6.0 that sets keywords.
 

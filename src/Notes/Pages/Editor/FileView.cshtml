@@ -131,7 +131,7 @@
     bool updatesLive = User.Identity?.IsAuthenticated == true && !Model.ShowsEarlierState;
     // Opened from its editor in a peek, it has what isn't saved there (markdown-unsaved.ts)
     bool showsUnsaved = Model.CanWrite && !Model.ShowsEarlierState;
-    <component-style path="@MarkdownAssets.Styles"/>
+    <component-style path="@MarkdownAssets.PrintStyles"/>
     @* Unlike the rest of the page, the text is kept to Bootstrap's container widths: long lines over the whole screen are hard to read.
        No padding of its own, as the page's container already has it. *@
     <div class="markdown-frame">
@@ -146,10 +146,7 @@
             {
                 <p id="unsaved-notice" class="small text-secondary" hidden>@MarkdownTexts.WithUnsavedChanges</p>
             }
-            <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-rendered-markdown data-version="@Model.Preview.Version"
-                data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
-                data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
-                data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">
+            <article id="markdown-preview" class="markdown-body markdown-edit-gutter" data-rendered-markdown data-version="@Model.Preview.Version">
                 <partial name="/Features/Markdown/Preview/_MarkdownBlocks.cshtml" model="new _MarkdownBlocks { Blocks = Model.Preview.Blocks }"/>
             </article>
             @* Next to the part of the text that is pointed at or tapped: opens the editor where that part is written (markdown-edit-here.ts),
@@ -170,7 +167,6 @@
             }
         </div>
     </div>
-    <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
     @* The scripts that render math and diagrams are large, so they are only loaded for a file that has some. Otherwise markdown.ts loads
        them once needed. *@
     @if (Model.Preview.HasMath)
@@ -182,9 +178,7 @@
     {
         <script src="~/_content/Notes/lib/mermaid/dist/mermaid.min.js"></script>
     }
-    <script component-asset="@MarkdownAssets.Sections"></script>
-    <script component-asset="@MarkdownAssets.Rendering"></script>
-    <script component-asset="@MarkdownAssets.ReferenceCards"></script>
+    <partial name="/Features/Markdown/Preview/_MarkdownScripts.cshtml"/>
     @if (updatesLive)
     {
         <script component-asset="@MarkdownAssets.Live"></script>

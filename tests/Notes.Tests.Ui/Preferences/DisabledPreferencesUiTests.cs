@@ -71,7 +71,7 @@ public sealed class DisabledPreferencesUiTests(UiFixture fixture) : UiTest(fixtu
         await WaitForEditorAsync();
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(@"/_/Account\?preferences$"));
 
-        _ = await Page.EvaluateAsync("""() => window.editor.setValue('{ "version": "3.4.0", "entries": [ { "path": "/", "options": { "zoom": 150 } } ] }')""");
+        _ = await Page.EvaluateAsync("""() => window.editor.setValue('{ "version": "3.5.0", "entries": [ { "path": "/", "options": { "zoom": 150 } } ] }')""");
         await Page.Keyboard.PressAsync("Control+s");
         await Expect(Page.Locator("#save-button")).ToHaveAttributeAsync("aria-disabled", "true");
 

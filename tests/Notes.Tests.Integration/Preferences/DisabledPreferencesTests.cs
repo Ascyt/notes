@@ -12,7 +12,7 @@ public sealed class DisabledPreferencesTests : IntegrationTest
     private const string AccountPage = "/_/Account";
     private const string Preferences = """
         {
-            "version": "3.4.0",
+            "version": "3.5.0",
             // mine
             "entries": [
                 { "path": "/docs", "options": { "theme": "midnight", "zoom": 150, "redirects": { "mine": { "to": "a.md", "listed": true } } } },
@@ -95,7 +95,7 @@ public sealed class DisabledPreferencesTests : IntegrationTest
     [InlineData("?enablePreferences=false&preferences")]
     public async Task Any_other_request_changes_nothing(string query)
     {
-        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Bob, AccountPage + query, """{ "version": "3.4.0", "enabled": false }"""));
+        await AssertStatus(HttpStatusCode.BadRequest, await Client.PostAsync(Users.Bob, AccountPage + query, """{ "version": "3.5.0", "enabled": false }"""));
 
         Assert.True((bool)PageSettingOf(await PageAsync(Users.Bob, "/"), "zoom")["localCounts"]!);
     }
@@ -107,7 +107,7 @@ public sealed class DisabledPreferencesTests : IntegrationTest
 
         await DisableAsync(Users.Bob);
         string file = Directory.GetFiles(Path.Combine(App.NotesDir, "_", "users"), "preferences.json", SearchOption.AllDirectories).Single();
-        const string invalid = """{ "version": "3.4.0", "enabled": false, "entries": "broken" }""";
+        const string invalid = """{ "version": "3.5.0", "enabled": false, "entries": "broken" }""";
         await File.WriteAllTextAsync(file, invalid, Cancellation);
         App.PreferencesChangedOnDisk();
 

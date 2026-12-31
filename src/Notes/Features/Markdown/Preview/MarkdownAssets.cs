@@ -5,6 +5,9 @@ public static class MarkdownAssets
 {
     public const string Styles = "Features/Markdown/Preview/markdown.css";
 
+    /// <summary>Only the text on paper: for the page of a file alone, as it leaves out everything else.</summary>
+    public const string PrintStyles = "Features/Markdown/Preview/markdown-print.css";
+
     /// <summary>Math, diagrams, abbreviations and the links to sections.</summary>
     public const string Rendering = "Features/Markdown/Preview/markdown.js";
 

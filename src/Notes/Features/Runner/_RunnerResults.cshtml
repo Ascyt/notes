@@ -11,7 +11,8 @@
     {
         RunnerResultEntry result = Model.Results[i];
         <a id="runner-result-@i" class="list-group-item list-group-item-action runner-result" href="@result.Address" tabindex="-1" role="option"
-            rel="noopener noreferrer" data-path="@result.Path" data-completion="@result.Completion"><i class="@result.Icon runner-result-icon"></i><span
+            rel="noopener noreferrer" data-path="@result.Path" data-completion="@result.Completion"
+            data-card-beside="@(result.HasCard ? "true" : "false")"><i class="@result.Icon runner-result-icon"></i><span
                 class="runner-result-name">@result.ShownName</span>@if (result.Detail is not null)
             {<span class="runner-result-file-name small text-secondary">@result.Detail</span>}@if (result.PasswordLocked)
             {<i class="fa-solid fa-lock fa-xs text-warning" title="@Texts.PasswordLocked" aria-label="@Texts.PasswordLocked"></i>}</a>

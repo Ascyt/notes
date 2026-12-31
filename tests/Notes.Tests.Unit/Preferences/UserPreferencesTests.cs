@@ -54,8 +54,8 @@ public sealed class UserPreferencesTests : IDisposable
     [InlineData("""{ "version": "4.0.0" }""")]
     [InlineData("""{ "version": "1.0" }""")]
     [InlineData("""{ "version": "1.0.0", "other": 1 }""")]
-    [InlineData("""{ "version": "3.4.0", "enabled": "false" }""")]
-    [InlineData("""{ "version": "3.4.0", "enabled": null }""")]
+    [InlineData("""{ "version": "3.5.0", "enabled": "false" }""")]
+    [InlineData("""{ "version": "3.5.0", "enabled": null }""")]
     [InlineData("""{ "version": "1.0.0", "profile": { "color": "blue" } }""")]
     [InlineData("""{ "version": "1.0.0", "profile": { "displayName": "" } }""")]
     [InlineData("""{ "version": "1.0.0", "profile": { "displayName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } }""")]
@@ -103,7 +103,7 @@ public sealed class UserPreferencesTests : IDisposable
     {
         OptionsBlock pinned = OptionsBlock.Empty with { Settings = new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { ["pinned"] = true } };
         string most = string.Join(",", Enumerable.Range(0, UserPreferencesParser.MaxEntries).Select(i => $"{{\"path\":\"/e{i}\",\"options\":{{}}}}"));
-        Assert.Empty(_store.SaveText("alice-id", $$"""{"version":"3.4.0","entries":[{{most}}]}"""));
+        Assert.Empty(_store.SaveText("alice-id", $$"""{"version":"3.5.0","entries":[{{most}}]}"""));
 
         Assert.NotEmpty(_store.SetEntry("alice-id", "one-more", pinned));
 
@@ -122,7 +122,7 @@ public sealed class UserPreferencesTests : IDisposable
     [Fact]
     public void Saving_text_keeps_it_as_it_is_and_refuses_what_is_invalid()
     {
-        const string text = "{\n    // mine\n    \"version\": \"3.4.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
+        const string text = "{\n    // mine\n    \"version\": \"3.5.0\",\n    \"entries\": [ { \"path\": \"/\", \"options\": { \"zoom\": 120 } } ]\n}\n";
 
         Assert.Empty(_store.SaveText("alice-id", text));
         Assert.Equal(text, File.ReadAllText(FileOf("alice-id")));
@@ -166,7 +166,7 @@ public sealed class UserPreferencesTests : IDisposable
         Assert.Equal("Al", preferences.Profile.DisplayName);
         Assert.Equal("B", preferences.OptionsOf("displayName")!.Redirects["a"]!.Title);
         Assert.Equal("""
-            { "version": "3.4.0", /* me */ "profile": { "displayName": "Al" },
+            { "version": "3.5.0", /* me */ "profile": { "displayName": "Al" },
               "entries": [ { "path": "/displayName", "options": { "title": "Plan", "redirects": { "a": { "to": "/b", "title": "B" } } } } ] }
             """, File.ReadAllText(FileOf("alice-id")));
     }
@@ -183,7 +183,7 @@ public sealed class UserPreferencesTests : IDisposable
 
         Assert.Equal("Al", _store.Get("alice-id").Counting.Profile.DisplayName);
         Assert.Equal("""
-            { "version": "3.4.0", "profile": { "displayName": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
+            { "version": "3.5.0", "profile": { "displayName": "Al", "color": null }, "entries": [ { "path": "/title", "options": { "title": "Plan" } } ] }
             """, File.ReadAllText(FileOf("alice-id")));
     }
 
@@ -198,7 +198,7 @@ public sealed class UserPreferencesTests : IDisposable
         _store.LoadAll();
 
         Assert.Equal("""
-            { "version": "3.4.0", "entries": [ { "path": "/newFolderName", "options": { "newDirectoryName": "x", "redirects": { "newFolderName": "/b" } } } ] }
+            { "version": "3.5.0", "entries": [ { "path": "/newFolderName", "options": { "newDirectoryName": "x", "redirects": { "newFolderName": "/b" } } } ] }
             """, File.ReadAllText(FileOf("alice-id")));
     }
 
@@ -207,7 +207,7 @@ public sealed class UserPreferencesTests : IDisposable
     {
         Assert.Empty(_store.SaveText("alice-id", """
             {
-                "version": "3.4.0",
+                "version": "3.5.0",
                 // mine
                 "profile": { "displayName": "Al" },
                 "entries": [
@@ -247,7 +247,7 @@ public sealed class UserPreferencesTests : IDisposable
         _store.LoadAll();
         Assert.False(_store.Get("alice-id").Preferences!.Enabled);
 
-        const string invalid = """{ "version": "3.4.0", "entries": "broken" }""";
+        const string invalid = """{ "version": "3.5.0", "entries": "broken" }""";
         File.WriteAllText(FileOf("alice-id"), invalid);
         _store.LoadAll();
         Assert.NotEmpty(_store.SetEnabled("alice-id", true));

@@ -1,5 +1,5 @@
 // Saving the rendered markdown as a PDF: the browser's print dialog does it ("Save as PDF"), which keeps the text sharp and selectable.
-// markdown.scss leaves out everything around the text when printing. Printing happens in the light theme, which is what reads on paper,
+// markdown-print.scss leaves out everything around the text when printing. Printing happens in the light theme, which is what reads on paper,
 // and with the name of the file as the title of the page, which the browser suggests as the name of the PDF. Both are put back after.
 // Every page has the name of the file and the date at the top and its number at the bottom, instead of the browser's header and footer,
 // which are drawn right at the edge of the paper.
@@ -18,7 +18,7 @@
         return name.replace(/\.md$/i, '') || name;
     }
 
-    // The header of every page (markdown.scss has the footer). CSS.escape makes the texts safe inside the quotes.
+    // The header of every page (markdown-print.scss has the footer). CSS.escape makes the texts safe inside the quotes.
     const headerStyle = document.createElement('style');
     document.head.appendChild(headerStyle);
 

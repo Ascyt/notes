@@ -61,10 +61,10 @@ public sealed class ReferenceValueTests : PasswordTest
     public async Task A_directory_and_a_file_that_is_no_markdown_have_them_too()
     {
         Tree.File("docs/data.tar.gz", "x");
-        Assert.Equal($"{Link("/people", "people")} {Link("/people", "/")} {Link("/docs/data.tar.gz", "data.tar")} {Link("/docs/data.tar.gz", "data.tar.gz")}",
+        Assert.Equal($"{Card("/people", "people")} {Card("/people", "/")} {Link("/docs/data.tar.gz", "data.tar")} {Link("/docs/data.tar.gz", "data.tar.gz")}",
             await ShownAsync("/people$title /people$directory ./data.tar.gz$name ./data.tar.gz$title"));
         // Nothing to show: as it is written, and red where it is to be put in place
-        Assert.Equal($"{Link("/people", "/people$size")} {Red("/people$size:inplace")}", await ShownAsync("/people$size /people$size:inplace"));
+        Assert.Equal($"{Card("/people", "/people$size")} {Red("/people$size:inplace")}", await ShownAsync("/people$size /people$size:inplace"));
     }
 
     [Fact]

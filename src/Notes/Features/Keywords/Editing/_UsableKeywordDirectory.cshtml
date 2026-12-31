@@ -19,10 +19,7 @@
             <span><code>@keyword.Written</code>@if (keyword.OnlyCountsInBrackets)
                 {<span class="d-block text-secondary">@Texts.OnlyInBrackets</span>}</span>
             <span>@Texts.ShownAs(keyword.ShownAs, keyword.ShownText)</span>
-            <span>@if (keyword.HasCard)
-                {<a href="@keyword.Address" data-card>@keyword.EntryName</a>}
-                else
-                {<a href="@keyword.Address">@keyword.EntryName</a>}</span>
+            <span><a href="@keyword.Address" data-card="@(keyword.HasCard ? "true" : "false")">@keyword.EntryName</a></span>
         </li>
     }
 </ul>

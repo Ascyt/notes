@@ -34,15 +34,15 @@ public sealed class PathReferenceAccessTests(NotesAppFactory app) : PasswordTest
         => Assert.Equal(Card(address, path), await ShownAsync(Users.Alice, path));
 
     [Fact]
-    public async Task Only_markdown_and_media_have_a_card()
+    public async Task Only_markdown_media_and_directories_have_a_card()
     {
         _ = Tree.File("docs/picture.png", "x");
         _ = Tree.File("docs/code.cs", "x");
 
         Assert.Equal(Card("/docs/picture.png", "./picture.png"), await ShownAsync(Users.Alice, "./picture.png"));
         Assert.Equal(Link("/docs/code.cs", "./code.cs"), await ShownAsync(Users.Alice, "./code.cs"));
-        Assert.Equal(Link("/docs/nested", "./nested"), await ShownAsync(Users.Alice, "./nested"));
-        Assert.Equal(Link("/", "../"), await ShownAsync(Users.Alice, "../"));
+        Assert.Equal(Card("/docs/nested", "./nested"), await ShownAsync(Users.Alice, "./nested"));
+        Assert.Equal(Card("/", "../"), await ShownAsync(Users.Alice, "../"));
     }
 
     [Theory]

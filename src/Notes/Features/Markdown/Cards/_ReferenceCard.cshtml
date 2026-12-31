@@ -3,8 +3,22 @@
 @using Notes.Features.Media
 @model Notes.Features.Markdown.Cards._ReferenceCard
 @inject EditorTexts Texts
+@inject MarkdownTexts MarkdownTexts
 @* The addresses lead from the entry, which the script resolves them against (reference-cards.ts) *@
-@if (Model.Media == MediaKind.Image)
+@if (Model.Entries is { Count: 0 })
+{
+    <p class="text-secondary">@MarkdownTexts.NothingInDirectory</p>
+}
+else if (Model.Entries is { } entries)
+{
+    <ul class="reference-card-entries">
+        @foreach (Notes.Features.Markdown.Cards.CardEntry entry in entries)
+        {
+            <li><i class="@entry.Icon"></i> @entry.ShownName</li>
+        }
+    </ul>
+}
+else if (Model.Media == MediaKind.Image)
 {
     <img src="?raw" alt="@Model.Name"/>
 }

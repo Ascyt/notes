@@ -1,0 +1,15 @@
+@using Notes.Features.Markdown.Preview
+@inject MarkdownTexts Texts
+@* The scripts of rendered Markdown and of the cards of entries, which may be on any page: at its end (_Scripts.cshtml), or further up where the
+   page has scripts of its own that need them. Only once, whoever comes first. *@
+@if (Context.Items.TryAdd(typeof(MarkdownAssets), true))
+{
+    <script-texts id="markdown-texts" texts="@Texts"/>
+    @* Large, so only loaded once something has math or a diagram in it (markdown.ts) *@
+    <div hidden data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
+        data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
+        data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")"></div>
+    <script component-asset="@MarkdownAssets.Sections"></script>
+    <script component-asset="@MarkdownAssets.Rendering"></script>
+    <script component-asset="@MarkdownAssets.ReferenceCards"></script>
+}

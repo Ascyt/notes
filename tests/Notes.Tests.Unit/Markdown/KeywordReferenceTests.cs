@@ -19,7 +19,7 @@ public sealed class KeywordReferenceTests
     private static string Render(string markdown, KeywordDisplay? display = null)
         => MarkdownRenderer.Render(markdown, "notes.example", references: In(markdown).Distinct().ToDictionary(reference => reference.In(new SourceFile("", null)),
             reference => reference.Text == "red" ? null
-                : new ReferenceTarget("/to", "shown.md") { Keyword = reference.IsKeyword ? display ?? new KeywordDisplay(ReferenceType.Default, null, true) : null })).Html.Trim();
+                : new ReferenceTarget("/to", "shown.md") { HasCard = true, Keyword = reference.IsKeyword ? display ?? new KeywordDisplay(ReferenceType.Default, null, true) : null })).Html.Trim();
 
     private static string Card(string text) => $"<a href=\"/to\" class=\"reference\">{text}</a>";
 
@@ -73,7 +73,7 @@ public sealed class KeywordReferenceTests
         var (references, escaped, _) = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), Keywords);
         return Between(MarkdownRenderer.Render(markdown, "notes.example", references: references.Select(found => found.Reference)
             .Concat(escaped.Select(keyword => keyword.Reference)).Select(reference => reference.In(new SourceFile("", null))).Distinct()
-            .ToDictionary(written => written, ReferenceTarget? (_) => new ReferenceTarget("/to", "shown.md"))).Html.Trim());
+            .ToDictionary(written => written, ReferenceTarget? (_) => new ReferenceTarget("/to", "shown.md") { HasCard = true })).Html.Trim());
     }
 
     [Theory]

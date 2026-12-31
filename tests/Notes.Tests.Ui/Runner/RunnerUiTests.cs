@@ -130,6 +130,75 @@ public sealed class RunnerUiTests(UiFixture fixture) : UiTest(fixture), IClassFi
     }
 
     [Fact]
+    public async Task The_chosen_result_has_its_card_at_the_right_which_the_list_does_not_wait_for()
+    {
+        _ = Tree.File("docs/runner/beta.md", "# Beta\n\nsecond letter");
+        _ = Tree.File("docs/runner/alpha.md", "# Alpha\n\nfirst letter");
+        _ = Tree.File("docs/runner/code.cs", "x");
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Page.RouteAsync("**/beta.md?card=", async route =>
+        {
+            await answered.Task;
+            await route.ContinueAsync();
+        });
+        ILocator card = Page.Locator("#reference-card"), results = Page.Locator("#runner-results .runner-result");
+
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.PressSequentiallyAsync("run/");
+        await Expect(results).ToHaveCountAsync(3);
+        await Expect(results.Nth(0)).ToHaveAttributeAsync("href", "/docs/runner/code.cs");
+        await Expect(card).ToHaveCountAsync(0); // (a file of code has none)
+        await Input.PressAsync("ArrowDown");
+        await Expect(results.Nth(1)).ToHaveClassAsync(new Regex("chosen"));
+        await Expect(card).ToHaveCountAsync(0);
+        answered.SetResult();
+        await Expect(card).ToContainTextAsync("second letter");
+
+        LocatorBoundingBoxResult panel = (await Page.Locator("#runner-panel").BoundingBoxAsync())!, box = (await card.BoundingBoxAsync())!,
+            chosen = (await results.Nth(1).BoundingBoxAsync())!;
+        Assert.True(panel.X < 20, "at the left of the page");
+        Assert.True(box.X >= panel.X + panel.Width, "at the right of the list");
+        Assert.Equal(chosen.Y, box.Y, tolerance: 1);
+
+        // The next one takes its place, also where the mouse chooses it
+        await Input.PressAsync("ArrowDown");
+        await Expect(card).ToContainTextAsync("first letter");
+        await Expect(card).ToHaveCountAsync(1);
+        await results.Nth(1).HoverAsync();
+        await Expect(card).ToContainTextAsync("second letter");
+        await results.Nth(0).HoverAsync();
+        await Expect(card).ToHaveCountAsync(0);
+
+        await results.Nth(1).HoverAsync();
+        await Expect(card).ToBeVisibleAsync();
+        await Input.PressAsync("Escape");
+        await Expect(Runner).ToBeHiddenAsync();
+        await Expect(card).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Without_room_at_its_right_there_is_no_card()
+    {
+        _ = Tree.File("docs/runner/beta.md", "# Beta");
+        int asked = 0;
+        await Page.RouteAsync("**/*?card=", route =>
+        {
+            asked++;
+            return route.ContinueAsync();
+        });
+        await Page.SetViewportSizeAsync(500, 800);
+        await OpenAsync("/docs");
+        await Page.Keyboard.PressAsync("Space");
+        await Input.PressSequentiallyAsync("run/beta");
+        await Expect(Page.Locator(".runner-result.chosen")).ToBeVisibleAsync();
+        await Page.WaitForTimeoutAsync(300);
+
+        await Expect(Page.Locator("#reference-card")).ToHaveCountAsync(0);
+        Assert.Equal(0, asked);
+    }
+
+    [Fact]
     public async Task It_is_not_offered_in_an_earlier_state()
     {
         App.Services.GetRequiredService<HistoryService>().CommitPending(CommitReason.Idle);

@@ -11,8 +11,9 @@ namespace Notes.Features.Markdown.References;
 
 /// <summary>A keyword that means one entry to who asks.</summary>
 /// <param name="RequiresTag">Whether it only counts in angle brackets, as its settings say.</param>
+/// <param name="HasCard">Whether its entry has a card.</param>
 /// <param name="Title">What the listing shows its entry as, or null for its name.</param>
-public sealed record UsableKeyword(EntryKeyword Keyword, bool RequiresTag, FileSystemInfo Entry, string? Title)
+public sealed record UsableKeyword(EntryKeyword Keyword, bool RequiresTag, FileSystemInfo Entry, bool HasCard, string? Title)
 {
     public string Name => Keyword.Name;
 
@@ -21,8 +22,12 @@ public sealed record UsableKeyword(EntryKeyword Keyword, bool RequiresTag, FileS
 
     /// <summary>What it is shown as where the file doesn't say: what can't be shown as its type says is a link.</summary>
     public ReferenceType ShownAs
-        => !ReferenceResolver.CanBeShown(Entry) || (Keyword.Type == ReferenceType.Default && !ReferenceCardHandler.HasCard(Entry.FullName))
-            ? ReferenceType.Link : Keyword.Type;
+        => Keyword.Type switch
+        {
+            ReferenceType.Default when !HasCard => ReferenceType.Link,
+            ReferenceType.Inplace when !ReferenceResolver.CanBeShown(Entry) => ReferenceType.Link,
+            _ => Keyword.Type
+        };
 }
 
 /// <summary>
@@ -31,7 +36,7 @@ public sealed record UsableKeyword(EntryKeyword Keyword, bool RequiresTag, FileS
 /// </summary>
 /// <remarks>Asked in the request of the user, as <see cref="ReferenceResolver"/> is.</remarks>
 public sealed class UsableKeywords(ReferenceResolver resolver, KeywordIndex keywords, IPathService paths, EntryLocations locations, AccessTree tree,
-    ListingArranger listing, ShownTitles titles)
+    ListingArranger listing, ShownTitles titles, EntryCards cards)
 {
     public const int Most = 1000;
 
@@ -86,7 +91,8 @@ public sealed class UsableKeywords(ReferenceResolver resolver, KeywordIndex keyw
         }
         return meant is null || entry is null || !tree.CanOpen(page.Reader, entry) || !tree.IsReachedFrom(page.Reader, entry.FullName, locations.Root.PhysicalPath)
             ? null
-            : new UsableKeyword(meant, requiresTag, entry, listing.LookOf(page.Reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title);
+            : new UsableKeyword(meant, requiresTag, entry, cards.HasCard(page.Reader, entry.FullName, entry is DirectoryInfo),
+                listing.LookOf(page.Reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title);
     }
 
     private static bool Has(string? text, string part) => text?.Contains(part, StringComparison.OrdinalIgnoreCase) == true;

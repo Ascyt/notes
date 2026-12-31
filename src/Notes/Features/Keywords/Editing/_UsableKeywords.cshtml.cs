@@ -73,6 +73,6 @@ public sealed class UsableKeywordsFragment(UsableKeywords keywords, ReferenceRes
         return new ListedKeyword(usable.OnlyCountsInBrackets ? $"<{usable.Name}>" : usable.Name, usable.OnlyCountsInBrackets, usable.ShownAs,
             usable.ShownAs == ReferenceType.Inplace ? null : usable.Keyword.Title, locations.ToVirtualPath(usable.Entry.FullName),
             usable.Title ?? (usable.Entry.FullName == locations.Root.PhysicalPath ? "/" : usable.Entry.Name),
-            HasCard: usable.Entry is FileInfo && ReferenceCardHandler.HasCard(usable.Entry.Name));
+            HasCard: usable.HasCard);
     }
 }

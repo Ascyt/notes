@@ -47,6 +47,9 @@ public sealed record ListedEntry(string Path, ListedKind Kind, bool ExistsNow = 
     /// </summary>
     public bool OpensInEditor { get; init; }
 
+    /// <summary>Whether pointing at its name shows a card with what is in it (<see cref="Features.Markdown.Cards.EntryCards"/>; as it is now only).</summary>
+    public bool HasCard { get; init; }
+
     /// <summary>
     /// Whether it has a password of its own that is unlocked, which an open lock after its name shows. Only for an entry that can be opened (as
     /// it is now): one that is still locked has its lock instead.

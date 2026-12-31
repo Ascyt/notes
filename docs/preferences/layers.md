@@ -27,7 +27,7 @@ Each option says which layers may set it (see [The options](options.md)). Most m
 
 ## URL parameters
 
-Some options can be set in the address of a page, for that page only: `autoSave`, `lock`, `ordering`, `recentlyOpened`, `downloadArchive`, `openMarkdownIn`, `editor`, `zoom` and `theme`. The parameter is the option's name, and the property's for an object, after a dot. Names are compared ignoring case (`?autosave=` is `?autoSave=`):
+Some options can be set in the address of a page, for that page only: `autoSave`, `lock`, `ordering`, `recentlyOpened`, `downloadArchive`, `openMarkdownIn`, `showInCard`, `editor`, `zoom` and `theme`. The parameter is the option's name, and the property's for an object, after a dot. Names are compared ignoring case (`?autosave=` is `?autoSave=`):
 
 | Parameter | Example |
 |---|---|
@@ -37,6 +37,7 @@ Some options can be set in the address of a page, for that page only: `autoSave`
 | `recentlyOpened` | `?recentlyOpened=20` |
 | `downloadArchive.filetype`, `downloadArchive.compressionLevel` | `?downloadArchive.filetype=zip` |
 | `openMarkdownIn` | `?openMarkdownIn=editor` |
+| `showInCard` | `?showInCard=false` |
 | `editor` | `?editor=simple` |
 | `zoom` | `?zoom=150` |
 | `theme` | `?theme=light` |
@@ -113,7 +114,7 @@ Each user who set anything has a file in the app's data, `_/users/<id>/preferenc
 
 ```jsonc
 {
-    "version": "3.4.0",
+    "version": "3.5.0",
     // Whether any of this counts, and the preferences saved in the browser (the theme always does).
     "enabled": true,
     // About the user themselves, shown to others.

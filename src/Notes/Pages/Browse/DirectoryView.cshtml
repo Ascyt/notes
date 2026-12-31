@@ -8,7 +8,6 @@
 @using Notes.Features.Components.Upload
 @using Notes.Features.HistoryViewing.Commits
 @using Notes.Features.HistoryViewing.Views
-@using Notes.Features.Markdown.Preview
 @using Notes.Features.RecentlyOpened
 @using Notes.Pages.Browse.EntryTable
 @using Notes.Pages.Browse.MediaGrid
@@ -18,7 +17,6 @@
 @inject ListingTexts Texts
 @inject CreateOtherTexts CreateOtherTexts
 @inject Notes.Features.Lists.ListTexts ListTexts
-@inject MarkdownTexts MarkdownTexts
 @inject Notes.Features.Components.Upload.UploadTexts UploadTexts
 @inject Notes.Features.Components.Archive.ArchiveTexts ArchiveTexts
 @inject Notes.Features.ZippedFolders.UnzipTexts UnzipTexts
@@ -171,13 +169,10 @@
                         DisabledReason = Model.CreateDeniedReason
                     }"/>
             }
-            @* It can be wider than the page, so it scrolls by itself. What is in the values is completed by the scripts of a rendered file. *@
+            @* It can be wider than the page, so it scrolls by itself. What is in the values is completed as in a rendered file (markdown.ts). *@
             @if (Model.Items.Length > 0)
             {
-                <div class="item-table-frame" data-rendered-markdown
-                    data-katex-script="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.js")"
-                    data-katex-style="@Url.Content("~/_content/Notes/lib/katex/dist/katex.min.css")"
-                    data-mermaid-script="@Url.Content("~/_content/Notes/lib/mermaid/dist/mermaid.min.js")">
+                <div class="item-table-frame" data-rendered-markdown>
                     <partial name="/Pages/Browse/EntryTable/_EntryGroup.cshtml" model="group"/>
                 </div>
             }
@@ -191,14 +186,6 @@
     {
         <script component-asset="@Notes.Features.Editor.EditorAssets.Place"></script>
         <script component-asset="@_EntryGroup.Script"></script>
-    }
-    @if (Model.ItemTable?.HasMarkup == true)
-    {
-        <component-style path="@MarkdownAssets.Styles"/>
-        <script-texts id="markdown-texts" texts="@MarkdownTexts"/>
-        <script component-asset="@MarkdownAssets.Sections"></script>
-        <script component-asset="@MarkdownAssets.Rendering"></script>
-        <script component-asset="@MarkdownAssets.ReferenceCards"></script>
     }
     @if (Model.Media.Length > 0)
     {
