@@ -21,6 +21,7 @@ What means the same in both stays exactly as it was written. Only the rest is ch
 | A link or image that leads to another entry | The same, with the full address, as a relative one leads nowhere elsewhere |
 | A file put in place (`./prices.md:inplace`) | Its text, translated too |
 | A reference that leads nowhere | Its text |
+| A word [with a backslash before it](references.md#writing-it-as-text) (`\garden`, `\1. April`) | The word, with a backslash where one has the same effect elsewhere: `garden`, `1\. April` |
 | `. ` as a list | The numbers: `1. `, `2. ` |
 | A line break in a paragraph | `\` at the end of the line, as it would be a space otherwise |
 | A blank line between two items of a list | See [Lists with gaps](#lists-with-gaps) |

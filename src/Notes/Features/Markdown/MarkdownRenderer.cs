@@ -106,6 +106,7 @@ public static class MarkdownRenderer
                 .Use<MarkdownMedia>(); // an image that is a video or audio file gets a player
         return builder
             .Use<FieldsExtension>()
+            .Use<EscapedWords>()
             .Use(new ReferenceExtension(keywordStarts)) // (before what else starts with "<")
             .UseGenericAttributes() // last, as Markdig asks
             .UsePreciseSourceLocation() // where references and links are, to put files in place and to tell which one a link is from
@@ -223,7 +224,7 @@ public static class MarkdownRenderer
         MarkdownSections.MakeNamesUnique(document);
         FieldsBlock.Group(document);
         ItemValues.ShowByType(document, source, lists);
-        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, markdown, keywords).References)
+        foreach (ReferenceInline reference in ReferenceParser.ReferencesOf(document, markdown, keywords))
         {
             ReferenceTarget? target = null;
             SourceFile file = source.PartAt(reference.TextPosition).File;
@@ -276,27 +277,26 @@ public static class MarkdownRenderer
     }
 
     /// <inheritdoc cref="ReferencesIn(MarkdownSource, TimeSpan, KeywordsInText?)"/>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyList<EscapedKeyword> Escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
         ReferencesIn(string markdown, TimeSpan mostTime, KeywordsInText? keywords = null) => ReferencesIn(new MarkdownSource(markdown), mostTime, keywords);
 
-    /// <summary>The references and the sections of the text, and the keywords in it that a backslash makes ordinary text.</summary>
+    /// <summary>The references and the sections of the text.</summary>
     /// <param name="keywords">The keywords that count in it, or null for none.</param>
     /// <exception cref="RenderingTookTooLongException">It took longer than <paramref name="mostTime"/>.</exception>
     /// <exception cref="ArgumentException">The text is nested too deeply for Markdig.</exception>
-    public static (IReadOnlyList<FoundReference> References, IReadOnlyList<EscapedKeyword> Escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
+    public static (IReadOnlyList<FoundReference> References, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> Sections)
         ReferencesIn(MarkdownSource source, TimeSpan mostTime, KeywordsInText? keywords = null)
     {
         RenderingTime time = new(mostTime);
         string markdown = source.Text;
         MarkdownDocument document = Parse(source, PipelineFor(keywords), keywords, time);
         MarkdownSections.MakeNamesUnique(document);
-        (List<ReferenceInline> references, List<EscapedKeyword> escaped) = ReferenceParser.ReferencesOf(document, markdown, keywords);
-        return ([.. references.Select(reference =>
+        return ([.. ReferenceParser.ReferencesOf(document, markdown, keywords).Select(reference =>
         {
             (int before, int after) = SurroundingWhitespace.LengthsOf(reference);
             return new FoundReference(reference.Reference, reference.TextPosition, reference.Span.Start, reference.Span.End + 1, before, after,
                 !reference.IsInLink && IsWrittenAt(reference, markdown), FieldAround(reference, markdown));
-        })], escaped, MarkdownSections.Of(document, markdown));
+        })], MarkdownSections.Of(document, markdown));
     }
 
     private static FieldAround? FieldAround(ReferenceInline reference, string markdown)

@@ -276,6 +276,10 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
             Visit(inline, isInTable);
     }
 
+    /// <summary>What a word would be elsewhere without the backslash before it, up to where one keeps it from that.</summary>
+    [GeneratedRegex(@"\G(?:\d{1,9}(?=[.)](?:\s|$))|(?:https?|ftp|mailto)(?=:)|www(?=\.))", RegexOptions.IgnoreCase)]
+    private static partial Regex ListNumberOrLink();
+
     private void Visit(Inline inline, bool isInTable)
     {
         time.ThrowIfOver();
@@ -288,8 +292,10 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
             case EmojiInline emoji: // (which is a literal, too)
                 _edits.Replace(start, end, emoji.Content.ToString());
                 break;
-            case FieldAsTextInline or EscapedKeywordInline: // (its backslash means nothing there)
+            case EscapedWordInline: // (its backslash means nothing there)
                 _edits.Delete(start, start + 1);
+                if (ListNumberOrLink().Match(_text, start + 1) is { Success: true } other)
+                    _edits.Insert(other.Index + other.Length, "\\");
                 KeepHtmlAsText(start + 1, end);
                 break;
             case LiteralInline:
@@ -442,7 +448,8 @@ internal sealed partial class CommonMarkTranslator(MarkdownSource source, Markdo
         if (string.IsNullOrEmpty(url) || span.Length <= 0 || span.End >= _text.Length)
             return;
         string full = addresses.Of(url, isImage, source.PartAt(writtenAt).File);
-        if (full != url)
+        // (A backslash before it is left out in any case)
+        if (full != url || _text.AsSpan(span.Start).TrimStart('<').StartsWith("\\"))
             _edits.Replace(span.Start, span.End + 1, full == "" ? "<>" : full);
     }
 }

@@ -67,12 +67,12 @@ public sealed class KeywordReferenceTests
     [InlineData("[x](/@john)")]
     public void Anything_else_is_not(string markdown) => Assert.Empty(In(markdown));
 
-    /// <summary>The HTML in which only those keywords count that are there, found with or without a backslash before them.</summary>
-    private static string RenderWithEscaped(string markdown)
+    /// <summary>The HTML in which only those keywords count that are there.</summary>
+    private static string RenderWithFound(string markdown)
     {
-        var (references, escaped, _) = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), Keywords);
+        var (references, _) = MarkdownRenderer.ReferencesIn(markdown, TimeSpan.FromSeconds(5), Keywords);
         return Between(MarkdownRenderer.Render(markdown, "notes.example", references: references.Select(found => found.Reference)
-            .Concat(escaped.Select(keyword => keyword.Reference)).Select(reference => reference.In(new SourceFile("", null))).Distinct()
+            .Select(reference => reference.In(new SourceFile("", null))).Distinct()
             .ToDictionary(written => written, ReferenceTarget? (_) => new ReferenceTarget("/to", "shown.md") { HasCard = true })).Html.Trim());
     }
 
@@ -88,18 +88,24 @@ public sealed class KeywordReferenceTests
     [InlineData("\\word:: x", "word:: x")]
     [InlineData("[x](\\john.md) [x](<\\john.md>)", "<a href=\"john.md\">x</a> <a href=\"john.md\">x</a>")]
     [InlineData("[x](\\@john)", "<a href=\"@john\">x</a>")]
-    // Not before anything else
-    [InlineData("\\words C:\\word \\ word\\", "\\words C:\\word \\ word\\")]
-    public void A_backslash_makes_any_keyword_ordinary_text(string markdown, string expected)
-        => Assert.Equal(expected, RenderWithEscaped(markdown));
+    [InlineData("**\\word** (\\word) \"\\word\" „\\word“ [\\word](/a)", "<strong>word</strong> (word) &quot;word&quot; „word“ <a href=\"/a\">word</a>")]
+    [InlineData("a\n\\word\n\\word", "a<br />\nword<br />\nword")]
+    // Of a word that is nothing without it, too
+    [InlineData("\\other, \\other:link and \\words", "other, other:link and words")]
+    [InlineData("\\1. April", "1. April")]
+    [InlineData("\\https://example.com \\www.example.com", "https://example.com www.example.com")]
+    [InlineData("[x](\\other) ![x](\\other.png)", "<a href=\"other\">x</a> <img src=\"other.png?raw\" alt=\"x\" />")]
+    [InlineData("[x](\\javascript:alert(1)) [x](<\\javascript:alert(1)>)", "<a href=\"\">x</a> <a href=\"\">x</a>")]
+    [InlineData("\\\\other", "\\other")]
+    // Not in the middle of one, before whitespace, or in code and math
+    [InlineData("C:\\word a\\word \\ word\\", "C:\\word a\\word \\ word\\")]
+    [InlineData("`\\word` $\\alpha$", "<code>\\word</code> <span class=\"math\">\\(\\alpha\\)</span>")]
+    public void A_backslash_makes_any_word_ordinary_text(string markdown, string expected)
+        => Assert.Equal(expected, RenderWithFound(markdown));
 
     [Fact]
     public void Two_backslashes_are_one_and_a_reference()
-        => Assert.Equal("\\" + Card("word") + " word", RenderWithEscaped("\\\\word \\word"));
-
-    [Fact]
-    public void A_backslash_before_a_keyword_that_does_not_count_is_text()
-        => Assert.Equal("\\word", Between(MarkdownRenderer.Render("\\word", "notes.example").Html.Trim()));
+        => Assert.Equal("\\" + Card("word") + " word", RenderWithFound("\\\\word \\word"));
 
     [Fact]
     public void It_is_found_wherever_text_is()

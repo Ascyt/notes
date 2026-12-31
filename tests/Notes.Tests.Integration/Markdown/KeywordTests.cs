@@ -59,7 +59,7 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
     }
 
     [Fact]
-    public async Task A_backslash_makes_it_text_and_is_only_left_out_where_the_keyword_counts()
+    public async Task A_backslash_makes_it_text_and_is_left_out_whether_or_not_the_keyword_counts()
     {
         Tree.File("docs/b.md", "b");
         Keywords("docs", "\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/vault\" }]", ("b.md", Keyword("garden")), ("page.md", Keyword("own")));
@@ -68,9 +68,10 @@ public sealed class KeywordTests(NotesAppFactory app) : PasswordTest(app)
         // (Alone, and with others)
         Assert.Equal("<p>garden</p>", await ShownAsync("\\garden"));
         Assert.Equal($"<p>garden, {Card("/docs/b.md", "garden")}, <a href=\"garden\">x</a></p>", await ShownAsync("\\garden, garden, [x](\\garden)"));
-        // Of one that leads nowhere for the reader, nothing is told
-        Assert.Equal("<p>\\own \\hidden \\nothing</p>", await ShownAsync("\\own \\hidden \\nothing"));
-        Assert.Equal("<p>hidden</p>", await ShownAsync("\\hidden", Users.Admin));
+        Assert.Equal($"<p>\\{Card("/docs/b.md", "garden")}</p>", await ShownAsync("\\\\garden"));
+        // So nothing is told of one that leads nowhere for the reader
+        Assert.Equal("<p>own hidden nothing</p>", await ShownAsync("\\own \\hidden \\nothing"));
+        Assert.Equal("<p>own hidden nothing</p>", await ShownAsync("\\own \\hidden \\nothing", Users.Admin));
     }
 
     [Fact]

@@ -30,21 +30,17 @@ internal sealed partial class WrittenFields
     private const string Separator = "::";
 
     private readonly Dictionary<int, WrittenField> _byStart = [];
-    private readonly HashSet<int> _writtenAsText = [];
 
     /// <summary>All of them, as they come in the text.</summary>
     public IReadOnlyList<WrittenField> InOrder => [.. _byStart.Values.OrderBy(written => written.Start)];
 
     /// <summary>Whether a field can have the name.</summary>
-    public static bool IsName(string name) => Beginning().Match(name + Separator) is { Success: true, Groups: [_, { Length: 0 }, { } found] } && found.Length == name.Length;
+    public static bool IsName(string name) => Beginning().Match(name + Separator) is { Success: true, Groups: [_, { } found] } && found.Length == name.Length;
 
     /// <summary>The field whose line starts there, or null.</summary>
     public WrittenField? At(int lineStart) => _byStart.GetValueOrDefault(lineStart);
 
-    /// <summary>Whether a line starts there that a backslash keeps from being a field.</summary>
-    public bool IsWrittenAsText(int lineStart) => _writtenAsText.Contains(lineStart);
-
-    [GeneratedRegex(@"^(\\?)(\p{L}[\p{L}\p{M}\p{Nd}_-]{0,63})::(?=[ \t]|$)")]
+    [GeneratedRegex(@"^(\p{L}[\p{L}\p{M}\p{Nd}_-]{0,63})::(?=[ \t]|$)")]
     private static partial Regex Beginning();
 
     /// <param name="putIn">Where files are that are put in place as values (<see cref="MarkdownSource.Values"/>), which have fields of their own.</param>
@@ -105,13 +101,8 @@ internal sealed partial class WrittenFields
         ReadOnlySpan<char> value = rest.Trim(" \t");
         if (!value.IsEmpty && rest[0] != ' ')
             return null;
-        if (beginning.Groups[1].Length > 0)
-        {
-            _ = _writtenAsText.Add(start);
-            return null;
-        }
         valueStart = value.IsEmpty ? end : valueStart + rest.IndexOfAnyExcept(" \t");
-        return new WrittenField(beginning.Groups[2].Value, start, end, new SectionExtent(valueStart, valueStart + value.Length), false, number, number);
+        return new WrittenField(beginning.Groups[1].Value, start, end, new SectionExtent(valueStart, valueStart + value.Length), false, number, number);
     }
 
     private static int AfterLineBreak(string text, int lineEnd)

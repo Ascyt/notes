@@ -24,7 +24,7 @@ public static partial class MarkdownTitles
     private const int ReadLength = 16 * 1024;
 
     /// <summary>Knows fields, so that a heading in the value of one isn't taken for one of the file.</summary>
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().Use<FieldsExtension>().Build();
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().Use<FieldsExtension>().Use<EscapedWords>().Build();
 
     public static bool IsMarkdown(string name)
         => Path.GetExtension(name).Equals(".md", StringComparison.OrdinalIgnoreCase);

@@ -9,6 +9,7 @@ public sealed class MarkdownTitlesTests
     [InlineData("# Title", "Title")]
     [InlineData("Some text first.\n\n## Below\n\n# Title\n\n# Second", "Title")]
     [InlineData("# Title with *emphasis*, `code` and [a link](x.md) #", "Title with emphasis, code and a link")]
+    [InlineData("# \\garden and C:\\notes", "garden and C:\\notes")]
     public void The_first_top_level_heading_is_the_title(string markdown, string title)
         => Assert.Equal(title, MarkdownTitles.Of(markdown));
 

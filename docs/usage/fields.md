@@ -45,7 +45,7 @@ This also means that a line in a longer value that looks like a field ends it. W
 
 ### Writing it as text
 
-A backslash before the name makes the line ordinary text: `\born:: 1990` shows "born:: 1990".
+A backslash before the name makes the line ordinary text: `\born:: 1990` shows "born:: 1990". (As [before any word](references.md#writing-it-as-text).)
 
 Nothing in code (inline or a block), math, a diagram, a quote, a list or a box (`:::`) is a field, and neither is an indented line.
 

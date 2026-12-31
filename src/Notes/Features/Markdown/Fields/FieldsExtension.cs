@@ -14,10 +14,7 @@ namespace Notes.Features.Markdown.Fields;
 internal sealed class FieldsExtension : IMarkdownExtension
 {
     public void Setup(MarkdownPipelineBuilder pipeline)
-    {
-        pipeline.BlockParsers.Insert(0, new FieldParser());
-        pipeline.InlineParsers.Insert(0, new WrittenAsTextParser());
-    }
+        => pipeline.BlockParsers.Insert(0, new FieldParser());
 
     public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
     {
@@ -94,31 +91,4 @@ internal sealed class FieldsExtension : IMarkdownExtension
         public override BlockState TryContinue(BlockProcessor processor, Block block)
             => processor.CurrentLineStartPosition < ((FieldBlock)block).Written.Value.End ? BlockState.Continue : BlockState.BreakDiscard;
     }
-
-    /// <summary>Leaves out the backslash that keeps a line from being a field.</summary>
-    private sealed class WrittenAsTextParser : InlineParser
-    {
-        public WrittenAsTextParser() => OpeningCharacters = ['\\'];
-
-        public override bool Match(InlineProcessor processor, ref StringSlice slice)
-        {
-            int position = processor.GetSourcePosition(slice.Start, out int line, out int column);
-            if (processor.Document.GetData(typeof(WrittenFields)) is not WrittenFields fields || !fields.IsWrittenAsText(position))
-                return false;
-            _ = slice.NextChar();
-            processor.Inline = new FieldAsTextInline
-            {
-                Content = new StringSlice(slice.Text, slice.Start, slice.Start),
-                Span = new SourceSpan(position, position + 1),
-                Line = line,
-                Column = column,
-                IsClosed = true
-            };
-            _ = slice.NextChar();
-            return true;
-        }
-    }
 }
-
-/// <summary>The start of a line that a backslash keeps from being a field: the backslash, which isn't shown, and what comes after it.</summary>
-internal sealed class FieldAsTextInline : LiteralInline;

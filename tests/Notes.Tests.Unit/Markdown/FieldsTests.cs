@@ -75,9 +75,9 @@ public sealed class FieldsTests
     {
         Assert.Equal("<p>born:: 1990<br />\nmore *</p>\n", Html("\\born:: 1990\nmore \\*"));
         Assert.Equal("born:: 1990", Translate("\\born:: 1990"));
-        // Where no field could be, the backslash is text as any other
-        Assert.Contains("\\born::1990", Html("\\born::1990"));
-        Assert.Contains("\\born:: 1990", Html("> \\born:: 1990"));
+        // Where no field could be, it is left out as before any other word
+        Assert.Contains(">born::1990", Html("\\born::1990"));
+        Assert.Contains(">born:: 1990", Html("> \\born:: 1990"));
     }
 
     [Fact]

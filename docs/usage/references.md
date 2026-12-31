@@ -132,12 +132,14 @@ A backslash before it makes a reference ordinary text, whatever it starts with:
 | Written as | Shows |
 |---|---|
 | `\@johndoe` | @johndoe |
-| `\garden`, with the keyword `garden` | garden |
+| `\garden`, whether or not `garden` is a keyword | garden |
 | `\<@johndoe>`, `<\@johndoe>` | <@johndoe> |
 | `[some text](\john.md)`, with the keyword `john.md` | An ordinary link, to the `john.md` in the same directory |
-| `\\@johndoe` | A backslash, and then the reference |
+| `\\@johndoe`, `\\garden` | A backslash, and then the reference |
 
-Before a letter, a digit or an emoji, a backslash is ordinary text in Markdown. It is only left out before a keyword that counts there for who reads the file: `\garden` stays as it is written where `garden` is no keyword, or only one of the file itself.
+A backslash at the start of a word is never shown, also where the word is nothing but text without it. So a word can be written this way without knowing whether it is a keyword, or will be one. It counts for anything a word can start: `\https://example.com` is no link, `\1. April` no list, and `\born:: 1990` no [field](fields.md).
+
+The start of a word is where whitespace, an opening bracket or quotation mark, or a mark such as `**` is before it. In the middle of one (`C:\notes`), before whitespace and in code, a backslash is a character like any other. Before punctuation it is left out everywhere, as in any Markdown.
 
 ## What isn't found
 

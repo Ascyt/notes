@@ -16,7 +16,8 @@ internal static class PlainText
 
     private static MarkdownPipeline MakeLinePipeline()
     {
-        MarkdownPipelineBuilder builder = new MarkdownPipelineBuilder().DisableHtml().UseEmphasisExtras().UseEmojiAndSmiley(enableSmileys: false);
+        MarkdownPipelineBuilder builder = new MarkdownPipelineBuilder().DisableHtml().UseEmphasisExtras().UseEmojiAndSmiley(enableSmileys: false)
+            .Use<EscapedWords>();
         _ = builder.BlockParsers.RemoveAll(parser => parser is not Markdig.Parsers.ParagraphBlockParser);
         return builder.Build();
     }

@@ -89,7 +89,8 @@ public sealed class MarkdownPreviewsTests : IDisposable
         { "boxes in boxes", string.Concat(Enumerable.Range(0, 60).Select(i => new string(':', 70 - i) + "a\n")) + Repeated("b\n", 100_000) },
         { "abbreviations", "*[A]: " + new string('x', 100_000) + "\n\n" + Repeated("A ", 100_000) },
         { "definitions of abbreviations", Repeated("*[A]: b\n", 50_000) + "\nA" },
-        { "backslashes", new string('\\', 200_000) + "<b>" + Repeated("\\<", 100_000) }
+        { "backslashes", new string('\\', 200_000) + "<b>" + Repeated("\\<", 100_000) },
+        { "words with backslashes", Repeated("\\a \\a\\a\\\\\\a ", 30_000) + new string('\\', 100_001) + "a" }
     };
 
     [Theory]

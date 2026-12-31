@@ -109,7 +109,7 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
             }
             if (found.TookTooLong)
                 return null;
-            if (found.References.Count > 0 || found.Escaped.Count > 0)
+            if (found.References.Count > 0)
             {
                 Dictionary<WrittenReference, ReferenceTarget?> targets = await TargetsOfAsync(found, source, withoutSection, parts, page, around);
                 // The fields of lists show a reference by the title of the entry
@@ -148,7 +148,6 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
         IReadOnlySet<WrittenReference> withoutSection, IReadOnlyDictionary<string, FileParts> parts, MarkdownPage page, ValuesAround around)
     {
         Dictionary<WrittenReference, ReferenceTarget?> targets = resolver!.Resolve([.. found.References.Select(reference => (reference.Reference, reference.TextPosition))
-            .Concat(found.Escaped.Select(escaped => (escaped.Reference, escaped.TextPosition)))
             .Select(written => written.Reference.In(source.PartAt(written.TextPosition).File))
             .Distinct().Where(written => !FileParts.AreMissing(written, parts)).Take(MostPaths)], page, parts)
             .ToDictionary(target => target.Key, target => withoutSection.Contains(target.Key) && target.Value is not null
@@ -212,12 +211,12 @@ public sealed partial class MarkdownPreviews(LimitsConfig limits, MarkdownTexts 
         long started = Stopwatch.GetTimestamp();
         try
         {
-            (IReadOnlyList<FoundReference> references, IReadOnlyList<EscapedKeyword> escaped, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
+            (IReadOnlyList<FoundReference> references, IReadOnlyDictionary<string, IReadOnlyList<SectionExtent>> sections)
                 = MarkdownRenderer.ReferencesIn(source, MostTime, keywords);
             bool mentionsItself = references.Any(found => found.Reference is { IsKeyword: true, Text: ['#', ..] });
             return new ReferencesFound(references, sections, Stopwatch.GetElapsedTime(started))
             {
-                Escaped = escaped, Fields = mentionsItself ? FieldValue.AllIn(source.Text) : []
+                Fields = mentionsItself ? FieldValue.AllIn(source.Text) : []
             };
         }
         catch (RenderingTookTooLongException)
