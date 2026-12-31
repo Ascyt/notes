@@ -197,16 +197,18 @@ public sealed class ReferenceResolver(IPathService paths, EntryLocations locatio
         return target with { EntryTitle = title ?? (virtualPath == "" ? null : Path.GetFileName(virtualPath)) };
     }
 
+    /// <summary>Whether what is in the entry can be shown in place of a reference to it; to anything else it is a link.</summary>
+    public static bool CanBeShown(FileSystemInfo entry)
+        => entry is FileInfo && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf));
+
     /// <param name="own">What the file has in it, for a reference to itself.</param>
     private ReferenceTarget? TargetOf(ClaimsPrincipal reader, FileSystemInfo entry, string virtualPath, ReferencedPart part, FileParts? own = null)
     {
         if (!tree.CanOpen(reader, entry))
             return OnlyPasswordLocks(reader, entry.FullName) ? LinkTo(virtualPath, part) : null;
         string entryPath = paths.ToVirtualPath(entry.FullName);
-        bool canBeShown = entry is FileInfo
-            && (MarkdownTitles.IsMarkdown(entry.Name) || MediaTypes.KindOf(entry.Name) is not (MediaKind.None or MediaKind.Pdf));
         ReferenceValue value = values.ValueOf(reader, entry, entryPath, part, own);
-        return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + part.Fragment, canBeShown ? entry.FullName : null)
+        return new ReferenceTarget(VirtualPaths.ToAddress(entryPath) + part.Fragment, CanBeShown(entry) ? entry.FullName : null)
         {
             EntryPath = entryPath, IsOpen = true, Section = EntryReference.SectionOf(part.Fragment), Variable = part.Variable,
             Value = value.Text, WrittenValue = value.Written

@@ -187,6 +187,12 @@
             restoreJsonChecks?.();
         });
 
+        // The list of usable keywords is the last thing in the dialog, so what comes into it would be out of sight
+        const usable = dialog.querySelector<HTMLDetailsElement>('[data-usable]');
+        const showUsable = () => { if (usable!.open) usable!.scrollIntoView({ block: 'nearest' }); };
+        usable?.addEventListener('toggle', showUsable);
+        usable?.addEventListener('htmx:afterSettle', showUsable);
+
         update();
         // (Once it is there: Monaco measures what it is put into, and the dialog takes the focus when it is shown)
         dialog.addEventListener('shown.bs.modal', () => void makeEditors(), { once: true });

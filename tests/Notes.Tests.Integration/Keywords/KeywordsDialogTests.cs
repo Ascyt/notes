@@ -64,6 +64,61 @@ public sealed class KeywordsDialogTests(NotesAppFactory app) : IntegrationTest(a
         Assert.Null(Tree.ReadKeywords("docs"));
     }
 
+    /// <summary>The rows of the list of usable keywords: what is in each cell, without tags.</summary>
+    private async Task<string[]> UsableAsync(TestUser user, string address)
+    {
+        HttpResponseMessage response = await Client.GetAsync(user, address + "?fragment=usable-keywords");
+        await AssertStatus(HttpStatusCode.OK, response);
+        return [.. Regex.Matches(await BodyOf(response), "<tr>\\s*<td>(.*?)</tr>", RegexOptions.Singleline)
+            .Select(row => WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(row.Groups[1].Value, "</td>\\s*<td>|<div[^>]*>", " | "), "<[^>]*>", "")).Trim())];
+    }
+
+    [Fact]
+    public async Task The_usable_keywords_are_listed_with_what_they_show_and_whether_they_need_brackets()
+    {
+        Permit();
+        Tree.File("people/john.md", "# John Doe\n");
+        Tree.File("people/city.md", "Vienna\n");
+        Tree.File("people/plan.pdf", "x");
+        Tree.File("vault/secret.md", "# Secret name\n");
+        Tree.Keywords("people", Cfg.Keywords("\"default\": { \"namePrefix\": \"@\" }, \"keywords\": [{ \"name\": \"@people\" }]",
+            ("john.md", """{ "name": "john" }, { "name": "jd", "type": "link", "title": "Johnny" }, { "name": "yes!" }, { "name": "twice" }"""),
+            ("city.md", """{ "name": "city", "type": "inplace", "requireExplicitTag": true }, { "name": "twice" }"""), ("plan.pdf", """{ "name": "plan" }""")));
+        Tree.Keywords("vault", Cfg.Keywords("", ("secret.md", """{ "name": "@secret" }""")));
+        Tree.Keywords("docs", Cfg.Keywords("\"includeFrom\": [{ \"path\": \".\" }, { \"path\": \"/people\" }, { \"path\": \"/vault\" }]",
+            ("a.md", """{ "name": "own" }""")));
+
+        string[] ofOthers =
+        [
+            "<@city> | Only counts in angle brackets | In place | /people/city.md", "@jd | Link, \"Johnny\" | John Doe", "@john | Card | John Doe",
+            "@people | Link | /people", "@plan | Link | /people/plan.pdf"
+        ];
+        string[] ofDirectory = await UsableAsync(Users.Alice, "/docs");
+        Assert.Equal([.. ofOthers, "<@yes!> | Only counts in angle brackets | Card | John Doe"], ofDirectory.Where(row => !row.StartsWith("own ")));
+        Assert.Contains(ofDirectory, row => row.StartsWith("own | Card | "));
+        // A file can't use its own, and what the reader can't open isn't there
+        Assert.Equal(ofDirectory.Where(row => !row.StartsWith("own ")), await UsableAsync(Users.Bob, "/docs/a.md"));
+        Assert.Contains("@secret | Card | Secret name", await UsableAsync(Users.Admin, "/docs"));
+
+        // The root is a directory like any other
+        Tree.Keywords("", Cfg.Keywords("\"includeFrom\": [{ \"path\": \"/vault\" }]"));
+        Assert.Equal(["@secret | Card | Secret name"], await UsableAsync(Users.Admin, "/"));
+    }
+
+    [Fact]
+    public async Task The_usable_keywords_are_for_who_gets_the_dialog_and_of_what_can_use_some()
+    {
+        Permit();
+        Tree.File("docs/plain.txt", "x");
+        foreach (TestUser user in new[] { Users.Carol, Users.Anonymous })
+            await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(user, "/docs?fragment=usable-keywords"));
+
+        Assert.Empty(await UsableAsync(Users.Alice, "/docs"));
+        Assert.Contains("data-usable", await BodyOf(await DialogAsync(Users.Alice, "/docs/a.md")));
+        Assert.DoesNotContain("data-usable", await BodyOf(await DialogAsync(Users.Alice, "/docs/plain.txt")));
+        await AssertStatus(HttpStatusCode.NotFound, await Client.GetAsync(Users.Alice, "/docs/plain.txt?fragment=usable-keywords"));
+    }
+
     [Fact]
     public async Task The_parts_of_a_directory_are_saved_and_shown_without_anything_of_its_files()
     {

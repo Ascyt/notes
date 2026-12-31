@@ -17,6 +17,7 @@ public static class MarkdownServices
         _ = services.AddSingleton<References.ReferenceValues>();
         _ = services.AddSingleton<References.ReferenceResolver>();
         _ = services.AddSingleton<References.InplaceFiles>();
+        _ = services.AddSingleton<References.UsableKeywords>();
         _ = services.AddSingleton<MarkdownPreviews>();
         _ = services.AddSingleton<UnsavedMarkdown>();
         _ = services.AddSingleton<References.InEditor.EditorReferences>();

@@ -1,4 +1,5 @@
 using Notes.Features.Components.Assets;
+using Notes.Features.Markdown.References;
 
 namespace Notes.Features.Keywords.Editing;
 
@@ -55,6 +56,37 @@ public class KeywordsDialogTexts
     /// <summary>Before the keywords as they are written in a file.</summary>
     [NotForScripts]
     public virtual string WrittenAs => "In a file:";
+
+    // The list of the keywords that can be used
+
+    [NotForScripts]
+    public virtual string UsableKeywords => "Usable keywords";
+
+    public virtual string NoUsableKeywords(bool isFile) => isFile ? "There are no keywords that this file can use." : "There are no keywords that the files in this directory can use.";
+
+    [NotForScripts]
+    public virtual string UsableWritten => "Keyword";
+    [NotForScripts]
+    public virtual string UsableShownAs => "Shown as";
+    [NotForScripts]
+    public virtual string UsableEntry => "Of";
+    [NotForScripts]
+    public virtual string OnlyInBrackets => "Only counts in angle brackets";
+
+    /// <summary>What a keyword is shown as where the file doesn't say.</summary>
+    /// <param name="title">The text it has there, or null for the keyword itself.</param>
+    public virtual string ShownAs(ReferenceType type, string? title)
+    {
+        string kind = type switch
+        {
+            ReferenceType.Inplace => "In place",
+            ReferenceType.Link => "Link",
+            _ => "Card"
+        };
+        return title is null ? kind : $"{kind}, \"{title}\"";
+    }
+
+    public virtual string MoreUsableKeywords(int shown) => $"Only the first {shown} are listed.";
 
     [NotForScripts]
     public virtual string Save => "Save";

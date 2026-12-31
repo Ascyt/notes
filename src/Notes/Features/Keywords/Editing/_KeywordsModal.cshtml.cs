@@ -35,6 +35,9 @@ public sealed record _KeywordsModal
 
     public required bool IsFile { get; init; }
 
+    /// <summary>Whether it can use keywords, so that those it can are listed: any directory, for its files, and a Markdown file.</summary>
+    public required bool CanUseKeywords { get; init; }
+
     /// <summary>Whether nothing can be typed and saved.</summary>
     public required bool IsReadOnly { get; init; }
 

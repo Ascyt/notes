@@ -92,6 +92,16 @@ public sealed class ReferenceSuggestionTests(NotesAppFactory app) : PasswordTest
         }
     }
 
+    [Fact]
+    public async Task A_keyword_that_ends_with_punctuation_is_put_into_brackets_where_it_needs_them()
+    {
+        AddPeople();
+        Tree.Keywords("people", Cfg.Keywords("", ("john.md", """{ "name": "@hey!" }""")));
+        Assert.StartsWith("<@hey!>", Assert.Single(await WrittenAsync("@he")));
+        Assert.StartsWith("<@hey!", Assert.Single(await WrittenAsync("<@he")));
+        Assert.StartsWith("](@hey!", Assert.Single(await WrittenAsync("](@he")));
+    }
+
     [Theory]
     [InlineData("@john")]
     [InlineData("/people/john.md")]

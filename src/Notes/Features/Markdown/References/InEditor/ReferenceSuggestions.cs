@@ -27,13 +27,10 @@ public sealed record SuggestedReferences(IReadOnlyList<ReferenceSuggestion> Sugg
 /// listings (docs/development/security-specification.md, References).
 /// </summary>
 /// <remarks>Asked in the request of the user, as <see cref="ReferenceResolver"/> is.</remarks>
-public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceValues values, KeywordIndex keywords, RunnerResolver runner,
-    MarkdownPreviews previews, LiveDocuments documents, IPathService paths, EntryLocations locations, AccessTree tree, ListingArranger listing, ShownTitles titles)
+public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceValues values, UsableKeywords keywords, RunnerResolver runner,
+    MarkdownPreviews previews, LiveDocuments documents, IPathService paths, EntryLocations locations)
 {
-    public const int MostSuggestions = 1000;
-
-    /// <summary>How many keywords are looked up to find those: more, as a user may not see most of them.</summary>
-    private const int MostLookedUp = 5 * MostSuggestions;
+    public const int MostSuggestions = UsableKeywords.Most;
 
     /// <summary>What is longer is no reference that anyone types.</summary>
     private const int MostCharacters = 1000;
@@ -146,52 +143,13 @@ public sealed class ReferenceSuggestions(ReferenceResolver resolver, ReferenceVa
     /// <summary>The keywords that count in the file and have what is typed in them, or in the title of their entry.</summary>
     private async Task<SuggestedReferences> KeywordsForAsync(Typed typed)
     {
-        List<ReferenceSuggestion> found = [];
-        int lookedUp = 0;
-        // (Those with it in their names first, so that they are found also where there are too many to look up all of them)
-        IEnumerable<IReadOnlyList<EntryKeyword>> usable = keywords.UsableIn(typed.File.Directory).ByName
-            .Where(same => same.Any(keyword => !string.Equals(keyword.VirtualPath, typed.File.Path, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(same => !Has(same[0].Name, typed.Text)).ThenBy(same => same[0].Name, StringComparer.OrdinalIgnoreCase);
-        foreach (IReadOnlyList<EntryKeyword>[] some in usable.Chunk(MostSuggestions))
-        {
-            // (All at once: each directory is read only once)
-            IReadOnlyList<FileSystemInfo?> entries = paths.FindEntries([.. some.Select(same => same[0].VirtualPath)]);
-            List<UsableKeyword> openable = [.. some.Zip(entries).Select(pair => IfUsable(typed, pair.First, pair.Second)).OfType<UsableKeyword>()];
-            found.AddRange((await titles.InAsync(openable, typed.Page.Reader, keyword => keyword.Entry.FullName, keyword => keyword.Title,
-                    (keyword, title) => keyword with { Title = title }))
-                .Where(keyword => Has(keyword.Name, typed.Text) || Has(keyword.Title, typed.Text))
-                .Select(keyword => new ReferenceSuggestion(keyword.NeedsBrackets ? 0 : typed.TextStart, keyword.NeedsBrackets ? $"<{keyword.Name}>" : keyword.Name,
-                    SuggestionKind.Keyword, keyword.Title ?? "/" + locations.ToVirtualPath(keyword.Entry.FullName))));
-            lookedUp += some.Length;
-            if (found.Count > MostSuggestions || lookedUp >= MostLookedUp)
-                break;
-        }
-        return AtMost(found) with { IsIncomplete = found.Count > MostSuggestions || lookedUp >= MostLookedUp };
-    }
-
-    /// <summary>A keyword that means an entry which the user may open.</summary>
-    private sealed record UsableKeyword(string Name, bool NeedsBrackets, FileSystemInfo Entry, string? Title);
-
-    /// <param name="same">The keywords of the same name.</param>
-    /// <param name="first">The entry of the first of them.</param>
-    private UsableKeyword? IfUsable(Typed typed, IReadOnlyList<EntryKeyword> same, FileSystemInfo? first)
-    {
-        bool needsBrackets = !typed.IsInBrackets && same.All(keyword => keyword.RequireExplicitTag);
-        if (needsBrackets && typed.IsInLink)
-            return null;
-
-        FileSystemInfo? entry = first;
-        if (same.Count > 1)
-        {
-            // (Which of them it means, if it is only one for the user)
-            WrittenReference written = new EntryReference(same[0].Name, null, IsKeyword: true, IsInBrackets: typed.IsInBrackets || needsBrackets).In(typed.File);
-            entry = resolver.Resolve([written], typed.Page, NoParts).GetValueOrDefault(written) is { IsOpen: true, EntryPath: { } path } ? paths.FindEntries([path])[0] : null;
-        }
-        if (entry is null || !tree.CanOpen(typed.Page.Reader, entry) || !tree.IsReachedFrom(typed.Page.Reader, entry.FullName, locations.Root.PhysicalPath))
-            return null;
-
-        return new UsableKeyword(same[0].Name, needsBrackets, entry,
-            listing.LookOf(typed.Page.Reader, entry.FullName, entry is DirectoryInfo, canRead: true).Title);
+        (IReadOnlyList<UsableKeyword> found, bool isIncomplete) = await keywords.FindAsync(typed.File, typed.Page, typed.Text, typed.IsInBrackets);
+        // (The target of a link ends where its parenthesis does, so punctuation at the end needs no brackets there)
+        return AtMost([.. found.Where(keyword => !typed.IsInLink || !keyword.RequiresTag)
+            .Select(keyword => (Keyword: keyword, NeedsBrackets: !typed.IsInBrackets && !typed.IsInLink && keyword.OnlyCountsInBrackets))
+            .Select(usable => new ReferenceSuggestion(usable.NeedsBrackets ? 0 : typed.TextStart,
+                usable.NeedsBrackets ? $"<{usable.Keyword.Name}>" : usable.Keyword.Name, SuggestionKind.Keyword,
+                usable.Keyword.Title ?? "/" + locations.ToVirtualPath(usable.Keyword.Entry.FullName)))]) with { IsIncomplete = isIncomplete };
     }
 
     private static bool Has(string? text, string typed) => text?.Contains(typed, StringComparison.OrdinalIgnoreCase) == true;

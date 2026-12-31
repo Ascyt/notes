@@ -22,6 +22,7 @@ public static class KeywordsServices
             .AddSingleton<KeywordsEditing>()
             .AddComponentStyles(_KeywordsModal.Styles)
             .AddFragment<KeywordsDialog>()
+            .AddFragment<UsableKeywordsFragment>()
             .AddSingleton<KeywordsForUsers>()
             .AddSingleton<KeywordsFileSchema>()
             .AddEntryAction<KeywordPartsHandler>()

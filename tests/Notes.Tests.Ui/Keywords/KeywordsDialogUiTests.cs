@@ -73,6 +73,31 @@ public sealed class KeywordsDialogUiTests(UiFixture fixture) : UiTest(fixture), 
     }
 
     [Fact]
+    public async Task The_usable_keywords_are_fetched_once_they_are_opened()
+    {
+        Permit();
+        Tree.Keywords("docs", Cfg.Keywords("", ("a.md", """{ "name": "@a", "requireExplicitTag": true }""")));
+        int fetched = 0;
+        Page.Request += (_, request) => fetched += request.Url.Contains("fragment=usable-keywords") ? 1 : 0;
+        await OpenAsync("/docs");
+        await OpenDialogAsync(3);
+        ILocator list = Dialog.Locator("[data-usable]");
+        await Expect(list.Locator("summary")).ToBeVisibleAsync();
+        Assert.Equal(0, fetched);
+
+        await list.Locator("summary").ClickAsync();
+        await Expect(list.Locator("tbody tr")).ToHaveCountAsync(1);
+        await Expect(list.Locator("code")).ToHaveTextAsync("<@a>");
+        await Expect(list.Locator("code")).ToBeInViewportAsync();
+        // Folding it and opening it again (with its shortcut) doesn't fetch it again
+        await list.Locator("summary").ClickAsync();
+        await Expect(list.Locator("table")).ToBeHiddenAsync();
+        await Page.Keyboard.PressAsync("Alt+u");
+        await Expect(list.Locator("table")).ToBeVisibleAsync();
+        Assert.Equal(1, fetched);
+    }
+
+    [Fact]
     public async Task It_leads_to_the_file_as_text_which_is_saved_there()
     {
         Permit();

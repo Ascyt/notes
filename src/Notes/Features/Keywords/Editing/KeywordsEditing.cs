@@ -6,6 +6,7 @@ using Notes.Features.Components.DocumentedProperties;
 using Notes.Features.Configuration;
 using Notes.Features.Helpers;
 using Notes.Features.History;
+using Notes.Features.Markdown.Titles;
 
 namespace Notes.Features.Keywords.Editing;
 
@@ -52,6 +53,7 @@ public sealed class KeywordsEditing(FolderConfigStore store, KeywordIndex index,
         {
             Address = VirtualPaths.ToAddress(locations.ToVirtualPath(physicalPath)),
             IsFile = file is not null,
+            CanUseKeywords = file is null || MarkdownTitles.IsMarkdown(file),
             IsReadOnly = !canBeEdited || tree.GetKeywordsAccess(user, physicalPath) != KeywordsAccess.ReadAndWrite,
             Warning = WarningOf(user, directory, canBeEdited),
             Parts = parts,
